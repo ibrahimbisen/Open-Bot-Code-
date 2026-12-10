@@ -1,0 +1,2679 @@
+{
+  "seedHex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+  "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=\n-----END PUBLIC KEY-----\n",
+  "serverId": "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+  "inviteToken": "invite-token-0123456789abcdef0123456789",
+  "routes": {
+    "GET /v1/compatibility": {
+      "status": 200,
+      "body": {
+        "appVersion": "9.9.9",
+        "protocol": {
+          "minimum": 1,
+          "maximum": 7
+        },
+        "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+      }
+    },
+    "POST /v1/join/account": {
+      "status": 200,
+      "body": {
+        "member": {
+          "id": "m-2",
+          "username": "max",
+          "email": "max@example.com",
+          "name": "Max",
+          "avatarUrl": null,
+          "role": "admin",
+          "createdAt": "2026-01-01T00:00:00.000Z",
+          "disabled": false
+        },
+        "sessionToken": "session-token-0123456789",
+        "sessionExpiresAt": "2026-03-01T00:00:00.000Z"
+      }
+    },
+    "POST /v1/attachments?name=a+b%C3%A9.png&mime=image%2Fpng": {
+      "status": 200,
+      "body": {
+        "id": "att-1",
+        "name": "a bé.png",
+        "size": 9,
+        "kind": "image",
+        "mimeType": "image/png",
+        "previewKind": "image",
+        "previewUrl": null
+      }
+    },
+    "POST /v1/attachments?name=notes.txt&mime=application%2Foctet-stream": {
+      "status": 200,
+      "body": {
+        "id": "att-4",
+        "name": "notes.txt",
+        "size": 5,
+        "kind": "file",
+        "mimeType": "application/octet-stream",
+        "previewKind": "none",
+        "previewUrl": null
+      }
+    },
+    "GET /v1/attachments/att-2": {
+      "status": 200,
+      "raw": "hello there",
+      "headers": {
+        "content-type": "text/plain",
+        "content-disposition": "attachment; filename=\"note.txt\""
+      }
+    },
+    "GET /v1/attachments/att-3": {
+      "status": 200,
+      "raw": "12345",
+      "headers": {
+        "content-disposition": "attachment; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf"
+      }
+    },
+    "GET /v1/attachments/att%20slow": {
+      "status": 200,
+      "raw": "abc",
+      "hold": true,
+      "headers": {
+        "content-type": "text/plain"
+      }
+    },
+    "GET /v1/attachments/att-2/preview": {
+      "status": 200,
+      "raw": "small",
+      "headers": {
+        "content-type": "image/webp"
+      }
+    },
+    "GET /v1/attachments/att-5/preview": {
+      "status": 200,
+      "raw": "tiny"
+    },
+    "GET /v1/shared-files?path=docs%2Fa+b.txt": {
+      "status": 200,
+      "raw": "shared text",
+      "headers": {
+        "content-type": "text/plain",
+        "content-disposition": "attachment; filename=\"a b.txt\""
+      }
+    },
+    "GET /v1/shared-files?path=docs%2Fplain.md": {
+      "status": 200,
+      "raw": "# plain"
+    },
+    "GET /v1/workspace-files?botId=a-1&path=notes%2F%C3%BC.md&exact=1": {
+      "status": 200,
+      "raw": "workspace",
+      "headers": {
+        "content-type": "text/markdown"
+      }
+    },
+    "GET /v1/workspace-files?botId=a-1&path=notes%2Fb.md": {
+      "status": 200,
+      "raw": "bee"
+    },
+    "POST /v1/agent-import/stage": {
+      "status": 200,
+      "body": {
+        "token": "import-token-1",
+        "sourceApp": "CodeBot",
+        "exportedAt": "2026-01-05T00:00:00.000Z",
+        "agents": [
+          {
+            "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "Scout",
+            "title": "Researcher",
+            "description": "Finds things.",
+            "avatarUrl": "data:image/png;base64,AAAA",
+            "skillCount": 1,
+            "routineCount": 0,
+            "memoryCount": 2,
+            "fileCount": 3,
+            "fileBytes": 40,
+            "nameExists": false
+          }
+        ],
+        "channels": [],
+        "warnings": []
+      }
+    },
+    "POST /v1/agent-import/v2/open": {
+      "status": 200,
+      "body": {
+        "uploadId": "u-1"
+      }
+    },
+    "POST /v1/agent-import/v2/chunk?upload=u-1&offset=0": {
+      "status": 200,
+      "body": {
+        "received": 10
+      }
+    },
+    "POST /v1/agent-import/v2/stage": {
+      "status": 200,
+      "body": {
+        "token": "import-token-1",
+        "sourceApp": "CodeBot",
+        "exportedAt": "2026-01-05T00:00:00.000Z",
+        "agents": [
+          {
+            "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "Scout",
+            "title": "Researcher",
+            "description": "Finds things.",
+            "avatarUrl": "data:image/png;base64,AAAA",
+            "skillCount": 1,
+            "routineCount": 0,
+            "memoryCount": 2,
+            "fileCount": 3,
+            "fileBytes": 40,
+            "nameExists": false
+          }
+        ],
+        "channels": [],
+        "warnings": []
+      }
+    },
+    "POST /v1/instance-transfer/stage": {
+      "status": 200,
+      "body": {
+        "token": "transfer-token-1",
+        "appVersion": "9.9.9",
+        "exportedAt": null,
+        "agents": [
+          {
+            "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "Scout",
+            "title": "Researcher",
+            "description": "Finds things.",
+            "avatarUrl": "data:image/png;base64,AAAA",
+            "skillCount": 1,
+            "routineCount": 0,
+            "memoryCount": 2,
+            "fileCount": 3,
+            "fileBytes": 40,
+            "nameExists": false
+          }
+        ],
+        "hasSettings": true,
+        "hasServerPreferences": false,
+        "warnings": ["Some settings stay behind."]
+      }
+    },
+    "POST /v1/instance-transfer/export": {
+      "status": 200,
+      "raw": "zip-bytes",
+      "headers": {
+        "content-type": "application/zip"
+      }
+    },
+    "POST /v1/instance-transfer-chunks/upload/chunk?uploadId=up-1&index=0&sha256=abc": {
+      "status": 200,
+      "body": {
+        "received": 4
+      }
+    },
+    "POST /v1/instance-transfer-chunks/export/chunk": {
+      "status": 200,
+      "raw": "part-2",
+      "headers": {
+        "content-type": "application/octet-stream"
+      }
+    },
+    "POST /v1/agent-notification-levels/set": {
+      "status": 200,
+      "body": {
+        "server": null,
+        "agents": [
+          {
+            "agentId": "a-1",
+            "level": "nothing"
+          }
+        ]
+      }
+    }
+  },
+  "hostStatus": {
+    "configured": true,
+    "phase": "running",
+    "serverName": "My Mac",
+    "logoUrl": null,
+    "appearance": null,
+    "apiUrl": "http://127.0.0.1:4100",
+    "remoteDesktopReady": false
+  },
+  "scenarios": [
+    {
+      "name": "files",
+      "steps": [
+        {
+          "op": "downloadAttachment",
+          "args": ["att-2", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "error": {
+              "message": "Remote server not found.",
+              "reference": null
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "channel": "servers:join",
+          "payload": {
+            "inviteUrl": "{invite}"
+          },
+          "outcome": {
+            "result": {
+              "id": "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+              "notificationsMuted": false,
+              "notificationsMutedUntil": null,
+              "notificationLevel": "all",
+              "name": "Fake Host",
+              "kind": "remote",
+              "state": "online",
+              "apiUrl": "{api}/",
+              "remoteDesktopAvailable": false,
+              "logoUrl": null,
+              "role": "admin",
+              "active": true,
+              "compatibility": {
+                "localAppVersion": "1.2.3",
+                "hostAppVersion": "9.9.9",
+                "localProtocol": {
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                "hostProtocol": {
+                  "minimum": 1,
+                  "maximum": 7
+                },
+                "negotiatedProtocol": 7,
+                "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+              },
+              "issue": null,
+              "connectionSequence": 0,
+              "hostRestart": null
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/compatibility",
+              "body": null,
+              "headers": {
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,long-capability-lists-v1,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1",
+                "codebot-protocol-version": "7"
+              }
+            },
+            {
+              "method": "GET",
+              "path": "/v1/identity?challenge={challenge}",
+              "body": null,
+              "headers": {
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            },
+            {
+              "method": "POST",
+              "path": "/v1/join/account",
+              "body": {
+                "inviteToken": "invite-token-0123456789abcdef0123456789",
+                "accountTicket": "ticket-5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"
+              },
+              "headers": {
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": false,
+                "compatibility": null,
+                "issue": null
+              },
+              {
+                "id": "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Fake Host",
+                "kind": "remote",
+                "state": "online",
+                "apiUrl": "{api}/",
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": "admin",
+                "active": true,
+                "compatibility": {
+                  "localAppVersion": "1.2.3",
+                  "hostAppVersion": "9.9.9",
+                  "localProtocol": {
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "hostProtocol": {
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "negotiatedProtocol": 7,
+                  "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+                },
+                "issue": null,
+                "connectionSequence": 0,
+                "hostRestart": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "uploadAttachment",
+          "args": ["a bé.png", "image/png", "png-bytes", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "id": "att-1",
+              "name": "a bé.png",
+              "size": 9,
+              "kind": "image",
+              "mimeType": "image/png",
+              "previewKind": "image",
+              "previewUrl": "codebot-remote-attachment://5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f/att-1"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/attachments?name=a+b%C3%A9.png&mime=image%2Fpng",
+              "body": {
+                "size": 9,
+                "sha256": "ea80334363eed145dfeee51ebae7dc3f1cd7d0c7879f8bfd2070c061d3c33f56"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/octet-stream"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": ["att-1", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "cG5nLWJ5dGVz",
+              "name": "a bé.png",
+              "mimeType": "image/png"
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "uploadAttachment",
+          "args": ["notes.txt", "", "notes", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "id": "att-4",
+              "name": "notes.txt",
+              "size": 5,
+              "kind": "file",
+              "mimeType": "application/octet-stream",
+              "previewKind": "none",
+              "previewUrl": "codebot-remote-attachment://5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f/att-4"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/attachments?name=notes.txt&mime=application%2Foctet-stream",
+              "body": {
+                "size": 5,
+                "sha256": "ab5aa97074c454a0632057e704220d9a6678fbf773a0a5806fc09b8173b07309"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/octet-stream"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": ["att-4", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "error": {
+              "message": "Not found.",
+              "reference": "http/404"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att-4",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": ["att-2", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "aGVsbG8gdGhlcmU=",
+              "name": "att-2",
+              "mimeType": "text/plain"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att-2",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": ["att-2", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "aGVsbG8gdGhlcmU=",
+              "name": "att-2",
+              "mimeType": "text/plain"
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": [
+            "att-3",
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "size": 5
+            }
+          ],
+          "outcome": {
+            "result": {
+              "bytes": "MTIzNDU=",
+              "name": "résumé.pdf",
+              "mimeType": "application/octet-stream"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att-3",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": {
+            "serverId": "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            "attachmentId": "att-3",
+            "received": 5,
+            "total": 5
+          },
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": [
+            "att-3",
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "preview": true
+            }
+          ],
+          "outcome": {
+            "result": {
+              "bytes": "MTIzNDU=",
+              "name": "résumé.pdf",
+              "mimeType": "application/octet-stream"
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": ["missing", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "error": {
+              "message": "Not found.",
+              "reference": "http/404"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/missing",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": ["att-2", "unknown-server"],
+          "outcome": {
+            "error": {
+              "message": "Remote server not found.",
+              "reference": null
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadThenStop",
+          "args": ["att slow", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", 10],
+          "outcome": {
+            "error": {
+              "message": "The download was stopped.",
+              "reference": "error/AttachmentDownloadStopped"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att%20slow",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": {
+            "serverId": "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            "attachmentId": "att slow",
+            "received": 0,
+            "total": 10
+          },
+          "levels": null
+        },
+        {
+          "op": "downloadAttachmentPreview",
+          "args": ["att-2", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "c21hbGw=",
+              "name": "att-2",
+              "mimeType": "image/webp"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att-2/preview",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachmentPreview",
+          "args": ["att-2", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "c21hbGw=",
+              "name": "att-2",
+              "mimeType": "image/webp"
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachmentPreview",
+          "args": ["att-3", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "MTIzNDU=",
+              "name": "résumé.pdf",
+              "mimeType": "application/octet-stream"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att-3/preview",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachmentPreview",
+          "args": ["att-5", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "dGlueQ==",
+              "name": "att-5",
+              "mimeType": "application/octet-stream"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att-5/preview",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachmentPreview",
+          "args": ["nope", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "error": {
+              "message": "Not found.",
+              "reference": "http/404"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/nope/preview",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            },
+            {
+              "method": "GET",
+              "path": "/v1/attachments/nope",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachmentPreview",
+          "args": ["att-2", "unknown-server"],
+          "outcome": {
+            "error": {
+              "message": "Remote server not found.",
+              "reference": null
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "forgetCachedAttachments",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": null
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": ["att-1", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "error": {
+              "message": "Not found.",
+              "reference": "http/404"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att-1",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachment",
+          "args": ["att-2", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "aGVsbG8gdGhlcmU=",
+              "name": "att-2",
+              "mimeType": "text/plain"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att-2",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadAttachmentPreview",
+          "args": ["att-2", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "c21hbGw=",
+              "name": "att-2",
+              "mimeType": "image/webp"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/attachments/att-2/preview",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "uploadAttachment",
+          "args": ["a bé.png", "image/png", "png-bytes", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "host": {
+            "POST /v1/attachments?name=a+b%C3%A9.png&mime=image%2Fpng": {
+              "status": 500,
+              "body": {
+                "error": "Disk full."
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Disk full.",
+              "reference": "http/500"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/attachments?name=a+b%C3%A9.png&mime=image%2Fpng",
+              "body": {
+                "size": 9,
+                "sha256": "ea80334363eed145dfeee51ebae7dc3f1cd7d0c7879f8bfd2070c061d3c33f56"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/octet-stream"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadSharedFile",
+          "args": ["docs/a b.txt", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "c2hhcmVkIHRleHQ=",
+              "name": "a b.txt"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/shared-files?path=docs%2Fa+b.txt",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadSharedFile",
+          "args": ["docs/plain.md", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "IyBwbGFpbg==",
+              "name": "plain.md"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/shared-files?path=docs%2Fplain.md",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadSharedFile",
+          "args": ["docs/a b.txt", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", 4],
+          "outcome": {
+            "error": {
+              "message": "The file exceeds the 100 MB limit.",
+              "reference": null
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/shared-files?path=docs%2Fa+b.txt",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadSharedFile",
+          "args": ["docs/gone.txt", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "error": {
+              "message": "Not found.",
+              "reference": "http/404"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/shared-files?path=docs%2Fgone.txt",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadWorkspaceFile",
+          "args": ["a-1", "notes/ü.md", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", null, true],
+          "outcome": {
+            "result": {
+              "bytes": "d29ya3NwYWNl",
+              "name": "ü.md"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/workspace-files?botId=a-1&path=notes%2F%C3%BC.md&exact=1",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadWorkspaceFile",
+          "args": ["a-1", "notes/b.md", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "result": {
+              "bytes": "YmVl",
+              "name": "b.md"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/workspace-files?botId=a-1&path=notes%2Fb.md",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadWorkspaceFile",
+          "args": ["a-1", "notes/b.md", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "host": {
+            "GET /v1/workspace-files?botId=a-1&path=notes%2Fb.md": {
+              "status": 403,
+              "body": {
+                "error": "No access."
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "No access.",
+              "reference": "http/403"
+            }
+          },
+          "requests": [
+            {
+              "method": "GET",
+              "path": "/v1/workspace-files?botId=a-1&path=notes%2Fb.md",
+              "body": null,
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageAgentImport",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "zip-export"],
+          "outcome": {
+            "result": {
+              "token": "import-token-1",
+              "sourceApp": "CodeBot",
+              "exportedAt": "2026-01-05T00:00:00.000Z",
+              "agents": [
+                {
+                  "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "name": "Scout",
+                  "title": "Researcher",
+                  "description": "Finds things.",
+                  "avatarUrl": null,
+                  "skillCount": 1,
+                  "routineCount": 0,
+                  "memoryCount": 2,
+                  "fileCount": 3,
+                  "fileBytes": 40,
+                  "nameExists": false
+                }
+              ],
+              "channels": [],
+              "warnings": []
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/stage",
+              "body": {
+                "size": 10,
+                "sha256": "e70d8cba62ebc12af091c48e1b8f8a696173c1fec5f952ab2e82a779264d52de"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/zip"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageAgentImport",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "zip-export"],
+          "host": {
+            "POST /v1/agent-import/stage": {
+              "status": 500,
+              "body": {
+                "error": "Broken export."
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Broken export.",
+              "reference": "http/500"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/stage",
+              "body": {
+                "size": 10,
+                "sha256": "e70d8cba62ebc12af091c48e1b8f8a696173c1fec5f952ab2e82a779264d52de"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/zip"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageAgentImport",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "zip-export"],
+          "host": {
+            "POST /v1/agent-import/stage": {
+              "status": 200,
+              "body": {
+                "token": "x"
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Invalid import preview.",
+              "reference": null
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/stage",
+              "body": {
+                "size": 10,
+                "sha256": "e70d8cba62ebc12af091c48e1b8f8a696173c1fec5f952ab2e82a779264d52de"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/zip"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageAgentImportInParts",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "0123456789", 10],
+          "outcome": {
+            "result": {
+              "token": "import-token-1",
+              "sourceApp": "CodeBot",
+              "exportedAt": "2026-01-05T00:00:00.000Z",
+              "agents": [
+                {
+                  "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "name": "Scout",
+                  "title": "Researcher",
+                  "description": "Finds things.",
+                  "avatarUrl": null,
+                  "skillCount": 1,
+                  "routineCount": 0,
+                  "memoryCount": 2,
+                  "fileCount": 3,
+                  "fileBytes": 40,
+                  "nameExists": false
+                }
+              ],
+              "channels": [],
+              "warnings": []
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/v2/open",
+              "body": {
+                "size": 10
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            },
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/v2/chunk?upload=u-1&offset=0",
+              "body": {
+                "size": 10,
+                "sha256": "84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/zip"
+              }
+            },
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/v2/stage",
+              "body": {
+                "uploadId": "u-1"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageAgentImportInParts",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "0123456789", 12],
+          "outcome": {
+            "error": {
+              "message": "The export changed after it was checked. Choose it again.",
+              "reference": null
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/v2/open",
+              "body": {
+                "size": 12
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            },
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/v2/chunk?upload=u-1&offset=0",
+              "body": {
+                "size": 10,
+                "sha256": "84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/zip"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageAgentImportInParts",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "0123456789", 10],
+          "host": {
+            "POST /v1/agent-import/v2/open": {
+              "status": 413,
+              "body": {
+                "error": "Too large."
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Too large.",
+              "reference": "http/413"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/v2/open",
+              "body": {
+                "size": 10
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageAgentImportInParts",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "0123456789", 10],
+          "host": {
+            "POST /v1/agent-import/v2/open": {
+              "status": 200,
+              "body": {
+                "upload": "u-1"
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "The server answered an invalid upload.",
+              "reference": null
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-import/v2/open",
+              "body": {
+                "size": 10
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageInstanceTransfer",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "transfer-zip"],
+          "outcome": {
+            "result": {
+              "token": "transfer-token-1",
+              "appVersion": "9.9.9",
+              "exportedAt": null,
+              "agents": [
+                {
+                  "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "name": "Scout",
+                  "title": "Researcher",
+                  "description": "Finds things.",
+                  "avatarUrl": null,
+                  "skillCount": 1,
+                  "routineCount": 0,
+                  "memoryCount": 2,
+                  "fileCount": 3,
+                  "fileBytes": 40,
+                  "nameExists": false
+                }
+              ],
+              "hasSettings": true,
+              "hasServerPreferences": false,
+              "warnings": ["Some settings stay behind."]
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/instance-transfer/stage",
+              "body": {
+                "size": 12,
+                "sha256": "144352a8b79e0757f6a22a2243fcb3f3907b9b6c10492447f1c53dc98294e363"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/zip"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageInstanceTransfer",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "transfer-zip"],
+          "host": {
+            "POST /v1/instance-transfer/stage": {
+              "status": 503,
+              "body": {
+                "error": "Broken transfer.",
+                "code": "host_unavailable"
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Broken transfer.",
+              "reference": "http/503/host_unavailable"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/instance-transfer/stage",
+              "body": {
+                "size": 12,
+                "sha256": "144352a8b79e0757f6a22a2243fcb3f3907b9b6c10492447f1c53dc98294e363"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/zip"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadInstanceTransfer",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "agentIds": ["a-1"],
+              "includeSettings": true
+            }
+          ],
+          "outcome": {
+            "result": "emlwLWJ5dGVz"
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/instance-transfer/export",
+              "body": {
+                "agentIds": ["a-1"],
+                "includeSettings": true
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadInstanceTransfer",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "agentIds": []
+            }
+          ],
+          "host": {
+            "POST /v1/instance-transfer/export": {
+              "status": 409,
+              "body": {
+                "error": "Busy."
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Busy.",
+              "reference": "http/409"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/instance-transfer/export",
+              "body": {
+                "agentIds": []
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "sendInstanceTransferPart",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "uploadId": "up-1",
+              "index": 0,
+              "sha256": "abc"
+            },
+            "data"
+          ],
+          "outcome": {
+            "result": null
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/instance-transfer-chunks/upload/chunk?uploadId=up-1&index=0&sha256=abc",
+              "body": {
+                "size": 4,
+                "sha256": "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/octet-stream"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "sendInstanceTransferPart",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "uploadId": "up-1",
+              "index": 1,
+              "sha256": "def"
+            },
+            "data"
+          ],
+          "outcome": {
+            "error": {
+              "message": "Not found.",
+              "reference": "http/404"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/instance-transfer-chunks/upload/chunk?uploadId=up-1&index=1&sha256=def",
+              "body": {
+                "size": 4,
+                "sha256": "3a6eb0790f39ac87c94f3856b2dd2c5d110e6811602261a9a923d3bb23adc8b7"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/octet-stream"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "readInstanceTransferPart",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "exportId": "e-1",
+              "index": 2
+            }
+          ],
+          "outcome": {
+            "result": "cGFydC0y"
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/instance-transfer-chunks/export/chunk",
+              "body": {
+                "exportId": "e-1",
+                "index": 2
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "readInstanceTransferPart",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "exportId": "e-1",
+              "index": 3
+            }
+          ],
+          "host": {
+            "POST /v1/instance-transfer-chunks/export/chunk": {
+              "status": 404,
+              "body": {
+                "error": "Gone."
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "Gone.",
+              "reference": "http/404"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/instance-transfer-chunks/export/chunk",
+              "body": {
+                "exportId": "e-1",
+                "index": 3
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "stageInstanceTransfer",
+          "args": ["unknown-server", "transfer-zip"],
+          "outcome": {
+            "error": {
+              "message": "Remote server not found.",
+              "reference": null
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "agentId": "a-1",
+              "level": "nothing"
+            }
+          ],
+          "outcome": {
+            "result": {
+              "server": null,
+              "agents": [
+                {
+                  "agentId": "a-1",
+                  "level": "nothing"
+                }
+              ]
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-notification-levels/set",
+              "body": {
+                "agentId": "a-1",
+                "level": "nothing"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "agentId": "a-1",
+              "level": null
+            }
+          ],
+          "host": {
+            "POST /v1/agent-notification-levels/set": {
+              "status": 200,
+              "body": {
+                "server": "needs-me",
+                "agents": []
+              }
+            }
+          },
+          "outcome": {
+            "result": {
+              "server": "needs-me",
+              "agents": []
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-notification-levels/set",
+              "body": {
+                "agentId": "a-1",
+                "level": null
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": false,
+                "compatibility": null,
+                "issue": null
+              },
+              {
+                "id": "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "needs-me",
+                "name": "Fake Host",
+                "kind": "remote",
+                "state": "online",
+                "apiUrl": "{api}/",
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": "admin",
+                "active": true,
+                "compatibility": {
+                  "localAppVersion": "1.2.3",
+                  "hostAppVersion": "9.9.9",
+                  "localProtocol": {
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "hostProtocol": {
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "negotiatedProtocol": 7,
+                  "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+                },
+                "issue": null,
+                "connectionSequence": 0,
+                "hostRestart": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "agentId": "a-1",
+              "level": "all"
+            }
+          ],
+          "host": {
+            "POST /v1/agent-notification-levels/set": {
+              "status": 200,
+              "body": {
+                "server": "needs-me",
+                "agents": [
+                  {
+                    "agentId": "a-1",
+                    "level": "all"
+                  }
+                ]
+              }
+            }
+          },
+          "outcome": {
+            "result": {
+              "server": "needs-me",
+              "agents": [
+                {
+                  "agentId": "a-1",
+                  "level": "all"
+                }
+              ]
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-notification-levels/set",
+              "body": {
+                "agentId": "a-1",
+                "level": "all"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "notificationLevels",
+          "args": ["5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "error": {
+              "message": "Not found.",
+              "reference": "http/404"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-notification-levels",
+              "body": {},
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "local",
+            {
+              "agentId": "a-1",
+              "level": "nothing"
+            }
+          ],
+          "outcome": {
+            "error": {
+              "message": "This server cannot keep your own notification level for each agent. Update OpenBot Code on the computer that runs it.",
+              "reference": null
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "unknown-server",
+            {
+              "agentId": "a-1",
+              "level": "nothing"
+            }
+          ],
+          "outcome": {
+            "error": {
+              "message": "This server cannot keep your own notification level for each agent. Update OpenBot Code on the computer that runs it.",
+              "reference": null
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+            {
+              "agentId": "a-1",
+              "level": "all"
+            }
+          ],
+          "host": {
+            "POST /v1/agent-notification-levels/set": {
+              "status": 200,
+              "body": {
+                "server": "loud",
+                "agents": []
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "The host returned data that this app could not safely use.",
+              "reference": "code/protocol_error"
+            }
+          },
+          "requests": [
+            {
+              "method": "POST",
+              "path": "/v1/agent-notification-levels/set",
+              "body": {
+                "agentId": "a-1",
+                "level": "all"
+              },
+              "headers": {
+                "authorization": "Bearer session-token-0123456789",
+                "codebot-app-version": "1.2.3",
+                "codebot-capabilities": "browser-secret-handoff,agent-runtime-snapshots,browser-control,conversation-pagination,direct-messages,hosted-site-event-markers,remote-desktop,routine-event-markers,routine-run-event-markers,sidebar-layout,agent-duplication,opencode,local-providers,local-providers-v2,local-providers-v3,remote-desktop-setup,queue-edit-v1,browser-navigation,browser-view,browser-view-frame-point,browser-view-cursor,browser-view-clipboard,browser-view-viewport,browser-view-context-menu,agent-profile-generation,agent-analytics,host-analytics,installed-skills,agent-activity,conversation-unread,model-scoped-usage,agent-create-model,eml-attachments,media-attachments,zip-attachments,mp4-attachments,channel-chats-v1,channel-delete-v1,mcp-servers-v1,storage-v1,agent-admin-v1,agent-memories-v1,agent-session-settings-v1,acp-registry-v1,skills-admin-v1,skills-events-v1,shared-tables-v1,agent-install-v1,providers-v1,providers-v2,providers-v3,providers-v4,providers-v5,host-admin-v1,agent-update-v1,member-leave-v1,context-reset-v1,events-v1,host-update-v1,host-release-v1,quiet-turn-v1,host-member-update-v1,agent-import-v1,instance-transfer-v1,agent-publish-v1,live-activity-push-v1,hosted-sites-v1,message-client-id-v1,workspace-directory-v1,agent-host-settings-v1,mcp-sign-in-v1,provider-host-sign-in-v1,mcp-sign-in-app-v1,sign-in-relay-v1,connectors-v1,conversation-file-search-v1,routine-flows-v1,history-extent-v1,push-notifications-v1,push-notifications-android-v1,provider-accounts-v1,onepassword-connector-v1,host-timezone-v1,routine-recovery-v1,focus-use-v1,agent-hidden-v1,queue-window-v1,ui-blocks-v1,agent-tasks-v1,browser-user-control,browser-page-state,browser-sign-in,agent-memory-limit-v1,discord-access-v1,side-question-v1,subagents-v1,agent-access-v1,prompt-multi-select-v1,channel-attention-v1,agent-backup-models-v1,routine-results-v1,webhook-tests-v1,provider-usage-reset-v1,bitwarden-connector-v1,agent-task-limit-v1,browser-profiles-v1,provider-account-relay-v1,provider-account-relay-v2,storage-disk-v1,machine-resources-v1,prompt-cache-ttl-v1,provider-default-v1,claude-api-key-v1,workflows-v1,agent-threads-v1,agent-thread-reads-v1,agent-thread-files-v1,vault-v1,browser-secret-vault-v1,vault-import-v1,vault-v2,agent-task-ui-blocks-v1,memory-review-v1,provider-sign-out-v1,custom-provider-harness-v1",
+                "codebot-protocol-version": "7",
+                "content-type": "application/json"
+              }
+            }
+          ],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": false,
+                "compatibility": null,
+                "issue": null
+              },
+              {
+                "id": "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "needs-me",
+                "name": "Fake Host",
+                "kind": "remote",
+                "state": "error",
+                "apiUrl": "{api}/",
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": "admin",
+                "active": true,
+                "compatibility": {
+                  "localAppVersion": "1.2.3",
+                  "hostAppVersion": "9.9.9",
+                  "localProtocol": {
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "hostProtocol": {
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "negotiatedProtocol": 7,
+                  "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+                },
+                "issue": {
+                  "code": "protocol_error",
+                  "message": "The host returned data that this app could not safely use.",
+                  "retryable": true,
+                  "reference": "protocol/protocol_error"
+                },
+                "connectionSequence": 0,
+                "hostRestart": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "uploadAttachment",
+          "args": ["notes.txt", "", "notes", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "host": {
+            "POST /v1/attachments?name=notes.txt&mime=application%2Foctet-stream": {
+              "status": 500,
+              "body": {
+                "error": "Broken.",
+                "code": "internal"
+              }
+            }
+          },
+          "outcome": {
+            "error": {
+              "message": "The host returned data that this app could not safely use.",
+              "reference": "code/protocol_error"
+            }
+          },
+          "requests": [],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": false,
+                "compatibility": null,
+                "issue": null
+              },
+              {
+                "id": "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "needs-me",
+                "name": "Fake Host",
+                "kind": "remote",
+                "state": "error",
+                "apiUrl": "{api}/",
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": "admin",
+                "active": true,
+                "compatibility": {
+                  "localAppVersion": "1.2.3",
+                  "hostAppVersion": "9.9.9",
+                  "localProtocol": {
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "hostProtocol": {
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "negotiatedProtocol": null,
+                  "capabilities": ["member-leave-v1", "agent-notification-levels-v1", "attachment-preview-v1"]
+                },
+                "issue": {
+                  "code": "protocol_error",
+                  "message": "The host returned data that this app could not safely use.",
+                  "retryable": true,
+                  "reference": "protocol/protocol_error"
+                },
+                "connectionSequence": 0,
+                "hostRestart": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "downloadSharedFile",
+          "args": ["docs/plain.md", "5f0c6a52-1a2b-4c3d-8e9f-0a1b2c3d4e5f"],
+          "outcome": {
+            "error": {
+              "message": "The host returned data that this app could not safely use.",
+              "reference": "code/protocol_error"
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        }
+      ]
+    },
+    {
+      "name": "local-levels",
+      "steps": [
+        {
+          "op": "notificationLevels",
+          "args": ["local"],
+          "outcome": {
+            "result": {
+              "server": null,
+              "agents": []
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": null
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "local",
+            {
+              "agentId": "a-1",
+              "level": "nothing"
+            }
+          ],
+          "outcome": {
+            "result": {
+              "server": null,
+              "agents": [
+                {
+                  "agentId": "a-1",
+                  "level": "nothing"
+                }
+              ]
+            }
+          },
+          "requests": [],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": true,
+                "compatibility": null,
+                "issue": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": {
+            "version": 2,
+            "members": {
+              "owner": {
+                "server": null,
+                "agents": {
+                  "a-1": "nothing"
+                }
+              }
+            }
+          }
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "local",
+            {
+              "agentId": "a-2",
+              "level": "all"
+            }
+          ],
+          "outcome": {
+            "result": {
+              "server": null,
+              "agents": [
+                {
+                  "agentId": "a-1",
+                  "level": "nothing"
+                },
+                {
+                  "agentId": "a-2",
+                  "level": "all"
+                }
+              ]
+            }
+          },
+          "requests": [],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": true,
+                "compatibility": null,
+                "issue": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": {
+            "version": 2,
+            "members": {
+              "owner": {
+                "server": null,
+                "agents": {
+                  "a-1": "nothing",
+                  "a-2": "all"
+                }
+              }
+            }
+          }
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "local",
+            {
+              "agentId": "a-1",
+              "level": "needs-me"
+            }
+          ],
+          "outcome": {
+            "result": {
+              "server": null,
+              "agents": [
+                {
+                  "agentId": "a-1",
+                  "level": "needs-me"
+                },
+                {
+                  "agentId": "a-2",
+                  "level": "all"
+                }
+              ]
+            }
+          },
+          "requests": [],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": true,
+                "compatibility": null,
+                "issue": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": {
+            "version": 2,
+            "members": {
+              "owner": {
+                "server": null,
+                "agents": {
+                  "a-1": "needs-me",
+                  "a-2": "all"
+                }
+              }
+            }
+          }
+        },
+        {
+          "op": "notificationLevels",
+          "args": ["local"],
+          "outcome": {
+            "result": {
+              "server": null,
+              "agents": [
+                {
+                  "agentId": "a-1",
+                  "level": "needs-me"
+                },
+                {
+                  "agentId": "a-2",
+                  "level": "all"
+                }
+              ]
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": {
+            "version": 2,
+            "members": {
+              "owner": {
+                "server": null,
+                "agents": {
+                  "a-1": "needs-me",
+                  "a-2": "all"
+                }
+              }
+            }
+          }
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "local",
+            {
+              "agentId": "a-1",
+              "level": null
+            }
+          ],
+          "outcome": {
+            "result": {
+              "server": null,
+              "agents": [
+                {
+                  "agentId": "a-2",
+                  "level": "all"
+                }
+              ]
+            }
+          },
+          "requests": [],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": true,
+                "compatibility": null,
+                "issue": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": {
+            "version": 2,
+            "members": {
+              "owner": {
+                "server": null,
+                "agents": {
+                  "a-2": "all"
+                }
+              }
+            }
+          }
+        },
+        {
+          "op": "setAgentNotificationLevel",
+          "args": [
+            "local",
+            {
+              "agentId": "a-9",
+              "level": null
+            }
+          ],
+          "outcome": {
+            "result": {
+              "server": null,
+              "agents": [
+                {
+                  "agentId": "a-2",
+                  "level": "all"
+                }
+              ]
+            }
+          },
+          "requests": [],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "all",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": true,
+                "compatibility": null,
+                "issue": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": {
+            "version": 2,
+            "members": {
+              "owner": {
+                "server": null,
+                "agents": {
+                  "a-2": "all"
+                }
+              }
+            }
+          }
+        },
+        {
+          "channel": "servers:set-notification-level",
+          "payload": {
+            "serverId": "local",
+            "level": "needs-me"
+          },
+          "outcome": {
+            "result": [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "needs-me",
+                "name": "My Mac",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": "http://127.0.0.1:4100",
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": "owner",
+                "active": true,
+                "compatibility": null,
+                "issue": null,
+                "appearance": null
+              }
+            ]
+          },
+          "requests": [],
+          "events": [
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "needs-me",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": true,
+                "compatibility": null,
+                "issue": null
+              }
+            ],
+            [
+              {
+                "id": "local",
+                "notificationsMuted": false,
+                "notificationsMutedUntil": null,
+                "notificationLevel": "needs-me",
+                "name": "Local",
+                "kind": "local",
+                "state": "online",
+                "apiUrl": null,
+                "remoteDesktopAvailable": false,
+                "logoUrl": null,
+                "role": null,
+                "active": true,
+                "compatibility": null,
+                "issue": null
+              }
+            ]
+          ],
+          "progress": null,
+          "levels": {
+            "version": 2,
+            "members": {
+              "owner": {
+                "server": "needs-me",
+                "agents": {
+                  "a-2": "all"
+                }
+              }
+            }
+          }
+        },
+        {
+          "op": "notificationLevels",
+          "args": ["local"],
+          "outcome": {
+            "result": {
+              "server": "needs-me",
+              "agents": [
+                {
+                  "agentId": "a-2",
+                  "level": "all"
+                }
+              ]
+            }
+          },
+          "requests": [],
+          "events": [],
+          "progress": null,
+          "levels": {
+            "version": 2,
+            "members": {
+              "owner": {
+                "server": "needs-me",
+                "agents": {
+                  "a-2": "all"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -35,6 +35,10 @@ pub const AGENT_IMPORT_V2_CHUNK_BYTES: u64 = 8 * 1024 * 1024;
 const ATTACHMENT_PROGRESS_INTERVAL_MS: f64 = 100.0;
 /// `AttachmentDownloadStopped`'s message.
 pub const ATTACHMENT_DOWNLOAD_STOPPED: &str = "The download was stopped.";
+/// The reference of `AttachmentDownloadStopped` (`errorReference` of an error named so).
+pub const ATTACHMENT_DOWNLOAD_STOPPED_REFERENCE: &str = "error/AttachmentDownloadStopped";
+/// `ATTACHMENT_PREVIEW_CAPABILITY`.
+pub const ATTACHMENT_PREVIEW_CAPABILITY: &str = "attachment-preview-v1";
 /// `WORKSPACE_FILE_EXACT_PATH_QUERY`.
 const WORKSPACE_FILE_EXACT_PATH_QUERY: &str = "exact";
 
@@ -504,7 +508,10 @@ impl Inner {
         let _forget = Forget(&self.files, key, id);
         tokio::select! {
             result = download => result,
-            () = stop.notified() => Err(Failure::Referenced { message: ATTACHMENT_DOWNLOAD_STOPPED.into(), reference: None }),
+            () = stop.notified() => Err(Failure::Referenced {
+                message: ATTACHMENT_DOWNLOAD_STOPPED.into(),
+                reference: Some(ATTACHMENT_DOWNLOAD_STOPPED_REFERENCE.into()),
+            }),
         }
     }
 
@@ -627,6 +634,31 @@ impl RemoteServerManager {
         };
         let load = inner.files.attachments.get(server.id(), attachment_id, download, preview, queued);
         if stoppable { inner.stoppable(&key, load).await } else { load.await }
+    }
+
+    /// `downloadAttachmentPreview(attachmentId, serverId)`: the host's small preview (in its own cache), or the
+    /// whole attachment as a preview download when the host has no previews or the preview fails.
+    pub async fn download_attachment_preview(&self, attachment_id: &str, server_id: &str) -> Outcome<Attachment> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        if !inner.supports_capability(server_id, ATTACHMENT_PREVIEW_CAPABILITY) {
+            return self.download_attachment(attachment_id, server_id, true, None, true).await;
+        }
+        let server = lock(&inner.store).require(server_id)?;
+        let download = || async {
+            let _operation = inner.owned()?;
+            let url = http::resolve_url(
+                server.api_url(),
+                &format!("{ATTACHMENTS_ROUTE}/{}/preview", urls::encode_uri_component(attachment_id)),
+            )?;
+            let response = inner.client_fetch(&server, &url, FetchInit::get(), true, None, BodyRead::All).await?;
+            let mime_type = response.content_type.clone().unwrap_or_else(|| "application/octet-stream".into());
+            Ok(Attachment { bytes: Arc::new(response.body?), name: attachment_id.to_string(), mime_type })
+        };
+        match inner.files.previews.get(server.id(), attachment_id, download, true, true).await {
+            Ok(preview) => Ok(preview),
+            Err(_) => self.download_attachment(attachment_id, server_id, true, None, true).await,
+        }
     }
 
     /// `stopAttachmentDownload(attachmentId, serverId)`.

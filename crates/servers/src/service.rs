@@ -2,7 +2,7 @@
 //!
 //! The attachment and transfer helpers are those of [`crate::files`]. A downloaded attachment is the value
 //! `{ bytes: <base64>, name, mimeType }`; a stopped download fails with [`crate::files::ATTACHMENT_DOWNLOAD_STOPPED`]
-//! and no reference.
+//! and the reference `error/AttachmentDownloadStopped`.
 use crate::decode;
 use crate::error::Failure;
 use crate::http::{self, Decoder};
@@ -118,6 +118,13 @@ impl RemoteServers for RemoteServerManager {
         let size = options.get("size").and_then(Value::as_f64).filter(|size| *size >= 0.0).map(|size| size as u64);
         let queued = options.get("queued").and_then(Value::as_bool).unwrap_or(preview);
         RemoteServerManager::download_attachment(self, attachment_id, server_id, preview, size, queued)
+            .await
+            .map(|attachment| crate::files::attachment_value(&attachment))
+            .map_err(service_error)
+    }
+
+    async fn download_attachment_preview(&self, attachment_id: &str, server_id: &str) -> Result<Value, ServiceError> {
+        RemoteServerManager::download_attachment_preview(self, attachment_id, server_id)
             .await
             .map(|attachment| crate::files::attachment_value(&attachment))
             .map_err(service_error)

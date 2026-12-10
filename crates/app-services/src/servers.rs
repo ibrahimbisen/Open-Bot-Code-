@@ -114,6 +114,12 @@ pub trait RemoteServers: Send + Sync {
         Err(ServiceError::new(TEXT_AGENT_SETTINGS_UNSUPPORTED))
     }
 
+    /// `hasActiveTransfers(): boolean`: a file transfer runs (the restart readiness of the updater). No server:
+    /// false.
+    async fn has_active_transfers(&self) -> bool {
+        false
+    }
+
     /// `forgetCachedAttachments(serverId)`. No servers: nothing cached.
     async fn forget_cached_attachments(&self, server_id: &str) {}
 
@@ -125,6 +131,38 @@ pub trait RemoteServers: Send + Sync {
         server_id: &str,
         options: Value,
     ) -> Result<Value, ServiceError> {
+        not_found()
+    }
+
+    /// `downloadAttachmentPreview(attachmentId, serverId): RemoteAttachment` (the `codebot-remote-attachment`
+    /// protocol's preview): `{ bytes: <base64>, name, mimeType }` as for `download_attachment`.
+    async fn download_attachment_preview(&self, attachment_id: &str, server_id: &str) -> Result<Value, ServiceError> {
+        not_found()
+    }
+
+    /// `downloadAgentAvatar(agentId, serverId, version?): RemotePicture` (`{ bytes: <base64>, mimeType }`, the
+    /// `codebot-remote-avatar` scheme of the shell). No server: not found.
+    async fn download_agent_avatar(
+        &self,
+        agent_id: &str,
+        server_id: &str,
+        version: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        not_found()
+    }
+
+    /// `downloadChannelImage(channelId, serverId, version?): RemotePicture` as for `download_agent_avatar`.
+    async fn download_channel_image(
+        &self,
+        channel_id: &str,
+        server_id: &str,
+        version: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        not_found()
+    }
+
+    /// `downloadServerLogo(serverId, version): RemotePicture` (the `codebot-remote-server-logo` scheme of the shell).
+    async fn download_server_logo(&self, server_id: &str, version: &str) -> Result<Value, ServiceError> {
         not_found()
     }
 
