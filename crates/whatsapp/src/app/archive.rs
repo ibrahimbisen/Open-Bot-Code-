@@ -267,7 +267,8 @@ pub(crate) fn create_private_dir(folder: &Path) -> std::io::Result<()> {
     builder.create(folder)
 }
 
-/// Writes a new file readable by the user only (`createWriteStream(path, { mode: 0o600 })`).
+/// Writes a new file readable by the user only (`createWriteStream(path, { mode: 0o600 })`; like the stream, without
+/// an fsync, which is a full disk flush on macOS).
 pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let mut options = std::fs::OpenOptions::new();
@@ -278,8 +279,7 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         options.mode(0o600);
     }
     let mut file = options.open(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
+    file.write_all(bytes)
 }
 
 /// `path.resolve`: absolute, with `.` and `..` worked out (no symlinks are read).
@@ -426,7 +426,9 @@ mod tests {
             };
             archive.save("c", "dm", "1", &entry, Some(WaMessage::default()));
         }
-        for _ in 0..100 {
+        // A generous deadline: the downloads go through the blocking pool, which a busy machine can hold up.
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        while tokio::time::Instant::now() < deadline {
             if media.1.load(Ordering::SeqCst) == 3 && archive.lock().pending.is_empty() {
                 break;
             }
