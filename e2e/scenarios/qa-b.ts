@@ -282,7 +282,25 @@ const PROVIDER_ADMIN: Area = {
     { key: "customListAfterDelete", path: "customProviders.list" },
     { key: "customBad", path: "customProviders.save", args: [{ ...CUSTOM, baseUrl: "not a url" }] },
     { key: "status", path: "providerRuntimes.getStatus" },
+    { key: "agentStatus", path: "agent.getStatus" },
   ],
+  // Only the Hermes provider of the agent status (the input of the runtime snapshot's `hermes` row).
+  after: async (_context, results): Promise<Outcome> => {
+    const status = results.agentStatus?.value;
+    const providers =
+      status && typeof status === "object" && !Array.isArray(status) && Array.isArray(status.providers)
+        ? status.providers
+        : [];
+    const hermes = providers.find(
+      (row) => row !== null && typeof row === "object" && !Array.isArray(row) && row.id === "hermes",
+    );
+    const row = hermes && typeof hermes === "object" && !Array.isArray(hermes) ? hermes : null;
+    return {
+      agentStatus: results.agentStatus?.error
+        ? { error: results.agentStatus.error }
+        : { hermes: row ? { state: row.state ?? null, off: row.off ?? null } : "<absent>" },
+    };
+  },
 };
 
 const HOST_ADMIN: Area = {
