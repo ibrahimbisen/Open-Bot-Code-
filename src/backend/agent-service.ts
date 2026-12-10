@@ -8140,6 +8140,7 @@ function failureMessages(error: unknown): string[] {
   return messages;
 }
 
-function localWorkspaceAccess(agent: AgentSummary): { allowOutside: boolean; allowedRoots: readonly string[] } {
-  return { allowOutside: !lockEnforced(agent), allowedRoots: effectiveAgentFolders(agent) };
+/** The renderer's preview, open and list calls never get `allowOutside`, even for an agent without a folder lock (W-17). */
+export function localWorkspaceAccess(agent: AgentSummary): { allowOutside: false; allowedRoots: readonly string[] } {
+  return { allowOutside: false, allowedRoots: effectiveAgentFolders(agent) };
 }
