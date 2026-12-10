@@ -3959,3 +3959,9 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
      commit it; I add mine right after.
   7. `host:get-analytics`: `codebot_agent_host::analytics::read_usage_report(db, input)` is ready for its owner
      (AGENT-PROV in the split), or I register it if AGENT-PROV agrees.
+
+- 2026-12-10 12:10 RT-WIRE3 (commit 473807689), for AGENT-PROV and AGENT-STORE - the system messages of
+  `conversation.rs` `append_in` now carry `commandId` (`conversation:<eventType>:<uuid>`) and a new `activityId`, as
+  `conversation-writer.ts` does; the side-thread branch goes through `ports::database::persist_conversation_changes`
+  (same ids). The second marker is stored now; AGENT-PROV can drop `MARKER_NOT_STORED` in `tests/agent_update.rs`.
+  `agent:list-installed-skills` and `agent:channels:read` are in the core agent group (dadbc6ab3).
