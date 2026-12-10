@@ -51,6 +51,30 @@ async function viewState(page: PageLike): Promise<ViewState> {
   );
 }
 
+interface WorkspaceShape {
+  [key: string]: Json;
+  buttonLabels: string[];
+  hasSidebar: boolean;
+  hasComposer: boolean;
+}
+
+/** The main view's own parts: sorted distinct button labels (aria-label, else the text) of the app window. */
+async function workspaceShape(page: PageLike): Promise<WorkspaceShape> {
+  return page.evaluate(() => {
+    const root = document.querySelector(".app-window");
+    const labels = new Set<string>();
+    for (const button of Array.from(root?.querySelectorAll("button") ?? [])) {
+      const label = (button.getAttribute("aria-label") ?? button.textContent ?? "").replace(/\s+/gu, " ").trim();
+      if (label && label.length <= 40) labels.add(label);
+    }
+    return {
+      buttonLabels: [...labels].sort().slice(0, 60),
+      hasSidebar: root?.querySelector("nav, aside, [class*=sidebar]") != null,
+      hasComposer: root?.querySelector("textarea, [contenteditable=true]") != null,
+    };
+  }, null);
+}
+
 /** The "workspace ready" lines of the Tauri shell's log; null without that log (the Electron run). */
 function readyLines(log: string): number | null {
   if (!existsSync(log)) return null;
@@ -131,6 +155,10 @@ export const bootMain: Scenario = {
         context.note(error instanceof Error ? error.message : String(error));
       }
     }
+    // Past first-run: what the main view shows (the labels of its buttons, a part of the page both sides share), so
+    // that a view that loads but is empty or different shows as a difference to Electron.
+    const workspace =
+      reached && source === "page" ? await withTimeout(workspaceShape(context.page), DRIVER_BACK_MS) : null;
     return {
       outcome: {
         saveError,
@@ -142,6 +170,8 @@ export const bootMain: Scenario = {
       },
       evidence: {
         source,
+        // Evidence only: the Tauri shell runs the page script once, so after the reload it cannot be read there.
+        workspace,
         before,
         after: last,
         seen,
