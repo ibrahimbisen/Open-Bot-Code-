@@ -254,6 +254,9 @@ pub mod memory {
             if let Some(body) = init.body {
                 sent.insert("body".into(), body);
             }
+            if let Some(timeout) = init.timeout_ms {
+                sent.insert("timeoutMs".into(), json!(timeout));
+            }
             // A `GET` has no init (`init ?? null` of the recorder).
             let sent = if sent.is_empty() { Value::Null } else { Value::Object(sent) };
             self.calls.lock().unwrap().push(json!({ "request": [server_id, path, sent] }));
@@ -280,6 +283,22 @@ pub mod memory {
         async fn set_browser_computer_sharing(&self, server_id: &str, sharing: bool) -> Result<(), ServiceError> {
             self.calls.lock().unwrap().push(json!({ "setBrowserComputerSharing": [server_id, sharing] }));
             Ok(())
+        }
+
+        async fn read_agent_conversation_page(
+            &self,
+            agent_id: &str,
+            anchor: Value,
+            limit: u32,
+            server_id: &str,
+        ) -> Result<Value, ServiceError> {
+            let call = json!({ "readAgentConversationPage": [agent_id, anchor, limit, server_id] });
+            self.calls.lock().unwrap().push(call);
+            Ok(self.remote["page"].clone())
+        }
+
+        async fn refresh_runtime_snapshots(&self) {
+            self.calls.lock().unwrap().push(json!({ "refreshRuntimeSnapshots": [] }));
         }
 
         async fn notification_levels(&self, server_id: &str) -> Result<Value, ServiceError> {

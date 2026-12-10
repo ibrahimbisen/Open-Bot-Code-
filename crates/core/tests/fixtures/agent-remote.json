@@ -4,7 +4,26 @@
       "servers": [
         {
           "id": "team",
-          "capabilities": ["sidebar-folders-v1", "sidebar-pins-v1", "agent-hidden-v1"]
+          "capabilities": [
+            "sidebar-folders-v1",
+            "sidebar-pins-v1",
+            "agent-hidden-v1",
+            "agent-waits-v1",
+            "agent-tasks-v1",
+            "agent-threads-v1",
+            "agent-thread-reads-v1",
+            "agent-thread-queue-v1",
+            "context-compact-v1",
+            "context-reset-v1",
+            "chat-history-v1",
+            "message-delete-v1",
+            "browser-secret-vault-v1",
+            "message-pins-v1",
+            "pending-approval-v1",
+            "pending-prompts-v1",
+            "conversation-unread-from-v1",
+            "background-processes-v1"
+          ]
         },
         {
           "id": "old",
@@ -12,6 +31,221 @@
         }
       ],
       "answers": {
+        "/v1/admin/background-processes/list": {
+          "processes": [
+            {
+              "id": "p1",
+              "pid": 42,
+              "command": "npm run dev",
+              "startedAt": 1,
+              "ports": [3000],
+              "agentId": null,
+              "extra": 1
+            },
+            {
+              "id": "p2",
+              "pid": 42,
+              "command": "npm run dev",
+              "startedAt": 1,
+              "ports": [],
+              "agentId": "a1",
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/admin/background-processes/stop": {
+          "stopped": true
+        },
+        "/v1/message-pins/list": {
+          "agentId": "a1",
+          "pins": [
+            {
+              "messageId": "m1",
+              "taskId": null,
+              "threadTitle": null,
+              "pinnedAt": "2026-01-01T00:00:00Z",
+              "pinnedBy": {
+                "kind": "person",
+                "sender": {
+                  "id": "u1",
+                  "name": "Ada"
+                }
+              },
+              "author": "user",
+              "sender": null,
+              "senderAgentId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "text": "Remember this",
+              "extra": 1
+            },
+            {
+              "messageId": "m2",
+              "taskId": null,
+              "threadTitle": null,
+              "pinnedAt": "2026-01-01T00:00:00Z",
+              "pinnedBy": {
+                "kind": "agent",
+                "agentId": "a2"
+              },
+              "author": "user",
+              "sender": null,
+              "senderAgentId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "text": "Remember this",
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/message-pins/set": {
+          "agentId": "a1",
+          "pins": []
+        },
+        "/v1/agent-approvals/read": {
+          "approval": {
+            "requestId": 9,
+            "agentId": "a1",
+            "threadId": "th1",
+            "turnId": "u1",
+            "kind": "permissions",
+            "command": null,
+            "cwd": "/work",
+            "reason": null,
+            "grantRoot": null,
+            "permissions": {
+              "fileSystem": {
+                "read": ["/a"],
+                "write": []
+              },
+              "network": false
+            }
+          },
+          "extra": 1
+        },
+        "/v1/agent-prompts/list": {
+          "prompts": [
+            {
+              "requestId": "p1",
+              "agentId": "a1",
+              "threadId": "th1",
+              "turnId": "u1",
+              "questions": [
+                {
+                  "id": "q1",
+                  "header": "Pick",
+                  "question": "Which one?",
+                  "isSecret": false,
+                  "options": [
+                    {
+                      "label": "A",
+                      "description": "The first"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "requestId": 3,
+              "agentId": "a1",
+              "threadId": "th1",
+              "turnId": "u1",
+              "questions": [
+                {
+                  "id": "q1",
+                  "header": "Pick",
+                  "question": "Which one?",
+                  "isSecret": false,
+                  "options": [
+                    {
+                      "label": "A",
+                      "description": "The first"
+                    }
+                  ]
+                }
+              ],
+              "detached": false
+            },
+            {
+              "requestId": 4,
+              "agentId": "a1",
+              "threadId": "th1",
+              "turnId": "u1",
+              "questions": [
+                {
+                  "id": "q1",
+                  "header": "Pick",
+                  "question": "Which one?",
+                  "isSecret": false,
+                  "options": [
+                    {
+                      "label": "A",
+                      "description": "The first"
+                    }
+                  ]
+                }
+              ],
+              "detached": true
+            }
+          ]
+        },
+        "/v1/conversations/unread-from": {
+          "unreadCount": 3,
+          "firstUnreadMessageId": "m3",
+          "throughMessageId": "m2",
+          "extra": 1
+        },
+        "/v1/agent-waits/list": {
+          "agentId": "a1",
+          "waits": [
+            {
+              "id": "w1",
+              "agentId": "a1",
+              "note": "Check the build",
+              "requestMessageId": "m1",
+              "requestText": "Wait for the build.",
+              "routineId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "wokenAt": null,
+              "wakeDeliveryId": null,
+              "extra": 1
+            }
+          ],
+          "extra": 1
+        },
+        "/v1/agent-waits/cancel": {
+          "anything": true
+        },
+        "/v1/agent-threads/reads": {
+          "reads": [
+            {
+              "taskId": "t1",
+              "unreadCount": 2,
+              "firstUnreadMessageId": "m2",
+              "throughMessageId": "m1",
+              "extra": true
+            },
+            {
+              "taskId": "t2",
+              "unreadCount": 2,
+              "firstUnreadMessageId": null,
+              "throughMessageId": "m1",
+              "extra": true
+            }
+          ]
+        },
+        "/v1/agent-threads/read": {
+          "taskId": "t1",
+          "unreadCount": 2,
+          "firstUnreadMessageId": "m2",
+          "throughMessageId": "m1",
+          "extra": true
+        },
+        "/v1/agent-tasks/close": {
+          "ok": true
+        },
+        "/v1/browser-secrets/respond-and-save": {
+          "saved": true
+        },
+        "/v1/prompts/respond": null,
         "/v1/sidebar-layout": {
           "revision": 3,
           "sections": [
@@ -152,6 +386,10 @@
             "level": "mentions"
           }
         ]
+      },
+      "page": {
+        "messages": [],
+        "hasOlder": false
       }
     },
     "steps": [
@@ -652,6 +890,1135 @@
         ]
       },
       {
+        "channel": "agent:get-runtime-snapshot",
+        "params": {
+          "serverId": "team"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "refreshRuntimeSnapshots": []
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-waits",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": {
+          "agentId": "a1",
+          "waits": [
+            {
+              "id": "w1",
+              "agentId": "a1",
+              "note": "Check the build",
+              "requestMessageId": "m1",
+              "requestText": "Wait for the build.",
+              "routineId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "wokenAt": null,
+              "wakeDeliveryId": null,
+              "extra": 1
+            }
+          ],
+          "extra": 1
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-waits/list",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:cancel-wait",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "waitId": "w1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-waits/cancel",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "waitId": "w1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:stop",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-tasks/stop",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:close",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "extra": 1
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-tasks/close",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:reopen",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-tasks/reopen",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:rename",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "title": "  New title "
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-threads/rename",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "title": "New title"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:delete",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-threads/delete",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:reads",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": [
+          {
+            "taskId": "t1",
+            "unreadCount": 2,
+            "firstUnreadMessageId": "m2",
+            "throughMessageId": "m1",
+            "extra": true
+          },
+          {
+            "taskId": "t2",
+            "unreadCount": 2,
+            "firstUnreadMessageId": null,
+            "throughMessageId": "m1",
+            "extra": true
+          }
+        ],
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-threads/reads",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:mark-read",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "throughMessageId": "m1"
+          }
+        },
+        "ok": {
+          "taskId": "t1",
+          "unreadCount": 2,
+          "firstUnreadMessageId": "m2",
+          "throughMessageId": "m1",
+          "extra": true
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-threads/read",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "throughMessageId": "m1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:compact-context",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-context/compact-task",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:compact-context",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-context/compact",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:clear-context",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-context/clear",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete-history",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-history/delete",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete-conversation-message",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "messageId": "m1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/messages/delete",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "messageId": "m1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete-conversation-message",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "messageId": "m1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/messages/delete-task",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "messageId": "m1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-prompt",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": 7,
+            "answers": {
+              "q1": ["yes"],
+              "q2": []
+            }
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/prompts/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": 7,
+                  "answers": {
+                    "q1": ["yes"],
+                    "q2": []
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-approval",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": "r1",
+            "decision": "accept"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/approvals/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r1",
+                  "decision": "accept"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-takeover",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": "r2",
+            "decision": "complete"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/browser-takeovers/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r2",
+                  "decision": "complete"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": "r3",
+            "agentId": "a1",
+            "decision": "submit",
+            "secret": "pw"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/browser-secrets/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r3",
+                  "agentId": "a1",
+                  "decision": "submit",
+                  "secret": "pw"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": 4,
+            "agentId": "a1",
+            "decision": "submit",
+            "secret": "pw",
+            "saveToVault": true
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/browser-secrets/respond-and-save",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": 4,
+                  "agentId": "a1",
+                  "decision": "submit",
+                  "secret": "pw"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": "r5",
+            "agentId": "a1",
+            "decision": "cancel"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/browser-secrets/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r5",
+                  "agentId": "a1",
+                  "decision": "cancel"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:cancel-queued-message",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a/b c",
+            "deliveryId": "d1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a%2Fb%20c/queue/cancel",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryId": "d1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:update-queued-message",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "deliveryId": "d1",
+            "text": "hi",
+            "keepAttachmentIds": [],
+            "attachmentDraftIds": []
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a1/queue/update",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryId": "d1",
+                  "text": "hi",
+                  "keepAttachmentIds": [],
+                  "attachmentDraftIds": []
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:reorder-queue",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "deliveryIds": ["d1", "d2"]
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a1/queue/reorder",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryIds": ["d1", "d2"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:reorder-queue",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "deliveryIds": ["d2", "d1"]
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-thread-queue/reorder",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "deliveryIds": ["d2", "d1"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:acknowledge-failed-turn",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "turnId": "u1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a1/failures/acknowledge",
+              {
+                "method": "POST",
+                "body": {
+                  "turnId": "u1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a1",
+              {
+                "method": "DELETE"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-pinned-messages",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": {
+          "agentId": "a1",
+          "pins": [
+            {
+              "messageId": "m1",
+              "taskId": null,
+              "threadTitle": null,
+              "pinnedAt": "2026-01-01T00:00:00Z",
+              "pinnedBy": {
+                "kind": "person",
+                "sender": {
+                  "id": "u1",
+                  "name": "Ada"
+                }
+              },
+              "author": "user",
+              "sender": null,
+              "senderAgentId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "text": "Remember this",
+              "extra": 1
+            },
+            {
+              "messageId": "m2",
+              "taskId": null,
+              "threadTitle": null,
+              "pinnedAt": "2026-01-01T00:00:00Z",
+              "pinnedBy": {
+                "kind": "agent",
+                "agentId": "a2"
+              },
+              "author": "user",
+              "sender": null,
+              "senderAgentId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "text": "Remember this",
+              "extra": 1
+            }
+          ]
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/message-pins/list",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:set-message-pinned",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "messageId": "m1",
+            "pinned": true
+          }
+        },
+        "ok": {
+          "agentId": "a1",
+          "pins": []
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/message-pins/set",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": null,
+                  "messageId": "m1",
+                  "pinned": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:set-message-pinned",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "messageId": "m1",
+            "pinned": false
+          }
+        },
+        "ok": {
+          "agentId": "a1",
+          "pins": []
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/message-pins/set",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "messageId": "m1",
+                  "pinned": false
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:read-pending-approval",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "requestId": 9
+          }
+        },
+        "ok": {
+          "requestId": 9,
+          "agentId": "a1",
+          "threadId": "th1",
+          "turnId": "u1",
+          "kind": "permissions",
+          "command": null,
+          "cwd": "/work",
+          "reason": null,
+          "grantRoot": null,
+          "permissions": {
+            "fileSystem": {
+              "read": ["/a"],
+              "write": []
+            },
+            "network": false
+          }
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-approvals/read",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "requestId": 9
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-pending-prompts",
+        "params": {
+          "serverId": "team"
+        },
+        "ok": [
+          {
+            "requestId": "p1",
+            "agentId": "a1",
+            "threadId": "th1",
+            "turnId": "u1",
+            "questions": [
+              {
+                "id": "q1",
+                "header": "Pick",
+                "question": "Which one?",
+                "isSecret": false,
+                "options": [
+                  {
+                    "label": "A",
+                    "description": "The first"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "requestId": 4,
+            "agentId": "a1",
+            "threadId": "th1",
+            "turnId": "u1",
+            "questions": [
+              {
+                "id": "q1",
+                "header": "Pick",
+                "question": "Which one?",
+                "isSecret": false,
+                "options": [
+                  {
+                    "label": "A",
+                    "description": "The first"
+                  }
+                ]
+              }
+            ],
+            "detached": true
+          }
+        ],
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-prompts/list",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mark-conversation-unread",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "fromMessageId": "m3"
+          }
+        },
+        "ok": {
+          "unreadCount": 3,
+          "firstUnreadMessageId": "m3",
+          "throughMessageId": "m2"
+        },
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/conversations/unread-from",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "fromMessageId": "m3"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:read-conversation-page",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1"
+          }
+        },
+        "ok": {
+          "messages": [],
+          "hasOlder": false
+        },
+        "calls": [
+          {
+            "readAgentConversationPage": [
+              "a1",
+              {
+                "type": "latest"
+              },
+              50,
+              "team"
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:read-conversation-page",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "anchor": {
+              "type": "before",
+              "cursor": "c1"
+            },
+            "limit": 20
+          }
+        },
+        "ok": {
+          "messages": [],
+          "hasOlder": false
+        },
+        "calls": [
+          {
+            "readAgentConversationPage": [
+              "a1",
+              {
+                "type": "before",
+                "cursor": "c1"
+              },
+              20,
+              "team"
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "background-processes:list",
+        "params": {
+          "serverId": "team"
+        },
+        "ok": [
+          {
+            "id": "p1",
+            "pid": 42,
+            "command": "npm run dev",
+            "startedAt": 1,
+            "ports": [3000],
+            "agentId": null,
+            "extra": 1
+          },
+          {
+            "id": "p2",
+            "pid": 42,
+            "command": "npm run dev",
+            "startedAt": 1,
+            "ports": [],
+            "agentId": "a1",
+            "extra": 1
+          }
+        ],
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/admin/background-processes/list",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "background-processes:stop",
+        "params": {
+          "serverId": "team",
+          "payload": "p1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/admin/background-processes/stop",
+              {
+                "method": "POST",
+                "body": {
+                  "id": "p1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
         "channel": "agent:get-sidebar-layout",
         "params": {
           "serverId": "old"
@@ -965,6 +2332,649 @@
         ]
       },
       {
+        "channel": "agent:get-runtime-snapshot",
+        "params": {
+          "serverId": "old"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "refreshRuntimeSnapshots": []
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-waits",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "ok": {
+          "agentId": "a1",
+          "waits": []
+        },
+        "calls": []
+      },
+      {
+        "channel": "agent:cancel-wait",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "waitId": "w1"
+          }
+        },
+        "error": "Open waits are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:stop",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:close",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "extra": 1
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:reopen",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:rename",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "title": "  New title "
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:delete",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:reads",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "ok": [],
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:mark-read",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "throughMessageId": "m1"
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:compact-context",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "error": "Compacting the context is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:compact-context",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "error": "Compacting the context is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:clear-context",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "error": "Starting a new chat is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:delete-history",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "error": "Deleting the history is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:delete-conversation-message",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "messageId": "m1"
+          }
+        },
+        "error": "Deleting messages is not supported by this server.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:delete-conversation-message",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "messageId": "m1"
+          }
+        },
+        "error": "Deleting messages is not supported by this server.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:respond-to-prompt",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": 7,
+            "answers": {
+              "q1": ["yes"],
+              "q2": []
+            }
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/prompts/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": 7,
+                  "answers": {
+                    "q1": ["yes"],
+                    "q2": []
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-approval",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": "r1",
+            "decision": "accept"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/approvals/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r1",
+                  "decision": "accept"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-takeover",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": "r2",
+            "decision": "complete"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/browser-takeovers/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r2",
+                  "decision": "complete"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": "r3",
+            "agentId": "a1",
+            "decision": "submit",
+            "secret": "pw"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/browser-secrets/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r3",
+                  "agentId": "a1",
+                  "decision": "submit",
+                  "secret": "pw"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": 4,
+            "agentId": "a1",
+            "decision": "submit",
+            "secret": "pw",
+            "saveToVault": true
+          }
+        },
+        "error": "This server cannot open its Vault from here. Update OpenBot Code on the host.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": "r5",
+            "agentId": "a1",
+            "decision": "cancel"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/browser-secrets/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r5",
+                  "agentId": "a1",
+                  "decision": "cancel"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:cancel-queued-message",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a/b c",
+            "deliveryId": "d1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a%2Fb%20c/queue/cancel",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryId": "d1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:update-queued-message",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "deliveryId": "d1",
+            "text": "hi",
+            "keepAttachmentIds": [],
+            "attachmentDraftIds": []
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a1/queue/update",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryId": "d1",
+                  "text": "hi",
+                  "keepAttachmentIds": [],
+                  "attachmentDraftIds": []
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:reorder-queue",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "deliveryIds": ["d1", "d2"]
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a1/queue/reorder",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryIds": ["d1", "d2"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:reorder-queue",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "deliveryIds": ["d2", "d1"]
+          }
+        },
+        "error": "This connection cannot show the queue of a side thread.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:acknowledge-failed-turn",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "turnId": "u1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a1/failures/acknowledge",
+              {
+                "method": "POST",
+                "body": {
+                  "turnId": "u1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a1",
+              {
+                "method": "DELETE"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-pinned-messages",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "ok": {
+          "agentId": "a1",
+          "pins": []
+        },
+        "calls": []
+      },
+      {
+        "channel": "agent:set-message-pinned",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "messageId": "m1",
+            "pinned": true
+          }
+        },
+        "error": "Pinned messages are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:set-message-pinned",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "messageId": "m1",
+            "pinned": false
+          }
+        },
+        "error": "Pinned messages are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:read-pending-approval",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "requestId": 9
+          }
+        },
+        "ok": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:list-pending-prompts",
+        "params": {
+          "serverId": "old"
+        },
+        "ok": [],
+        "calls": []
+      },
+      {
+        "channel": "agent:mark-conversation-unread",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "fromMessageId": "m3"
+          }
+        },
+        "error": "Marking a message unread is only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:read-conversation-page",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1"
+          }
+        },
+        "ok": {
+          "messages": [],
+          "hasOlder": false
+        },
+        "calls": [
+          {
+            "readAgentConversationPage": [
+              "a1",
+              {
+                "type": "latest"
+              },
+              50,
+              "old"
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:read-conversation-page",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "anchor": {
+              "type": "before",
+              "cursor": "c1"
+            },
+            "limit": 20
+          }
+        },
+        "ok": {
+          "messages": [],
+          "hasOlder": false
+        },
+        "calls": [
+          {
+            "readAgentConversationPage": [
+              "a1",
+              {
+                "type": "before",
+                "cursor": "c1"
+              },
+              20,
+              "old"
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "background-processes:list",
+        "params": {
+          "serverId": "old"
+        },
+        "error": "Background processes are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "background-processes:stop",
+        "params": {
+          "serverId": "old",
+          "payload": "p1"
+        },
+        "error": "Background processes are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
         "channel": "agent:mutate-sidebar-layout",
         "params": {
           "serverId": "team",
@@ -1046,6 +3056,135 @@
         "calls": []
       },
       {
+        "channel": "agent:cancel-wait",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1"
+          }
+        },
+        "error": "waitId is required.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:rename",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "title": " "
+          }
+        },
+        "error": "Invalid title.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:respond-to-prompt",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": 1.5,
+            "answers": {}
+          }
+        },
+        "error": "Invalid prompt response.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": "r",
+            "agentId": "a1",
+            "decision": "cancel",
+            "saveToVault": true
+          }
+        },
+        "error": "Invalid secure authentication response.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:update-queued-message",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "deliveryId": "d1",
+            "text": " ",
+            "keepAttachmentIds": [],
+            "attachmentDraftIds": []
+          }
+        },
+        "error": "A message or attachment is required.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:delete",
+        "params": {
+          "serverId": "team",
+          "payload": 5
+        },
+        "error": "agentId is required.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:set-message-pinned",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "messageId": "m1",
+            "pinned": "yes"
+          }
+        },
+        "error": "Invalid pinned.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:read-conversation-page",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "limit": 500
+          }
+        },
+        "error": "The conversation page limit must be between 1 and 100.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:mark-conversation-unread",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1"
+          }
+        },
+        "error": "fromMessageId is required.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "background-processes:stop",
+        "params": {
+          "serverId": "old",
+          "payload": ""
+        },
+        "error": "id is required.",
+        "reference": null,
+        "calls": []
+      },
+      {
         "channel": "agent:hidden:list",
         "params": {
           "serverId": " "
@@ -1068,10 +3207,167 @@
       "servers": [
         {
           "id": "team",
-          "capabilities": ["sidebar-folders-v1", "sidebar-pins-v1", "agent-hidden-v1"]
+          "capabilities": [
+            "sidebar-folders-v1",
+            "sidebar-pins-v1",
+            "agent-hidden-v1",
+            "agent-waits-v1",
+            "agent-tasks-v1",
+            "agent-threads-v1",
+            "agent-thread-reads-v1",
+            "agent-thread-queue-v1",
+            "context-compact-v1",
+            "context-reset-v1",
+            "chat-history-v1",
+            "message-delete-v1",
+            "browser-secret-vault-v1",
+            "message-pins-v1",
+            "pending-approval-v1",
+            "pending-prompts-v1",
+            "conversation-unread-from-v1",
+            "background-processes-v1"
+          ]
         }
       ],
       "answers": {
+        "/v1/admin/background-processes/list": {
+          "processes": [
+            {
+              "id": "p1",
+              "pid": 42,
+              "command": "npm run dev",
+              "startedAt": 1,
+              "ports": [70000],
+              "agentId": null,
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/message-pins/list": {
+          "agentId": "a1",
+          "pins": [
+            {
+              "messageId": "m1",
+              "taskId": null,
+              "threadTitle": null,
+              "pinnedAt": "2026-01-01T00:00:00Z",
+              "pinnedBy": {
+                "kind": "person",
+                "sender": {
+                  "id": "u1",
+                  "name": "Ada"
+                }
+              },
+              "author": "bot",
+              "sender": null,
+              "senderAgentId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "text": "Remember this",
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/message-pins/set": {
+          "agentId": "a1",
+          "pins": [
+            {
+              "messageId": "m1",
+              "taskId": null,
+              "threadTitle": null,
+              "pinnedAt": "2026-01-01T00:00:00Z",
+              "pinnedBy": {
+                "kind": "person"
+              },
+              "author": "user",
+              "sender": null,
+              "senderAgentId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "text": "Remember this",
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/agent-approvals/read": {
+          "approval": {
+            "requestId": 9,
+            "agentId": "a1",
+            "threadId": "th1",
+            "turnId": "u1",
+            "kind": "permissions",
+            "command": null,
+            "cwd": "/work",
+            "reason": null,
+            "grantRoot": null,
+            "permissions": {
+              "fileSystem": {
+                "read": [],
+                "write": []
+              }
+            }
+          }
+        },
+        "/v1/agent-prompts/list": {
+          "prompt": []
+        },
+        "/v1/conversations/unread-from": {
+          "unreadCount": -1,
+          "firstUnreadMessageId": null,
+          "throughMessageId": null
+        },
+        "/v1/agent-waits/list": {
+          "agentId": "a1",
+          "waits": [
+            {
+              "id": "w1",
+              "agentId": "a1",
+              "note": 5,
+              "requestMessageId": "m1",
+              "requestText": "Wait for the build.",
+              "routineId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "wokenAt": null,
+              "wakeDeliveryId": null,
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/agent-threads/reads": {
+          "reads": [
+            {
+              "taskId": "t1",
+              "unreadCount": 1.5,
+              "firstUnreadMessageId": "m2",
+              "throughMessageId": "m1",
+              "extra": true
+            }
+          ]
+        },
+        "/v1/agent-threads/read": {
+          "taskId": "",
+          "unreadCount": 2,
+          "firstUnreadMessageId": "m2",
+          "throughMessageId": "m1",
+          "extra": true
+        },
+        "/v1/prompts/respond": {
+          "ok": true
+        },
+        "/v1/approvals/respond": {},
+        "/v1/browser-takeovers/respond": "done",
+        "/v1/browser-secrets/respond": 0,
+        "/v1/agents/a%2Fb%20c/queue/cancel": [],
+        "/v1/agents/a1/queue/update": {
+          "ok": true
+        },
+        "/v1/agents/a1/queue/reorder": {
+          "ok": true
+        },
+        "/v1/agents/a1/failures/acknowledge": {
+          "ok": true
+        },
+        "/v1/agents/a1": {
+          "deleted": true
+        },
         "/v1/sidebar-layout": {
           "revision": 3,
           "sections": [
@@ -1209,6 +3505,12 @@
           "message": "Only the owner can hide.",
           "code": "forbidden",
           "reference": null
+        },
+        "/v1/agent-tasks/stop": {
+          "status": 409,
+          "message": "The thread is not running.",
+          "code": null,
+          "reference": "task/idle"
         }
       }
     },
@@ -1561,6 +3863,985 @@
             ]
           }
         ]
+      },
+      {
+        "channel": "agent:get-runtime-snapshot",
+        "params": {
+          "serverId": "team"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "refreshRuntimeSnapshots": []
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-waits",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-waits/list",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:cancel-wait",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "waitId": "w1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-waits/cancel",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "waitId": "w1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:stop",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "error": "The thread is not running.",
+        "reference": "task/idle",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-tasks/stop",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:close",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "extra": 1
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-tasks/close",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:reopen",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-tasks/reopen",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:rename",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "title": "  New title "
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-threads/rename",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "title": "New title"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:delete",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-threads/delete",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:reads",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-threads/reads",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:mark-read",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "throughMessageId": "m1"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-threads/read",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "throughMessageId": "m1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:tasks:compact-context",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-context/compact-task",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:compact-context",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-context/compact",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:clear-context",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-context/clear",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete-history",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-history/delete",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete-conversation-message",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "messageId": "m1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/messages/delete",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "messageId": "m1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete-conversation-message",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "messageId": "m1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/messages/delete-task",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "messageId": "m1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-prompt",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": 7,
+            "answers": {
+              "q1": ["yes"],
+              "q2": []
+            }
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/prompts/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": 7,
+                  "answers": {
+                    "q1": ["yes"],
+                    "q2": []
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-approval",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": "r1",
+            "decision": "accept"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/approvals/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r1",
+                  "decision": "accept"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-takeover",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": "r2",
+            "decision": "complete"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/browser-takeovers/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r2",
+                  "decision": "complete"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": "r3",
+            "agentId": "a1",
+            "decision": "submit",
+            "secret": "pw"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/browser-secrets/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r3",
+                  "agentId": "a1",
+                  "decision": "submit",
+                  "secret": "pw"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": 4,
+            "agentId": "a1",
+            "decision": "submit",
+            "secret": "pw",
+            "saveToVault": true
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/browser-secrets/respond-and-save",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": 4,
+                  "agentId": "a1",
+                  "decision": "submit",
+                  "secret": "pw"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "requestId": "r5",
+            "agentId": "a1",
+            "decision": "cancel"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/browser-secrets/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r5",
+                  "agentId": "a1",
+                  "decision": "cancel"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:cancel-queued-message",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a/b c",
+            "deliveryId": "d1"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a%2Fb%20c/queue/cancel",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryId": "d1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:update-queued-message",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "deliveryId": "d1",
+            "text": "hi",
+            "keepAttachmentIds": [],
+            "attachmentDraftIds": []
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a1/queue/update",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryId": "d1",
+                  "text": "hi",
+                  "keepAttachmentIds": [],
+                  "attachmentDraftIds": []
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:reorder-queue",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "deliveryIds": ["d1", "d2"]
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a1/queue/reorder",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryIds": ["d1", "d2"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:reorder-queue",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "deliveryIds": ["d2", "d1"]
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-thread-queue/reorder",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "deliveryIds": ["d2", "d1"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:acknowledge-failed-turn",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "turnId": "u1"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a1/failures/acknowledge",
+              {
+                "method": "POST",
+                "body": {
+                  "turnId": "u1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agents/a1",
+              {
+                "method": "DELETE"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-pinned-messages",
+        "params": {
+          "serverId": "team",
+          "payload": "a1"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/message-pins/list",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:set-message-pinned",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "messageId": "m1",
+            "pinned": true
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/message-pins/set",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": null,
+                  "messageId": "m1",
+                  "pinned": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:set-message-pinned",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "messageId": "m1",
+            "pinned": false
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/message-pins/set",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "taskId": "t1",
+                  "messageId": "m1",
+                  "pinned": false
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:read-pending-approval",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "requestId": 9
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-approvals/read",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "requestId": 9
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-pending-prompts",
+        "params": {
+          "serverId": "team"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/agent-prompts/list",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:mark-conversation-unread",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "fromMessageId": "m3"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/conversations/unread-from",
+              {
+                "method": "POST",
+                "body": {
+                  "agentId": "a1",
+                  "fromMessageId": "m3"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:read-conversation-page",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "readAgentConversationPage": [
+              "a1",
+              {
+                "type": "latest"
+              },
+              50,
+              "team"
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:read-conversation-page",
+        "params": {
+          "serverId": "team",
+          "payload": {
+            "agentId": "a1",
+            "anchor": {
+              "type": "before",
+              "cursor": "c1"
+            },
+            "limit": 20
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "readAgentConversationPage": [
+              "a1",
+              {
+                "type": "before",
+                "cursor": "c1"
+              },
+              20,
+              "team"
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "background-processes:list",
+        "params": {
+          "serverId": "team"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/admin/background-processes/list",
+              {
+                "method": "POST",
+                "body": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "background-processes:stop",
+        "params": {
+          "serverId": "team",
+          "payload": "p1"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "request": [
+              "team",
+              "/v1/admin/background-processes/stop",
+              {
+                "method": "POST",
+                "body": {
+                  "id": "p1"
+                }
+              }
+            ]
+          }
+        ]
       }
     ]
   },
@@ -1573,6 +4854,144 @@
         }
       ],
       "answers": {
+        "/v1/admin/background-processes/list": {
+          "processes": [
+            {
+              "id": "p1",
+              "pid": 42,
+              "command": "npm run dev",
+              "startedAt": 1,
+              "ports": [70000],
+              "agentId": null,
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/message-pins/list": {
+          "agentId": "a1",
+          "pins": [
+            {
+              "messageId": "m1",
+              "taskId": null,
+              "threadTitle": null,
+              "pinnedAt": "2026-01-01T00:00:00Z",
+              "pinnedBy": {
+                "kind": "person",
+                "sender": {
+                  "id": "u1",
+                  "name": "Ada"
+                }
+              },
+              "author": "bot",
+              "sender": null,
+              "senderAgentId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "text": "Remember this",
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/message-pins/set": {
+          "agentId": "a1",
+          "pins": [
+            {
+              "messageId": "m1",
+              "taskId": null,
+              "threadTitle": null,
+              "pinnedAt": "2026-01-01T00:00:00Z",
+              "pinnedBy": {
+                "kind": "person"
+              },
+              "author": "user",
+              "sender": null,
+              "senderAgentId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "text": "Remember this",
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/agent-approvals/read": {
+          "approval": {
+            "requestId": 9,
+            "agentId": "a1",
+            "threadId": "th1",
+            "turnId": "u1",
+            "kind": "permissions",
+            "command": null,
+            "cwd": "/work",
+            "reason": null,
+            "grantRoot": null,
+            "permissions": {
+              "fileSystem": {
+                "read": [],
+                "write": []
+              }
+            }
+          }
+        },
+        "/v1/agent-prompts/list": {
+          "prompt": []
+        },
+        "/v1/conversations/unread-from": {
+          "unreadCount": -1,
+          "firstUnreadMessageId": null,
+          "throughMessageId": null
+        },
+        "/v1/agent-waits/list": {
+          "agentId": "a1",
+          "waits": [
+            {
+              "id": "w1",
+              "agentId": "a1",
+              "note": 5,
+              "requestMessageId": "m1",
+              "requestText": "Wait for the build.",
+              "routineId": null,
+              "createdAt": "2026-01-01T00:00:00Z",
+              "wokenAt": null,
+              "wakeDeliveryId": null,
+              "extra": 1
+            }
+          ]
+        },
+        "/v1/agent-threads/reads": {
+          "reads": [
+            {
+              "taskId": "t1",
+              "unreadCount": 1.5,
+              "firstUnreadMessageId": "m2",
+              "throughMessageId": "m1",
+              "extra": true
+            }
+          ]
+        },
+        "/v1/agent-threads/read": {
+          "taskId": "",
+          "unreadCount": 2,
+          "firstUnreadMessageId": "m2",
+          "throughMessageId": "m1",
+          "extra": true
+        },
+        "/v1/prompts/respond": {
+          "ok": true
+        },
+        "/v1/approvals/respond": {},
+        "/v1/browser-takeovers/respond": "done",
+        "/v1/browser-secrets/respond": 0,
+        "/v1/agents/a%2Fb%20c/queue/cancel": [],
+        "/v1/agents/a1/queue/update": {
+          "ok": true
+        },
+        "/v1/agents/a1/queue/reorder": {
+          "ok": true
+        },
+        "/v1/agents/a1/failures/acknowledge": {
+          "ok": true
+        },
+        "/v1/agents/a1": {
+          "deleted": true
+        },
         "/v1/sidebar-layout": {
           "revision": 3,
           "sections": [
@@ -1925,6 +5344,653 @@
             ]
           }
         ]
+      },
+      {
+        "channel": "agent:get-runtime-snapshot",
+        "params": {
+          "serverId": "old"
+        },
+        "ok": null,
+        "calls": [
+          {
+            "refreshRuntimeSnapshots": []
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-waits",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "ok": {
+          "agentId": "a1",
+          "waits": []
+        },
+        "calls": []
+      },
+      {
+        "channel": "agent:cancel-wait",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "waitId": "w1"
+          }
+        },
+        "error": "Open waits are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:stop",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:close",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "extra": 1
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:reopen",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:rename",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "title": "  New title "
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:delete",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:reads",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "ok": [],
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:mark-read",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "throughMessageId": "m1"
+          }
+        },
+        "error": "Threads are only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:tasks:compact-context",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1"
+          }
+        },
+        "error": "Compacting the context is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:compact-context",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "error": "Compacting the context is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:clear-context",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "error": "Starting a new chat is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:delete-history",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "error": "Deleting the history is not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:delete-conversation-message",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "messageId": "m1"
+          }
+        },
+        "error": "Deleting messages is not supported by this server.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:delete-conversation-message",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "messageId": "m1"
+          }
+        },
+        "error": "Deleting messages is not supported by this server.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:respond-to-prompt",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": 7,
+            "answers": {
+              "q1": ["yes"],
+              "q2": []
+            }
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/prompts/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": 7,
+                  "answers": {
+                    "q1": ["yes"],
+                    "q2": []
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-approval",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": "r1",
+            "decision": "accept"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/approvals/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r1",
+                  "decision": "accept"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-takeover",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": "r2",
+            "decision": "complete"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/browser-takeovers/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r2",
+                  "decision": "complete"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": "r3",
+            "agentId": "a1",
+            "decision": "submit",
+            "secret": "pw"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/browser-secrets/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r3",
+                  "agentId": "a1",
+                  "decision": "submit",
+                  "secret": "pw"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": 4,
+            "agentId": "a1",
+            "decision": "submit",
+            "secret": "pw",
+            "saveToVault": true
+          }
+        },
+        "error": "This server cannot open its Vault from here. Update OpenBot Code on the host.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:respond-to-browser-secret",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "requestId": "r5",
+            "agentId": "a1",
+            "decision": "cancel"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/browser-secrets/respond",
+              {
+                "method": "POST",
+                "body": {
+                  "requestId": "r5",
+                  "agentId": "a1",
+                  "decision": "cancel"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:cancel-queued-message",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a/b c",
+            "deliveryId": "d1"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a%2Fb%20c/queue/cancel",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryId": "d1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:update-queued-message",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "deliveryId": "d1",
+            "text": "hi",
+            "keepAttachmentIds": [],
+            "attachmentDraftIds": []
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a1/queue/update",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryId": "d1",
+                  "text": "hi",
+                  "keepAttachmentIds": [],
+                  "attachmentDraftIds": []
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:reorder-queue",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "deliveryIds": ["d1", "d2"]
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a1/queue/reorder",
+              {
+                "method": "POST",
+                "body": {
+                  "deliveryIds": ["d1", "d2"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:reorder-queue",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "deliveryIds": ["d2", "d1"]
+          }
+        },
+        "error": "This connection cannot show the queue of a side thread.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:acknowledge-failed-turn",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "turnId": "u1"
+          }
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a1/failures/acknowledge",
+              {
+                "method": "POST",
+                "body": {
+                  "turnId": "u1"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:delete",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "error": "The host returned data that this app could not safely use.",
+        "reference": "code/protocol_error",
+        "calls": [
+          {
+            "request": [
+              "old",
+              "/v1/agents/a1",
+              {
+                "method": "DELETE"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:list-pinned-messages",
+        "params": {
+          "serverId": "old",
+          "payload": "a1"
+        },
+        "ok": {
+          "agentId": "a1",
+          "pins": []
+        },
+        "calls": []
+      },
+      {
+        "channel": "agent:set-message-pinned",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "messageId": "m1",
+            "pinned": true
+          }
+        },
+        "error": "Pinned messages are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:set-message-pinned",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "taskId": "t1",
+            "messageId": "m1",
+            "pinned": false
+          }
+        },
+        "error": "Pinned messages are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:read-pending-approval",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "requestId": 9
+          }
+        },
+        "ok": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:list-pending-prompts",
+        "params": {
+          "serverId": "old"
+        },
+        "ok": [],
+        "calls": []
+      },
+      {
+        "channel": "agent:mark-conversation-unread",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "fromMessageId": "m3"
+          }
+        },
+        "error": "Marking a message unread is only available for agents on this computer.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "agent:read-conversation-page",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1"
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "readAgentConversationPage": [
+              "a1",
+              {
+                "type": "latest"
+              },
+              50,
+              "old"
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "agent:read-conversation-page",
+        "params": {
+          "serverId": "old",
+          "payload": {
+            "agentId": "a1",
+            "anchor": {
+              "type": "before",
+              "cursor": "c1"
+            },
+            "limit": 20
+          }
+        },
+        "ok": null,
+        "calls": [
+          {
+            "readAgentConversationPage": [
+              "a1",
+              {
+                "type": "before",
+                "cursor": "c1"
+              },
+              20,
+              "old"
+            ]
+          }
+        ]
+      },
+      {
+        "channel": "background-processes:list",
+        "params": {
+          "serverId": "old"
+        },
+        "error": "Background processes are not supported by this connection.",
+        "reference": null,
+        "calls": []
+      },
+      {
+        "channel": "background-processes:stop",
+        "params": {
+          "serverId": "old",
+          "payload": "p1"
+        },
+        "error": "Background processes are not supported by this connection.",
+        "reference": null,
+        "calls": []
       }
     ]
   }
