@@ -689,12 +689,14 @@ fn a_board_exports_as_png_svg_and_pdf() {
     let info: Value = serde_json::from_str(answer_text(&whole)).unwrap();
     assert_eq!((info["format"].as_str(), info["board"]["id"].as_str()), (Some("png"), Some(id.as_str())));
     let (width, height) = (info["width"].as_u64().unwrap(), info["height"].as_u64().unwrap());
-    let shown = shown_png(&whole);
-    assert_eq!((u64::from(shown.width()), u64::from(shown.height())), (width, height), "small enough to show whole");
     assert!(width > height, "the loose sticky and the frame side by side: {width}x{height}");
     let half = run_unchecked(tools::EXPORT_BOARD, &json!({ "board": id, "scale": 1 }));
+    let shown = shown_png(&half);
     let half: Value = serde_json::from_str(answer_text(&half)).unwrap();
-    assert!(half["width"].as_u64().unwrap() * 2 <= width + 2, "{half} vs {width}");
+    let half_width = half["width"].as_u64().unwrap();
+    assert!(half_width.abs_diff(width / 2) <= 2, "scale 1 is half of the default 2: {half_width} vs {width}");
+    assert!(half_width <= 2000, "{half}");
+    assert_eq!((u64::from(shown.width()), u64::from(shown.height())), (half_width, half["height"].as_u64().unwrap()));
 
     // A large PNG is saved whole and shown at most 2000 pixels on its long edge.
     let big = dir.path().join("big.png");
@@ -704,7 +706,8 @@ fn a_board_exports_as_png_svg_and_pdf() {
     assert_eq!(info["saved_to"], big.display().to_string());
     let saved = image::open(&big).unwrap();
     assert_eq!(u64::from(saved.width()), info["width"].as_u64().unwrap());
-    assert_eq!(shown_png(&large).width().max(shown_png(&large).height()), 2000);
+    let shown = shown_png(&large);
+    assert_eq!(shown.width().max(shown.height()), 2000);
 
     // One frame: only what is in it.
     let framed = run_unchecked(tools::EXPORT_BOARD, &json!({ "board": id, "frame": frame }));

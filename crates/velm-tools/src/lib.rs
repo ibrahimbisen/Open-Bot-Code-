@@ -39,20 +39,23 @@ pub use tools::{TOOL_NAMES, run};
 
 #[cfg(test)]
 mod definitions_file {
-    //! `src/backend/agent/velm-tool-definitions.json` is what the TypeScript advertises. It must equal
-    //! [`crate::definitions`]; `VELM_TOOLS_WRITE_DEFINITIONS=1 cargo test -p codebot-velm-tools` rewrites it.
+    //! `src/backend/agent/velm-tool-definitions.json` is what the TypeScript advertises. It must hold
+    //! [`crate::definitions`] (compared as JSON, so the repository's formatter may lay the file out);
+    //! `VELM_TOOLS_WRITE_DEFINITIONS=1 cargo test -p codebot-velm-tools definitions_file` rewrites it, then
+    //! `npx biome format --write src/backend/agent/velm-tool-definitions.json` lays it out as biome checks it.
 
     use std::path::PathBuf;
 
     #[test]
     fn the_typescript_copy_of_the_definitions_is_current() {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../src/backend/agent/velm-tool-definitions.json");
-        let wanted = serde_json::to_string_pretty(&crate::definitions()).unwrap() + "\n";
+        let wanted = serde_json::Value::Array(crate::definitions());
         if std::env::var_os("VELM_TOOLS_WRITE_DEFINITIONS").is_some() {
-            std::fs::write(&path, &wanted).unwrap();
+            std::fs::write(&path, serde_json::to_string_pretty(&wanted).unwrap() + "\n").unwrap();
             return;
         }
         let found = std::fs::read_to_string(&path).unwrap_or_default();
+        let found: serde_json::Value = serde_json::from_str(&found).unwrap_or_default();
         assert!(
             found == wanted,
             "{} is out of date. Run: VELM_TOOLS_WRITE_DEFINITIONS=1 cargo test -p codebot-velm-tools definitions_file",

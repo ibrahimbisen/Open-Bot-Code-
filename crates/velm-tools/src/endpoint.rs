@@ -75,13 +75,7 @@ impl Locate for DefaultLocator {
         if let Some(found) = from_runtime_file() {
             return Ok(found);
         }
-        let url = std::env::var(URL_VARIABLE).ok().filter(|v| !v.trim().is_empty());
-        match url {
-            // The token goes wherever the URL says: only to this machine, like the runtime file.
-            Some(url) if is_loopback_url(&url) => Ok(Endpoint::new(url, std::env::var(TOKEN_VARIABLE).ok())),
-            Some(_) => Err(format!("{URL_VARIABLE} must be a velmd on this computer (http://127.0.0.1:<port>).")),
-            None => Err(NOT_RUNNING.to_owned()),
-        }
+        developer_endpoint(std::env::var(URL_VARIABLE).ok(), std::env::var(TOKEN_VARIABLE).ok())
     }
 
     fn data_dir(&self) -> Option<PathBuf> {
@@ -90,6 +84,16 @@ impl Locate for DefaultLocator {
         }
         let data = std::env::var_os("CODEBOT_USER_DATA").filter(|v| !v.is_empty())?;
         Some(PathBuf::from(data).join("velm"))
+    }
+}
+
+/// The developer variables' velmd: [`URL_VARIABLE`] and [`TOKEN_VARIABLE`].
+fn developer_endpoint(url: Option<String>, token: Option<String>) -> Result<Endpoint, String> {
+    match url.filter(|v| !v.trim().is_empty()) {
+        // The token goes wherever the URL says: only to this machine, like the runtime file.
+        Some(url) if is_loopback_url(&url) => Ok(Endpoint::new(url, token)),
+        Some(_) => Err(format!("{URL_VARIABLE} must be a velmd on this computer (http://127.0.0.1:<port>).")),
+        None => Err(NOT_RUNNING.to_owned()),
     }
 }
 
@@ -168,6 +172,17 @@ mod tests {
         ] {
             assert!(!is_loopback_url(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_developer_url_names_this_computer_or_nothing() {
+        let found = developer_endpoint(Some("http://127.0.0.1:8787/".into()), Some("k".repeat(32))).unwrap();
+        assert_eq!((found.url.as_str(), found.token.as_deref()), ("http://127.0.0.1:8787", Some("k".repeat(32).as_str())));
+        let error = developer_endpoint(Some("http://example.com:8787".into()), Some("secret".into())).unwrap_err();
+        assert!(error.contains("must be a velmd on this computer") && !error.contains("secret"), "{error}");
+        assert!(developer_endpoint(Some("https://127.0.0.1:8787".into()), None).is_err());
+        assert_eq!(developer_endpoint(Some("  ".into()), Some("x".into())).unwrap_err(), NOT_RUNNING);
+        assert_eq!(developer_endpoint(None, None).unwrap_err(), NOT_RUNNING);
     }
 
     #[test]

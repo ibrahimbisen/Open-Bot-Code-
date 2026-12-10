@@ -308,6 +308,17 @@ mod tests {
     }
 
     #[test]
+    fn each_start_of_velmd_has_its_own_key() {
+        let at = |url: &str, token: Option<&str>| Velmd::new(&Endpoint::new(url, token.map(str::to_owned))).start_key();
+        let first = at("http://127.0.0.1:9000", Some("a".repeat(64).as_str()));
+        assert_eq!(first, at("http://127.0.0.1:9000/", Some("a".repeat(64).as_str())), "the same start");
+        assert_ne!(first, at("http://127.0.0.1:9000", Some("b".repeat(64).as_str())), "a restart on the same port");
+        assert_ne!(first, at("http://127.0.0.1:9001", Some("a".repeat(64).as_str())));
+        assert_ne!(first, at("http://127.0.0.1:9000", None));
+        assert!(!first.contains(&"a".repeat(8)), "the key is not in it");
+    }
+
+    #[test]
     fn a_board_id_is_one_escaped_path_segment() {
         assert_eq!(Velmd::board_path("BMW 2020 530i g30", "/snapshot"), "/api/v1/boards/BMW%202020%20530i%20g30/snapshot");
         assert_eq!(Velmd::board_path("a/../b?c#d", ""), "/api/v1/boards/a%2F..%2Fb%3Fc%23d");
