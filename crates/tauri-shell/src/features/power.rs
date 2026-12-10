@@ -301,10 +301,12 @@ impl Power {
     }
 
     fn suspend(&self, app: &AppHandle) {
+        super::run_marker::suspend();
         self.wake.suspend(Arc::new(CoreRoutines(app.clone())));
     }
 
     fn resume(&self, app: &AppHandle) {
+        super::run_marker::resume();
         self.wake.resume(Arc::new(CoreRoutines(app.clone())));
     }
 }
@@ -346,7 +348,7 @@ pub fn stop(app: &AppHandle) {
 #[allow(unsafe_code)]
 fn sleep_events(app: &AppHandle) {
     use block2::RcBlock;
-    use objc2_app_kit::{NSWorkspace, NSWorkspaceDidWakeNotification, NSWorkspaceWillSleepNotification};
+    use objc2_app_kit::{NSWorkspace, NSWorkspaceDidWakeNotification, NSWorkspaceWillPowerOffNotification, NSWorkspaceWillSleepNotification};
     use objc2_foundation::NSNotification;
     use std::ptr::NonNull;
 
@@ -361,6 +363,13 @@ fn sleep_events(app: &AppHandle) {
         let observer = unsafe { center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block) };
         std::mem::forget(observer);
     }
+    // Log out, restart and shut down (`powerMonitor.on("shutdown")`, which Electron takes from this notification).
+    let block = RcBlock::new(|_: NonNull<NSNotification>| {
+        super::run_marker::os_shutdown();
+        super::start_attempts::os_shutdown();
+    });
+    let observer = unsafe { center.addObserverForName_object_queue_usingBlock(Some(NSWorkspaceWillPowerOffNotification), None, None, &block) };
+    std::mem::forget(observer);
 }
 
 #[cfg(windows)]
@@ -420,12 +429,25 @@ async fn follow_logind(app: &AppHandle) -> zbus::Result<()> {
     let manager =
         zbus::Proxy::new(&connection, "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager").await?;
     let mut signals = manager.receive_signal("PrepareForSleep").await?;
-    while let Some(message) = signals.next().await {
-        let Ok(sleeping) = message.body().deserialize::<bool>() else { continue };
-        let power = app.state::<Power>();
-        if sleeping { power.suspend(app) } else { power.resume(app) }
+    // Restart and shut down (`powerMonitor.on("shutdown")`: Chromium follows logind's `PrepareForShutdown`).
+    let mut shutdowns = manager.receive_signal("PrepareForShutdown").await?;
+    loop {
+        tokio::select! {
+            message = signals.next() => {
+                let Some(message) = message else { return Ok(()) };
+                let Ok(sleeping) = message.body().deserialize::<bool>() else { continue };
+                let power = app.state::<Power>();
+                if sleeping { power.suspend(app) } else { power.resume(app) }
+            }
+            message = shutdowns.next() => {
+                let Some(message) = message else { return Ok(()) };
+                if message.body().deserialize::<bool>().unwrap_or(false) {
+                    super::run_marker::os_shutdown();
+                    super::start_attempts::os_shutdown();
+                }
+            }
+        }
     }
-    Ok(())
 }
 
 #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]

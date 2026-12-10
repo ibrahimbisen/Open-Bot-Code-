@@ -62,13 +62,17 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   dynamicIsland: {
     owner: "shell `overlays/` + runtime",
     rust: "parts",
-    note: "the island window is Rust (`CODEBOT_TAURI_OVERLAYS`); ISLAND-DOCK (3) needs the agent actions",
+    note: "agent actions through the core's `agent:*` methods (`overlays/agents.rs`)",
   },
-  browserDock: { owner: "shell `overlays/` + browser", rust: "none", note: "`browser-dock-overlay.ts`" },
+  browserDock: {
+    owner: "shell `overlays/` + browser",
+    rust: "all",
+    note: "inline dock in the page; no overlay view (the Rust browser is a pane)",
+  },
   agentDock: {
     owner: "shell `overlays/` + runtime",
     rust: "parts",
-    note: "the dock window is Rust (`CODEBOT_TAURI_OVERLAYS`); ISLAND-DOCK (3) needs the agent actions",
+    note: "agent actions through the core's `agent:*` methods (`overlays/agents.rs`)",
   },
   hiddenReload: {
     owner: "shell",
@@ -194,10 +198,10 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   attachmentImports: { owner: "core", rust: "none" },
   browser: {
     owner: "browser",
-    rust: "most",
-    note: "the TS browser host composes the Rust host (`CODEBOT_RUST_BROWSER`)",
+    rust: "all",
+    note: "Electron: the TS browser host composes the Rust host (`CODEBOT_RUST_BROWSER`); Tauri: `crates/browser/src/app` in process",
   },
-  browserInput: { owner: "browser", rust: "most" },
+  browserInput: { owner: "browser", rust: "all" },
   servers: {
     owner: "team (client side)",
     rust: "parts",
@@ -221,6 +225,81 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   replies: { owner: "core (preference files)", rust: "none" },
   velm: { owner: "velm-host", rust: "all" },
   hostBorrow: { owner: "core", rust: "none", note: "`host-borrow-service.ts`" },
+};
+
+/** The worker who owns each group's port (the manager's split of 2026-12-10). */
+const WORKERS: Readonly<Record<string, string>> = {
+  app: "CORE3",
+  maintenance: "CORE3",
+  providers: "CLIENT",
+  providerRuntimes: "CLIENT",
+  voice: "VOICE",
+  dynamicIsland: "ISLAND-DOCK",
+  browserDock: "ISLAND-DOCK",
+  agentDock: "ISLAND-DOCK",
+  hiddenReload: "WS",
+  computerUse: "WS",
+  macAutomation: "WS",
+  backgroundProcesses: "RT-WIRE3",
+  leftover: "CATALOG",
+  slashCommands: "CLIENT",
+  skills: "CATALOG",
+  customProviders: "CLIENT",
+  providerDetection: "CLIENT",
+  localModelServers: "CLIENT",
+  acpRegistry: "CLIENT",
+  customAgents: "CATALOG",
+  providerAdmin: "CLIENT",
+  messaging: "MSG3",
+  hostAdmin: "HOSTADMIN",
+  cloudSync: "AUTH",
+  livePages: "AUTH",
+  livePageShares: "AUTH",
+  githubConnector: "CONN",
+  bitwardenConnector: "CONN",
+  passwordManagers: "CONN",
+  vault: "CONN",
+  onePasswordConnector: "CONN",
+  routineFeed: "WF-PORT",
+  localServers: "WS",
+  marketplaceAgents: "CATALOG",
+  agentTemplates: "CATALOG",
+  auth: "AUTH",
+  update: "SHELL-FEAT",
+  appUpdate: "SHELL-FEAT",
+  notifications: "SHELL-FEAT",
+  agent: "RT-WIRE3",
+  agentMemories: "REV-BD",
+  sharedTables: "REV-BD",
+  agentRoutines: "REV-BD",
+  channelMemories: "REV-BD",
+  channelFolders: "WS",
+  channelRoutines: "REV-BD",
+  workflows: "WF-PORT",
+  crm: "CATALOG",
+  projects: "WF-PORT",
+  routineResults: "WF-PORT",
+  agentAttachments: "REV-BD",
+  agentFolders: "WS",
+  agentInstructions: "PREFS",
+  attachmentImports: "REV-BD",
+  browser: "REV-BD",
+  browserInput: "REV-BD",
+  servers: "SRV1",
+  agentAdmin: "PREFS",
+  mcpServers: "REV-BD",
+  storage: "CORE3",
+  agentImport: "CATALOG",
+  instanceTransfer: "AUTH",
+  plugins: "SHELL-FEAT",
+  marketplace: "SHELL-FEAT",
+  host: "SRV2",
+  events: "SRV2",
+  remoteDesktop: "SRV1",
+  explorer: "WS",
+  replies: "PREFS",
+  velm: "VC",
+  hostBorrow: "SRV1",
 };
 
 /** Single channels of in-scope groups that are Electron-main OS features (out of scope for this work). */
@@ -272,6 +351,30 @@ function stringsOfConst(path: string, name: string): string[] {
   const open = text.indexOf("&[", text.indexOf("=", start));
   const close = text.indexOf("];", open);
   return [...text.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
+}
+
+/** The channel groups of the core (`crates/core/src/channels/<group>.rs`): `GROUP.requests` and `GROUP.events`. */
+function channelGroups(): { file: string; name: string; requests: string[]; events: string[] }[] {
+  const folder = "crates/core/src/channels";
+  const strings = (block: string, field: string): string[] => {
+    const at = block.search(new RegExp(`\\b${field}:\\s*&\\[`));
+    if (at < 0) throw new Error(`${field} is not in a GROUP of ${folder}`);
+    const open = block.indexOf("&[", at);
+    const close = block.indexOf("]", open);
+    return [...block.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
+  };
+  return readdirSync(join(ROOT, folder))
+    .filter((file) => file.endsWith(".rs") && file !== "mod.rs" && file !== "tests.rs")
+    .sort()
+    .map((file) => {
+      const text = read(`${folder}/${file}`).replace(/\/\/.*$/gm, "");
+      const start = text.indexOf("pub const GROUP: Group = Group {");
+      if (start < 0) throw new Error(`${folder}/${file} has no \`pub const GROUP: Group\``);
+      const block = text.slice(start, text.indexOf("};", start));
+      const name = /\bname:\s*"([a-zA-Z]+)"/.exec(block)?.[1];
+      if (!name) throw new Error(`the GROUP of ${folder}/${file} has no name`);
+      return { file, name, requests: strings(block, "requests"), events: strings(block, "events") };
+    });
 }
 
 function invokeSpecials(): string[] {
@@ -369,11 +472,25 @@ for (const channel of stringsOfConst("crates/tauri-shell/src/native.rs", "UPDATE
   tauriRequests.set(channel, "shell `native.rs` (`update.rs`)");
 for (const channel of stringsOfConst("crates/tauri-shell/src/routes.rs", "CHANNELS"))
   tauriRequests.set(channel, "shell `routes.rs`");
+for (const channel of stringsOfConst("crates/tauri-shell/src/browser.rs", "CHANNELS"))
+  tauriRequests.set(channel, "shell `browser.rs`");
 for (const channel of stringsOfConst("crates/core/src/domain_endpoints.rs", "RENDERER_METHODS"))
   tauriRequests.set(channel, "core renderer method");
+const groupModules = channelGroups();
+for (const group of groupModules) {
+  for (const channel of group.requests) {
+    const endpoint = endpoints.find((candidate) => candidate.channel === channel);
+    if (!endpoint || endpoint.kind !== "request" || endpoint.group !== group.name)
+      throw new Error(`${channel} of channels/${group.file} is not a request of IPC_ENDPOINTS.${group.name}`);
+    tauriRequests.set(channel, `core \`channels/${group.file}\``);
+  }
+}
 tauriRequests.set("velm:save-file", "shell command `velm_save_file`");
 for (const channel of overlayChannels) if (!tauriRequests.has(channel)) tauriRequests.set(channel, "shell `overlays/`");
-const rendererEvents = new Set(stringsOfConst("crates/core/src/domain_endpoints.rs", "RENDERER_EVENTS"));
+const rendererEvents = new Set([
+  ...stringsOfConst("crates/core/src/domain_endpoints.rs", "RENDERER_EVENTS"),
+  ...groupModules.flatMap((group) => group.events),
+]);
 
 function tauriAnswer(endpoint: Endpoint): string | null {
   if (endpoint.kind === "request") return tauriRequests.get(endpoint.channel) ?? null;
@@ -389,9 +506,11 @@ function shellFeature(endpoint: Endpoint): string | undefined {
 
 function statusOf(endpoint: Endpoint, tauri: string | null): Status {
   if (!GROUPS[endpoint.group]) throw new Error(`group ${endpoint.group} has no plan in ipc-coverage.ts`);
+  if (!WORKERS[endpoint.group]) throw new Error(`group ${endpoint.group} has no owner (WORKERS) in ipc-coverage.ts`);
   if (shellFeature(endpoint)) return "SHELL-FEAT";
   if (tauri === null) return "PORT";
-  return tauri.includes("overlays/") ? "TAURI-FLAG" : "TAURI";
+  // The overlay windows are on by default (`overlays::enabled`; `CODEBOT_TAURI_OVERLAYS=0` turns them off).
+  return "TAURI";
 }
 
 const handlers = handlerFiles();
@@ -431,9 +550,9 @@ lines.push("");
 lines.push("### By group");
 lines.push("");
 lines.push(
-  "| Group | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Note |",
+  "| Group | Owner | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Note |",
 );
-lines.push("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+lines.push("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
 for (const group of Object.keys(IPC_ENDPOINTS)) {
   const members = rows.filter((row) => row.endpoint.group === group);
   const plan = GROUPS[group];
@@ -441,7 +560,7 @@ for (const group of Object.keys(IPC_ENDPOINTS)) {
     .filter(Boolean)
     .join("; ");
   lines.push(
-    `| \`${group}\` | ${members.filter((row) => row.endpoint.kind === "request").length} | ${members.filter((row) => row.endpoint.kind === "event").length} | ${members.filter((row) => row.endpoint.scoped).length} | ${short(handlers.get(group) ?? [])} | ${plan?.owner ?? "-"} | ${plan?.rust ?? "-"} | ${statuses.map((status) => count(members, status)).join(" | ")} | ${note} |`,
+    `| \`${group}\` | ${WORKERS[group] ?? "-"} | ${members.filter((row) => row.endpoint.kind === "request").length} | ${members.filter((row) => row.endpoint.kind === "event").length} | ${members.filter((row) => row.endpoint.scoped).length} | ${short(handlers.get(group) ?? [])} | ${plan?.owner ?? "-"} | ${plan?.rust ?? "-"} | ${statuses.map((status) => count(members, status)).join(" | ")} | ${note} |`,
   );
 }
 lines.push("");

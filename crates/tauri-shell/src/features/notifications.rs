@@ -15,7 +15,12 @@
 /// login item's name).
 pub fn setup(app: &tauri::AppHandle) {
     #[cfg(windows)]
-    set_app_user_model_id(windows_app_user_model_id(super::packaged()));
+    {
+        let id = windows_app_user_model_id(super::packaged());
+        set_app_user_model_id(id);
+        // Each toast of the core names the same id (notify-rust shows a toast as Windows PowerShell without it).
+        codebot_os::notify::set_windows_app_id(id);
+    }
     #[cfg(target_os = "macos")]
     if super::packaged() && in_app_bundle(std::env::current_exe().ok().as_deref()) {
         let identifier = app.config().identifier.clone();

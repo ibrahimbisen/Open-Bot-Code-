@@ -436,7 +436,23 @@ pub fn begin(user_data: &Path, app_version: &str) {
     *ATTEMPTS.lock().unwrap_or_else(|e| e.into_inner()) = Some(attempts);
     if summary.consecutive_failures > 0 {
         tracing::warn!("{}", summary.warning());
+        // macOS does not bring back the windows of a start that failed (`ApplePersistenceIgnoreState`).
+        #[cfg(target_os = "macos")]
+        ignore_saved_window_state();
     }
+}
+
+/// `systemPreferences.registerDefaults({ ApplePersistenceIgnoreState: true })`.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn ignore_saved_window_state() {
+    use objc2_foundation::{NSDictionary, NSNumber, NSString, NSUserDefaults};
+    let key = NSString::from_str("ApplePersistenceIgnoreState");
+    let value = NSNumber::new_bool(true);
+    let object: &objc2::runtime::AnyObject = &value;
+    let defaults = NSDictionary::from_slices(&[&*key], &[object]);
+    // SAFETY: a dictionary of property-list values (a string key, a number).
+    unsafe { NSUserDefaults::standardUserDefaults().registerDefaults(&defaults) };
 }
 
 /// The summary when this start is in a start loop (`recoverFromStartLoop`), else None.

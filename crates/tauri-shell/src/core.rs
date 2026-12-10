@@ -61,29 +61,44 @@ pub fn services_config() -> ServicesConfig {
 
 pub fn configured_folders() -> Vec<String> {
     match std::env::var_os("CODEBOT_TAURI_FOLDERS") {
-        Some(list) => std::env::split_paths(&list).map(|p| p.to_string_lossy().into_owned()).filter(|p| !p.is_empty()).collect(),
+        Some(list) => {
+            std::env::split_paths(&list).map(|p| p.to_string_lossy().into_owned()).filter(|p| !p.is_empty()).collect()
+        }
         None => vec![std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")).to_string_lossy().into_owned()],
     }
 }
 
 impl Core {
     pub fn start(config: ServicesConfig, on_event: EventHandler) -> Arc<Self> {
-        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().thread_name("codebot-core").build().expect("tokio runtime");
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .thread_name("codebot-core")
+            .build()
+            .expect("tokio runtime");
         let (client, server) = tokio::io::duplex(1 << 20);
         let stop = CancellationToken::new();
         let pending: Pending = Arc::default();
+        // The app events of the channel groups outside of a call go to the renderer the same way.
+        let config = if config.app_events.is_none() { config.with_app_events(on_event.clone()) } else { config };
         let (background, registry, methods) = {
             let _guard = runtime.enter();
             let services = Services::register_with(config);
             // The renderer may call only the registered methods that are app channels themselves (the explorer);
             // every internal method stays for the shell's own routes (`routes.rs`).
-            let methods = services.registry.methods().into_iter().filter(|m| codebot_core::domain_endpoints::renderer_may_call(m)).collect();
+            let methods = services
+                .registry
+                .methods()
+                .into_iter()
+                .filter(|m| codebot_core::domain_endpoints::renderer_may_call(m))
+                .collect();
             (services.background, services.registry, methods)
         };
         let (server_read, server_write) = tokio::io::split(server);
         let token = stop.clone();
         runtime.spawn(async move {
-            let reason = serve(BufReader::new(server_read), server_write, registry, ServerConfig::default(), token).await;
+            let reason =
+                serve(BufReader::new(server_read), server_write, registry, ServerConfig::default(), token).await;
             tracing::info!(?reason, "in-process core stopped");
         });
         let (client_read, client_write) = tokio::io::split(client);
@@ -95,17 +110,27 @@ impl Core {
                 if let Some(event) = frame.get("event").and_then(Value::as_str) {
                     on_event(event.to_owned(), frame.get("payload").cloned().unwrap_or(Value::Null));
                 } else if let Some(id) = frame.get("id").and_then(Value::as_u64) {
-                    let outcome = match frame.get("error") {
-                        Some(error) => Err(serde_json::from_value(error.clone()).unwrap_or_else(|e| RpcError::internal(e.to_string()))),
-                        None => Ok(frame.get("result").cloned().unwrap_or(Value::Null)),
-                    };
+                    let outcome =
+                        match frame.get("error") {
+                            Some(error) => Err(serde_json::from_value(error.clone())
+                                .unwrap_or_else(|e| RpcError::internal(e.to_string()))),
+                            None => Ok(frame.get("result").cloned().unwrap_or(Value::Null)),
+                        };
                     if let Some(tx) = reader_pending.lock().unwrap().remove(&id) {
                         let _ = tx.send(outcome);
                     }
                 }
             }
         });
-        Arc::new(Self { runtime, background, writer: tokio::sync::Mutex::new(client_write), pending, next_id: AtomicU64::new(1), stop, methods })
+        Arc::new(Self {
+            runtime,
+            background,
+            writer: tokio::sync::Mutex::new(client_write),
+            pending,
+            next_id: AtomicU64::new(1),
+            stop,
+            methods,
+        })
     }
 
     /// Core methods the renderer may name directly; `ipc_invoke` uses this as its allow-list. The shell itself may
@@ -129,7 +154,8 @@ impl Core {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
         self.pending.lock().unwrap().insert(id, tx);
-        let mut frame = serde_json::to_vec(&json!({ "id": id, "method": method, "params": params })).map_err(|e| RpcError::internal(e.to_string()))?;
+        let mut frame = serde_json::to_vec(&json!({ "id": id, "method": method, "params": params }))
+            .map_err(|e| RpcError::internal(e.to_string()))?;
         frame.push(b'\n');
         {
             let mut writer = self.writer.lock().await;
@@ -151,6 +177,11 @@ impl Core {
     /// The app's preference files of the data folder (`codebot_core::app_prefs`), when the core has the folder.
     pub fn app_preferences(&self) -> Option<Arc<codebot_core::app_prefs::AppPreferences>> {
         self.background.app.clone()
+    }
+
+    /// The shared services of the app (agent service, account, host, remote servers; `codebot_app_services`).
+    pub fn app_services(&self) -> codebot_app_services::AppServices {
+        self.background.services.clone()
     }
 
     /// The Velm host's state now: whether the flag is on, whether this system is supported, whether velmd runs.
@@ -205,12 +236,18 @@ mod tests {
         let core = core_for(&dir);
         let root = dir.to_string_lossy().into_owned();
         let handle = core.runtime.handle().clone();
-        let roots = handle.block_on(core.request("explorer:roots", json!({ "serverId": "local", "payload": { "agentId": "a" } }))).unwrap();
+        let roots = handle
+            .block_on(core.request("explorer:roots", json!({ "serverId": "local", "payload": { "agentId": "a" } })))
+            .unwrap();
         assert_eq!(roots["roots"].as_array().unwrap().len(), 1);
         let listing = handle
-            .block_on(core.request("explorer:list", json!({ "serverId": "local", "payload": { "scope": { "agentId": "a" }, "path": root } })))
+            .block_on(core.request(
+                "explorer:list",
+                json!({ "serverId": "local", "payload": { "scope": { "agentId": "a" }, "path": root } }),
+            ))
             .unwrap();
-        let names: Vec<&str> = listing["entries"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
+        let names: Vec<&str> =
+            listing["entries"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["src", "readme.md"]);
         // Main-process helper groups are not callable from the renderer.
         for internal in [
@@ -246,7 +283,9 @@ mod tests {
         // event of the core (internal), as is the server's `$/ready`.
         handle.block_on(core.request("team:egress.attach", json!({ "channelId": "h1", "role": "host" }))).unwrap();
         let open = codebot_team_open_frame();
-        let answer = handle.block_on(core.request("team:egress.receive", json!({ "channelId": "h1", "seq": 0, "text": open }))).unwrap();
+        let answer = handle
+            .block_on(core.request("team:egress.receive", json!({ "channelId": "h1", "seq": 0, "text": open })))
+            .unwrap();
         assert_eq!(answer, json!({ "closed": false }));
         let status = handle.block_on(core.request("team:egress.status", json!({}))).unwrap();
         assert_eq!(status["channels"][0]["channelId"], "h1");
@@ -272,6 +311,35 @@ mod tests {
         }
         assert_eq!(*passed.lock().unwrap(), ["explorer:changed"]);
         // No `core.shutdown()` here: it arms the exit watchdog of the process.
+    }
+
+    #[test]
+    fn the_channel_groups_reach_the_core_and_the_shell_handles_none_of_them() {
+        // As the test mode of the app: the groups' ciphers never open the system key store.
+        codebot_core::channels::use_test_keys(None);
+        let data = tempfile::tempdir().unwrap();
+        let core = Core::start(
+            ServicesConfig::with_shared_folders(vec![]).with_user_data(data.path().to_path_buf()),
+            Arc::new(|_, _| {}),
+        );
+        for group in codebot_core::channels::GROUPS {
+            for channel in group.requests {
+                // `dispatch` asks these before the core: none of them may answer a group's channel.
+                let shell = crate::features::handles(channel)
+                    || crate::overlays::handles(channel)
+                    || crate::native::handles(channel)
+                    || crate::routes::handles(channel)
+                    || *channel == crate::app_info::CHANNEL;
+                assert!(!shell, "{channel} of {} is answered by the shell first", group.name);
+                assert!(core.has_method(channel), "{channel} of {} does not reach the core", group.name);
+            }
+            for channel in group.remote {
+                let scope = crate::contract::endpoint(channel).and_then(|endpoint| endpoint.scope);
+                assert!(scope.is_some(), "{channel} of `remote` is not a scoped channel");
+            }
+        }
+        // The services are shared: what an owner installs on the core's handle, every group sees.
+        assert_eq!(core.app_services().account_events().listener_count(), 0);
     }
 
     #[test]

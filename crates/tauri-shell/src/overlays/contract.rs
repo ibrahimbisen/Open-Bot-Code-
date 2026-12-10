@@ -1,8 +1,9 @@
 //! Input checks of the island, dock and Picture in Picture channels, ported from the guards in
 //! `packages/contracts/src/ipc-dynamic-island.ts`, `ipc-agent-dock.ts`, `ipc-bounded-values.ts` and the parsers in
 //! `src/main/ipc/app-inputs.ts` / `browser-inputs.ts`. String lengths count UTF-16 units, as JavaScript does.
-//! Presentations are relayed whole: the shell checks the fields it acts on and the receiving preload decodes the rest
-//! with the same guards (`decodeDynamicIslandPresentation`, `decodeAgentDockPresentation`).
+//! Presentations get the full contract checks (`checks.rs`), as in Electron; the shell then reads the fields it acts
+//! on. Trimmed texts use JavaScript's `trim` (`js_trim`).
+use codebot_runtime::js_text::js_trim;
 use serde_json::{Map, Value, json};
 
 use super::geometry::{Bounds, DOCK_SIZE_MAX, DOCK_SIZE_MIN, Edge, Extent, Rect};
@@ -286,7 +287,7 @@ fn island_action_valid(value: &Value) -> bool {
         "open-agent" => true,
         "open-message" => short(field("messageId"), ISLAND_SHORT_TEXT).is_some(),
         "send-message" => {
-            short(field("text"), DIRECT_MESSAGE_TEXT_LIMIT).is_some_and(|text| !text.trim().is_empty())
+            short(field("text"), DIRECT_MESSAGE_TEXT_LIMIT).is_some_and(|text| !js_trim(text).is_empty())
                 && short(field("clientMessageId"), IDENTIFIER_LIMIT).is_some()
         }
         "stop-agent" | "open-failure" | "dismiss-failure" => short(field("turnId"), ISLAND_SHORT_TEXT).is_some(),
@@ -577,7 +578,7 @@ fn dock_action_valid(value: &Value) -> bool {
     let field = |key: &str| record.get(key).unwrap_or(&Value::Null);
     let id = |key: &str| identifier(field(key)).is_some();
     let flag = |key: &str| record.get(key).is_none_or(Value::is_boolean);
-    let text = |key: &str| bounded(field(key), MESSAGE_TEXT_LIMIT).is_some_and(|text| !text.trim().is_empty());
+    let text = |key: &str| bounded(field(key), MESSAGE_TEXT_LIMIT).is_some_and(|text| !js_trim(text).is_empty());
     let nullable_id = |key: &str| field(key).is_null() || id(key);
     match kind {
         "open-link" => bounded(field("url"), BROWSER_URL_LIMIT).is_some_and(|url| !url.is_empty()),

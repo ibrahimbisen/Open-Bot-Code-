@@ -51,6 +51,9 @@ describe("the Electron shim of the Tauri shell", () => {
     expect(error.message).toBe("Error invoking remote method 'storage:get-machine-load': Error: serverId is required.");
     expect(normalizeMessage(error)).toBe("serverId is required.");
     expect(remoteMethodError("a:b", new Error("x")).message).toBe("Error invoking remote method 'a:b': Error: x");
+    expect(remoteMethodError("browser:open", "TypeError: Invalid URL").message).toBe(
+      "Error invoking remote method 'browser:open': TypeError: Invalid URL",
+    );
     expect(remoteMethodError("a:b", { code: 1 }).message).toBe(
       "Error invoking remote method 'a:b': Error: {\"code\":1}",
     );

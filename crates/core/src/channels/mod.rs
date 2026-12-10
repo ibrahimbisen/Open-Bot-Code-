@@ -19,8 +19,11 @@ use crate::app_prefs::AppPreferences;
 use codebot_app_services::AppServices;
 use codebot_bridge::server::Registry;
 use codebot_db::endpoints::MainDb;
+use codebot_os::safe_storage::{HostState, Platform};
+use codebot_services::secret_cipher::{AppCipher, KeySource, StorageParams, set_key_source};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::any::{Any, TypeId};
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
@@ -174,6 +177,51 @@ pub const GROUPS: &[&Group] = &[
 /// Sends an app event to the renderer windows (the Tauri shell's `codebot://ipc` event).
 pub type Emit = Arc<dyn Fn(String, Value) + Send + Sync>;
 
+/// What the host says about the app ([`crate::ServicesConfig`]).
+#[derive(Clone, Debug, Default)]
+pub struct App {
+    /// The app data folder (Electron's `userData`).
+    pub user_data: PathBuf,
+    /// The app's version (`package.json`), when the host gave it.
+    pub app_version: Option<String>,
+    /// `app.isPackaged`.
+    pub packaged: bool,
+    /// The app's resource folder, when the host gave it.
+    pub resources: Option<PathBuf>,
+}
+
+/// Where the app events of the groups go outside of a call (the Tauri shell sets both; `ServicesConfig::app_events`,
+/// `ServicesConfig::main_window_events`).
+#[derive(Clone, Default)]
+pub struct Renderer {
+    /// The app windows (the main window and the chat windows): Electron's `sendToRenderer`.
+    pub app_windows: Option<Emit>,
+    /// The main window only: Electron's `mainWindow.webContents.send` (for example `remote-desktop:event`).
+    pub main_window: Option<Emit>,
+}
+
+/// `app.getName()` of the Electron app (`app.setName("OpenBot Code")`): the name of the system key store entry
+/// ("OpenBot Code Safe Storage" in the macOS Keychain).
+pub const APP_NAME: &str = "OpenBot Code";
+/// `SECRET_STORAGE_KEY_FILE` (`src/main/secret-storage-cipher.ts`): the app's own key file in the data folder.
+pub const SECRET_STORAGE_KEY_FILE: &str = "secret-storage.key";
+/// `error.app.secretStorageUnavailable` (English): the text of [`Context::cipher`] for most stores.
+pub const SECRET_STORAGE_UNAVAILABLE: &str = "System secret storage is unavailable.";
+/// `error.app.macSecureStorageUnavailable` (English): the account's cipher text (`account-service-access.ts`).
+pub const MAC_SECURE_STORAGE_UNAVAILABLE: &str = "macOS secure storage is unavailable.";
+/// The password of the test keys when `CODEBOT_SAFE_STORAGE_TEST_PASSWORD` is not set (as `codebot_connectors` and
+/// `codebot_app_catalog` choose it).
+pub const TEST_KEYS_PASSWORD: &str = "codebot-shell-test";
+
+/// The test mode of the Tauri shell (`CODEBOT_SHELL_TEST`): the app's secret cipher ([`Context::cipher`]) takes fixed
+/// keys made from `password` (`CODEBOT_SAFE_STORAGE_TEST_PASSWORD`; empty or `None`: [`TEST_KEYS_PASSWORD`]) and never
+/// opens the system key store, so a test run never shows a Keychain prompt and never reads the user's keys. Call it
+/// before the core starts. The key source is one for the process: false when one was chosen already.
+pub fn use_test_keys(password: Option<String>) -> bool {
+    let password = password.filter(|password| !password.is_empty()).unwrap_or_else(|| TEST_KEYS_PASSWORD.to_owned());
+    set_key_source(KeySource::Test(Some(password)))
+}
+
 type Stop = Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()> + Send>> + Send>;
 
 /// The stop steps of the groups, run at the shutdown of the core in the order of their number (`TEARDOWN_ORDER` of
@@ -216,6 +264,13 @@ pub struct Context {
     pub user_data: PathBuf,
     /// The app's version (`package.json`), when the host gave it.
     pub app_version: Option<String>,
+    /// `app.isPackaged`: a release build of the app (the Tauri shell's `!tauri::is_dev()`). False in development runs
+    /// and tests.
+    pub packaged: bool,
+    /// The app's resource folder: packaged, the bundle's resources (Electron's `process.resourcesPath`); a development
+    /// run, `<repository>/.codebot-build` (what `scripts/prepare-*.ts` make, as Electron's `resolve(".codebot-build/...")`).
+    /// For example the voice runtime is `resources.join("voice")`. `None`: the host did not say.
+    pub resources: Option<PathBuf>,
     /// The shared services: agent service, account, host, remote servers (`codebot_app_services`; not ready until
     /// their owners install them, so read them at each call).
     pub services: AppServices,
@@ -226,23 +281,43 @@ pub struct Context {
     /// The other services of the core: workspace, routine scheduler, messaging, WhatsApp, egress links, Velm.
     pub core: Background,
     emit: Emit,
+    emit_main: Option<Emit>,
     teardown: Teardown,
+    shared: Arc<Mutex<HashMap<TypeId, Arc<dyn Any + Send + Sync>>>>,
 }
 
 impl Context {
     pub fn new(
-        user_data: PathBuf,
-        app_version: Option<String>,
+        app: App,
         db: Arc<MainDb>,
         preferences: Arc<AppPreferences>,
         core: Background,
-        emit: Option<Emit>,
+        renderer: Renderer,
     ) -> Self {
+        // The unit tests of the core never reach a real key store (as the tests of `codebot_services`).
+        if cfg!(test) {
+            use_test_keys(None);
+        }
         let services = core.services.clone();
         let teardown = core.teardown.clone();
-        let emit =
-            emit.unwrap_or_else(|| Arc::new(|event, _| tracing::debug!(event, "no renderer for this app event")));
-        Self { user_data, app_version, services, db, preferences, core, emit, teardown }
+        let emit = renderer
+            .app_windows
+            .unwrap_or_else(|| Arc::new(|event, _| tracing::debug!(event, "no renderer for this app event")));
+        let App { user_data, app_version, packaged, resources } = app;
+        Self {
+            user_data,
+            app_version,
+            packaged,
+            resources,
+            services,
+            db,
+            preferences,
+            core,
+            emit,
+            emit_main: renderer.main_window,
+            teardown,
+            shared: Arc::default(),
+        }
     }
 
     /// Sends an app event to the renderer windows, outside of a call (a handler can also use `call.events`). Only
@@ -254,6 +329,55 @@ impl Context {
         } else {
             tracing::warn!(event, "an app event that no group declares was not sent to the renderer");
         }
+    }
+
+    /// Sends an app event to the main window only, as Electron's `mainWindow.webContents.send` (the chat windows do
+    /// not get it). The same allow-list as [`Context::emit`]. Without a main window (no shell) the event is dropped.
+    pub fn emit_to_main_window(&self, event: &str, payload: Value) {
+        if !crate::domain_endpoints::renderer_may_receive(event) {
+            tracing::warn!(event, "an app event that no group declares was not sent to the main window");
+        } else if let Some(emit) = &self.emit_main {
+            emit(event.to_owned(), payload);
+        } else {
+            tracing::debug!(event, "no main window for this app event");
+        }
+    }
+
+    /// The app's secret cipher: Electron's `safeStorageCipher(unavailableKey)` (`account-service-access.ts`), the
+    /// system key store ("OpenBot Code Safe Storage") with the `secret-storage.key` file of the data folder, as
+    /// `src/main/secret-storage-cipher.ts` keeps them. Every cipher of the process shares one key store (one per key
+    /// file, `codebot_services::secret_cipher`), so all groups seal with the same keys as the Electron app. Use
+    /// [`SECRET_STORAGE_UNAVAILABLE`] (most stores) or [`MAC_SECURE_STORAGE_UNAVAILABLE`] (the account), the text that
+    /// a write throws when no secret can be kept. In the shell's test mode the keys are test keys ([`use_test_keys`]).
+    pub fn cipher(&self, unavailable_message: &str) -> AppCipher {
+        AppCipher::open(&StorageParams {
+            platform: Platform::current(),
+            app_name: APP_NAME.to_owned(),
+            user_data: self.user_data.clone(),
+            key_path: self.user_data.join(SECRET_STORAGE_KEY_FILE),
+            // Chromium's choice of the Linux key store, with Electron's `configureLinuxPasswordStore`.
+            linux_backend: None,
+            // The app itself (not hosted by Electron): ready, and a key is made when the system has none.
+            host: HostState { ready: true, available: None },
+            unavailable_message: unavailable_message.to_owned(),
+        })
+    }
+
+    /// One instance per app of a service that several groups share (one `Connectors` for the five connector groups,
+    /// one agent host for `agent` and `backgroundProcesses`): the first call makes it with `make`, every later call,
+    /// from any group, gets the same `Arc`. Keyed by the type `T`, so use your own service type.
+    pub fn shared<T: Send + Sync + 'static>(&self, make: impl FnOnce(&Context) -> T) -> Arc<T> {
+        let key = TypeId::of::<T>();
+        let found = self.shared.lock().unwrap_or_else(PoisonError::into_inner).get(&key).cloned();
+        let value = match found {
+            Some(value) => value,
+            None => {
+                // Made outside the lock: `make` may ask for another shared service.
+                let made: Arc<dyn Any + Send + Sync> = Arc::new(make(self));
+                Arc::clone(self.shared.lock().unwrap_or_else(PoisonError::into_inner).entry(key).or_insert(made))
+            }
+        };
+        value.downcast::<T>().unwrap_or_else(|_| unreachable!("the value of a type's key has that type"))
     }
 
     /// Adds a stop step for the shutdown of the core. `order`: the group's number in `TEARDOWN_ORDER` of

@@ -322,6 +322,16 @@ pub fn emit_to_main_window<R: Runtime>(app: &impl Emitter<R>, channel: &str, val
     app.emit_to(MAIN_LABEL, IPC_EVENT, json!({ "channel": channel, "value": value }))
 }
 
+/// Sends an app event to one window (`sendToRenderer(window, ...)` of Electron).
+pub fn emit_to_window<R: Runtime>(
+    app: &impl Emitter<R>,
+    label: &str,
+    channel: &str,
+    value: Value,
+) -> tauri::Result<()> {
+    app.emit_to(label, IPC_EVENT, json!({ "channel": channel, "value": value }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

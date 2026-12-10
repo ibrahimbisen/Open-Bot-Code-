@@ -18,7 +18,7 @@
 //! folder (Electron reads the version from `latest*.yml` first; the Tauri releases have no such file). The
 //! diagnostics name the Tauri and web view versions in place of Electron, Chromium and Node. In the test mode the
 //! window stays hidden and the dialog does not show (it would take the focus): the dialog's place quits.
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 

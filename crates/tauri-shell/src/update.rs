@@ -430,6 +430,9 @@ mod tauri_backend {
             let (Some(update), Some(bytes)) = (found.as_ref(), bytes.as_ref()) else {
                 return Err("The update is not downloaded.".to_owned());
             };
+            // `prepareForUpdateInstall`: the quit is for the update (a clean end for the run marker), also when the
+            // Windows installer ends this process.
+            crate::features::lifecycle::record_exit("update");
             update.install(bytes).map_err(|e| e.to_string())?;
             // macOS and Linux replace the files in place; the new version starts when the app starts again.
             // (On Windows the installer ends this process by itself.)

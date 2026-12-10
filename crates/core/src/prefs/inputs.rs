@@ -167,7 +167,7 @@ fn is_agent_backup_models(value: &Value) -> bool {
 
 /// `decodeBackupModels`.
 fn decode_backup_models(value: Option<&Value>) -> Outcome<Value> {
-    let value = value.unwrap_or(&Value::Null);
+    let Some(value) = value else { return invalid("Invalid backup models.") };
     if value.is_null() {
         return Ok(Value::Null);
     }
@@ -322,13 +322,13 @@ pub fn update_agent_defaults(value: &Value) -> Outcome<Value> {
         if !is_plan_start_after_ms(ms) {
             return invalid(TEXT);
         }
-        out.insert("planStartAfterMs".into(), ms.clone());
+        out.insert("planStartAfterMs".into(), safe_integer(ms).map_or(Value::Null, Value::from));
     }
     if let Some(runs) = input.get("automationRunsPerHour") {
         if !is_automation_runs_per_hour(runs) {
             return invalid(TEXT);
         }
-        out.insert("automationRunsPerHour".into(), runs.clone());
+        out.insert("automationRunsPerHour".into(), safe_integer(runs).map_or(Value::Null, Value::from));
     }
     if let Some(flag) = input.get("commitCoAuthor") {
         if !flag.is_boolean() {

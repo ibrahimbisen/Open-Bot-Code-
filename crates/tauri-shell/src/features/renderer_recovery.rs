@@ -166,6 +166,10 @@ pub fn shown(app: &AppHandle) {
 
 /// The web content process of the window `label` stopped.
 pub fn gone(app: &AppHandle, label: &str, reason: Reason) {
+    if label == super::start_recovery::LABEL {
+        super::start_recovery::renderer_gone(app, reason.name());
+        return;
+    }
     if label.starts_with(shell::CHAT_PREFIX) {
         if let Some(window) = app.get_webview_window(label) {
             let _ = window.destroy();

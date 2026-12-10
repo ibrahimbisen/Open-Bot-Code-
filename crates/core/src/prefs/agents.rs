@@ -1,71 +1,44 @@
-//! The agent service as these channels see it: the `Pick` of `AgentService` that `agent-host-settings.ts`,
-//! `agent-admin-settings.ts`, `agent-defaults-settings.ts`, `agent-instructions-files.ts` and the approval store use.
-//! The Rust agent host implements [`AgentDirectory`] and attaches it (`Prefs::attach_agents`). Until then
-//! [`RosterAgents`] answers the reads from the app database (the stored `AgentSummary` of each agent,
-//! `projection_agents`, which is what `AgentStore.list()` holds) and refuses every change with `error.app.notReady`.
-//!
-//! Values travel as the JSON of the TypeScript types (`AgentSummary`, `UpdateAgentInput`, `AgentDefaults`).
-use std::sync::Arc;
+//! The agent service as these channels use it (the `Pick` of `AgentService` in agent-host-settings.ts,
+//! agent-admin-settings.ts, agent-defaults-settings.ts and agent-instructions-files.ts): the shared service of
+//! `codebot_app_services`, read at each call. The channel work runs on a blocking thread, so the calls wait there.
+use std::future::Future;
 
-use codebot_db::endpoints::MainDb;
-use serde_json::{Value, json};
+use codebot_app_services::{AppServices, ServiceError};
+use serde_json::Value;
 
 use super::fail::{Failure, Outcome};
 use super::texts;
 
-/// What `instructionsSaving` gives back: called once with whether the file was written.
-pub type SavingDone = Box<dyn FnOnce(bool) + Send>;
-
-pub trait AgentDirectory: Send + Sync {
-    /// `listAgents()`: every `AgentSummary`.
-    fn list_agents(&self) -> Outcome<Vec<Value>>;
-    /// `updateAgent(update)`: the updated `AgentSummary`. The host sends its own events.
-    fn update_agent(&self, update: &Value) -> Outcome<Value>;
-    /// `agentDefaultsChanged(previous)`.
-    fn agent_defaults_changed(&self, previous: &Value);
-    /// `notifyAgentsChanged()`: the `AgentEvent` to send (`{ type: "agents-changed", agents }`), after the host did
-    /// its own part (`answerGrantedRequests`).
-    fn notify_agents_changed(&self) -> Option<Value>;
-    /// `instructionsSaving(agentId, text)`.
-    fn instructions_saving(&self, agent_id: &str, text: &str) -> SavingDone;
-}
-
-/// The reads of the agent list from `codebot.db` for an app without a Rust agent service yet.
-pub struct RosterAgents {
-    db: Arc<MainDb>,
-}
-
-impl RosterAgents {
-    pub fn new(db: Arc<MainDb>) -> Self {
-        Self { db }
+/// Waits for `future`: on a thread of a multi-thread runtime (a worker too), on a blocking thread of a current-thread
+/// runtime, or on a runtime of its own outside one.
+pub fn wait<F: Future>(future: F) -> F::Output {
+    match tokio::runtime::Handle::try_current() {
+        Ok(handle) if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread => {
+            tokio::task::block_in_place(|| handle.block_on(future))
+        }
+        Ok(handle) => handle.block_on(future),
+        Err(_) => tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime for the agent service call")
+            .block_on(future),
     }
 }
 
-impl AgentDirectory for RosterAgents {
-    fn list_agents(&self) -> Outcome<Vec<Value>> {
-        self.db.call("db:init", &json!({})).map_err(|error| Failure::text(error.message))?;
-        let texts = self
-            .db
-            .with_db(|db| codebot_db::roster::AgentRoster::new(db).list_agents())
-            .ok_or_else(|| Failure::text("The database is not open."))?
-            .map_err(|error| Failure::text(error.to_string()))?;
-        Ok(texts.iter().filter_map(|text| codebot_bridge::line_json::parse_value(text.as_bytes()).ok()).collect())
+impl From<ServiceError> for Failure {
+    fn from(error: ServiceError) -> Self {
+        Self { message: error.message, reference: error.reference, invalid: false }
     }
+}
 
-    fn update_agent(&self, _update: &Value) -> Outcome<Value> {
-        Err(Failure::text(texts::NOT_READY))
-    }
+/// `listAgents()`.
+pub fn list_agents(services: &AppServices) -> Outcome<Vec<Value>> {
+    Ok(wait(services.agents().list_agents())?)
+}
 
-    fn agent_defaults_changed(&self, _previous: &Value) {}
-
-    fn notify_agents_changed(&self) -> Option<Value> {
-        let agents = self.list_agents().ok()?;
-        Some(json!({ "type": "agents-changed", "agents": agents }))
-    }
-
-    fn instructions_saving(&self, _agent_id: &str, _text: &str) -> SavingDone {
-        Box::new(|_| {})
-    }
+/// `updateAgent(update)`: the updated `AgentSummary`.
+pub fn update_agent(services: &AppServices, update: Value) -> Outcome<Value> {
+    Ok(wait(services.agents().update_agent(update, None, false))?)
 }
 
 /// The id of an `AgentSummary`.
@@ -79,13 +52,13 @@ pub fn find_agent(agents: Vec<Value>, wanted: &str) -> Option<Value> {
 }
 
 /// `requireAgent(agentId)` of the settings services: `AgentNotFoundError` ("Agent not found.").
-pub fn require_agent(directory: &dyn AgentDirectory, wanted: &str) -> Outcome<Value> {
-    find_agent(directory.list_agents()?, wanted).ok_or_else(|| Failure::text(texts::AGENT_NOT_FOUND))
+pub fn require_agent(services: &AppServices, wanted: &str) -> Outcome<Value> {
+    find_agent(list_agents(services)?, wanted).ok_or_else(|| Failure::text(texts::AGENT_NOT_FOUND))
 }
 
-/// The ids of every agent (`store.list().map((agent) => agent.id)`).
-pub fn agent_ids(directory: &dyn AgentDirectory) -> Outcome<Vec<String>> {
-    Ok(directory.list_agents()?.iter().filter_map(agent_id).map(str::to_owned).collect())
+/// The ids of every agent (`knownAgentIds()`: `store.list().map((agent) => agent.id)`).
+pub fn agent_ids(services: &AppServices) -> Outcome<Vec<String>> {
+    Ok(list_agents(services)?.iter().filter_map(agent_id).map(str::to_owned).collect())
 }
 
 /// `agent[field] ?? fallback` for a field that holds a boolean.
@@ -101,17 +74,23 @@ pub fn field_or_null(agent: &Value, field: &str) -> Value {
     agent.get(field).cloned().unwrap_or(Value::Null)
 }
 
-/// A test directory: agents in memory, changes merged into them, calls recorded.
+/// A test agent service: agents in memory, changes merged into them, calls recorded.
 #[cfg(test)]
 pub mod memory {
     use super::*;
-    use std::sync::Mutex;
+    use codebot_app_services::AgentService;
+    use serde_json::json;
+    use std::pin::Pin;
+    use std::sync::{Arc, Mutex};
+
+    type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
     #[derive(Default)]
     pub struct MemoryAgents {
         pub agents: Mutex<Vec<Value>>,
-        pub calls: Mutex<Vec<Value>>,
-        pub refuse: Mutex<Option<Failure>>,
+        pub calls: Arc<Mutex<Vec<Value>>>,
+        /// Agent ids whose `updateAgent` fails with this error.
+        pub refuse: Mutex<Vec<(String, ServiceError)>>,
     }
 
     impl MemoryAgents {
@@ -122,21 +101,22 @@ pub mod memory {
         pub fn calls(&self) -> Vec<Value> {
             self.calls.lock().unwrap().clone()
         }
-    }
 
-    impl AgentDirectory for MemoryAgents {
-        fn list_agents(&self) -> Outcome<Vec<Value>> {
-            Ok(self.agents.lock().unwrap().clone())
+        fn record(&self, call: Value) {
+            self.calls.lock().unwrap().push(call);
         }
 
-        fn update_agent(&self, update: &Value) -> Outcome<Value> {
-            self.calls.lock().unwrap().push(json!({ "updateAgent": update }));
-            if let Some(failure) = self.refuse.lock().unwrap().clone() {
-                return Err(failure);
-            }
+        fn update(&self, update: &Value) -> Result<Value, ServiceError> {
+            self.record(json!({ "updateAgent": update }));
             let wanted = update["agentId"].as_str().unwrap_or_default();
+            if let Some((_, error)) = self.refuse.lock().unwrap().iter().find(|(id, _)| id == wanted) {
+                return Err(error.clone());
+            }
             let mut agents = self.agents.lock().unwrap();
-            let agent = agents.iter_mut().find(|agent| agent_id(agent) == Some(wanted)).ok_or_else(|| Failure::text("gone"))?;
+            let agent = agents
+                .iter_mut()
+                .find(|agent| agent_id(agent) == Some(wanted))
+                .ok_or_else(|| ServiceError::new(texts::AGENT_NOT_FOUND))?;
             for (key, value) in update.as_object().into_iter().flatten() {
                 if key != "agentId" {
                     agent[key] = value.clone();
@@ -144,19 +124,74 @@ pub mod memory {
             }
             Ok(agent.clone())
         }
+    }
 
-        fn agent_defaults_changed(&self, previous: &Value) {
-            self.calls.lock().unwrap().push(json!({ "agentDefaultsChanged": previous }));
+    impl AgentService for MemoryAgents {
+        fn list_agents<'life0, 'async_trait>(&'life0 self) -> Boxed<'async_trait, Result<Vec<Value>, ServiceError>>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            let agents = self.agents.lock().unwrap().clone();
+            Box::pin(async move { Ok(agents) })
         }
 
-        fn notify_agents_changed(&self) -> Option<Value> {
-            self.calls.lock().unwrap().push(json!("notifyAgentsChanged"));
-            Some(json!({ "type": "agents-changed", "agents": self.agents.lock().unwrap().clone() }))
+        fn update_agent<'life0, 'life1, 'async_trait>(
+            &'life0 self,
+            input: Value,
+            _initiating_agent_id: Option<&'life1 str>,
+            _queue_while_busy: bool,
+        ) -> Boxed<'async_trait, Result<Value, ServiceError>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            Self: 'async_trait,
+        {
+            let result = self.update(&input);
+            Box::pin(async move { result })
         }
 
-        fn instructions_saving(&self, agent_id: &str, text: &str) -> SavingDone {
-            self.calls.lock().unwrap().push(json!({ "instructionsSaving": [agent_id, text] }));
-            Box::new(|_| {})
+        fn agent_defaults_changed<'life0, 'async_trait>(
+            &'life0 self,
+            previous: Value,
+        ) -> Boxed<'async_trait, Result<(), ServiceError>>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            self.record(json!({ "agentDefaultsChanged": previous }));
+            Box::pin(async { Ok(()) })
+        }
+
+        fn notify_agents_changed<'life0, 'async_trait>(&'life0 self) -> Boxed<'async_trait, ()>
+        where
+            'life0: 'async_trait,
+            Self: 'async_trait,
+        {
+            self.record(json!("notifyAgentsChanged"));
+            Box::pin(async {})
+        }
+
+        fn read_turn_step_details<'life0, 'life1, 'life2, 'async_trait>(
+            &'life0 self,
+            agent_id: &'life1 str,
+            turn_id: &'life2 str,
+        ) -> Boxed<'async_trait, Result<Value, ServiceError>>
+        where
+            'life0: 'async_trait,
+            'life1: 'async_trait,
+            'life2: 'async_trait,
+            Self: 'async_trait,
+        {
+            self.record(json!({ "readTurnStepDetails": [agent_id, turn_id] }));
+            let details = json!({ "turnId": turn_id, "steps": [{ "stepId": "s1", "input": format!("{agent_id}:{turn_id}") }] });
+            Box::pin(async move { Ok(details) })
+        }
+
+        fn instructions_saving(&self, agent_id: &str, text: &str) -> Box<dyn FnOnce(bool) + Send> {
+            self.record(json!({ "instructionsSaving": [agent_id, text] }));
+            let calls = Arc::clone(&self.calls);
+            Box::new(move |written| calls.lock().unwrap().push(json!({ "instructionsSaved": written })))
         }
     }
 }

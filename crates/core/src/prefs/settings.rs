@@ -4,10 +4,10 @@
 //! the `app:*` channels as Electron shares one store).
 use serde_json::{Map, Value, json};
 
-use super::agents::{agent_id, field_or_null, flag_or, require_agent};
+use super::agents::{agent_id, agent_ids, field_or_null, flag_or, list_agents, require_agent, update_agent, wait};
 use super::fail::{Failure, Outcome};
 use super::texts;
-use super::{Answer, Prefs};
+use super::{Emit, Prefs};
 
 /// The six fields of `AgentDefaults` that `agentDefaults.get()` gives.
 fn defaults_flag(defaults: &Value, key: &str) -> bool {
@@ -64,8 +64,7 @@ impl Prefs {
     /// The reads of `AgentHostSettingsService` (`read`, `readBackupModels`, `readNewChat`, `readPlanCard`,
     /// `readBuiltinMemory`, `readFastMode`).
     pub(super) fn read_host(&self, method: &str, agent_id: &str) -> Outcome<Value> {
-        let directory = self.agents();
-        let agent = require_agent(directory.as_ref(), agent_id)?;
+        let agent = require_agent(&self.services, agent_id)?;
         self.host_view(method, &agent)
     }
 
@@ -84,8 +83,7 @@ impl Prefs {
     /// view of the updated agent. `input` is the decoded payload (`{ agentId, ...changes }`).
     pub(super) fn update_host(&self, method: &str, input: &Value) -> Outcome<Value> {
         let agent_id = input["agentId"].as_str().unwrap_or_default();
-        let directory = self.agents();
-        require_agent(directory.as_ref(), agent_id)?;
+        require_agent(&self.services, agent_id)?;
         let update = match method {
             "fast-mode" => {
                 let fast = input["fastMode"].as_bool().unwrap_or(false);
@@ -97,13 +95,13 @@ impl Prefs {
             }
             _ => input.clone(),
         };
-        let agent = directory.update_agent(&update)?;
+        let agent = update_agent(&self.services, update)?;
         self.host_view(method, &agent)
     }
 
     /// `AgentAdminSettingsService.settings(agent)`.
     fn admin_settings(&self, agent: &Value) -> Outcome<Value> {
-        let known = super::agents::agent_ids(self.agents().as_ref())?;
+        let known = agent_ids(&self.services)?;
         let preference = self.approval.current(&known)?;
         let id = agent_id(agent).unwrap_or_default();
         Ok(json!({
@@ -114,51 +112,48 @@ impl Prefs {
     }
 
     pub(super) fn read_admin(&self, agent_id: &str) -> Outcome<Value> {
-        let agent = require_agent(self.agents().as_ref(), agent_id)?;
+        let agent = require_agent(&self.services, agent_id)?;
         self.admin_settings(&agent)
     }
 
     /// `AgentAdminSettingsService.update`: one at a time; for `workspace` access the access is written before the
     /// grant, else after it.
-    pub(super) fn update_admin(&self, input: &Value, answer: &mut Answer) -> Outcome<Value> {
+    pub(super) fn update_admin(&self, input: &Value, emit: Emit<'_>) -> Outcome<Value> {
         let _one_at_a_time = self.admin_writes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let agent_id = input["agentId"].as_str().unwrap_or_default();
-        let directory = self.agents();
-        let mut agent = require_agent(directory.as_ref(), agent_id)?;
+        let mut agent = require_agent(&self.services, agent_id)?;
         let access = input.get("access");
         let auto_approve = input.get("autoApprove").and_then(Value::as_bool);
         let write_access = |agent: &mut Value| -> Outcome<()> {
             if let Some(access) = access {
-                *agent = directory.update_agent(&json!({ "agentId": agent_id, "access": access }))?;
+                *agent = update_agent(&self.services, json!({ "agentId": agent_id, "access": access }))?;
             }
             Ok(())
         };
-        let write_grant = |answer: &mut Answer| -> Outcome<()> {
+        let write_grant = || -> Outcome<()> {
             if let Some(auto_approve) = auto_approve {
-                self.set_approval(agent_id, auto_approve, answer)?;
+                self.set_approval(agent_id, auto_approve, emit)?;
             }
             Ok(())
         };
         if access == Some(&json!("workspace")) {
             write_access(&mut agent)?;
-            write_grant(answer)?;
+            write_grant()?;
         } else {
-            write_grant(answer)?;
+            write_grant()?;
             write_access(&mut agent)?;
         }
         self.admin_settings(&agent)
     }
 
     /// `approvalAutomation.set(...)` and its listeners in their order: the agent service's `notifyAgentsChanged`
-    /// (application-services.ts), then `app:approval-automation` to the windows (index.ts).
-    pub(super) fn set_approval(&self, agent_id: &str, auto_approve: bool, answer: &mut Answer) -> Outcome<Value> {
-        let directory = self.agents();
-        let known = super::agents::agent_ids(directory.as_ref())?;
+    /// (application-services.ts; the service sends its `agents-changed`), then `app:approval-automation` to the windows
+    /// (index.ts).
+    pub(super) fn set_approval(&self, agent_id: &str, auto_approve: bool, emit: Emit<'_>) -> Outcome<Value> {
+        let known = agent_ids(&self.services)?;
         let current = self.approval.set(agent_id, auto_approve, &known)?.to_json();
-        if let Some(event) = directory.notify_agents_changed() {
-            answer.agent_event(event);
-        }
-        answer.events.push((super::approval::EVENT, current.clone()));
+        wait(self.services.agents().notify_agents_changed());
+        emit(super::approval::EVENT, current.clone());
         Ok(current)
     }
 
@@ -166,9 +161,7 @@ impl Prefs {
     pub(super) fn defaults_overview(&self) -> Outcome<Value> {
         let defaults = self.agent_defaults()?;
         let mode = self.busy_message_mode()?;
-        let agents: Vec<Value> = self
-            .agents()
-            .list_agents()?
+        let agents: Vec<Value> = list_agents(&self.services)?
             .iter()
             .map(|agent| {
                 json!({
@@ -215,15 +208,14 @@ impl Prefs {
             }
             Ok::<(), Failure>(())
         })();
-        self.agents().agent_defaults_changed(&previous);
+        let _ = wait(self.services.agents().agent_defaults_changed(previous));
         written?;
         self.defaults_overview()
     }
 
     /// `AgentDefaultsSettingsService.setChoice(input)`: every agent must be known; then one `updateAgent` each.
     pub(super) fn set_default_choice(&self, input: &Value) -> Outcome<Value> {
-        let directory = self.agents();
-        let known = super::agents::agent_ids(directory.as_ref())?;
+        let known = agent_ids(&self.services)?;
         let ids: Vec<&str> = input["agentIds"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
         if ids.iter().any(|id| !known.iter().any(|known| known == id)) {
             return Err(Failure::text(texts::AGENT_NOT_FOUND));
@@ -240,7 +232,7 @@ impl Prefs {
             let mut update = Map::new();
             update.insert("agentId".into(), json!(id));
             update.insert(setting.into(), value.clone());
-            directory.update_agent(&Value::Object(update))?;
+            update_agent(&self.services, Value::Object(update))?;
         }
         self.defaults_overview()
     }

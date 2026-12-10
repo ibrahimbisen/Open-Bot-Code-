@@ -14,6 +14,8 @@ use tauri::{AppHandle, Manager, State};
 
 // `app:get-info`: the app's name, version, platform and variant, and the facts of this computer.
 mod app_info;
+// The `browser` and `browserInput` channels: the agents' browser, its live view and the detached browser window.
+mod browser;
 // The colour sampler for the page's eyedropper (macOS).
 mod color_pick;
 // The renderer's IPC contract (generated table): kinds and server scopes of the channels.
@@ -22,14 +24,18 @@ mod core;
 mod dialogs;
 // The kinds (file or folder) of the paths of a native drop.
 mod drops;
+// The shell's effects for the core's channel groups: links, clipboard, dialogs (`codebot_app_services::ShellEffects`).
+mod effects;
 // SHELL-FEAT: the OS features of the Electron main process (menus, tray, links, window place, quit, permissions).
 mod features;
 // The test mode's line per renderer IPC call (channel and outcome).
 mod ipc_log;
+// The app's link opener (`openLink`, the link preference, the browser list).
+mod links;
 // The app data folder and the first-run migration from the Electron app (off unless CODEBOT_TAURI_MIGRATE=1).
 mod migration;
 mod native;
-// Dynamic Island, agent dock and Picture in Picture windows (off unless CODEBOT_TAURI_OVERLAYS=1).
+// Dynamic Island, agent dock and Picture in Picture windows (on; CODEBOT_TAURI_OVERLAYS=0 turns them off).
 mod overlays;
 mod prefs;
 // The quit steps of Tauri's exit requests and of the system's quit on macOS (Dock, log out, shut down).
@@ -109,9 +115,12 @@ async fn dispatch(
     if features::handles(&channel) {
         return features::call(&app, webview.label(), &channel, &args).await;
     }
-    // The island, dock and Picture in Picture channels (off unless CODEBOT_TAURI_OVERLAYS=1).
+    // The island, dock and Picture in Picture channels (on; CODEBOT_TAURI_OVERLAYS=0 turns them off).
     if overlays::handles(&channel) {
         return overlays::call(&app, webview.label(), &channel, &args).await;
+    }
+    if browser::handles(&channel) {
+        return browser::call(&app, webview.label(), &channel, &args).await;
     }
     if native::handles(&channel) {
         return native::call(&app, &native, &channel, &args).await;
@@ -121,7 +130,10 @@ async fn dispatch(
     }
     if core.has_method(&channel) {
         velm::check_caller(&channel, webview.label())?;
-        contract::require_local_server(&channel, &first)?;
+        // A group's handler that routes other servers itself (`codebot_core::channels::Group::remote`) gets every scope.
+        if !codebot_core::channels::routes_remote(&channel) {
+            contract::require_local_server(&channel, &first)?;
+        }
         return core.request(&channel, first).await.map_err(contract::rejection);
     }
     Err(format!("{}{channel}", ipc_log::NOT_IMPLEMENTED))
@@ -194,6 +206,15 @@ fn spike_report(kind: String, data: String) -> Result<Value, String> {
     Ok(json!({ "since_process_start_ms": since_start_ms }))
 }
 
+/// [`start`]; a start that fails is a failed start attempt (Electron `startAttempts.failed("error")`).
+fn tracked_start(handle: &AppHandle) -> tauri::Result<()> {
+    let started = start(handle);
+    if started.is_err() {
+        features::start_attempts::failed(features::start_attempts::Failure::Error);
+    }
+    started
+}
+
 /// The start of the app after the first-run migration (`migration::before_start`): the core, the app state, deep
 /// links, the tray, the main window and the overlay windows.
 fn start(handle: &AppHandle) -> tauri::Result<()> {
@@ -202,10 +223,27 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
     // go to the main and chat windows (`velm:` events to the main window only), the preference events of
     // `shell::ALL_WINDOW_EVENTS` to every window, as in Electron.
     // The core also keeps the app's preference files of the data folder (`codebot_core::app_prefs`).
+    // In the test mode the app's secret cipher uses test keys: a test run never opens the system key store.
+    if shell::test_mode() {
+        codebot_core::channels::use_test_keys(std::env::var("CODEBOT_SAFE_STORAGE_TEST_PASSWORD").ok());
+    }
+    let main_window_events = handle.clone();
     let core = Core::start(
         core::services_config()
             .with_user_data(user_data_dir(handle))
-            .with_app_version(handle.package_info().version.to_string()),
+            .with_app_version(handle.package_info().version.to_string())
+            // `app.isPackaged` and the resource folder (packaged: the bundle's resources; a development run: the
+            // repository's `.codebot-build`, as Electron's `resolve(".codebot-build/...")`).
+            .with_packaged(features::packaged())
+            .with_resources(if features::packaged() {
+                handle.path().resource_dir().ok()
+            } else {
+                Some(std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../.codebot-build")))
+            })
+            // The groups' events for the main window only (`mainWindow.webContents.send` in Electron).
+            .with_main_window_events(core::renderer_events(move |channel, value| {
+                let _ = shell::emit_to_main_window(&main_window_events, &channel, value);
+            })),
         core::renderer_events(move |channel, value| {
             // A new interface size zooms the app windows (`applyInterfaceSize`) and a new appearance sets the system
             // look (`setWindowAppearance`) before the renderers hear of it.
@@ -237,6 +275,10 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
             shell::apply_appearance(&handle, &preference);
         });
     }
+    // The link opener and the shell's effects, before the renderer or a group can ask for them.
+    let links = links::Links::new(handle);
+    handle.manage(Arc::clone(&links));
+    effects::install(&core, effects::Effects::new(handle, links));
     handle.manage(core);
     handle.manage(velm::ExitGate::default());
     handle.manage(native::Native::new(handle));
@@ -248,15 +290,22 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
     #[cfg(any(target_os = "linux", windows))]
     if (cfg!(target_os = "linux") || features::packaged()) && !shell::test_mode() {
         use tauri_plugin_deep_link::DeepLinkExt;
-        if handle.deep_link().register_all().is_err() {
+        // A Linux AppImage registers the scheme with its own launcher entry `codebot.desktop` (`features::linux_desktop`).
+        #[cfg(target_os = "linux")]
+        let registered = features::linux_desktop::start();
+        #[cfg(windows)]
+        let registered = false;
+        if !registered && handle.deep_link().register_all().is_err() {
             tracing::warn!("Unable to register the codebot:// scheme. Invitation links will not open CodeBot.");
         }
     }
     // The app behaviour settings, the window place, the tray (never in the test mode) and the app menu; the links
     // were taken in `setup` (`features::setup`).
     features::start(handle, &user_data_dir(handle));
+    // The agents' browser and the saved tabs (the browser program starts with the first tab).
+    browser::start(handle, user_data_dir(handle));
     shell::open_main_window(handle)?;
-    // The overlay windows (off unless CODEBOT_TAURI_OVERLAYS=1).
+    // The overlay windows (on; CODEBOT_TAURI_OVERLAYS=0 turns them off).
     overlays::setup(handle, user_data_dir(handle));
     // Test hook (debug measurements and screenshots): run a script file in the main window after a delay. In
     // the test mode the main window runs it when its page has finished loading (`shell::open_main_window`).
@@ -290,6 +339,9 @@ fn main() {
     let _ = STARTED.set(Instant::now());
     // Linux only, before GTK starts: XWayland for the windows above other apps (overlays).
     overlays::before_start(std::env::var_os("CODEBOT_USER_DATA").map(PathBuf::from));
+    // Linux, before GTK starts: the windows' WM class `codebot`, as Electron's (`features::linux_desktop`).
+    #[cfg(target_os = "linux")]
+    features::linux_desktop::set_program_name();
     let mut builder = tauri::Builder::default();
     // Test mode (`CODEBOT_SHELL_TEST`, see `shell::test_mode`): the start does not take the focus from the app the user
     // works in (tao `launched()` calls `activateIgnoringOtherApps` with this value).
@@ -310,6 +362,7 @@ fn main() {
         builder = builder.on_web_content_process_terminate(|webview| {
             features::renderer_gone(webview);
             overlays::renderer_gone(webview);
+            browser::renderer_gone(webview);
         });
     }
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
@@ -317,7 +370,11 @@ fn main() {
         .on_window_event(drops::on_window_event)
         // The link receiver of the main page (`features`) and the web permissions of the pages (Electron's session
         // permission handler).
-        .on_page_load(features::on_page_load)
+        .on_page_load(|webview, payload| {
+            features::on_page_load(webview, payload);
+            // A new document of the main page closes the detached browser window.
+            browser::on_page_load(webview, payload);
+        })
         .on_permission_request(features::permissions::on_permission_request)
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -329,7 +386,9 @@ fn main() {
             }
             // The first-run migration from the Electron app (off unless CODEBOT_TAURI_MIGRATE=1) runs before the core
             // opens the data folder; `start` runs after it.
-            migration::before_start(&handle, user_data_dir(&handle), start)?;
+            // A start loop shows the recovery window first; its Try again goes on with the start (`features::
+            // start_recovery`).
+            features::start_recovery::gate(&handle, |handle| migration::before_start(handle, user_data_dir(handle), tracked_start))?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -344,7 +403,8 @@ fn main() {
             drops::shell_drop_path_kinds,
             color_pick::shell_pick_color,
             migration::migration_renderer_backdrop,
-            migration::migration_renderer_seeded
+            migration::migration_renderer_seeded,
+            browser::browser_frames
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Tauri shell");
@@ -372,6 +432,8 @@ fn main() {
         tauri::RunEvent::Exit => {
             // Close the overlay windows first, so none reopens while the app quits.
             overlays::shutdown(handle);
+            // The live view stops, the tabs are saved and the agents' browser ends.
+            browser::shutdown(handle);
             if let Some(core) = handle.try_state::<Arc<Core>>() {
                 core.shutdown();
             }

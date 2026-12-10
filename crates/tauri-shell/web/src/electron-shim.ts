@@ -1,13 +1,15 @@
 // Replaces the `electron` module for src/preload/index.ts when it is bundled for Tauri.
 // ipcRenderer.invoke -> Tauri command `ipc_invoke` (rejections shaped like Electron's), except `velm:save-file`, whose
 // bytes go to the command `velm_save_file` as a raw body; ipcRenderer.on -> Tauri event `codebot://ipc`, for this
-// window only (tauri-global.ts).
+// window only (tauri-global.ts), except `browser:live-view-event`, which comes on the page's own channel
+// (browser-live-view.ts).
 // contextBridge.exposeInMainWorld -> plain window assignment (Tauri has no context isolation).
 // webUtils.getPathForFile -> path recorded from Tauri drag-drop events (see drop-paths.ts), "" otherwise.
 // This is the shell-agnostic helper: the preload calls webUtils (Electron: native; Tauri: this table).
 
 import { isVelmFileSaved, isVelmSaveFileInput, type VelmFileSaved } from "../../../../packages/contracts/src/ipc-velm";
 import { isDynamicRecord } from "../../../../packages/contracts/src/runtime-values";
+import { LIVE_VIEW_EVENT, liveViewChannel, START_LIVE_VIEW } from "./browser-live-view";
 import { droppedPaths } from "./drop-paths";
 import { type TauriGlobal, webviewLabel } from "./tauri-global";
 
@@ -30,6 +32,12 @@ function deliver(event: { payload: unknown }): void {
   const message = ipcEvent(event.payload);
   if (!message) return;
   for (const listener of listeners.get(message.channel) ?? []) listener({}, message.value);
+}
+
+/** The browser's live view comes on this page's own channel (browser-live-view.ts), its frames as bytes. */
+const openLiveView = liveViewChannel();
+function liveView(): Promise<void> {
+  return openLiveView(tauri(), (value) => deliver({ payload: { channel: LIVE_VIEW_EVENT, value } }));
 }
 
 /**
@@ -72,8 +80,11 @@ async function invokeVelmSaveFile(input: unknown): Promise<VelmFileSaved> {
   return answer;
 }
 
-/** The name of an error with a reference at the start of the shell's text (`contract::rejection` in the shell). */
-const REFERENCE_CARRIER = /^Error\[ref:[^\]\s]{1,64}\]: /u;
+/**
+ * The name at the start of the shell's text: an error with a reference (`contract::rejection` in the shell), or a
+ * `TypeError` (`new URL` of a bad address in the browser channels, `crates/browser/src/app/text.rs`).
+ */
+const REFERENCE_CARRIER = /^(?:Error\[ref:[^\]\s]{1,64}\]|TypeError): /u;
 
 /**
  * The rejection Electron gives for a failed `ipcRenderer.invoke`: an `Error` whose text carries the channel and the
@@ -96,13 +107,18 @@ export function remoteMethodError(channel: string, error: unknown): Error {
 export const ipcRenderer = {
   invoke(channel: string, ...args: unknown[]): Promise<unknown> {
     const call =
-      channel === VELM_SAVE_FILE ? invokeVelmSaveFile(args[0]) : tauri().core.invoke("ipc_invoke", { channel, args });
+      channel === VELM_SAVE_FILE
+        ? invokeVelmSaveFile(args[0])
+        : channel === START_LIVE_VIEW
+          ? liveView().then(() => tauri().core.invoke("ipc_invoke", { channel, args }))
+          : tauri().core.invoke("ipc_invoke", { channel, args });
     return call.catch((error: unknown) => {
       throw remoteMethodError(channel, error);
     });
   },
   on(channel: string, listener: Listener): void {
     ensureSubscribed();
+    if (channel === LIVE_VIEW_EVENT) void liveView();
     const set = listeners.get(channel) ?? new Set<Listener>();
     listeners.set(channel, set);
     set.add(listener);

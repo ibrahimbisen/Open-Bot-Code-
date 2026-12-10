@@ -95,34 +95,6 @@ pub const RENDERER_METHODS: &[&str] = &[
     "agent:channel-memories:clear",
     "shared:list-tables",
     "shared:delete-table",
-    // `crate::prefs::METHODS` (a test compares them).
-    "agent:admin:get-host-settings",
-    "agent:admin:update-host-settings",
-    "agent:admin:get-backup-models",
-    "agent:admin:update-backup-models",
-    "agent:admin:get-new-chat",
-    "agent:admin:update-new-chat",
-    "agent:admin:get-plan-card",
-    "agent:admin:update-plan-card",
-    "agent:admin:get-builtin-memory",
-    "agent:admin:update-builtin-memory",
-    "agent:admin:get-fast-mode",
-    "agent:admin:update-fast-mode",
-    "agent:admin:get-agent-defaults",
-    "agent:admin:update-agent-defaults",
-    "agent:admin:set-agent-default-choice",
-    "agent:admin:get-browser-computer-sharing",
-    "agent:admin:set-browser-computer-sharing",
-    "agent:admin:get-settings",
-    "agent:admin:update-settings",
-    "agent:instructions:read",
-    "agent:instructions:save",
-    "agent:instructions:reveal",
-    "replies:get-rule",
-    "replies:set-rule",
-    "replies:get-working-style",
-    "replies:set-working-style",
-    "replies:read-turn-steps",
 ];
 
 /// Core events that are ALSO app IPC events of the renderer (`event<...>()("<channel>")` in
@@ -144,13 +116,12 @@ pub const RENDERER_EVENTS: &[&str] = &[
     // `IPC_ENDPOINTS.agent.scopedEvent` (`ScopedAgentEvent`): the agent data channels (`crate::agent_groups`) send it
     // after a change, and so does the agent host of the Tauri app for its own events.
     "agent:event",
-    // `crate::prefs::EVENTS`: the approval preference after a change.
-    "app:approval-automation",
 ];
 
-/// True when the Tauri shell may pass the core event `event` to the renderer: only the names of [`RENDERER_EVENTS`].
+/// True when the Tauri shell may pass the core event `event` to the renderer: only the names of [`RENDERER_EVENTS`] and
+/// the `events` of the channel groups (`crate::channels::GROUPS`).
 pub fn renderer_may_receive(event: &str) -> bool {
-    RENDERER_EVENTS.contains(&event)
+    RENDERER_EVENTS.contains(&event) || crate::channels::renderer_may_receive(event)
 }
 
 /// `runtime:*`. The engines read their data ports from `db` (the app database of [`crate::db_endpoints::register_db`])
@@ -171,7 +142,8 @@ pub fn register_workflows(registry: &mut Registry) {
         } else {
             registry.register(method, |call| async move {
                 // Cron and webhook work is short and CPU only, so it runs inline.
-                codebot_workflows::dispatch::call(&call.method, &call.params).map_err(|e| RpcError::new(e.code, e.message))
+                codebot_workflows::dispatch::call(&call.method, &call.params)
+                    .map_err(|e| RpcError::new(e.code, e.message))
             });
         }
     }
@@ -263,7 +235,8 @@ enum BwItem {
 pub fn register_team(registry: &mut Registry) {
     for method in codebot_team::dispatch::METHODS {
         registry.register(method, |call| async move {
-            codebot_team::dispatch::call(&call.method, &call.params).map_err(|e| RpcError::new(i64::from(e.code), e.message))
+            codebot_team::dispatch::call(&call.method, &call.params)
+                .map_err(|e| RpcError::new(i64::from(e.code), e.message))
         });
     }
     register_team_service(registry, Arc::new(codebot_team::service::TeamService::new()));
@@ -335,9 +308,10 @@ pub fn contract_file() -> std::path::PathBuf {
 }
 
 /// True when the Tauri shell may pass `method` from the renderer straight to the core: only the names of
-/// [`RENDERER_METHODS`].
+/// [`RENDERER_METHODS`] and the `requests` of the channel groups (`crate::channels::GROUPS`). Both lists hold contract
+/// channels only (tests here and in `channels::tests`), never an internal method (`db:`, `runtime:`, ...).
 pub fn renderer_may_call(method: &str) -> bool {
-    RENDERER_METHODS.contains(&method)
+    RENDERER_METHODS.contains(&method) || crate::channels::renderer_may_call(method)
 }
 
 #[cfg(test)]
@@ -403,15 +377,6 @@ mod tests {
             RENDERER_METHODS.iter().copied().filter(|m| crate::agent_groups::METHODS.contains(m)).collect();
         assert_eq!(groups, crate::agent_groups::METHODS);
         for event in crate::agent_groups::EVENTS {
-            assert!(renderer_may_receive(event), "{event}");
-        }
-    }
-
-    #[test]
-    fn the_preference_channels_are_renderer_channels() {
-        let prefs: Vec<&str> = RENDERER_METHODS.iter().copied().filter(|m| crate::prefs::METHODS.contains(m)).collect();
-        assert_eq!(prefs, crate::prefs::METHODS);
-        for event in crate::prefs::EVENTS {
             assert!(renderer_may_receive(event), "{event}");
         }
     }

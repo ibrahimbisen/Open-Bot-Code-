@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use serde_json::{Value, json};
 
 use super::Prefs;
-use super::agents::find_agent;
+use super::agents::{find_agent, list_agents};
 use super::fail::{Failure, Outcome};
 use super::inputs::AGENT_INSTRUCTIONS_READ_LIMIT;
 use super::texts;
@@ -178,7 +178,7 @@ impl PerKey {
 impl Prefs {
     /// `workspace(agentId)`: the agent's workspace folder, or `error.agent.gone`.
     fn workspace(&self, agent_id: &str) -> Outcome<PathBuf> {
-        let agent = find_agent(self.agents().list_agents()?, agent_id).ok_or_else(|| Failure::text(texts::AGENT_GONE))?;
+        let agent = find_agent(list_agents(&self.services)?, agent_id).ok_or_else(|| Failure::text(texts::AGENT_GONE))?;
         Ok(PathBuf::from(agent.get("workspacePath").and_then(Value::as_str).unwrap_or_default()))
     }
 
@@ -191,7 +191,7 @@ impl Prefs {
     pub(super) fn save_instructions(&self, agent_id: &str, text: &str, expected: &str) -> Outcome<Value> {
         self.instruction_saves.run(agent_id, || {
             let workspace = self.workspace(agent_id)?;
-            let done = self.agents().instructions_saving(agent_id, text);
+            let done = self.services.agents().instructions_saving(agent_id, text);
             let saved = save_file(&workspace, text, expected);
             done(saved.is_ok());
             saved.map_err(Problem::failure)

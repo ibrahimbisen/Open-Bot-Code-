@@ -1,1 +1,212 @@
-//! Replays `tests/fixtures/prefs.json` (recorded by `tools/record-prefs.ts` from the TypeScript stores and services).
+//! Replays `tests/fixtures/prefs.json`: the results, errors, agent service calls, events, revealed paths and files of
+//! the TypeScript handlers (recorded by `src/main/rust-bridge/prefs-parity.test.ts`), step by step, on the Rust side.
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+use codebot_app_services::{AppServices, ServiceError};
+use codebot_workspace::desktop::RecordingDesktop;
+use serde_json::{Map, Value, json};
+
+use super::Prefs;
+use super::agents::memory::MemoryAgents;
+use crate::app_prefs::AppPreferences;
+
+const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/prefs.json");
+
+fn snapshot(root: &Path) -> Value {
+    fn walk(folder: &Path, prefix: &str, files: &mut Map<String, Value>) {
+        let mut names: Vec<String> =
+            std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        names.sort();
+        for name in names {
+            let path = folder.join(&name);
+            let relative = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+            let metadata = std::fs::metadata(&path).unwrap();
+            if metadata.is_dir() {
+                walk(&path, &relative, files);
+            } else {
+                let text = String::from_utf8_lossy(&std::fs::read(&path).unwrap()).into_owned();
+                files.insert(relative, json!({ "text": text, "mode": mode(&metadata) }));
+            }
+        }
+    }
+    let mut files = Map::new();
+    walk(root, "", &mut files);
+    Value::Object(files)
+}
+
+#[cfg(unix)]
+fn mode(metadata: &std::fs::Metadata) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+    metadata.permissions().mode() & 0o777
+}
+
+#[cfg(not(unix))]
+fn mode(_metadata: &std::fs::Metadata) -> u32 {
+    0
+}
+
+#[cfg(unix)]
+fn set_mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+#[cfg(not(unix))]
+fn set_mode(_path: &Path, _mode: u32) {}
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+/// `value` with the case folder written as `<root>` (as the recorder does).
+fn rooted(value: Value, root: &Path) -> Value {
+    let root = serde_json::to_string(&root.to_string_lossy()).unwrap();
+    let root = &root[1..root.len() - 1];
+    serde_json::from_str(&serde_json::to_string(&value).unwrap().replace(root, "<root>")).unwrap()
+}
+
+fn replay(name: &str, case: &Value) {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().canonicalize().unwrap();
+    let data = root.join("data");
+    std::fs::create_dir(&data).unwrap();
+    for (file, text) in case["files"].as_object().unwrap() {
+        write(&data.join(file), text.as_str().unwrap());
+    }
+    for (workspace, files) in case["workspaces"].as_object().unwrap() {
+        std::fs::create_dir_all(root.join(workspace)).unwrap();
+        for (file, text) in files.as_object().unwrap() {
+            write(&root.join(workspace).join(file), text.as_str().unwrap());
+        }
+    }
+    let agents: Vec<Value> = case["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|agent| {
+            let mut agent = agent.clone();
+            if let Some(workspace) = agent["workspacePath"].as_str() {
+                agent["workspacePath"] = json!(root.join(workspace).to_string_lossy());
+            }
+            agent
+        })
+        .collect();
+    let service = MemoryAgents::with(agents);
+    let services = AppServices::not_ready();
+    services.install_agents(service.clone());
+    let desktop = Arc::new(RecordingDesktop::default());
+    let prefs = Prefs::with_desktop(&data, Arc::new(AppPreferences::new(data.clone())), services, desktop.clone());
+    for (index, step) in case["steps"].as_array().unwrap().iter().enumerate() {
+        let channel = step["channel"].as_str().unwrap();
+        let at = format!("{name}, step {index} ({channel} {})", step["params"]);
+        for (file, text) in step.get("write").and_then(Value::as_object).into_iter().flatten() {
+            let path = root.join(file);
+            match text.as_str() {
+                Some(text) => write(&path, text),
+                None if path.is_dir() => std::fs::remove_dir_all(&path).unwrap(),
+                None => drop(std::fs::remove_file(&path)),
+            }
+        }
+        for (file, mode) in step.get("mode").and_then(Value::as_object).into_iter().flatten() {
+            set_mode(&root.join(file), mode.as_u64().unwrap() as u32);
+        }
+        *service.refuse.lock().unwrap() = step
+            .get("refuse")
+            .map(|refuse| {
+                let message = refuse["message"].as_str().unwrap();
+                let error = match refuse["reference"].as_str() {
+                    Some(reference) => ServiceError::with_reference(message, reference),
+                    None => ServiceError::new(message),
+                };
+                vec![(refuse["agentId"].as_str().unwrap().to_owned(), error)]
+            })
+            .unwrap_or_default();
+        service.calls.lock().unwrap().clear();
+        desktop.revealed.lock().unwrap().clear();
+        let events = Mutex::new(Vec::new());
+        let emit = |event: &'static str, payload: Value| events.lock().unwrap().push(json!([event, payload]));
+        let params = step.get("params").cloned().unwrap_or(Value::Null);
+        let outcome = match prefs.answer(channel, &params, &emit).unwrap_or_else(|| panic!("{at}: no answer")) {
+            Ok(value) => json!({ "ok": value }),
+            Err(failure) => json!({ "error": failure.message, "reference": failure.reference }),
+        };
+        let revealed: Vec<Value> =
+            desktop.revealed.lock().unwrap().iter().map(|path| json!(path.to_string_lossy())).collect();
+        let seen = rooted(
+            json!({
+                "outcome": outcome,
+                "calls": service.calls(),
+                "events": events.into_inner().unwrap(),
+                "revealed": revealed,
+                "files": snapshot(&root),
+            }),
+            &root,
+        );
+        let expected_outcome = match step.get("error") {
+            Some(error) => json!({ "error": error, "reference": step["reference"] }),
+            None => json!({ "ok": step["ok"] }),
+        };
+        assert_eq!(seen["outcome"], expected_outcome, "{at}: result");
+        assert_eq!(seen["calls"], step["calls"], "{at}: agent service calls");
+        assert_eq!(seen["events"], step["events"], "{at}: events");
+        assert_eq!(seen["revealed"], step["revealed"], "{at}: revealed paths");
+        assert_eq!(seen["files"], step["files"], "{at}: files");
+    }
+}
+
+#[test]
+fn the_channels_do_what_the_typescript_handlers_do() {
+    let text = std::fs::read_to_string(FIXTURE).expect("the fixture (RECORD_PREFS=1 vitest prefs-parity.test.ts)");
+    let fixture: Value = serde_json::from_str(&text).unwrap();
+    let cases = fixture.as_object().unwrap();
+    assert!(cases.len() >= 15, "the fixture has its cases");
+    for (name, case) in cases {
+        replay(name, case);
+    }
+}
+
+#[test]
+fn concurrent_writes_leave_one_whole_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let data = folder.path().to_path_buf();
+    let services = AppServices::not_ready();
+    services.install_agents(MemoryAgents::with(vec![json!({ "id": "a1" })]));
+    let prefs = Arc::new(Prefs::with_desktop(
+        &data,
+        Arc::new(AppPreferences::new(data.clone())),
+        services,
+        Arc::new(RecordingDesktop::default()),
+    ));
+    let threads: Vec<_> = (0..16)
+        .map(|index| {
+            let prefs = Arc::clone(&prefs);
+            std::thread::spawn(move || {
+                let scoped = |payload: Value| json!({ "serverId": "local", "payload": payload });
+                let none = |_: &'static str, _: Value| {};
+                let rule = format!("rule {index}");
+                prefs.answer("replies:set-rule", &scoped(json!({ "rule": rule })), &none).unwrap().unwrap();
+                let defaults = scoped(json!({ "allowNewChat": index % 2 == 0 }));
+                prefs.answer("agent:admin:update-agent-defaults", &defaults, &none).unwrap().unwrap();
+                let grant = scoped(json!({ "agentId": "a1", "autoApprove": index % 2 == 0 }));
+                prefs.answer("agent:admin:update-settings", &grant, &none).unwrap().unwrap();
+            })
+        })
+        .collect();
+    for thread in threads {
+        thread.join().unwrap();
+    }
+    let names: Vec<String> =
+        std::fs::read_dir(&data).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert!(names.iter().all(|name| !name.ends_with(".tmp")), "no temporary file is left: {names:?}");
+    let rule: Value = serde_json::from_str(&std::fs::read_to_string(prefs.reply_rule_path()).unwrap()).unwrap();
+    let kept = prefs.answer("replies:get-rule", &json!({ "serverId": "local" }), &|_, _| {}).unwrap().unwrap();
+    assert_eq!(rule["rule"], kept["rule"], "the file holds the rule the store keeps");
+    let defaults: Value =
+        serde_json::from_str(&std::fs::read_to_string(data.join(crate::app_prefs::AGENT_DEFAULTS_FILE)).unwrap()).unwrap();
+    assert_eq!(defaults["version"], 1);
+    let approvals: Value =
+        serde_json::from_str(&std::fs::read_to_string(data.join(super::approval::FILE)).unwrap()).unwrap();
+    assert_eq!(approvals["version"], 3);
+}

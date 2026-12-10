@@ -3,7 +3,8 @@
 //!
 //! | Channel | What |
 //! | --- | --- |
-//! | `app:open-url` | Opens an http(s) link in the system browser (`openHttpLink` + `shell.openExternal`). |
+//! | `app:open-url` | Opens an http(s) link with the app's link opener (`openHttpLink` + `openLink`, `links.rs`). |
+//! | `app:list-external-link-browsers`, `app:choose-external-link-app` | The browsers for the link preference (`links.rs`). |
 //! | `update:*` | The updater (`update.rs`): status, check, download, install, preference. Event `update:event`. |
 //! | `shell:dialog.open`, `.save`, `.message` | Native dialogs with Electron's option names (`dialogs.rs`). |
 //!
@@ -14,13 +15,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tauri::AppHandle;
-use tauri_plugin_opener::OpenerExt;
+use tauri::{AppHandle, Manager};
 
 use crate::update::{self, Preference, ShellBackend, Updates};
 use crate::{dialogs, shell};
 
-pub const APP_CHANNELS: &[&str] = &["app:open-url"];
+pub const APP_CHANNELS: &[&str] = &[
+    "app:open-url",
+    "app:list-external-link-browsers",
+    "app:choose-external-link-app",
+];
 
 pub const UPDATE_CHANNELS: &[&str] = &[
     "update:get-status",
@@ -53,12 +57,21 @@ pub fn handles(channel: &str) -> bool {
         .any(|name| *name == channel)
 }
 
-/// Port of `openHttpLink`: only http and https, and the link is opened in its normalized form.
-pub fn http_link(text: &str) -> Result<String, String> {
-    if text.chars().count() > MAX_URL_CHARS {
-        return Err("The URL is too long.".into());
+/// The URL argument of `app:open-url`: `stringPayload("URL", INPUT_LIMITS.browserUrl)` (`requireString` of
+/// `src/main/ipc/validation.ts`): text that is not blank, at most 8,192 UTF-16 units.
+pub fn url_payload(value: Option<&Value>) -> Result<&str, String> {
+    let text = value.and_then(Value::as_str).filter(|text| !text.trim().is_empty()).ok_or("URL is required.")?;
+    if text.encode_utf16().count() > MAX_URL_CHARS {
+        return Err("URL is too long.".into());
     }
-    let parsed = url::Url::parse(text).map_err(|_| "Invalid URL.".to_owned())?;
+    Ok(text)
+}
+
+/// Port of `openHttpLink` (`src/main/message-link-relay.ts`): `new URL(url)` (a `TypeError` when it fails, which the
+/// renderer reads as `TypeError: Invalid URL`), only http and https (`error.app.externalLinkProtocol`), and the link
+/// is opened in its normalized form.
+pub fn http_link(text: &str) -> Result<String, String> {
+    let parsed = url::Url::parse(text).map_err(|_| "TypeError: Invalid URL".to_owned())?;
     match parsed.scheme() {
         "http" | "https" => Ok(parsed.to_string()),
         _ => Err("Only HTTP(S) links can open in the external browser.".into()),
@@ -101,6 +114,13 @@ fn object_arg(args: &[Value]) -> Value {
         .unwrap_or_else(|| json!({}))
 }
 
+/// The app's link opener (`links.rs`), kept in the app state at the start.
+fn links(app: &AppHandle) -> Result<Arc<crate::links::Links>, String> {
+    app.try_state::<Arc<crate::links::Links>>()
+        .map(|links| Arc::clone(&links))
+        .ok_or_else(|| "The link opener is not ready.".to_owned())
+}
+
 /// Runs one native channel. Call only for names that [`handles`] accepts.
 pub async fn call(
     app: &AppHandle,
@@ -111,16 +131,21 @@ pub async fn call(
     let to_value = |status: update::Status| serde_json::to_value(status).map_err(|e| e.to_string());
     match channel {
         "app:open-url" => {
-            let text = args
-                .first()
-                .and_then(Value::as_str)
-                .ok_or("The URL must be text.")?;
+            let text = url_payload(args.first())?;
             let link = http_link(text)?;
-            app.opener()
-                .open_url(link, None::<&str>)
-                .map_err(|e| e.to_string())?;
+            let links = links(app)?;
+            tauri::async_runtime::spawn_blocking(move || links.open(&link))
+                .await
+                .map_err(|e| e.to_string())??;
             Ok(Value::Null)
         }
+        "app:list-external-link-browsers" => {
+            let links = links(app)?;
+            tauri::async_runtime::spawn_blocking(move || links.list_browsers())
+                .await
+                .map_err(|e| e.to_string())
+        }
+        "app:choose-external-link-app" => links(app)?.choose_app().await,
         "update:get-status"
         | "update:cancel-scheduled-restart"
         | "update:restart-when-idle"
@@ -182,15 +207,31 @@ mod tests {
                 "{refused}"
             );
         }
-        assert_eq!(http_link("not a url").unwrap_err(), "Invalid URL.");
-        assert_eq!(
-            http_link(&format!(
-                "https://example.com/{}",
-                "a".repeat(MAX_URL_CHARS)
-            ))
-            .unwrap_err(),
-            "The URL is too long."
-        );
+        assert_eq!(http_link("not a url").unwrap_err(), "TypeError: Invalid URL");
+    }
+
+    #[test]
+    fn the_url_argument_has_the_checks_and_texts_of_electron() {
+        // `requireString("URL", 8192)`: text that is not blank; the length in UTF-16 units.
+        for missing in [None, Some(json!(3)), Some(json!("")), Some(json!("  \n"))] {
+            assert_eq!(url_payload(missing.as_ref()).unwrap_err(), "URL is required.", "{missing:?}");
+        }
+        let longest = format!("https://example.com/{}", "a".repeat(MAX_URL_CHARS - 20));
+        assert_eq!(url_payload(Some(&json!(longest))), Ok(longest.as_str()));
+        let too_long = format!("{longest}a");
+        assert_eq!(url_payload(Some(&json!(too_long))).unwrap_err(), "URL is too long.");
+        // An emoji is two UTF-16 units: 4,096 of them are the limit.
+        let emoji = "😀".repeat(MAX_URL_CHARS / 2);
+        assert!(url_payload(Some(&json!(emoji))).is_ok());
+        assert_eq!(url_payload(Some(&json!(format!("{emoji}a")))).unwrap_err(), "URL is too long.");
+        let read = |path: &str| {
+            std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap()
+        };
+        assert!(read("../../src/main/ipc/validation.ts").contains("throw new Error(`${field} is required.`);"));
+        assert!(read("../../src/main/ipc/app-handlers.ts")
+            .contains("openUrl: payloadHandler(stringPayload(\"URL\", INPUT_LIMITS.browserUrl)"));
+        assert!(read("../../packages/contracts/src/input-limits.ts").contains("browserUrl: 8_192,")
+            || read("../../packages/contracts/src/input-limits.ts").contains("browserUrl: 8192,"));
     }
 
     #[test]

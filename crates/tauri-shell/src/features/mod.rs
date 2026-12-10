@@ -11,9 +11,11 @@ pub mod app_behavior;
 pub mod app_input;
 pub mod app_menu;
 pub mod clipboard;
+pub mod crash_note;
 pub mod deep_links;
 pub mod keys;
 pub mod lifecycle;
+pub mod linux_desktop;
 pub mod logs;
 pub mod navigation;
 pub mod login_item;
@@ -21,7 +23,10 @@ pub mod notifications;
 pub mod permissions;
 pub mod power;
 pub mod renderer_recovery;
+pub mod run_marker;
 pub mod single_instance;
+pub mod start_attempts;
+pub mod start_recovery;
 pub mod text;
 pub mod tray;
 pub mod update_feed;
@@ -81,7 +86,14 @@ fn non_empty_env(name: &str) -> Option<String> {
 
 /// `setup`: the link slot (with the link of the launch arguments) and the quit flags; on macOS the `open-url` links.
 pub fn setup(app: &AppHandle) {
-    logs::start(&crate::user_data_dir(app));
+    let user_data = crate::user_data_dir(app);
+    logs::start(&user_data);
+    // As Electron after `startMainLog` (this start holds the data folder, `single_instance`): the crash note, the run
+    // marker and the start attempts, each with its warning about the previous run.
+    let version = app.package_info().version.to_string();
+    crash_note::install(&user_data);
+    run_marker::start(&user_data, &version);
+    start_attempts::begin(&user_data, &version);
     notifications::setup(app);
     let options = deep_links::InviteOptions::from_environment(
         packaged(),
@@ -169,7 +181,11 @@ pub fn on_page_load(webview: &tauri::Webview, payload: &PageLoadPayload<'_>) {
             early.main_loading.store(true, Ordering::SeqCst);
             early.links.lock().unwrap_or_else(|e| e.into_inner()).renderer_reset();
         }
-        PageLoadEvent::Finished => early.main_loading.store(false, Ordering::SeqCst),
+        PageLoadEvent::Finished => {
+            early.main_loading.store(false, Ordering::SeqCst);
+            // The renderer loaded: this start finished (`startAttempts.finished()` after `loadRenderer`).
+            start_attempts::finished();
+        }
     }
 }
 

@@ -10,6 +10,8 @@
 export interface TauriGlobal {
   core: {
     invoke: (cmd: string, args?: unknown, options?: { headers: Record<string, string> }) => Promise<unknown>;
+    /** Tauri's channel class: the browser's live view comes on one (browser-live-view.ts). */
+    Channel?: new () => { onmessage: (message: unknown) => void };
   };
   event: {
     listen: (

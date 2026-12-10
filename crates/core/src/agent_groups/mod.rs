@@ -142,6 +142,9 @@ pub struct Folders {
 
 pub struct AgentGroups {
     db: Arc<MainDb>,
+    /// The agent service's event hub (`service.on("event", ...)` in Electron): a change is published there as
+    /// `("event", [event])` before the renderer hears of it, so the other services (the agent host) see it too.
+    agent_events: Option<Arc<codebot_app_services::Events>>,
     /// The agent memory limit (`AgentMemoryLimitPreferenceStore`); `None`: the default, 256.
     memory_limit: Option<Arc<crate::app_prefs::Preference>>,
     tables: tables::SharedTables,
@@ -149,7 +152,13 @@ pub struct AgentGroups {
 
 impl AgentGroups {
     pub fn new(folders: Folders, memory_limit: Option<Arc<crate::app_prefs::Preference>>) -> Self {
-        Self { db: folders.db, memory_limit, tables: tables::SharedTables::new(&folders.shared_root) }
+        Self { db: folders.db, agent_events: None, memory_limit, tables: tables::SharedTables::new(&folders.shared_root) }
+    }
+
+    /// Publishes the agent events of these channels on `events` as well (see [`AgentGroups::agent_events`]).
+    pub fn with_agent_events(mut self, events: Arc<codebot_app_services::Events>) -> Self {
+        self.agent_events = Some(events);
+        self
     }
 
     /// Opens `codebot.db` now (Electron main opens it at its start), so the first call does not wait for the
@@ -208,6 +217,9 @@ impl AgentGroups {
             .ok_or_else(|| RpcError::new(code::METHOD_NOT_FOUND, "Unknown agent data channel."))?;
         let answer = outcome.map_err(RpcError::from)?;
         for (event, payload) in answer.events {
+            if let (Some(hub), Some(agent_event)) = (&self.agent_events, payload.get("event")) {
+                hub.publish("event", &Value::Array(vec![agent_event.clone()]));
+            }
             events.emit(event, payload).await;
         }
         Ok(answer.value)

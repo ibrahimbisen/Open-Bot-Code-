@@ -11,8 +11,8 @@
 //! - `hourCycle` (macOS): `AppleICUForce24HourTime` gives `h23`, else `AppleICUForce12HourTime` gives `h12`
 //!   (`systemHourCycle`).
 //! - `aboveAppsSupport` (Linux): `aboveAppsScreenSupport` is not ported yet (`overlays`), so it is not given.
-//! - `dynamicIslandUnavailable`: the island windows are off (`CODEBOT_TAURI_OVERLAYS`) or the system has no window
-//!   kind above other apps.
+//! - `dynamicIslandUnavailable`: the island windows are turned off with `CODEBOT_TAURI_OVERLAYS=0` or the system has
+//!   no window kind above other apps.
 use serde_json::{Value, json};
 use tauri::AppHandle;
 

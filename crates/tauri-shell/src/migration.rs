@@ -30,8 +30,12 @@
 //!   localStorage and backdrops into the new webview once, and answers its two commands
 //!   ([`migration_renderer_backdrop`], [`migration_renderer_seeded`]).
 //!
-//! Not done yet (they wait for the user's D6 answer): the identifier `app.codebot.desktop`, the login item and the
-//! window state of the Electron app, and a lock that the last Electron release can see.
+//! D6 is decided (the user, 2026-12-10): the identifier `app.codebot.desktop` and the same data folder, in place. The
+//! release build has the identifier (`tauri.release.conf.json`); development runs keep `dev.codebot.tauri-spike`, so they
+//! never open the user's real folder or Keychain items unless `CODEBOT_TAURI_MIGRATE=1` says so. The switch stays off by
+//! default until the Tauri app ships (the rule of this work: new behaviour behind a switch, off by default). The window
+//! state (`features/window_state.rs`) and the login item (`features/login_item.rs`, SHELL-FEAT) read the Electron files
+//! and names; see `migration.md`, "Decision D6", for what is still open.
 //!
 //! The Tauri app makes no Chromium `SingletonLock` in the data folder or in `local-servers/<id>/` (the migration takes
 //! a live one as "the Electron app runs"): the web views keep their data outside the data folder (WKWebView, WebView2
@@ -501,6 +505,23 @@ mod tests {
                 std::fs::copy(entry.path(), target).unwrap();
             }
         }
+    }
+
+    #[test]
+    fn the_release_has_the_identifier_of_the_electron_app_and_development_runs_do_not() {
+        let config = |name: &str| -> serde_json::Value {
+            let path = format!("{}/{name}", env!("CARGO_MANIFEST_DIR"));
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+        };
+        // D6: the same identifier as the Electron app (`appId`, the macOS bundle id, the Windows AppUserModelId).
+        let release = config("tauri.release.conf.json");
+        assert_eq!(release["identifier"], "app.codebot.desktop");
+        assert_eq!(release["identifier"], crate::features::login_item::WINDOWS_APP_USER_MODEL_ID);
+        let electron =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../electron-builder.yml")).unwrap();
+        assert!(electron.lines().any(|line| line.trim() == "appId: app.codebot.desktop"), "the Electron appId changed");
+        // Development runs keep their own identifier, so they never use the user's real folder or Keychain items.
+        assert_ne!(config("tauri.conf.json")["identifier"], release["identifier"]);
     }
 
     #[test]

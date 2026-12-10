@@ -54,6 +54,15 @@ pub struct ServicesConfig {
     /// Where the app events of the channel groups go outside of a call (`channels::Context::emit`): the Tauri shell's
     /// renderer windows. `None`: they are dropped.
     pub app_events: Option<channels::Emit>,
+    /// The same for the events to the main window only (`channels::Context::emit_to_main_window`). `None`: dropped.
+    pub main_window_events: Option<channels::Emit>,
+    /// `app.isPackaged`: a release build of the app (the shell: `!tauri::is_dev()`). False for development runs, tests
+    /// and the sidecar.
+    pub packaged: bool,
+    /// The app's resource folder (`channels::Context::resources`): packaged, the bundle's resources
+    /// (`process.resourcesPath`); a development run, `<repository>/.codebot-build` (what `scripts/prepare-*.ts`
+    /// make). `None`: not known.
+    pub resources: Option<PathBuf>,
 }
 
 impl ServicesConfig {
@@ -65,6 +74,9 @@ impl ServicesConfig {
             user_data: None,
             app_version: None,
             app_events: None,
+            main_window_events: None,
+            packaged: false,
+            resources: None,
         }
     }
 
@@ -86,6 +98,24 @@ impl ServicesConfig {
         self
     }
 
+    /// Where the main-window events of the channel groups go (see [`ServicesConfig::main_window_events`]).
+    pub fn with_main_window_events(mut self, emit: channels::Emit) -> Self {
+        self.main_window_events = Some(emit);
+        self
+    }
+
+    /// A release build (see [`ServicesConfig::packaged`]).
+    pub fn with_packaged(mut self, packaged: bool) -> Self {
+        self.packaged = packaged;
+        self
+    }
+
+    /// The app's resource folder (see [`ServicesConfig::resources`]).
+    pub fn with_resources(mut self, folder: Option<PathBuf>) -> Self {
+        self.resources = folder;
+        self
+    }
+
     /// Folders for each agent come from the app data folder named by `CODEBOT_USER_DATA` (read only; use a copy).
     /// Without it the workspace service only answers requests that carry their own `folders` (the TypeScript app
     /// sends them).
@@ -94,7 +124,15 @@ impl ServicesConfig {
         if let Some(dir) = app_config::user_data_from_env() {
             workspace.folders = Some(app_config::folder_source(dir));
         }
-        Self { workspace, user_data: None, app_version: None, app_events: None }
+        Self {
+            workspace,
+            user_data: None,
+            app_version: None,
+            app_events: None,
+            main_window_events: None,
+            packaged: false,
+            resources: None,
+        }
     }
 }
 
@@ -200,7 +238,6 @@ impl Services {
         // The agents' board tools (`velm:tools.list`, `velm:tools.call`; on the same switch) and the locator that gives
         // every tool call of this process, also the runtime's tool router, the velmd of this host.
         codebot_velm_tools::rpc::register(&mut registry, &velm);
-        // The agent settings, reply and instructions channels, for an app without a TypeScript main process.
         let prefs_folder = config.user_data.clone();
         // The app's preference files, for an app without a TypeScript main process (the Tauri shell).
         let app = config.user_data.map(|folder| {
@@ -209,33 +246,42 @@ impl Services {
             preferences.start();
             preferences
         });
+        let services = codebot_app_services::AppServices::not_ready();
         // The agent data channels, for an app without a TypeScript main process. `codebot.db` opens now, off the
         // runtime threads, as Electron main opens it at its start.
         if let Some(preferences) = &app {
             let folders = agent_groups::Folders { db: Arc::clone(&main_db), shared_root: agent_groups::codebot_root().join("Shared") };
-            let groups = Arc::new(agent_groups::AgentGroups::new(folders, Some(Arc::clone(&preferences.agent_memory_limit))));
+            let groups = agent_groups::AgentGroups::new(folders, Some(Arc::clone(&preferences.agent_memory_limit)))
+                .with_agent_events(Arc::clone(services.agent_events()));
+            let groups = Arc::new(groups);
             agent_groups::register(&mut registry, &groups);
             let version = config.app_version.clone();
             tokio::task::spawn_blocking(move || groups.open(version.as_deref()));
         }
+        // The stores of the `agentAdmin`, `replies` and `agentInstructions` groups (`channels`), shared by the three.
         let prefs = app.as_ref().zip(prefs_folder.clone()).map(|(preferences, folder)| {
-            let prefs = Arc::new(prefs::Prefs::new(&folder, Arc::clone(preferences), Arc::clone(&main_db)));
-            prefs::register(&mut registry, &prefs);
-            prefs
+            Arc::new(prefs::Prefs::new(&folder, Arc::clone(preferences), services.clone()))
         });
-        let services = codebot_app_services::AppServices::not_ready();
         let teardown = channels::Teardown::default();
         let background = Background { workspace, routines, messaging, whatsapp, egress, velm, app, prefs, services, teardown };
         // The renderer's app channels of the groups (`channels`, one module per contract group), for an app without a
         // TypeScript main process.
         if let (Some(folder), Some(preferences)) = (prefs_folder, background.app.clone()) {
+            let app = channels::App {
+                user_data: folder,
+                app_version: config.app_version.clone(),
+                packaged: config.packaged,
+                resources: config.resources.clone(),
+            };
             let context = channels::Context::new(
-                folder,
-                config.app_version.clone(),
+                app,
                 Arc::clone(&main_db),
                 preferences,
                 background.clone(),
-                config.app_events.clone(),
+                channels::Renderer {
+                    app_windows: config.app_events.clone(),
+                    main_window: config.main_window_events.clone(),
+                },
             );
             channels::register(&mut registry, &context);
         }

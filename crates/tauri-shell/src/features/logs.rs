@@ -47,6 +47,8 @@ pub fn start(user_data: &Path) {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         tracing::error!("Main process panic: {info}");
+        // Electron's `uncaughtException` during the start: the start failed.
+        super::start_attempts::failed(super::start_attempts::Failure::Exception);
         previous(info);
     }));
 }

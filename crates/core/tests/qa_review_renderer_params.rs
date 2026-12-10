@@ -56,7 +56,6 @@ fn real(path: &Path) -> String {
 /// come from the renderer, so a page can read, write, rename and trash any file of the user. Electron: the roots are
 /// always `explorerScopeFolders` of the agent (main process), a renderer field `folders` is dropped by the decoder.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "RP-001"]
 async fn rp001_renderer_cannot_choose_the_explorer_roots() {
     let project = tempfile::tempdir().unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
@@ -105,7 +104,6 @@ async fn rp001_renderer_cannot_choose_the_explorer_roots() {
 /// first `git` of a folder that the page names: a program of the page's choice runs as the user.
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "RP-002"]
 async fn rp002_renderer_cannot_choose_the_git_program() {
     use std::os::unix::fs::PermissionsExt;
     let project = tempfile::tempdir().unwrap();

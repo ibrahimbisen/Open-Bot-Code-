@@ -172,8 +172,12 @@ pub fn on_reopen(app: &AppHandle) {
 pub fn on_second_instance(app: &AppHandle, argv: &[String]) {
     super::accept_arguments(app, argv);
     if !shell::started(app) {
-        // The first-run migration runs (`openStartRecovery.present()` in Electron).
-        crate::migration::present_progress(app);
+        // The start waits: the recovery window (`openStartRecovery.present()`) or the first-run migration.
+        if super::start_recovery::waiting() {
+            super::start_recovery::present(app);
+        } else {
+            crate::migration::present_progress(app);
+        }
         return;
     }
     let Some(early) = life(app) else { return };
@@ -200,11 +204,44 @@ pub fn on_second_instance(app: &AppHandle, argv: &[String]) {
 /// exit (the Velm exit gate of `main.rs` can hold it).
 pub fn quit(app: &AppHandle, reason: &str) {
     tracing::info!(reason, "quit");
+    record_exit(reason);
     begin_quit(app);
     app.exit(0);
 }
 
+/// `recordExit(reason)`: the first reason of the quit goes to the start attempts and the run marker.
+pub fn record_exit(reason: &str) {
+    static RECORDED: AtomicBool = AtomicBool::new(false);
+    if RECORDED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    super::start_attempts::quitting();
+    super::run_marker::quitting(reason);
+}
+
+/// `SHUTDOWN_DEADLINE_MS`.
+const SHUTDOWN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// `forceExitAfterShutdownDeadline`: a quit that does not end in 30 s ends the process.
+fn force_exit_after_shutdown_deadline() {
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let started = std::thread::Builder::new().name("codebot-quit-deadline".into()).spawn(|| {
+        std::thread::sleep(SHUTDOWN_DEADLINE);
+        tracing::error!("CodeBot did not quit within {} ms and will exit now.", SHUTDOWN_DEADLINE.as_millis());
+        super::run_marker::quit_timed_out();
+        std::process::exit(0);
+    });
+    if let Err(error) = started {
+        tracing::warn!(%error, "the quit deadline did not start");
+    }
+}
+
 fn begin_quit(app: &AppHandle) {
+    record_exit("quit");
+    force_exit_after_shutdown_deadline();
     if let Some(early) = life(app) {
         early.life.quitting.store(true, Ordering::SeqCst);
     }
@@ -230,6 +267,8 @@ pub fn on_exit_requested(app: &AppHandle, code: Option<i32>) -> bool {
     }
     if code.is_none() {
         tracing::info!(reason = "window_all_closed", "quit");
+        // Electron: the main window's `closed` quits Windows and Linux (`recordExit("main_window_closed")`).
+        record_exit("main_window_closed");
     }
     begin_quit(app);
     false
@@ -240,6 +279,8 @@ pub fn on_exit_requested(app: &AppHandle, code: Option<i32>) -> bool {
 pub fn on_exit(app: &AppHandle) {
     super::flush_window_state(app);
     super::power::stop(app);
+    // The end of `prepareForShutdown`: this run ended cleanly.
+    super::run_marker::clean();
     super::single_instance::on_exit();
     let Some(arguments) = life(app).and_then(|early| early.life.take_relaunch()) else { return };
     super::single_instance::release();

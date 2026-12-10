@@ -98,6 +98,13 @@ async function startApp() {
   await report("first-paint", { ms: performance.now(), mode });
 }
 
+/** The detached browser window (`&window=browser`, crates/tauri-shell/src/browser.rs): src/renderer/browser-window.html. */
+async function startBrowserWindow() {
+  document.title = "OpenBot Code Browser";
+  await import("../../../../src/preload/index");
+  await import("../../../../src/renderer/src/features/browser/browser-window");
+}
+
 async function startBridge() {
   await import("../../../../src/preload/index");
   const api = (window as unknown as { codebot: Record<string, unknown> }).codebot;
@@ -161,11 +168,13 @@ const starters = {
   bridge: startBridge,
   compat: startCompat,
 } as const;
-// `?surface=` pages are overlay windows.
+// `?surface=` pages are overlay windows; `&window=browser` is the detached browser window.
 const surface = params.get("surface");
 const start = isOverlaySurface(surface)
   ? () => startOverlaySurface(surface, root)
-  : (starters[mode as keyof typeof starters] ?? startMock);
+  : params.get("window") === "browser"
+    ? startBrowserWindow
+    : (starters[mode as keyof typeof starters] ?? startMock);
 start().catch((e) => {
   root.innerHTML = `<pre style="color:#f88">${String(e?.stack ?? e)}</pre>`;
   void report("error", { message: String(e?.stack ?? e) });

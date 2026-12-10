@@ -13,6 +13,8 @@ workspace = true
 codebot-bridge = { path = "../bridge" }
 # The shared services of the app (agent service, account, host, remote servers) for the channel groups (`channels`).
 codebot-app-services = { path = "../app-services" }
+# The CRM, skills and custom agent channels (`channels::crm`, `skills`, `custom_agents`; owner CATALOG).
+codebot-app-catalog = { path = "../app-catalog" }
 codebot-workspace = { path = "../workspace" }
 codebot-catalog = { path = "../catalog" }
 codebot-os = { path = "../os" }
@@ -21,6 +23,11 @@ codebot-runtime = { path = "../runtime", features = ["rpc"] }
 codebot-workflows = { path = "../workflows" }
 codebot-services = { path = "../services" }
 codebot-team = { path = "../team" }
+# The team host of this computer (`channels::host`, `channels::events`; owner SRV2).
+codebot-host = { path = "../host" }
+# The account (`channels::auth`, the shared `CentralAuth`; owner AUTH).
+codebot-account = { path = "../account" }
+codebot-voice = { path = "../voice" }
 codebot-messaging = { path = "../messaging", features = ["db", "keyring"] }
 codebot-whatsapp = { path = "../whatsapp" }
 codebot-velm-host = { path = "../velm-host" }

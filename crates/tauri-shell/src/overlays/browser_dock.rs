@@ -13,10 +13,10 @@
 use serde_json::{Value, json};
 
 use super::checks::{
-    AGENT_DESCRIPTION, AGENT_NAME, AGENT_TITLE, AGENTS, AVATAR_URL, Field, IDENTIFIER, MESSAGE_TEXT, PROMPT_QUESTIONS,
-    SAFE_INTEGER, approval, attachment, avatar_hue, boolean, bounded, identifier, integer_in_range, list, nullable,
-    nullable_bounded, number, one_of, optional, optional_boolean, prompt_question, provider_ref, record, request_id,
-    string, takeover,
+    AGENT_DESCRIPTION, AGENT_NAME, AGENT_TITLE, AGENTS, ATTACHMENTS, AVATAR_URL, Field, IDENTIFIER, MESSAGE_TEXT,
+    PROMPT_QUESTIONS, SAFE_INTEGER, approval, attachment, avatar_hue, boolean, bounded, identifier, integer_in_range,
+    list, nullable, nullable_bounded, number, one_of, optional, optional_boolean, prompt_question, provider_ref, record,
+    request_id, string, takeover,
 };
 use super::contract::prompt_answers;
 use super::geometry::{Rect, js_round};

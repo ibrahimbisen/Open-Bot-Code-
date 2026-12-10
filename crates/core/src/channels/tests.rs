@@ -37,9 +37,26 @@ fn contract_groups() -> (Vec<String>, BTreeMap<String, ContractGroup>) {
         let scoped = requests
             .iter()
             .filter(|channel| {
-                let call = format!("(\"{channel}\")");
-                let at = block.find(&call).unwrap();
-                let from = block[..at].rfind(",\n").max(block[..at].rfind("{\n")).unwrap_or(0);
+                // The channel is the argument of the endpoint call: `()("<channel>")`, or on its own line after
+                // `()(` when the call is long. The endpoint starts at its key (`    <name>: `).
+                let quoted = format!("\"{channel}\"");
+                let at = block
+                    .match_indices(&quoted)
+                    .map(|(at, _)| at)
+                    .find(|at| block[..*at].trim_end().ends_with('('))
+                    .unwrap_or_else(|| panic!("the endpoint call of {channel}"));
+                let from = block[..at]
+                    .match_indices("\n    ")
+                    .map(|(line, _)| line + 5)
+                    .filter(|line| {
+                        let key = &block[*line..at];
+                        let name = key.split(':').next().unwrap_or_default();
+                        !name.is_empty()
+                            && name.chars().all(char::is_alphanumeric)
+                            && key[name.len()..].starts_with(": ")
+                    })
+                    .last()
+                    .unwrap_or(0);
                 block[from..at].contains("scopedRequest") || block[from..at].contains("scopedQuery")
             })
             .cloned()
@@ -167,23 +184,118 @@ async fn only_declared_events_reach_the_renderer_and_shutdown_runs_the_steps() {
     );
     let sent = Arc::new(Mutex::new(Vec::new()));
     let record = Arc::clone(&sent);
-    let emit: Emit = Arc::new(move |event, payload| record.lock().unwrap().push((event, payload)));
+    let emit: Emit = Arc::new(move |event, payload| record.lock().unwrap().push(("app windows", event, payload)));
+    let record = Arc::clone(&sent);
+    let main: Emit = Arc::new(move |event, payload| record.lock().unwrap().push(("main window", event, payload)));
     let preferences = services.background.app.clone().expect("the app's preference files");
     let context = Context::new(
-        folder.path().to_path_buf(),
-        None,
+        App { user_data: folder.path().to_path_buf(), ..App::default() },
         Arc::new(MainDb::new(Some(folder.path().to_path_buf()))),
         preferences,
         services.background.clone(),
-        Some(emit),
+        Renderer { app_windows: Some(emit), main_window: Some(main) },
     );
     context.emit("app:language-preference", serde_json::json!({ "language": "en" }));
     context.emit("runtime:host.call", serde_json::json!({}));
-    assert_eq!(sent.lock().unwrap().len(), 1);
-    assert_eq!(sent.lock().unwrap()[0].0, "app:language-preference");
+    context.emit_to_main_window("agent:event", serde_json::json!({ "type": "agents-changed" }));
+    context.emit_to_main_window("runtime:host.call", serde_json::json!({}));
+    let targets: Vec<(&str, String)> =
+        sent.lock().unwrap().iter().map(|(target, event, _)| (*target, event.clone())).collect();
+    assert_eq!(
+        targets,
+        [("app windows", "app:language-preference".to_owned()), ("main window", "agent:event".to_owned())]
+    );
+    // Without a main window (no shell) a main-window event goes nowhere, never to the app windows.
+    let alone = Context::new(
+        App { user_data: folder.path().to_path_buf(), ..App::default() },
+        Arc::new(MainDb::new(Some(folder.path().to_path_buf()))),
+        services.background.app.clone().unwrap(),
+        services.background.clone(),
+        Renderer {
+            app_windows: Some(Arc::new(|event, _| panic!("{event} reached the app windows"))),
+            main_window: None,
+        },
+    );
+    alone.emit_to_main_window("agent:event", serde_json::json!({}));
     let stopped = Arc::new(Mutex::new(false));
     let flag = Arc::clone(&stopped);
     context.on_shutdown(60.0, "test", move || async move { *flag.lock().unwrap() = true });
     services.background.shutdown().await;
     assert!(*stopped.lock().unwrap(), "the core's shutdown runs the groups' stop steps");
+}
+
+#[test]
+fn the_app_cipher_has_the_names_and_texts_of_the_electron_app() {
+    let read =
+        |path: &str| std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path)).unwrap();
+    let catalog = read("../../packages/i18n/src/messages/en/error/app.ts");
+    for (key, text) in [
+        ("error.app.secretStorageUnavailable", SECRET_STORAGE_UNAVAILABLE),
+        ("error.app.macSecureStorageUnavailable", MAC_SECURE_STORAGE_UNAVAILABLE),
+    ] {
+        assert!(catalog.contains(&format!("\"{key}\": \"{text}\",")), "{key} is not {text:?} in the catalog");
+    }
+    assert!(
+        read("../../src/main/secret-storage-cipher.ts")
+            .contains(&format!("export const SECRET_STORAGE_KEY_FILE = \"{SECRET_STORAGE_KEY_FILE}\";"))
+    );
+    assert!(read("../../src/main/index.ts").contains(&format!("app.setName(\"{APP_NAME}\")")));
+}
+
+#[tokio::test]
+async fn the_ciphers_of_the_groups_share_one_key_store_and_the_test_keys_never_open_the_system_store() {
+    use codebot_services::Cipher;
+    // `Context::new` chooses the test keys in the unit tests of the core (the shell's test mode does the same).
+    let folder = tempfile::tempdir().unwrap();
+    let services = Services::register_with(
+        ServicesConfig::with_shared_folders(Vec::new()).with_user_data(folder.path().to_path_buf()),
+    );
+    let context = Context::new(
+        App { user_data: folder.path().to_path_buf(), ..App::default() },
+        Arc::new(MainDb::new(Some(folder.path().to_path_buf()))),
+        services.background.app.clone().unwrap(),
+        services.background.clone(),
+        Renderer::default(),
+    );
+    let sealed = context.cipher(SECRET_STORAGE_UNAVAILABLE).encrypt("token").unwrap();
+    // Another group's cipher (another text) opens it: one key store per key file.
+    assert_eq!(context.cipher(MAC_SECURE_STORAGE_UNAVAILABLE).decrypt(&sealed).unwrap(), "token");
+    assert!(!use_test_keys(Some("another".to_owned())), "the key source is chosen once per process");
+}
+
+#[tokio::test]
+async fn the_groups_share_one_instance_of_a_shared_service() {
+    struct Connectors(usize);
+    struct Other;
+    let folder = tempfile::tempdir().unwrap();
+    let services = Services::register_with(
+        ServicesConfig::with_shared_folders(Vec::new()).with_user_data(folder.path().to_path_buf()),
+    );
+    let context = Context::new(
+        App { user_data: folder.path().to_path_buf(), ..App::default() },
+        Arc::new(MainDb::new(Some(folder.path().to_path_buf()))),
+        services.background.app.clone().unwrap(),
+        services.background.clone(),
+        Renderer::default(),
+    );
+    let made = Arc::new(Mutex::new(0));
+    let make = |made: &Arc<Mutex<usize>>| {
+        let made = Arc::clone(made);
+        move |_: &Context| {
+            *made.lock().unwrap() += 1;
+            Connectors(*made.lock().unwrap())
+        }
+    };
+    let first = context.shared(make(&made));
+    // Another group gets the context as a clone.
+    let second = context.clone().shared(make(&made));
+    assert!(Arc::ptr_eq(&first, &second));
+    assert_eq!((*made.lock().unwrap(), first.0), (1, 1));
+    // `make` may ask for another shared service.
+    let other = context.shared(|context| {
+        context.shared(|_| Other);
+        7_u8
+    });
+    assert_eq!(*other, 7);
+    assert!(Arc::ptr_eq(&context.shared(|_| Other), &context.clone().shared(|_| Other)));
 }

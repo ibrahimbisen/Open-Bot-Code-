@@ -92,6 +92,7 @@ pub fn quit_on_signals(handle: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let signal = signals.recv().await;
         tracing::info!(reason = "signal", signal, "quit");
+        features::lifecycle::record_exit("signal");
         handle.exit(0);
         let again = signals.recv().await;
         tracing::warn!(signal = again, "a second stop signal during the quit: the app ends now");
