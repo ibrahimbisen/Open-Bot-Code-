@@ -159,7 +159,17 @@ function environment(setup: Setup) {
   const listRoles = (connectionId: string) =>
     [...(roles.get(connectionId) ?? [])]
       .sort((a, b) =>
-        a.at !== b.at ? a.at - b.at : a.name !== b.name ? (a.name < b.name ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+        a.at !== b.at
+          ? a.at - b.at
+          : a.name !== b.name
+            ? a.name < b.name
+              ? -1
+              : 1
+            : a.id < b.id
+              ? -1
+              : a.id > b.id
+                ? 1
+                : 0,
       )
       .map(({ id, name }) => ({ id, name }));
   for (const [connectionId, list] of Object.entries(setup.roles ?? {})) replaceRoles(connectionId, list);
@@ -284,7 +294,9 @@ function environment(setup: Setup) {
   };
 
   // The sidebar layout store (as FakeSidebar of src/bindings.rs).
-  let layout: Json = setup.sidebar === false ? null : (setup.sidebar ?? { sections: [], agentAssignments: {} });
+  // A copy: the setup is written to the fixture as given, not as the steps left it.
+  let layout: Json =
+    setup.sidebar === false ? null : structuredClone(setup.sidebar ?? { sections: [], agentAssignments: {} });
   const sidebarActions: Json[] = [];
   const sidebar =
     setup.sidebar === false
@@ -418,8 +430,7 @@ function environment(setup: Setup) {
     },
     save: async (connectionId: string, platform: string, tokens: Json) => {
       log.push({ call: "direct.save", connectionId, platform, tokens });
-      if (directSetup.saveFails)
-        throw new DirectModeError(directSetup.saveFails.code, directSetup.saveFails.message);
+      if (directSetup.saveFails) throw new DirectModeError(directSetup.saveFails.code, directSetup.saveFails.message);
     },
     forget: async (connectionId: string) => {
       log.push({ call: "direct.forget", connectionId });
@@ -659,7 +670,14 @@ const GUILD_BROKEN = "100000000000000003";
 
 const base: Setup = {
   connections: [
-    { connectionId: SLACK, platform: "slack", workspaceId: "T0001", workspaceName: "Acme", botUserId: "UB1", appId: "A1" },
+    {
+      connectionId: SLACK,
+      platform: "slack",
+      workspaceId: "T0001",
+      workspaceName: "Acme",
+      botUserId: "UB1",
+      appId: "A1",
+    },
     { connectionId: SLACK_OFF, platform: "slack", workspaceId: "T0002", workspaceName: "Beta", enabled: false },
     { connectionId: SLACK_UNREADABLE, platform: "slack", workspaceId: "T0003", workspaceName: "Gamma" },
     { connectionId: SLACK_MISSING, platform: "slack", workspaceId: "T0004", workspaceName: "Delta" },
@@ -735,22 +753,26 @@ const decodeCorpus: Json[] = [
   local("messaging:get-discord-overview", "x"),
   local("messaging:get-telegram-overview", []),
   local("messaging:get-direct-mode", 7),
-  ...[null, {}, { workspaceId: "" }, { workspaceId: "   " }, { workspaceId: 5 }, { workspaceId: "x".repeat(129) }].flatMap(
-    (payload) => [
-      local("messaging:disconnect-slack-workspace", payload),
-      local("messaging:reconnect-discord-guild", payload),
-      local("messaging:get-discord-access", payload),
-      local("messaging:disconnect-telegram-chat", payload),
-    ],
-  ),
-  ...[null, { workspaceId: "T0001" }, { workspaceId: "T0001", enabled: "true" }, { enabled: true }].flatMap((payload) => [
-    local("messaging:set-slack-enabled", payload),
-    local("messaging:set-telegram-enabled", payload),
-  ]),
   ...[
     null,
     {},
-    { workspaceId: "T9" , provider: "nope" },
+    { workspaceId: "" },
+    { workspaceId: "   " },
+    { workspaceId: 5 },
+    { workspaceId: "x".repeat(129) },
+  ].flatMap((payload) => [
+    local("messaging:disconnect-slack-workspace", payload),
+    local("messaging:reconnect-discord-guild", payload),
+    local("messaging:get-discord-access", payload),
+    local("messaging:disconnect-telegram-chat", payload),
+  ]),
+  ...[null, { workspaceId: "T0001" }, { workspaceId: "T0001", enabled: "true" }, { enabled: true }].flatMap(
+    (payload) => [local("messaging:set-slack-enabled", payload), local("messaging:set-telegram-enabled", payload)],
+  ),
+  ...[
+    null,
+    {},
+    { workspaceId: "T9", provider: "nope" },
     { workspaceId: "T9", model: 5 },
     { workspaceId: "T9", reasoningEffort: "extreme" },
     { workspaceId: "T9", model: "" },
@@ -765,7 +787,13 @@ const decodeCorpus: Json[] = [
     { workspaceId: GUILD, allowedRoles: "x" },
     { workspaceId: GUILD, allowedRoles: [{ id: "x1", name: "A" }] },
     { workspaceId: GUILD, allowedRoles: [{ id: "1", name: "x".repeat(101) }] },
-    { workspaceId: GUILD, allowedRoles: [{ id: "1", name: "A" }, { id: "1", name: "B" }] },
+    {
+      workspaceId: GUILD,
+      allowedRoles: [
+        { id: "1", name: "A" },
+        { id: "1", name: "B" },
+      ],
+    },
     { workspaceId: GUILD, allowedRoles: Array.from({ length: 51 }, (_, index) => ({ id: `${index + 1}`, name: "R" })) },
     { allowedRoles: [] },
   ].map((payload) => local("messaging:set-discord-access", payload)),
@@ -864,7 +892,13 @@ scenarios.push(
       adapters: {
         [SLACK_OFF]: {
           identify: {
-            ok: { workspaceId: "T0002", workspaceName: "Beta Renamed", botUserId: "UB2", appId: "A1", missingScopes: ["chat:write"] },
+            ok: {
+              workspaceId: "T0002",
+              workspaceName: "Beta Renamed",
+              botUserId: "UB2",
+              appId: "A1",
+              missingScopes: ["chat:write"],
+            },
           },
         },
         [DISCORD]: { identify: { state: "invalid_token" } },
@@ -946,34 +980,34 @@ scenarios.push(
 );
 
 scenarios.push(
-  await scenario("orchestrator", with_({ sidebar: { sections: [{ id: "people", name: "People" }], agentAssignments: {} } }), [
-    local("messaging:add-slack-orchestrator", S("T0001")),
-    local("messaging:get-slack-overview"),
-    local("messaging:add-slack-orchestrator", S("T0002", { provider: "claude" })),
-    local("messaging:add-slack-orchestrator", S("T9999")),
-    local("messaging:add-discord-orchestrator", {
-      workspaceId: GUILD,
-      provider: "claude",
-      model: "claude-opus-4[1m]",
-      reasoningEffort: "high",
-    }),
-    local("messaging:get-discord-overview"),
-    local("messaging:add-telegram-orchestrator", {}),
-    host("messaging:host-add-orchestrator", { platform: "discord", workspaceId: null }),
-    host("messaging:host-add-orchestrator", { platform: "telegram", workspaceId: "-100200" }),
-  ]),
+  await scenario(
+    "orchestrator",
+    with_({ sidebar: { sections: [{ id: "people", name: "People" }], agentAssignments: {} } }),
+    [
+      local("messaging:add-slack-orchestrator", S("T0001")),
+      local("messaging:get-slack-overview"),
+      local("messaging:add-slack-orchestrator", S("T0002", { provider: "claude" })),
+      local("messaging:add-slack-orchestrator", S("T9999")),
+      local("messaging:add-discord-orchestrator", {
+        workspaceId: GUILD,
+        provider: "claude",
+        model: "claude-opus-4[1m]",
+        reasoningEffort: "high",
+      }),
+      local("messaging:get-discord-overview"),
+      local("messaging:add-telegram-orchestrator", {}),
+      host("messaging:host-add-orchestrator", { platform: "discord", workspaceId: null }),
+      host("messaging:host-add-orchestrator", { platform: "telegram", workspaceId: "-100200" }),
+    ],
+  ),
 );
 
 scenarios.push(
-  await scenario(
-    "orchestrator-without-sidebar",
-    with_({ sidebar: false, agents: ["agent-other"] }),
-    [
-      local("messaging:add-discord-orchestrator", S(GUILD)),
-      local("messaging:add-telegram-orchestrator", { model: "gpt-5" }),
-      local("messaging:get-telegram-overview"),
-    ],
-  ),
+  await scenario("orchestrator-without-sidebar", with_({ sidebar: false, agents: ["agent-other"] }), [
+    local("messaging:add-discord-orchestrator", S(GUILD)),
+    local("messaging:add-telegram-orchestrator", { model: "gpt-5" }),
+    local("messaging:get-telegram-overview"),
+  ]),
 );
 
 scenarios.push(
@@ -1047,11 +1081,10 @@ scenarios.push(
 );
 
 scenarios.push(
-  await scenario(
-    "disconnect-slack-down",
-    withOwners({ slack: { $status: 500 }, hostId: null }),
-    [local("messaging:disconnect-slack-workspace", S("T0001")), local("messaging:disconnect-discord-guild", S(GUILD))],
-  ),
+  await scenario("disconnect-slack-down", withOwners({ slack: { $status: 500 }, hostId: null }), [
+    local("messaging:disconnect-slack-workspace", S("T0001")),
+    local("messaging:disconnect-discord-guild", S(GUILD)),
+  ]),
 );
 
 scenarios.push(
@@ -1071,7 +1104,15 @@ scenarios.push(
     [
       local("messaging:get-discord-access", S(GUILD)),
       local("messaging:list-discord-roles", S(GUILD)),
-      local("messaging:set-discord-access", S(GUILD, { allowedRoles: [{ id: "2", name: "Two" }, { id: "3", name: "Three" }] })),
+      local(
+        "messaging:set-discord-access",
+        S(GUILD, {
+          allowedRoles: [
+            { id: "2", name: "Two" },
+            { id: "3", name: "Three" },
+          ],
+        }),
+      ),
       local("messaging:get-discord-access", S(GUILD)),
       local("messaging:set-discord-enabled", S(GUILD, { enabled: true })),
       local("messaging:list-discord-roles", S(GUILD)),
@@ -1086,19 +1127,17 @@ scenarios.push(
 );
 
 scenarios.push(
-  await scenario(
-    "discord-roles-refused",
-    with_({ adapters: { [DISCORD]: { roles: { fail: "invalid_request" } } } }),
-    [local("messaging:set-discord-enabled", S(GUILD, { enabled: true })), local("messaging:list-discord-roles", S(GUILD))],
-  ),
+  await scenario("discord-roles-refused", with_({ adapters: { [DISCORD]: { roles: { fail: "invalid_request" } } } }), [
+    local("messaging:set-discord-enabled", S(GUILD, { enabled: true })),
+    local("messaging:list-discord-roles", S(GUILD)),
+  ]),
 );
 
 scenarios.push(
-  await scenario(
-    "discord-roles-failed",
-    with_({ adapters: { [DISCORD]: { roles: { fail: "unavailable" } } } }),
-    [local("messaging:set-discord-enabled", S(GUILD, { enabled: true })), local("messaging:list-discord-roles", S(GUILD))],
-  ),
+  await scenario("discord-roles-failed", with_({ adapters: { [DISCORD]: { roles: { fail: "unavailable" } } } }), [
+    local("messaging:set-discord-enabled", S(GUILD, { enabled: true })),
+    local("messaging:list-discord-roles", S(GUILD)),
+  ]),
 );
 
 scenarios.push(
@@ -1111,9 +1150,11 @@ scenarios.push(
 );
 
 scenarios.push(
-  await scenario("telegram-link-signed-out", with_({ hostId: null, ingress: { state: "connecting", telegram: false } }), [
-    local("messaging:connect-telegram-chat", { place: "group" }),
-  ]),
+  await scenario(
+    "telegram-link-signed-out",
+    with_({ hostId: null, ingress: { state: "connecting", telegram: false } }),
+    [local("messaging:connect-telegram-chat", { place: "group" })],
+  ),
 );
 
 scenarios.push(
@@ -1189,7 +1230,12 @@ scenarios.push(
     [
       local("messaging:get-direct-mode"),
       local("messaging:probe-direct", { platform: "slack", botToken: "xoxb-9", appToken: "xapp-9" }),
-      local("messaging:probe-direct", { platform: "discord", botToken: "d.t.9", appToken: "", place: "200000000000000009" }),
+      local("messaging:probe-direct", {
+        platform: "discord",
+        botToken: "d.t.9",
+        appToken: "",
+        place: "200000000000000009",
+      }),
       local("messaging:probe-direct", { platform: "telegram", botToken: "8001:abc" }),
       local("messaging:connect-direct", { platform: "telegram", botToken: "8001:abc" }),
       local("messaging:connect-direct", { platform: "discord", botToken: "d.t.9", place: "200000000000000009" }),
@@ -1252,15 +1298,26 @@ scenarios.push(
         capabilities: ["connectors-v1", "discord-access-v1"],
         answers: {
           "/v1/admin/connectors/messaging/overview": {
-            connections: [remoteSlack, { ...remoteSlack, workspaceId: "T2", state: "dozing", credentials: 3, mode: "direct" }],
+            connections: [
+              remoteSlack,
+              { ...remoteSlack, workspaceId: "T2", state: "dozing", credentials: 3, mode: "direct" },
+            ],
           },
-          "/v1/admin/connectors/messaging/connect": { url: "https://slack.com:443/oauth/v2/authorize?a=1", nonce: "n1" },
+          "/v1/admin/connectors/messaging/connect": {
+            url: "https://slack.com:443/oauth/v2/authorize?a=1",
+            nonce: "n1",
+          },
           "/v1/admin/connectors/messaging/reconnect": { url: "https://t.me/CodeBot?startgroup=x", nonce: "n2" },
           "/v1/admin/connectors/messaging/disconnect": { anything: true },
           "/v1/admin/connectors/messaging/enabled": null,
           "/v1/admin/connectors/messaging/orchestrator": { agentId: "a1", sectionId: null },
           "/v1/admin/connectors/discord/access": { allowedRoles: [{ id: "1", name: "Admins" }] },
-          "/v1/admin/connectors/discord/roles": { roles: [{ id: "1", name: "Admins" }, { id: "2", name: "Mods" }] },
+          "/v1/admin/connectors/discord/roles": {
+            roles: [
+              { id: "1", name: "Admins" },
+              { id: "2", name: "Mods" },
+            ],
+          },
           "/v1/admin/connectors/discord/access/update": { allowedRoles: [] },
         },
       },
@@ -1295,7 +1352,9 @@ scenarios.push(
           "/v1/admin/connectors/messaging/overview": { connections: [{ ...remoteSlack, workspaceName: 7 }] },
           "/v1/admin/connectors/messaging/connect": { url: "https://evil.example/oauth", nonce: null },
           "/v1/admin/connectors/messaging/reconnect": { url: null, nonce: "n3" },
-          "/v1/admin/connectors/messaging/disconnect": { $fail: { status: 403, message: "Not an admin.", code: "forbidden" } },
+          "/v1/admin/connectors/messaging/disconnect": {
+            $fail: { status: 403, message: "Not an admin.", code: "forbidden" },
+          },
           "/v1/admin/connectors/messaging/orchestrator": { agentId: "", sectionId: null },
           "/v1/admin/connectors/messaging/enabled": { $fail: { status: 500, message: "Down." } },
         },
@@ -1322,9 +1381,6 @@ scenarios.push(
 );
 
 slackServer.stop(true);
-writeFileSync(
-  join(out, "messaging-ipc.json"),
-  `${JSON.stringify({ channels: CHANNELS, scenarios }, null, 2)}\n`,
-);
+writeFileSync(join(out, "messaging-ipc.json"), `${JSON.stringify({ channels: CHANNELS, scenarios }, null, 2)}\n`);
 console.log(`recorded ${scenarios.length} scenarios`);
 process.exit(0);

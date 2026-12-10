@@ -124,7 +124,7 @@ The five bugs of `qa-messaging.md`; each QA test runs again (no `#[ignore]`), pl
 - Recorder `tools/record-service.ts` (bun) writes `tests/fixtures/service.json` (2832 finalPost cases, quiet answers, role names, 16 refusals, tooLarge, 7 status-post files, the three orchestrators); `tests/service_golden.rs` replays it. The recorder needs `finalPost`, `isQuietAnswer`, `roleName`, `refusal`, `tooLarge` exported from `messaging-service.ts` (done, comment says why).
 
 ## Not done / next steps
-- Relay, still in TS: the account (tickets, queue key, proxy rules), the webhook and GitHub handlers, and the routing of deliveries to connections (`MessagingService.deliver`). Tested against a local mock signal service only, never the real one: check one relay Slack, Discord and Telegram connection against the real service with the flag on before relying on it.
+- Relay, still in TS for the Electron app: the account (tickets, queue key, proxy rules), the webhook and GitHub handlers, and the routing of deliveries to connections (`MessagingService.deliver`). The Tauri app has them in Rust (`crates/messaging-app`: `relay.rs`, `queue_key.rs`, `github.rs`, `flows.rs` `deliver`; see "Messaging IPC in Rust"). Tested against a local mock signal service only, never the real one: check one relay Slack, Discord and Telegram connection against the real service with the flag on before relying on it.
 - Not ported: `messaging-threads` (the agent side; the loop calls it over the bridge), slack/discord relay connect flows (`slack-connect.ts` needs the auth service), WhatsApp (worker WA).
 - Linux: when no Secret Service is running, `codebot_os::secrets` falls back to the kernel keyring, which forgets direct-mode tokens at reboot (the connection then shows `secret_storage_unavailable` or `invalid_token` and needs the tokens again).
 - The Discord direct REST/gateway and Slack Socket Mode clients were written from the platform docs. They are tested against mocks only, never against the real services (not allowed here). Check against a real test bot before relying on them: the interaction acknowledge (type 6) plus ephemeral follow-up, the intents (`GUILDS | GUILD_MESSAGES`, no privileged intent, so the text of a message is present only when it mentions the bot), Slack's `apps.connections.open` flow and its answer to the client's pings (Slack's servers answer WebSocket pings; if one did not, a connection would be replaced every 40 s), the rate limit of Discord's server list for a bot in many servers.
@@ -152,56 +152,56 @@ The five bugs of `qa-messaging.md`; each QA test runs again (no `#[ignore]`), pl
 
 ## Messaging IPC in Rust (Tauri, M4: the 65 `messaging:*` channels)
 
-### Handoff (MSG3, 2026-12-10, work paused by the manager)
-State: `codebot-messaging-app` compiles (`cargo check -p codebot-messaging-app --offline --tests --features ipc-replay`:
-no errors, 5 dead-code warnings in `app.rs` and `flows.rs`). MSG-B's 32 WhatsApp channels pass their replay. Nothing
-is wired into the core yet: the Tauri app does not serve the group until step 3 below.
+### Handoff (MSG3, 2026-12-10 new Mac)
+State: the whole `messaging` group (65 channels) is served by the core and TAURI in the coverage table.
+`codebot-messaging-app` has no feature gate now.
 
-Done (MSG3's 33 channels, all in `crates/messaging-app/src`):
-- `ipc.rs`: `METHODS` (33), `REMOTE` (9 scoped), `COMPLETE_INSTALL` (main-only `messaging:app.completeInstall`
-  `{platform, nonce, grant}` -> `{accepted}`), `dispatch(app, method, params)` (every channel; the `host-*` ones in
-  `host()`), `register()` (each call in its own task), the direct-mode views (`direct_probe_view`, `direct_failure`).
-- `remote.rs` (the `host-*` remote halves, decoders, relayed-install pages), `direct.rs` (`DirectPort`, the test seam
-  for direct mode), `app.rs` test seams `set_direct` / `set_ingress`, `bindings.rs` test doubles (`opens`, `notes`,
-  `deletes` added).
-- Recorder `tools/record-messaging-ipc.ts` (run: `bun --preload ./crates/messaging-app/tools/record-whatsapp-stub.ts
-  crates/messaging-app/tools/record-messaging-ipc.ts`) wrote `tests/fixtures/messaging-ipc.json` (27 scenarios,
-  re-recorded 2026-12-10 08:56 with the SQL role order and the `unreadable` token-file scenario).
+Done:
+- Replay `src/ipc_tests.rs` of `tests/fixtures/messaging-ipc.json` (27 scenarios, 270 steps) passes. Fixes: the
+  Telegram link waited for no state event when the ingress stopped reporting (it now waits for the time limit, as
+  TS); the test seeds the direct-mode key store (the recorder's direct drivers took the credential values); the
+  recorder now copies `setup.sidebar` (it wrote the layout as the steps left it into the setup; the re-recorded steps
+  are byte-identical).
+- Core: `crates/core/src/channels/messaging.rs` (`GROUP` 65 requests, 25 remote; test that `GROUP` equals
+  `renderer_methods()` / `remote_methods()`), one shared `MessagingApp` (`channels::messaging::app(context)`),
+  started at register, stop at 85, relay socket closed at 86, the GitHub relay stopped at 85.5. Dependency line in
+  `crates/core/Cargo.toml`.
+- Relay account: the routes, unlinks and Telegram link call the `CentralAuth` methods
+  `issue_{webhook,github,slack,discord,telegram}_route`, `unlink_{slack_workspace,discord_guild,telegram_chat}`,
+  `create_telegram_link` (AUTH serves them since `0d9939403`).
+- GitHub relay (`src/github.rs`, `github-relay.ts`): `GitHubRelay` (`set_repositories`, `connected`, `routed`,
+  `handle`, `stop`, `issue_route` with the GitHub connector token, set by the core from `vault::connectors`),
+  `receive_github_delivery` (400 / 202 / 404) and `WorkflowsGitHubHandler` over a `GitHubWorkflows` trait.
+- Webhook part of the relay for the host events: `channels::messaging::webhook_ingress(context)` (a
+  `codebot_host::events::ports::WebhookIngress`). The signature checks stay in the host events (SRV2).
+- Routine results: `RoutineOutbound` (core module) gives `routine_results` the running loop's places and posts.
+- Clippy clean (`-p codebot-messaging-app -p codebot-app-services --all-targets -D warnings`); dead code removed.
 
-In progress:
-- `src/ipc_tests.rs`: the Rust replay of `messaging-ipc.json` (doubles for the store, history, agents, account, host,
-  remote servers, ingress, direct port, drivers, a local Slack `auth.revoke` server). It compiles but has NOT been run.
-  It is gated: `#[cfg(all(test, feature = "ipc-replay"))] mod ipc_tests;` in `lib.rs`, feature `ipc-replay` in
-  `Cargo.toml`. Remove the gate and the feature once it passes.
+Tests: `heavy.sh cargo test -p codebot-messaging-app --offline --lib` (45 pass, about 3 s; WhatsApp included).
+Re-record: `heavy.sh bun --preload ./crates/messaging-app/tools/record-whatsapp-stub.ts
+crates/messaging-app/tools/record-messaging-ipc.ts`, then `heavy.sh ./node_modules/.bin/biome format --write
+crates/messaging-app/tests/fixtures/messaging-ipc.json`.
 
 Next steps, in order:
-1. `cargo test -p codebot-messaging-app --offline --features ipc-replay --lib ipc_tests` (heavy-lock). Fix each
-   difference it lists (answer, calls, state per step) in the Rust flows, not in the fixture; then drop the gate.
-2. Clippy `-p codebot-messaging-app --all-targets -- -D warnings`: the dead code above (left from the old `ipc.rs`
-   `handle`/`scoped`), needless borrows in `grant.rs` (lines 131, 149). Rustfmt only my files.
-3. Wire the core: copy `/private/tmp/claude-501/s/091829126090/scratchpad/core_messaging.rs` (if the scratchpad was
-   cleared: `GROUP` with the 65 names of `renderer_methods()` and the 25 of `remote_methods()`, a shared
-   `MessagingApp::new(MessagingAppConfig { user_data, services, db, host: core.messaging, whatsapp:
-   Some(core.whatsapp), cipher: context.cipher(SECRET_STORAGE_UNAVAILABLE) })`, `register` + spawned `start()`,
-   `on_shutdown(TEARDOWN_ORDER = 85, stop)` and `on_shutdown(RELAY_TEARDOWN_ORDER = 86, dispose_relay)`, a test that
-   `GROUP` equals the crate lists) over `crates/core/src/channels/messaging.rs`, and add
-   `codebot-messaging-app = { path = "../messaging-app" }` to `crates/core/Cargo.toml`. Then `cargo check -p
-   codebot-core --offline --tests` and `cargo test -p codebot-core --offline --lib channels::`.
-4. `bun crates/tauri-shell/tools/ipc-coverage.ts --write` to flip the 65 rows to TAURI.
-5. `cargo test -p codebot-messaging --features db,keyring --offline`, the messaging vitest, then post the entry below
-   in `integration-health.md` and `git add` the new files (`src/{remote,ipc,direct,ipc_tests}.rs`, the recorder, the
-   fixture).
+1. `cargo test -p codebot-core --offline --lib channels::messaging` once `channels/storage.rs` (another stream,
+   mid-edit at 10:20) compiles again; core's `cargo check --tests` showed no error in my files.
+2. A relay test against the local mock signal service (`crates/messaging` `tests/relay_*`) through the app's
+   account (`AppRelayAccount` over a fake `CentralAuth`).
+3. GitHub: when WF-PORT has `receiveGitHub` / `githubOffline`, bind `WorkflowsGitHubHandler` and `watch` (see requests).
+4. `cargo test -p codebot-messaging --features db,keyring --offline` and the messaging vitest (not rerun this session).
 
-Open requests to other agents (post in `integration-health.md`; draft in the scratchpad `health-entry.md`):
-- AgentService owners (RT-WIRE3, REV-THREADS) and the sidebar store: the registry has no `ensureDeletable`,
-  `sidebarChatIds`, `respondToApproval`, `approvalExecutionThreadId`, agent events or sidebar store. Without them,
-  removing an orchestrator answers `error.app.notReady` and approvals from chats are not answered. My edit of
-  `crates/app-services` was refused by the permission system; do not retry it from this stream.
-- REV-THREADS: the agent's messaging threads read and post through `MessagingApp::engine()`.
-- AUTH: `unlinkSlackWorkspace`, `unlinkDiscordGuild`, `unlinkTelegramChat`, `createTelegramLink` (code
-  `telegram_not_configured`) and the relay routes are not in the registry; until then the relay acts signed out.
-- CORE3: the deep links `slack-workspace` / `discord-guild` should call `messaging:app.completeInstall`.
-- Webhook and GitHub owners: the app's one relay socket is `MessagingApp::relay_ingress()`.
+Open requests (posted in `integration-health.md`, MSG3 2026-12-10):
+- SRV2: in `channels/events.rs`, `ingress: super::messaging::webhook_ingress(context)` instead of `NoIngress`.
+- WF-PORT, CONN: `WorkflowGitHub::watch` = `channels::messaging::app(context).github_relay().set_repositories(..)`
+  (start list `Workflows::watched_repositories`); the handler: `github_relay().handle(Some(Arc::new(
+  WorkflowsGitHubHandler(Arc<dyn GitHubWorkflows>))))` when the workflows receive GitHub deliveries.
+- AGENT-TASKS (lanes, `MessagingThreads`): read and post through `channels::messaging::app(context).engine()`;
+  `keys_unreadable`, `posts_as_owner` are on `MessagingApp`. The routine results outbound is in my core module
+  (`RoutineOutbound`); move it to the lanes when they land if you prefer.
+- AgentService owners (RT-WIRE3, REV-THREADS), still open: `ensureDeletable`, `sidebarChatIds`,
+  `respondToApproval`, `approvalExecutionThreadId`, the sidebar store, the messaging threads calls.
+- CORE3: `messaging:app.completeInstall` is registered; the deep links `slack-workspace` / `discord-guild` can call it.
+
 Crate `crates/messaging-app` (`codebot-messaging-app`). Two workers; split agreed 2026-12-10 between MSG3 and MSG-B.
 - MSG3 (33 channels): Slack, Discord, Telegram and direct mode (the 24 local channels), the 9 `messaging:host-*`
   channels that are not WhatsApp, the service core (`app.rs` `MessagingApp`), credentials, grants, installs, relayed

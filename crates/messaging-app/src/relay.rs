@@ -5,12 +5,13 @@ use async_trait::async_trait;
 use codebot_messaging::relay::account::{Bootstrap, HostAccess, RelayAccount, RouteTicket};
 use serde_json::Value;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 use tokio::sync::OnceCell;
 
 use crate::bindings::Bindings;
 use crate::credentials::{SecretSink, SharedCipher};
 use crate::error::AppError;
+use crate::github::GitHubRelay;
 use crate::queue_key::{self, INGRESS_QUEUE_KEY_FILE, QueueKey};
 
 pub(crate) struct AppRelayAccount {
@@ -20,6 +21,8 @@ pub(crate) struct AppRelayAccount {
     secrets: Option<SecretSink>,
     /// `Effect.cached(options.queueKey())`: loaded (or made) once.
     queue_key: OnceCell<Option<QueueKey>>,
+    /// `issueGitHubRoute: (hostId) => githubRelay.issueRoute(hostId)` (set once the relay exists).
+    github: Arc<OnceLock<Weak<GitHubRelay>>>,
 }
 
 fn text(error: AppError) -> String {
@@ -48,6 +51,7 @@ impl AppRelayAccount {
         user_data: PathBuf,
         cipher: SharedCipher,
         secrets: Option<SecretSink>,
+        github: Arc<OnceLock<Weak<GitHubRelay>>>,
     ) -> Self {
         Self {
             bindings,
@@ -55,6 +59,7 @@ impl AppRelayAccount {
             cipher,
             secrets,
             queue_key: OnceCell::new(),
+            github,
         }
     }
 
@@ -95,7 +100,10 @@ impl RelayAccount for AppRelayAccount {
     }
 
     async fn github_route(&self, host_id: &str) -> Result<String, String> {
-        ticket_text(self.bindings.route("github", host_id).await.map_err(text)?)
+        let Some(github) = self.github.get().and_then(Weak::upgrade) else {
+            return Err(crate::github::GITHUB_NOT_CONNECTED.to_owned());
+        };
+        github.issue_route(host_id).await.map_err(text)
     }
 
     async fn telegram_route(&self, host_id: &str) -> Option<RouteTicket> {

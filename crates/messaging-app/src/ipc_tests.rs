@@ -14,7 +14,7 @@ use codebot_app_services::{
     AgentService, AppServices, AuthRequest, CentralAuth, HostService, RemoteRequestInit, RemoteServers, ServiceError,
 };
 use codebot_messaging::direct::driver::DirectClientOptions;
-use codebot_messaging::direct::vault::MemoryVault;
+use codebot_messaging::direct::vault::{MemoryVault, TokenVault};
 use codebot_messaging::direct::{DirectError, DirectErrorCode, DirectOrigins, DirectProbe, DirectTokens};
 use codebot_messaging::discord::api::{DiscordApi, DiscordApiRequest, DiscordUploadFile};
 use codebot_messaging::history::{MemoryHistoryStore, MessagingHistoryStore, ThreadedEntry};
@@ -437,6 +437,7 @@ impl Ingress for FakeIngress {
 struct FakeDirect {
     setup: Value,
     log: Log,
+    vault: Arc<MemoryVault>,
 }
 
 fn tokens_json(tokens: &DirectTokens) -> Value {
@@ -480,14 +481,17 @@ impl DirectPort for FakeDirect {
         }));
         match self.setup.get("saveFails") {
             Some(fail) => Err(direct_failure(fail)),
-            None => Ok(()),
+            None => self.vault.set(connection_id, tokens).await,
         }
     }
     async fn forget(&self, connection_id: &str) -> Result<bool, DirectError> {
         self.log.push(json!({ "call": "direct.forget", "connectionId": connection_id }));
         match self.setup.get("forgetFails") {
             Some(fail) => Err(direct_failure(fail)),
-            None => Ok(true),
+            None => {
+                self.vault.delete(connection_id).await?;
+                Ok(true)
+            }
         }
     }
 }
@@ -796,9 +800,20 @@ async fn environment(setup: &Value) -> Env {
         discord_gateway: "ws://127.0.0.1:9".into(),
         telegram_api: "http://127.0.0.1:9".into(),
     };
+    // The key store of direct mode: the tokens of the seeded direct connections (the recorder's direct drivers take
+    // the credential values without a key store), and what the direct port saves.
+    let vault = Arc::new(MemoryVault::default());
+    if let Some(credentials) = setup.get("credentials").and_then(Value::as_object) {
+        for (connection_id, values) in credentials {
+            if values.get("mode").and_then(Value::as_str) == Some("direct") {
+                let tokens = DirectTokens { bot_token: format!("token-{connection_id}"), app_token: None };
+                vault.set(connection_id, &tokens).await.unwrap();
+            }
+        }
+    }
     let host = Arc::new(MessagingHost::with_settings(
         events,
-        Arc::new(MemoryVault::default()),
+        Arc::clone(&vault) as Arc<dyn TokenVault>,
         None,
         origins,
         DirectClientOptions::default(),
@@ -844,6 +859,7 @@ async fn environment(setup: &Value) -> Env {
     app.set_direct(Arc::new(FakeDirect {
         setup: setup.get("direct").cloned().unwrap_or_else(|| json!({})),
         log: log.clone(),
+        vault,
     }));
 
     // The calls of the account that the registry has no method for yet, the agent checks and the sidebar.
@@ -959,6 +975,9 @@ async fn call(app: &Arc<MessagingApp>, channel: &str, payload: &Value) -> Value 
 /// The calls and the state of a step settle (the flows a step leaves running: a transport's state report); the
 /// recorder waited 20 ms. Polls until they equal the recorded ones, for at most two seconds.
 async fn settled(env: &Env, start: usize, calls: &Value, state: &Value) -> (Value, Value) {
+    // The recorder's `settle()` after each step (20 ms): work the flows left running (a transport's state report)
+    // ends before the next step, also when the calls and the state matched already.
+    tokio::time::sleep(Duration::from_millis(20)).await;
     let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
     loop {
         let now = (normalize(&Value::Array(env.log.since(start))), env.snapshot());

@@ -287,20 +287,20 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 911 |
+| TAURI | 920 |
 | TAURI-FLAG | 0 |
-| PORT | 84 |
+| PORT | 75 |
 | SHELL-FEAT | 8 |
 
-Coverage: 911 of 995 channels in scope (91.6%) are TAURI. With TAURI-FLAG: 911 (91.6%).
+Coverage: 920 of 995 channels in scope (92.5%) are TAURI. With TAURI-FLAG: 920 (92.5%).
 
-Local server only: 83 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 15 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
+Local server only: 68 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
 ### By group
 
 | Group | Owner | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Local only (RP-013) | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `app` | CORE3 | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 36 | 0 | 7 | 2 |  | done: `app:open-url`, chat windows, `app:get-approval-automation` and `app:get-sent-message-stats` (`channels/app.rs`); the preference stores are JSON files (`*-preference-store.ts`) |
+| `app` | CORE3 | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 43 | 0 | 0 | 2 |  | done: `app:open-url`, chat windows, `app:get-approval-automation` and `app:get-sent-message-stats` (`channels/app.rs`); the preference stores are JSON files (`*-preference-store.ts`) |
 | `maintenance` | CORE3 | 2 | 0 | 0 | `main/ipc/app-handlers.ts` | core (export) + shell (save dialog) | none | 2 | 0 | 0 | 0 |  | zip of the data folder and the logs |
 | `providers` | CLIENT | 27 | 0 | 0 | `main/ipc/provider-handlers.ts` | providers, claude, services (`secretStorage`) | parts | 27 | 0 | 0 | 0 |  | Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS |
 | `providerRuntimes` | PROV-ADMIN | 6 | 1 | 0 | `main/ipc/provider-handlers.ts` | provider-admin (`crates/provider-admin`) | all | 7 | 0 | 0 | 0 |  |  |
@@ -359,7 +359,7 @@ Local server only: 83 of the TAURI rows are scoped requests of the core that no 
 | `servers` | SRV1 | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 35 | 0 | 1 | 0 |  | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
 | `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 41 | 0 | 0 | 0 | 1 |  |
 | `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 19 | 0 | 0 | 0 |  | `mcp-probe.ts` and `mcp-access-store.ts` are TS |
-| `storage` | CORE3 | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 4 | 0 | 8 | 0 |  | done: machine readings (shell), `storage:get-disk` and `storage:open-location` (`channels/storage.rs`); the storage scanner (`storage-usage.ts`) and library folders are TS |
+| `storage` | CORE3 | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 6 | 0 | 6 | 0 |  | done: machine readings (shell), `storage:get-disk` and `storage:open-location` (`channels/storage.rs`); the storage scanner (`storage-usage.ts`) and library folders are TS |
 | `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 9 | 0 | 0 | 0 |  | `agent-import-service.ts`, Hermes import |
 | `instanceTransfer` | AUTH-B | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 |  | `instance-transfer-service.ts` |
 | `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 1 | 0 | 0 | 1 |  | SHELL-FEAT: deep links |
@@ -367,7 +367,7 @@ Local server only: 83 of the TAURI rows are scoped requests of the core that no 
 | `host` | SRV2 | 21 | 1 | 0 | `main/ipc/team-handlers.ts` | team (`TeamHost`) | parts | 22 | 0 | 0 | 0 |  | `host-service.ts` |
 | `events` | SRV2 | 11 | 0 | 11 | `main/ipc/events-handlers.ts` | workflows (webhooks) | parts | 11 | 0 | 0 | 0 |  | `host-events-api.ts` |
 | `remoteDesktop` | SRV1 | 7 | 1 | 0 | `main/ipc/team-handlers.ts` | remote | most | 8 | 0 | 0 | 0 |  | `CODEBOT_RUST_REMOTE` stays off by decision |
-| `explorer` | WS | 15 | 1 | 15 | `main/ipc/explorer-handlers.ts` | workspace | all | 16 | 0 | 0 | 0 | 15 (15) |  |
+| `explorer` | WS | 15 | 1 | 15 | `main/ipc/explorer-handlers.ts` | workspace | all | 16 | 0 | 0 | 0 |  |  |
 | `replies` | PREFS | 5 | 0 | 5 | `main/ipc/reply-handlers.ts` | core (preference files) | none | 5 | 0 | 0 | 0 |  |  |
 | `velm` | VC | 9 | 3 | 0 | `main/ipc/velm-handlers.ts` | velm-host | all | 12 | 0 | 0 | 0 |  |  |
 | `hostBorrow` | SRV1 | 6 | 0 | 6 | `main/ipc/host-borrow-handlers.ts` | core | none | 6 | 0 | 0 | 0 |  | `host-borrow-service.ts` |
@@ -392,8 +392,8 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | --- | --- | --- | --- | --- | --- | --- |
 | `app:get-info` | request | `app.getAppInfo` |  | `main/ipc/app-handlers.ts` | shell `app_info.rs` | TAURI |
 | `app:get-setup-state` | request | `app.getSetupState` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
-| `app:save-setup` | request | `app.saveSetup` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
-| `app:setup-state` | event | `app.setupState` |  | `main/application-services.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:save-setup` | request | `app.saveSetup` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
+| `app:setup-state` | event | `app.setupState` |  | `main/application-services.ts` | core event | TAURI |
 | `app:report-renderer-timing` | request | `app.reportRendererTiming` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:get-approval-automation` | request | `app.getApprovalAutomation` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
 | `app:approval-automation` | event | `app.approvalAutomation` |  | `main/index.ts` | core event | TAURI |
@@ -403,8 +403,8 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `app:agent-memory-limit` | event | `app.agentMemoryLimitPreference` |  | `main/index.ts` | core event | TAURI |
 | `app:get-remote-session-reuse` | request | `app.getRemoteSessionReusePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:set-remote-session-reuse` | request | `app.setRemoteSessionReusePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
-| `app:get-remote-network-route` | request | `app.getRemoteNetworkRoute` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
-| `app:set-remote-network-route` | request | `app.setRemoteNetworkRoute` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:get-remote-network-route` | request | `app.getRemoteNetworkRoute` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
+| `app:set-remote-network-route` | request | `app.setRemoteNetworkRoute` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
 | `app:get-behavior-preference` | request | `app.getAppBehaviorPreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | SHELL-FEAT (login item, background run, keep awake, quit guard) |
 | `app:set-behavior-preference` | request | `app.setAppBehaviorPreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | SHELL-FEAT (login item, background run, keep awake, quit guard) |
 | `app:get-language-preference` | request | `app.getAppLanguagePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
@@ -416,16 +416,16 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `app:get-appearance-preference` | request | `app.getAppAppearancePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:set-appearance-preference` | request | `app.setAppAppearancePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:appearance-preference` | event | `app.appAppearancePreference` |  | `main/index.ts` | core event | TAURI |
-| `app:list-installed-fonts` | request | `app.listInstalledFonts` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:list-installed-fonts` | request | `app.listInstalledFonts` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
 | `app:get-interface-size-preference` | request | `app.getAppInterfaceSizePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:set-interface-size-preference` | request | `app.setAppInterfaceSizePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:interface-size-preference` | event | `app.appInterfaceSizePreference` |  | `main/index.ts` | core event | TAURI |
 | `app:open-settings` | event | `app.openSettings` |  | `main/main-window.ts` | shell event | TAURI (menus) |
 | `app:open-update-settings` | event | `app.openUpdateSettings` |  | `main/main-window.ts` | shell event | TAURI (menus, updater) |
-| `app:open-external` | request | `app.openExternal` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:open-external` | request | `app.openExternal` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
 | `app:get-sent-message-stats` | request | `app.getSentMessageStats` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
 | `app:open-url` | request | `app.openUrl` |  | `main/ipc/app-handlers.ts` | shell `native.rs` | TAURI |
-| `app:open-html-in-browser` | request | `app.openHtmlInBrowser` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:open-html-in-browser` | request | `app.openHtmlInBrowser` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
 | `app:get-external-link-preference` | request | `app.getExternalLinkPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:set-external-link-preference` | request | `app.setExternalLinkPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:list-external-link-browsers` | request | `app.listExternalLinkBrowsers` |  | `main/ipc/app-handlers.ts` | shell `native.rs` | TAURI |
@@ -1290,8 +1290,8 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `storage:open-location` | request | `storage.openLocation` |  | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
 | `storage:get-library-folders` | request | `storage.getLibraryFolders` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
 | `storage:change-library-folders` | request | `storage.changeLibraryFolders` | yes | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
-| `storage:get-removable-runtimes` | request | `storage.getRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
-| `storage:remove-removable-runtimes` | request | `storage.removeRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | - (target: os (machine) + core) | PORT |
+| `storage:get-removable-runtimes` | request | `storage.getRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
+| `storage:remove-removable-runtimes` | request | `storage.removeRemovableRuntimes` |  | `main/ipc/storage-handlers.ts` | core `channels/storage.rs` | TAURI |
 | `agent-import:choose` | request | `agentImport.choose` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
 | `agent-import:apply` | request | `agentImport.apply` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
 | `agent-import:discard` | request | `agentImport.discard` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
@@ -1354,22 +1354,22 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `remote-desktop:select-display` | request | `remoteDesktop.selectDisplay` |  | `main/ipc/team-handlers.ts` | core `channels/remote_desktop.rs` | TAURI |
 | `remote-desktop:disconnect` | request | `remoteDesktop.disconnect` |  | `main/ipc/team-handlers.ts` | core `channels/remote_desktop.rs` | TAURI |
 | `remote-desktop:event` | event | `remoteDesktop.event` |  | `main/renderer-forwarders.ts` | core event | TAURI |
-| `explorer:roots` | request | `explorer.roots` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:list` | request | `explorer.list` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:stat` | request | `explorer.stat` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:read` | request | `explorer.read` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:write` | request | `explorer.write` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:create` | request | `explorer.create` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:rename` | request | `explorer.rename` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:trash` | request | `explorer.trash` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:reveal` | request | `explorer.reveal` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:watch` | request | `explorer.watch` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:unwatch` | request | `explorer.unwatch` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
+| `explorer:roots` | request | `explorer.roots` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:list` | request | `explorer.list` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:stat` | request | `explorer.stat` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:read` | request | `explorer.read` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:write` | request | `explorer.write` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:create` | request | `explorer.create` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:rename` | request | `explorer.rename` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:trash` | request | `explorer.trash` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:reveal` | request | `explorer.reveal` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:watch` | request | `explorer.watch` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:unwatch` | request | `explorer.unwatch` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
 | `explorer:changed` | event | `explorer.changed` |  | `main/ipc/explorer-handlers.ts` | core event | TAURI |
-| `explorer:git-status` | request | `explorer.gitStatus` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:git-log` | request | `explorer.gitLog` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:git-commit-files` | request | `explorer.gitCommitFiles` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
-| `explorer:git-diff` | request | `explorer.gitDiff` | yes | `main/ipc/explorer-handlers.ts` | core renderer method (local server only; RP-013) | TAURI |
+| `explorer:git-status` | request | `explorer.gitStatus` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:git-log` | request | `explorer.gitLog` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:git-commit-files` | request | `explorer.gitCommitFiles` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
+| `explorer:git-diff` | request | `explorer.gitDiff` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
 | `replies:get-rule` | request | `replies.getRule` | yes | `main/ipc/reply-handlers.ts` | core `channels/replies.rs` | TAURI |
 | `replies:set-rule` | request | `replies.setRule` | yes | `main/ipc/reply-handlers.ts` | core `channels/replies.rs` | TAURI |
 | `replies:get-working-style` | request | `replies.getWorkingStyle` | yes | `main/ipc/reply-handlers.ts` | core `channels/replies.rs` | TAURI |

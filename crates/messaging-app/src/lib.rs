@@ -9,10 +9,11 @@ pub mod credentials;
 mod direct;
 pub mod error;
 mod flows;
+pub mod github;
 pub mod grant;
 mod inputs;
 mod ipc;
-#[cfg(all(test, feature = "ipc-replay"))]
+#[cfg(test)]
 mod ipc_tests;
 mod orchestrator;
 mod ports;

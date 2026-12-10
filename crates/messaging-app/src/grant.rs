@@ -128,7 +128,7 @@ impl GrantKey {
 /// `contentKey`: ECDH, then HKDF-SHA256 (salt: the ephemeral public key; info: the kind) to an AES-256-GCM key.
 fn content_key(kind: GrantKind, private: &PrivateKey, public: &[u8]) -> Result<LessSafeKey, GrantError> {
     let peer = UnparsedPublicKey::new(&ECDH_P256, public);
-    agree(private, &peer, failed("The key agreement failed."), |shared| derive(kind, public, shared))
+    agree(private, peer, failed("The key agreement failed."), |shared| derive(kind, public, shared))
 }
 
 /// HKDF-SHA256 of the shared secret (salt: the ephemeral public key; info: the kind) to an AES-256-GCM key.
@@ -146,7 +146,7 @@ pub fn seal(kind: GrantKind, host_public_key: &str, nonce: &str, grant: &Value) 
     let ephemeral_public = ephemeral.compute_public_key().map_err(|_| failed("The public key could not be read."))?;
     // The recipient is parsed with the agreement (the ephemeral half is the private side here).
     let peer = UnparsedPublicKey::new(&ECDH_P256, recipient.as_slice());
-    let key = agree(&ephemeral, &peer, failed("The key agreement failed."), |shared| {
+    let key = agree(&ephemeral, peer, failed("The key agreement failed."), |shared| {
         derive(kind, ephemeral_public.as_ref(), shared)
     })?;
     let mut iv = [0u8; 12];

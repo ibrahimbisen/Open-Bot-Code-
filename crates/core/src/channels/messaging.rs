@@ -1,9 +1,276 @@
-//! `messaging` (`IPC_ENDPOINTS.messaging`), owner MSG3. Electron: `src/main/ipc/messaging-handlers.ts`.
+//! `messaging` (`IPC_ENDPOINTS.messaging`), owner MSG3 (WhatsApp channels: MSG-B). Electron:
+//! `src/main/ipc/messaging-handlers.ts` over `MessagingService` (`src/backend/messaging/messaging-service.ts`).
+//!
+//! One `codebot_messaging_app::MessagingApp` per app ([`app`]), on the app's database, the core's messaging and
+//! WhatsApp hosts, the shared services and the app's secret cipher. It starts with the group (Electron's
+//! `createMessagingServices` starts it at launch) and stops at `TEARDOWN_ORDER.messaging` (85); its relay socket closes
+//! at `TEARDOWN_ORDER.signalIngress` (86). The `host-*` channels route another server themselves (`GROUP.remote`).
+//!
+//! The relay socket is the app's one signal ingress: the host events take its webhook part with [`webhook_ingress`].
 //!
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
-use super::{Context, Group};
+use super::{Context, Group, SECRET_STORAGE_UNAVAILABLE};
 use codebot_bridge::server::Registry;
+use codebot_host::events::ports::{WebhookDelivery, WebhookHandler, WebhookIngress};
+use codebot_messaging::ingress::Ingress;
+use codebot_messaging::relay::ingress::{RelayIngress, WebhookDelivery as RelayWebhookDelivery};
+use codebot_messaging::service::engine::PostOutcome;
+use codebot_messaging::types::MessageTarget;
+use codebot_messaging_app::github::GitHubToken;
+use codebot_messaging_app::{MessagingApp, MessagingAppConfig, RELAY_TEARDOWN_ORDER, TEARDOWN_ORDER};
+use codebot_workflow_app::routine_results::Posted;
+use codebot_workflow_app::routine_results::links::Outbound;
+use serde_json::Value;
+use std::sync::Arc;
+use std::time::Duration;
 
-pub const GROUP: Group = Group { name: "messaging", requests: &[], remote: &[], events: &[], register };
+pub const GROUP: Group = Group {
+    name: "messaging",
+    requests: &[
+        "messaging:get-slack-overview",
+        "messaging:connect-slack-workspace",
+        "messaging:disconnect-slack-workspace",
+        "messaging:reconnect-slack-workspace",
+        "messaging:set-slack-enabled",
+        "messaging:add-slack-orchestrator",
+        "messaging:get-discord-overview",
+        "messaging:connect-discord-guild",
+        "messaging:disconnect-discord-guild",
+        "messaging:reconnect-discord-guild",
+        "messaging:set-discord-enabled",
+        "messaging:add-discord-orchestrator",
+        "messaging:get-discord-access",
+        "messaging:list-discord-roles",
+        "messaging:set-discord-access",
+        "messaging:get-telegram-overview",
+        "messaging:connect-telegram-chat",
+        "messaging:disconnect-telegram-chat",
+        "messaging:reconnect-telegram-chat",
+        "messaging:set-telegram-enabled",
+        "messaging:add-telegram-orchestrator",
+        "messaging:get-direct-mode",
+        "messaging:probe-direct",
+        "messaging:connect-direct",
+        "messaging:host-overview",
+        "messaging:host-connect",
+        "messaging:host-disconnect",
+        "messaging:host-reconnect",
+        "messaging:host-set-enabled",
+        "messaging:host-add-orchestrator",
+        "messaging:host-get-discord-access",
+        "messaging:host-list-discord-roles",
+        "messaging:host-set-discord-access",
+        "messaging:get-whatsapp-overview",
+        "messaging:start-whatsapp-link",
+        "messaging:get-whatsapp-link-state",
+        "messaging:cancel-whatsapp-link",
+        "messaging:disconnect-whatsapp-number",
+        "messaging:reconnect-whatsapp-number",
+        "messaging:set-whatsapp-enabled",
+        "messaging:add-whatsapp-orchestrator",
+        "messaging:list-whatsapp-groups",
+        "messaging:add-whatsapp-sender",
+        "messaging:remove-whatsapp-sender",
+        "messaging:answer-whatsapp-request",
+        "messaging:set-whatsapp-own-number",
+        "messaging:set-whatsapp-working-message",
+        "messaging:set-whatsapp-status-reactions",
+        "messaging:set-whatsapp-sender-read-only",
+        "messaging:host-get-whatsapp-overview",
+        "messaging:host-start-whatsapp-link",
+        "messaging:host-get-whatsapp-link-state",
+        "messaging:host-cancel-whatsapp-link",
+        "messaging:host-disconnect-whatsapp-number",
+        "messaging:host-reconnect-whatsapp-number",
+        "messaging:host-set-whatsapp-enabled",
+        "messaging:host-add-whatsapp-orchestrator",
+        "messaging:host-list-whatsapp-groups",
+        "messaging:host-add-whatsapp-sender",
+        "messaging:host-remove-whatsapp-sender",
+        "messaging:host-answer-whatsapp-request",
+        "messaging:host-set-whatsapp-own-number",
+        "messaging:host-set-whatsapp-working-message",
+        "messaging:host-set-whatsapp-status-reactions",
+        "messaging:host-set-whatsapp-sender-read-only",
+    ],
+    remote: &[
+        "messaging:host-overview",
+        "messaging:host-connect",
+        "messaging:host-disconnect",
+        "messaging:host-reconnect",
+        "messaging:host-set-enabled",
+        "messaging:host-add-orchestrator",
+        "messaging:host-get-discord-access",
+        "messaging:host-list-discord-roles",
+        "messaging:host-set-discord-access",
+        "messaging:host-get-whatsapp-overview",
+        "messaging:host-start-whatsapp-link",
+        "messaging:host-get-whatsapp-link-state",
+        "messaging:host-cancel-whatsapp-link",
+        "messaging:host-disconnect-whatsapp-number",
+        "messaging:host-reconnect-whatsapp-number",
+        "messaging:host-set-whatsapp-enabled",
+        "messaging:host-add-whatsapp-orchestrator",
+        "messaging:host-list-whatsapp-groups",
+        "messaging:host-add-whatsapp-sender",
+        "messaging:host-remove-whatsapp-sender",
+        "messaging:host-answer-whatsapp-request",
+        "messaging:host-set-whatsapp-own-number",
+        "messaging:host-set-whatsapp-working-message",
+        "messaging:host-set-whatsapp-status-reactions",
+        "messaging:host-set-whatsapp-sender-read-only",
+    ],
+    events: &[],
+    register,
+};
 
-fn register(_registry: &mut Registry, _context: &Context) {}
+/// `TEARDOWN_ORDER.hostEvents`: the webhook and GitHub relays stop there.
+const HOST_EVENTS_TEARDOWN_ORDER: f64 = 85.5;
+
+/// The key of the shared instance.
+struct AppMessaging(Arc<MessagingApp>);
+
+/// The one messaging service of the app (for this group and any other that needs it: the agent's messaging threads
+/// read and post through `MessagingApp::engine()`, the host events take the relay socket).
+pub fn app(context: &Context) -> Arc<MessagingApp> {
+    let shared = context.shared(|context| {
+        let app = MessagingApp::new(MessagingAppConfig {
+            user_data: context.user_data.clone(),
+            services: context.services.clone(),
+            db: Arc::clone(&context.db),
+            host: Arc::clone(&context.core.messaging),
+            whatsapp: Some(Arc::clone(&context.core.whatsapp)),
+            cipher: Arc::new(context.cipher(SECRET_STORAGE_UNAVAILABLE)),
+        });
+        let stopping = Arc::clone(&app);
+        context.on_shutdown(TEARDOWN_ORDER, "messaging", move || async move { stopping.stop().await });
+        let closing = Arc::clone(&app);
+        context.on_shutdown(RELAY_TEARDOWN_ORDER, "the signal ingress", move || async move { closing.dispose_relay() });
+        // `githubToken: () => githubConnector.accessToken()`.
+        let connectors = context.clone();
+        let token: GitHubToken = Arc::new(move || {
+            let connectors = super::vault::connectors(&connectors);
+            let token: std::pin::Pin<Box<dyn Future<Output = Result<Option<String>, String>> + Send>> =
+                Box::pin(async move { Ok(connectors.github().access_token().await) });
+            token
+        });
+        app.github_relay().set_token(Some(token));
+        // `githubRelay.stop()` in the teardown step of the host events.
+        let github = Arc::clone(app.github_relay());
+        context.on_shutdown(HOST_EVENTS_TEARDOWN_ORDER, "the GitHub relay", move || async move { github.stop() });
+        AppMessaging(app)
+    });
+    Arc::clone(&shared.0)
+}
+
+fn register(registry: &mut Registry, context: &Context) {
+    let app = app(context);
+    codebot_messaging_app::register(registry, &app);
+    // Electron's `createMessagingServices` starts the service at launch.
+    if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+        // The routine results post through the running messaging (`messagingThreads.setOutbound(...)`).
+        super::routine_results::results(context)
+            .links
+            .set_outbound(Some(Arc::new(RoutineOutbound { app: Arc::clone(&app), runtime: runtime.clone() })));
+        runtime.spawn(async move { app.start().await });
+    }
+}
+
+/// `HISTORY_TIMEOUT_MS` of `messaging-threads.ts`: the time limit of a place list.
+const PLACES_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// `MessagingThreads.destinationOptions` and `.deliver` for the routine results, over the running loop's outbound.
+/// The routine results call it from blocking threads (their `ResultLinks` are synchronous).
+struct RoutineOutbound {
+    app: Arc<MessagingApp>,
+    runtime: tokio::runtime::Handle,
+}
+
+impl Outbound for RoutineOutbound {
+    fn places(&self, connection_id: &str) -> Result<Vec<(String, String)>, String> {
+        let engine = self.app.engine();
+        let answer = self
+            .runtime
+            .block_on(async { tokio::time::timeout(PLACES_TIMEOUT, engine.places(connection_id)).await })
+            .map_err(|_| codebot_messaging::service::texts::NOT_RUNNING.to_owned())?;
+        if let Some(error) = answer.get("error") {
+            return Err(error.as_str().unwrap_or_default().to_owned());
+        }
+        Ok(answer
+            .get("places")
+            .and_then(Value::as_array)
+            .map(|places| {
+                places
+                    .iter()
+                    .map(|place| {
+                        let text = |key: &str| place.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+                        (text("id"), text("name"))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+
+    fn post(&self, connection_id: &str, place_id: &str, markdown: &str) -> Posted {
+        let target = MessageTarget { platform_channel_id: place_id.to_owned(), reply_thread_id: None };
+        let engine = self.app.engine();
+        match self.runtime.block_on(engine.post(connection_id, &target, markdown, &[], Vec::new())) {
+            Ok(PostOutcome::Posted { .. }) => Posted::Posted,
+            Ok(PostOutcome::Failed { failure, .. }) => Posted::Failed(failure),
+            Err(error) => {
+                tracing::warn!(%error, "A routine result could not be posted.");
+                Posted::Failed("unknown".to_owned())
+            }
+        }
+    }
+}
+
+/// The webhook part of the app's relay socket, for the host events (the `signalIngress` of `WebhookRelay` and of
+/// `signalIngress.handleWebhooks` in `application-services.ts`).
+pub fn webhook_ingress(context: &Context) -> Arc<dyn WebhookIngress> {
+    Arc::new(RelayWebhooks(app(context).relay_ingress().clone()))
+}
+
+/// [`WebhookIngress`] over the relay socket.
+struct RelayWebhooks(RelayIngress);
+
+impl WebhookIngress for RelayWebhooks {
+    fn webhook_ready(&self) -> bool {
+        self.0.webhook_ready()
+    }
+
+    fn acquire_webhooks(&self) -> Box<dyn FnOnce() + Send> {
+        let release = self.0.acquire_webhooks();
+        Box::new(move || drop(release))
+    }
+
+    fn reconnect(&self) {
+        self.0.reconnect();
+    }
+
+    fn handle_webhooks(&self, handler: Option<WebhookHandler>) {
+        self.0.handle_webhooks(handler.map(|handler| {
+            Arc::new(move |delivery: RelayWebhookDelivery| {
+                handler(WebhookDelivery {
+                    route_id: delivery.route_id,
+                    delivery_id: delivery.delivery_id,
+                    timestamp: delivery.timestamp,
+                    signature: delivery.signature,
+                    body: delivery.body,
+                    format: delivery.format,
+                })
+            }) as codebot_messaging::relay::ingress::WebhookHandler
+        }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_channels_are_those_of_the_messaging_app_crate() {
+        assert_eq!(GROUP.requests, codebot_messaging_app::renderer_methods().as_slice());
+        assert_eq!(GROUP.remote, codebot_messaging_app::remote_methods().as_slice());
+    }
+}

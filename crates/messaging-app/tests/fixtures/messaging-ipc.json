@@ -174,10 +174,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -381,10 +378,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -2167,10 +2161,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -2184,11 +2175,7 @@
           "state": "online",
           "telegram": true
         },
-        "unreadable": [
-          "messaging-slack-1",
-          "messaging-discord-1",
-          "messaging-telegram-1"
-        ],
+        "unreadable": ["messaging-slack-1", "messaging-discord-1", "messaging-telegram-1"],
         "direct": {
           "probe": {
             "slack": {
@@ -2343,16 +2330,9 @@
               ]
             },
             "credentials": {},
-            "unreadable": [
-              "messaging-discord-1",
-              "messaging-slack-1",
-              "messaging-telegram-1"
-            ],
+            "unreadable": ["messaging-discord-1", "messaging-slack-1", "messaging-telegram-1"],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -2591,15 +2571,9 @@
               ]
             },
             "credentials": {},
-            "unreadable": [
-              "messaging-discord-1",
-              "messaging-telegram-1"
-            ],
+            "unreadable": ["messaging-discord-1", "messaging-telegram-1"],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -2831,10 +2805,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -3019,10 +2990,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -3226,10 +3194,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -3689,10 +3654,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -3714,9 +3676,7 @@
                 "workspaceName": "Beta Renamed",
                 "botUserId": "UB2",
                 "appId": "A1",
-                "missingScopes": [
-                  "chat:write"
-                ]
+                "missingScopes": ["chat:write"]
               }
             }
           },
@@ -3931,10 +3891,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -4139,10 +4096,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -4177,9 +4131,7 @@
                   "state": "connected",
                   "workspaceName": "Beta Renamed",
                   "botUserId": "UB2",
-                  "missingScopes": [
-                    "chat:write"
-                  ],
+                  "missingScopes": ["chat:write"],
                   "retryAt": null,
                   "credentials": "saved",
                   "orchestratorAgentId": null
@@ -4408,10 +4360,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -4780,10 +4729,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -5035,10 +4981,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -5432,10 +5375,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -5679,10 +5619,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -5890,10 +5827,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -5928,9 +5862,7 @@
                   "state": "connected",
                   "workspaceName": "Beta Renamed",
                   "botUserId": "UB2",
-                  "missingScopes": [
-                    "chat:write"
-                  ],
+                  "missingScopes": ["chat:write"],
                   "retryAt": null,
                   "credentials": "saved",
                   "orchestratorAgentId": null
@@ -6105,10 +6037,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -6312,10 +6241,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -6568,10 +6494,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": null,
         "account": {
           "/v2/slack/authorize": {
@@ -6775,10 +6698,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -6951,10 +6871,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -7156,10 +7073,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -7352,10 +7266,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -7564,10 +7475,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -7760,10 +7668,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -7782,16 +7687,9 @@
             {
               "id": "people",
               "name": "People"
-            },
-            {
-              "id": "section-2",
-              "name": "Integrations"
             }
           ],
-          "agentAssignments": {
-            "agent-new-1": "section-2",
-            "agent-new-2": "section-2"
-          }
+          "agentAssignments": {}
         }
       },
       "steps": [
@@ -7983,10 +7881,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [
                 {
@@ -8235,11 +8130,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-new-1",
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-new-1", "agent-other", "agent-tg"],
             "sidebar": {
               "sections": [
                 {
@@ -8597,12 +8488,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-new-1",
-              "agent-new-2",
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-new-1", "agent-new-2", "agent-other", "agent-tg"],
             "sidebar": {
               "sections": [
                 {
@@ -8878,12 +8764,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-new-1",
-              "agent-new-2",
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-new-1", "agent-new-2", "agent-other", "agent-tg"],
             "sidebar": {
               "sections": [
                 {
@@ -9091,9 +8972,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-other"
-        ],
+        "agents": ["agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -9298,9 +9177,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other"
-            ],
+            "agents": ["agent-other"],
             "sidebar": null,
             "sidebarActions": [],
             "holds": 0,
@@ -9546,10 +9423,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-new-1",
-              "agent-other"
-            ],
+            "agents": ["agent-new-1", "agent-other"],
             "sidebar": null,
             "sidebarActions": [],
             "holds": 0,
@@ -9796,11 +9670,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-new-1",
-              "agent-new-2",
-              "agent-other"
-            ],
+            "agents": ["agent-new-1", "agent-new-2", "agent-other"],
             "sidebar": null,
             "sidebarActions": [],
             "holds": 0,
@@ -9983,10 +9853,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -10191,10 +10058,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -10440,11 +10304,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-new-1",
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-new-1", "agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -10605,13 +10465,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-slack",
-          "agent-discord",
-          "agent-shared",
-          "agent-chat"
-        ],
+        "agents": ["agent-tg", "agent-slack", "agent-discord", "agent-shared", "agent-chat"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -10626,8 +10480,17 @@
           "telegram": true
         },
         "sidebar": {
-          "sections": [],
-          "agentAssignments": {}
+          "sections": [
+            {
+              "id": "section-int",
+              "name": "Integrations"
+            }
+          ],
+          "agentAssignments": {
+            "agent-slack": "section-int",
+            "agent-discord": "section-int",
+            "agent-tg": "section-int"
+          }
         }
       },
       "steps": [
@@ -10819,13 +10682,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-shared",
-              "agent-slack",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-discord", "agent-shared", "agent-slack", "agent-tg"],
             "sidebar": {
               "sections": [
                 {
@@ -11045,12 +10902,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-shared",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-discord", "agent-shared", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {
@@ -11314,12 +11166,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-shared",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-discord", "agent-shared", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {
@@ -11538,11 +11385,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-shared",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-shared", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {
@@ -11741,11 +11584,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-shared",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-shared", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {
@@ -11971,13 +11810,8 @@
               }
             },
             "unreadable": [],
-            "forgotten": [
-              "messaging-telegram-1"
-            ],
-            "agents": [
-              "agent-chat",
-              "agent-shared"
-            ],
+            "forgotten": ["messaging-telegram-1"],
+            "agents": ["agent-chat", "agent-shared"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -12171,14 +12005,8 @@
               }
             },
             "unreadable": [],
-            "forgotten": [
-              "messaging-telegram-1",
-              "messaging-telegram-2"
-            ],
-            "agents": [
-              "agent-chat",
-              "agent-shared"
-            ],
+            "forgotten": ["messaging-telegram-1", "messaging-telegram-2"],
+            "agents": ["agent-chat", "agent-shared"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -12373,13 +12201,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-slack",
-          "agent-discord",
-          "agent-shared",
-          "agent-chat"
-        ],
+        "agents": ["agent-tg", "agent-slack", "agent-discord", "agent-shared", "agent-chat"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -12395,15 +12217,19 @@
           "callFails": true
         },
         "sidebar": {
-          "sections": [],
+          "sections": [
+            {
+              "id": "section-int",
+              "name": "Integrations"
+            }
+          ],
           "agentAssignments": {
             "agent-slack": "section-int",
-            "agent-discord": "section-int"
+            "agent-discord": "section-int",
+            "agent-tg": "section-int"
           }
         },
-        "busy": [
-          "agent-slack"
-        ],
+        "busy": ["agent-slack"],
         "slack": {
           "ok": false,
           "error": "invalid_auth"
@@ -12423,9 +12249,7 @@
             "message": "The key store is locked."
           }
         },
-        "chatIds": [
-          "agent-chat"
-        ]
+        "chatIds": ["agent-chat"]
       },
       "steps": [
         {
@@ -12616,13 +12440,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-shared",
-              "agent-slack",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-discord", "agent-shared", "agent-slack", "agent-tg"],
             "sidebar": {
               "sections": [
                 {
@@ -12855,13 +12673,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-shared",
-              "agent-slack",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-discord", "agent-shared", "agent-slack", "agent-tg"],
             "sidebar": {
               "sections": [
                 {
@@ -13085,13 +12897,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-shared",
-              "agent-slack",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-discord", "agent-shared", "agent-slack", "agent-tg"],
             "sidebar": {
               "sections": [
                 {
@@ -13299,15 +13105,8 @@
               }
             },
             "unreadable": [],
-            "forgotten": [
-              "messaging-telegram-1"
-            ],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-shared",
-              "agent-slack"
-            ],
+            "forgotten": ["messaging-telegram-1"],
+            "agents": ["agent-chat", "agent-discord", "agent-shared", "agent-slack"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {
@@ -13514,14 +13313,8 @@
               }
             },
             "unreadable": [],
-            "forgotten": [
-              "messaging-telegram-1"
-            ],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-slack"
-            ],
+            "forgotten": ["messaging-telegram-1"],
+            "agents": ["agent-chat", "agent-discord", "agent-slack"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {
@@ -13692,13 +13485,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-slack",
-          "agent-discord",
-          "agent-shared",
-          "agent-chat"
-        ],
+        "agents": ["agent-tg", "agent-slack", "agent-discord", "agent-shared", "agent-chat"],
         "hostId": null,
         "account": {
           "/v2/slack/authorize": {
@@ -13713,8 +13500,15 @@
           "telegram": true
         },
         "sidebar": {
-          "sections": [],
+          "sections": [
+            {
+              "id": "section-int",
+              "name": "Integrations"
+            }
+          ],
           "agentAssignments": {
+            "agent-slack": "section-int",
+            "agent-discord": "section-int",
             "agent-tg": "section-int"
           }
         },
@@ -13911,13 +13705,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-shared",
-              "agent-slack",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-discord", "agent-shared", "agent-slack", "agent-tg"],
             "sidebar": {
               "sections": [
                 {
@@ -14131,12 +13919,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-discord",
-              "agent-shared",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-discord", "agent-shared", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {
@@ -14341,11 +14124,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-chat",
-              "agent-shared",
-              "agent-tg"
-            ],
+            "agents": ["agent-chat", "agent-shared", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {
@@ -14511,10 +14290,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -14736,10 +14512,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -15010,10 +14783,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -15327,10 +15097,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -15521,10 +15288,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -15735,10 +15499,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -15913,10 +15674,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -16127,10 +15885,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -16305,10 +16060,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -16516,10 +16268,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -16732,10 +16481,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -16951,10 +16697,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": null,
         "account": {
           "/v2/slack/authorize": {
@@ -17158,10 +16901,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -17325,10 +17065,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -17539,10 +17276,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -17711,10 +17445,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -17924,10 +17655,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -18096,10 +17824,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -18303,10 +18028,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -18470,10 +18192,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -18798,10 +18517,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -19241,10 +18957,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -19605,10 +19318,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -19919,10 +19629,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -20132,10 +19839,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -20371,10 +20075,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -20665,10 +20366,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -20683,10 +20381,7 @@
           "telegram": true
         },
         "remote": {
-          "capabilities": [
-            "connectors-v1",
-            "discord-access-v1"
-          ],
+          "capabilities": ["connectors-v1", "discord-access-v1"],
           "answers": {
             "/v1/admin/connectors/messaging/overview": {
               "connections": [
@@ -20948,10 +20643,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -21454,10 +21146,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -21472,9 +21161,7 @@
           "telegram": true
         },
         "remote": {
-          "capabilities": [
-            "connectors-v1"
-          ],
+          "capabilities": ["connectors-v1"],
           "answers": {
             "/v1/admin/connectors/messaging/overview": {
               "connections": [
@@ -21709,10 +21396,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}
@@ -22060,10 +21744,7 @@
             }
           ]
         },
-        "agents": [
-          "agent-tg",
-          "agent-other"
-        ],
+        "agents": ["agent-tg", "agent-other"],
         "hostId": "host-1",
         "account": {
           "/v2/slack/authorize": {
@@ -22267,10 +21948,7 @@
             },
             "unreadable": [],
             "forgotten": [],
-            "agents": [
-              "agent-other",
-              "agent-tg"
-            ],
+            "agents": ["agent-other", "agent-tg"],
             "sidebar": {
               "sections": [],
               "agentAssignments": {}

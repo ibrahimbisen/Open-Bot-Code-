@@ -166,7 +166,11 @@ impl MessagingApp {
         loop {
             tokio::select! {
                 state = states.recv() => {
-                    let Some(state) = state else { break };
+                    // An ingress that stopped reporting: the state stays until the time is up.
+                    let Some(state) = state else {
+                        (&mut deadline).await;
+                        break;
+                    };
                     if let Some(done) = settled(state) {
                         return done;
                     }

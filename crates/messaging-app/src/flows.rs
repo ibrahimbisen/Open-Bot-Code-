@@ -7,7 +7,6 @@ use codebot_messaging::slack::web_api::SlackWebApi;
 use codebot_messaging::store::{AllowedRole, ConnectionChanges, ConnectionRecord, StoreError};
 use codebot_messaging::types::{AdapterError, ConnectionState, IngressAnswer, IngressDelivery, Platform};
 use serde_json::{Value, json};
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use crate::app::{DIRECT_MODE, MessagingApp, warn};
@@ -46,11 +45,6 @@ pub(crate) fn grant_error(error: GrantError) -> AppError {
 /// `{ agentId, sectionId }` of an orchestrator call.
 fn orchestrator_result(agent_id: &str, section_id: Option<String>) -> Value {
     json!({ "agentId": agent_id, "sectionId": section_id })
-}
-
-/// `MessagingDirectProbe` of the service (the core's probe, with the app id).
-pub(crate) fn probe_value(probe: &DirectProbe) -> Value {
-    serde_json::to_value(probe).unwrap_or(Value::Null)
 }
 
 impl MessagingApp {
@@ -594,16 +588,6 @@ impl MessagingApp {
         if tokio::task::spawn_blocking(move || history.forget(&id)).await.is_err() {
             tracing::warn!("A messaging action failed.");
         }
-    }
-
-    /// The ids of the connections of a platform (tests and the WhatsApp part).
-    pub(crate) fn connection_ids(&self, platform: Platform) -> HashSet<String> {
-        self.store
-            .connections()
-            .into_iter()
-            .filter(|record| record.platform == platform)
-            .map(|record| record.connection_id)
-            .collect()
     }
 }
 

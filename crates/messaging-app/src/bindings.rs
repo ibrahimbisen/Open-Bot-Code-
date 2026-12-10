@@ -4,10 +4,11 @@
 //!
 //! The registry has no method yet for some calls of the TypeScript service (asked in
 //! `docs/rust-migration/status/integration-health.md`, MSG3). Until the owner adds them, these calls answer what the
-//! registry answers for a service that is not ready: the agent calls fail with `error.app.notReady`, the account's
-//! relay calls fail as signed out (`error.auth.hostCredentialUnavailable`), and there is no sidebar layout store (as
-//! a TypeScript service without one: an orchestrator is not placed in a section). Each such call is marked
-//! "Not in the registry yet". Unit tests set their answers with [`Bindings::test`].
+//! registry answers for a service that is not ready: the agent calls fail with `error.app.notReady`, and there is no
+//! sidebar layout store (as a TypeScript service without one: an orchestrator is not placed in a section). Each such
+//! call is marked "Not in the registry yet". The account's relay calls (routes, unlinks, the Telegram link) are
+//! `CentralAuth` methods: signed out (`error.auth.hostCredentialUnavailable`) until AUTH implements them. Unit tests
+//! set their answers with [`Bindings::test`].
 use codebot_app_services::{AppServices, AuthRequest, ServiceError};
 use codebot_messaging::service::ports::AgentInfo;
 use serde_json::{Value, json};
@@ -197,37 +198,57 @@ impl Bindings {
         }
     }
 
-    /// `issueSlackRoute`, `issueDiscordRoute`, `issueWebhookRoute`, `issueTelegramRoute` and `issueGitHubRoute` of the
-    /// relay socket (`route`: `slack`, `discord`, `webhook`, `telegram`, `github`). Not in the registry yet: signed
-    /// out.
+    /// `issueSlackRoute`, `issueDiscordRoute`, `issueWebhookRoute` and `issueTelegramRoute` of the relay socket
+    /// (`route`: `slack`, `discord`, `webhook`, `telegram`): Slack and Telegram `{ ticket, ids }`, the others the
+    /// ticket. The GitHub route is [`crate::github::GitHubRelay::issue_route`] (it needs the GitHub token).
     pub(crate) async fn route(&self, route: &str, host_id: &str) -> AppResult<Value> {
         #[cfg(test)]
         if let Some(answer) = self.test.route(route, host_id) {
             return answer;
         }
-        let _ = (route, host_id);
-        Err(AppError::new(HOST_CREDENTIAL_UNAVAILABLE))
+        let account = self.services.account();
+        match route {
+            "slack" => account.issue_slack_route(host_id).await,
+            "telegram" => account.issue_telegram_route(host_id).await,
+            "discord" => account.issue_discord_route(host_id).await.map(Value::String),
+            "webhook" => account.issue_webhook_route(host_id).await.map(Value::String),
+            _ => return Err(AppError::new(format!("Unknown relay route {route}."))),
+        }
+        .map_err(service_error)
+    }
+
+    /// `issueGitHubRoute(hostId, githubToken, repositories)`: `GitHubRouteTicket` (`{ ticket, repositories }`).
+    pub(crate) async fn github_route(&self, host_id: &str, token: &str, repositories: &[String]) -> AppResult<Value> {
+        #[cfg(test)]
+        if let Some(answer) = self.test.route("github", host_id) {
+            return answer;
+        }
+        self.services.account().issue_github_route(host_id, token, repositories).await.map_err(service_error)
     }
 
     /// `unlinkSlackWorkspace`, `unlinkDiscordGuild`, `unlinkTelegramChat` (`what`: `slack`, `discord`, `telegram`).
-    /// Not in the registry yet: signed out.
     pub(crate) async fn unlink(&self, what: &str, host_id: &str, id: &str) -> AppResult<()> {
         #[cfg(test)]
         if let Some(answer) = self.test.unlink(what, host_id, id) {
             return answer;
         }
-        let _ = (what, host_id, id);
-        Err(AppError::new(HOST_CREDENTIAL_UNAVAILABLE))
+        let account = self.services.account();
+        match what {
+            "slack" => account.unlink_slack_workspace(host_id, id).await,
+            "discord" => account.unlink_discord_guild(host_id, id).await,
+            "telegram" => account.unlink_telegram_chat(host_id, id).await,
+            _ => return Err(AppError::new(format!("Unknown relay link {what}."))),
+        }
+        .map_err(service_error)
     }
 
-    /// `createTelegramLink(hostId)`: `{ botUsername, code }`. Not in the registry yet: signed out.
+    /// `createTelegramLink(hostId)`: `{ botUsername, code }`.
     pub(crate) async fn create_telegram_link(&self, host_id: &str) -> AppResult<Value> {
         #[cfg(test)]
         if let Some(answer) = self.test.telegram_link(host_id) {
             return answer;
         }
-        let _ = host_id;
-        Err(AppError::new(HOST_CREDENTIAL_UNAVAILABLE))
+        self.services.account().create_telegram_link(host_id).await.map_err(service_error)
     }
 
     // The shell.
@@ -273,7 +294,9 @@ pub(crate) mod test {
 
     type Answer<T> = Arc<dyn Fn(&str, &str) -> AppResult<T> + Send + Sync>;
 
+    /// The answers of the test doubles, by call.
     #[derive(Default)]
+    #[allow(clippy::type_complexity)]
     pub(crate) struct Doubles {
         pub deletable: Mutex<HashMap<String, AppResult<()>>>,
         /// The answer for an agent that `deletable` does not name.

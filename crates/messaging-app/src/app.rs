@@ -20,7 +20,7 @@ use codebot_messaging::types::{ConnectionState, IngressAnswer, IngressState, Pla
 use codebot_runtime::redaction::Redactor;
 use serde_json::{Value, json};
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 use tokio_util::sync::CancellationToken;
 
@@ -29,6 +29,7 @@ use crate::connect::{PendingInstalls, RelayedInstalls};
 use crate::credentials::{CREDENTIAL_FILE, CredentialState, CredentialStore, SecretSink, SharedCipher};
 use crate::direct::{DirectPort, HostDirect};
 use crate::error::{AppError, AppResult};
+use crate::github::GitHubRelay;
 use crate::grant::{DISCORD_GUILD, SLACK_WORKSPACE};
 use crate::ports::AppPorts;
 use crate::relay::AppRelayAccount;
@@ -47,10 +48,6 @@ const HISTORY_PRUNE_INTERVAL: std::time::Duration = std::time::Duration::from_se
 pub const WHATSAPP_HISTORY_KEEP_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 /// The credentials of a direct connection hold no secret: `{ mode: "direct", connectionId, ... }`.
 pub(crate) const DIRECT_MODE: &str = "direct";
-/// `LIVE_STATES`.
-const LIVE_STATES: [ConnectionState; 4] =
-    [ConnectionState::Connecting, ConnectionState::Connected, ConnectionState::Reconnecting, ConnectionState::RateLimited];
-
 /// What the app gives the messaging service.
 pub struct MessagingAppConfig {
     /// The app data folder (Electron's `userData`).
@@ -70,7 +67,6 @@ pub struct MessagingAppConfig {
 #[derive(Default)]
 struct Run {
     started: bool,
-    connections_started: bool,
     stop: Option<CancellationToken>,
     subscriptions: Vec<Subscription>,
     releases: Vec<Release>,
@@ -87,12 +83,12 @@ pub struct MessagingApp {
     pub(crate) host: Arc<MessagingHost>,
     pub(crate) engine: MessagingService,
     pub(crate) relay: RelayIngress,
+    pub(crate) github: Arc<GitHubRelay>,
     pub(crate) slack_installs: PendingInstalls,
     pub(crate) discord_installs: PendingInstalls,
     pub(crate) relayed: RelayedInstalls,
     pub(crate) telegram_lease: Mutex<Option<crate::telegram::LinkLease>>,
     pub(crate) whatsapp: Option<Arc<WhatsAppPart>>,
-    pub(crate) redactor: Arc<RwLock<Redactor>>,
     /// `options.direct`: direct mode (the core's messaging host; tests put in their own).
     direct: RwLock<Arc<dyn DirectPort>>,
     /// `options.ingress` as the Telegram link and `#reconnectIngress` use it: the relay socket (tests put in their
@@ -133,9 +129,17 @@ impl MessagingApp {
             tracing::warn!("CodeBot could not read the messaging token file ({error}). It was left unchanged.");
         }
         let bindings = Arc::new(Bindings::new(services));
-        let account =
-            AppRelayAccount::new(Arc::clone(&bindings), user_data.clone(), Arc::clone(&cipher), Some(secrets));
+        let github_slot = Arc::new(std::sync::OnceLock::new());
+        let account = AppRelayAccount::new(
+            Arc::clone(&bindings),
+            user_data.clone(),
+            Arc::clone(&cipher),
+            Some(secrets),
+            Arc::clone(&github_slot),
+        );
         let relay = RelayIngress::new(Arc::new(account));
+        let github = Arc::new(GitHubRelay::new(relay.clone(), Arc::clone(&bindings)));
+        let _ = github_slot.set(Arc::downgrade(&github));
         host.use_relay(Some(&relay));
         let ingress: Arc<dyn Ingress> = Arc::new(relay.clone());
         Arc::new_cyclic(|me: &Weak<MessagingApp>| {
@@ -175,12 +179,12 @@ impl MessagingApp {
                 credentials,
                 engine,
                 relay,
+                github,
                 slack_installs: PendingInstalls::new(SLACK_WORKSPACE),
                 discord_installs: PendingInstalls::new(DISCORD_GUILD),
                 relayed: RelayedInstalls::default(),
                 telegram_lease: Mutex::default(),
                 whatsapp,
-                redactor,
                 direct: RwLock::new(Arc::new(HostDirect(Arc::clone(&host))) as Arc<dyn DirectPort>),
                 ingress: RwLock::new(ingress),
                 host,
@@ -244,6 +248,8 @@ impl MessagingApp {
         self.whatsapp.as_ref().is_some_and(|whatsapp| whatsapp.posts_as_owner(connection_id, platform_channel_id))
     }
 
+    /// The bindings, for the test doubles of the unit tests.
+    #[cfg(test)]
     pub(crate) fn bindings(&self) -> &Bindings {
         &self.bindings
     }
@@ -257,6 +263,12 @@ impl MessagingApp {
         self.whatsapp.as_ref()
     }
 
+    /// The GitHub part of the relay socket (`githubRelay`): the workflows give it their repositories
+    /// (`set_repositories`), the GitHub token (`set_token`) and their handler (`handle`).
+    pub fn github_relay(&self) -> &Arc<GitHubRelay> {
+        &self.github
+    }
+
     /// The one relay socket of this host: the webhook relay (`webhook-relay.ts`) and the GitHub relay
     /// (`github-relay.ts`) hold it and take their deliveries from it (`acquire_webhooks`, `handle_webhooks`,
     /// `acquire_github`, `handle_github`).
@@ -264,16 +276,8 @@ impl MessagingApp {
         &self.relay
     }
 
-    pub(crate) fn data_folder(&self) -> &Path {
-        &self.user_data
-    }
-
     fn run(&self) -> std::sync::MutexGuard<'_, Run> {
         self.run.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    pub(crate) fn connections_started(&self) -> bool {
-        self.run().connections_started
     }
 
     // Start and stop.
@@ -304,7 +308,6 @@ impl MessagingApp {
         }
         let starts = records.into_iter().filter(|record| record.enabled).map(|record| self.start_connection(record));
         futures_util::future::join_all(starts).await;
-        self.run().connections_started = true;
         self.engine.connections_started();
     }
 
@@ -448,7 +451,6 @@ impl MessagingApp {
         let (stop, subscriptions, releases) = {
             let mut run = self.run();
             run.started = false;
-            run.connections_started = false;
             (run.stop.take(), std::mem::take(&mut run.subscriptions), std::mem::take(&mut run.releases))
         };
         drop(subscriptions);
@@ -504,14 +506,6 @@ impl MessagingApp {
     /// `#stopConnection`.
     pub(crate) async fn stop_connection(&self, connection_id: &str) {
         self.engine.stop_connection(connection_id).await;
-    }
-
-    /// `#restart`: stops the connection and starts it again when it is on.
-    pub(crate) async fn restart(&self, connection_id: &str) {
-        self.stop_connection(connection_id).await;
-        if let Some(record) = self.store.connection(connection_id).filter(|record| record.enabled) {
-            self.start_connection(record).await;
-        }
     }
 
     /// Changes a connection and starts it again with the new record.
@@ -579,11 +573,6 @@ impl MessagingApp {
             summary["mode"] = json!("direct");
         }
         summary
-    }
-
-    /// True when a connection runs (`LIVE_STATES` of a live connection).
-    pub(crate) fn is_live(&self, connection_id: &str) -> bool {
-        self.engine.live_snapshot(connection_id).is_some_and(|live| LIVE_STATES.contains(&live.state))
     }
 
     // The checks of the flows.
