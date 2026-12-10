@@ -2,7 +2,8 @@ p4-db: the main database `codebot.db` moves into Rust one area at a time (memory
 
 Phase 4 (threads) is DONE: in Rust and routed from TS behind `CODEBOT_RUST_DB_THREADS` (off by default) under the named rule below; `THREADS_AREA_PORTED` stays false.
 Phase 5 (routine storage) is DONE and routed behind `CODEBOT_RUST_DB_ROUTINES` (off by default).
-Phase 7 (this file was rewritten for it): part 1 DONE (the rest of the routine store in Rust: webhook route store, run queries, hidden-agent pause, channel delete with routine cleanup; commit 2d786e039a); part 2 batch 2: plan committed (7c3d87d930), area 1 MCP DONE (c55d303e74), area 2 WORKFLOWS DONE (store dd7946a4b1, run store 7962363695, GitHub store + composite startRun in the batch 3 commit), area 3 CHANNELS PARTLY done behind CODEBOT_RUST_DB_CHANNELS (conversation read store, team chat store and the READS of `channel-store.ts` done; the writes of `channel-store.ts` NOT; `route-routine-results.ts` has no SQL; channel delete is the part 1 endpoint), area MAILBOX NOT started, areas 5 to 11 NOT started.
+Phase 7 (this file was rewritten for it): part 1 DONE (the rest of the routine store in Rust: webhook route store, run queries, hidden-agent pause, channel delete with routine cleanup; commit 2d786e039a); part 2 batch 2: plan committed (7c3d87d930), area 1 MCP DONE (c55d303e74), area 2 WORKFLOWS DONE (store dd7946a4b1, run store 7962363695, GitHub store + composite startRun in the batch 3 commit), area 3 CHANNELS DONE (reads and writes behind CODEBOT_RUST_DB_CHANNELS, DB-A `p4-db-a.md`; `rebuild` and `commit` with a caller `written` callback stay TS), area 4 MAILBOX DONE (`db:mailbox.q`, DB-A; `mailbox-store.ts` has no other SQL), area 5 AGENT STATE DONE (`CODEBOT_RUST_DB_AGENTSTATE`, DB-A), areas 6 PROJECTS, 7 ROUTINE EXTRAS, 9 BROWSER DONE and area 8 MESSAGING DONE except the CRM (DB-B `p4-db-b.md`), area 10 CLIENTS is not a DB area (no `codebot.db` SQL), area 11 SHELL is the guard lift (not done, by instruction).
+Status 2026-12-10 (P4-DB): the one store left with its own SQL on `codebot.db` is the CRM (`crm/crm-store.ts`, `crm-source-store.ts`, `crm-agent-view.ts`); see "CRM" below.
 Phase 6 is DONE: (1) memory, roster and usage have the same outside-save-step guard as threads (`area-route.ts`: `outsideTsTransaction`, `routedBackend`; `memoryGoToRust`, `rosterGoToRust`, `usageGoToRust`; composite calls fall back to the whole TS path inside a transaction), tests in `db-areas-routing.test.ts` (a) outside tx goes to Rust and equals TS, (b) inside tx falls back, no hang, rollback works, (c) off stays TS; (2) routine webhooks `saveRecord` and `receiveWebhook` in Rust (commit before 5ffcc55752); (3) `importRuns` and `skipMissed` in Rust (5ffcc55752), routing tests in `db-routines-routing.test.ts`.
 Reused from p4-workflows: `receipts::receipt_cutoff`, `events::webhook_mismatch`, `events::webhook_run_instruction`, `routines::missed_occurrences`, `schedule::*`. Its twin `routes.rs` is a memory-only fake, so `crates/db/src/routines.rs` is the single SQL source.
 
@@ -163,6 +164,24 @@ Source: `grep -l "\.connection\b"` over `src` (not tests, not `src/backend/datab
 10. CLIENTS (`CLIENTS`): `acp-client.ts` [5306, 3], `acp-configuration.ts` [871, 5], `muse-client.ts` [1112, 8], `agent/muse-login.ts` [190, 4]. Reason: provider settings tables; small SQL in huge files, last.
 11. SHELL (`SHELL`): `main/application-services.ts` [4681, 3], `main/team-webrtc-host-peer.ts` [1359, 1], `codebot-database.ts` [802, 15] (the core class itself: pins, `withTransaction`, `dispatch`). Reason: they only use `.connection` for glue; they go last because they are the callers that open transactions and the lift of the guard depends on them.
 
+## CRM (P4-DB, 2026-12-10): reads routed, writes open
+The CRM was listed under MESSAGING (`crm/crm-store.ts`, plus `crm-source-store.ts` and `crm-agent-view.ts`); DB-B left it.
+- Switch `CODEBOT_RUST_DB_CRM` (off), `crates/db/src/crm.rs`: `db:crm.q` (statement catalogue: the reads of the three
+  files and `setState`; statements TS builds from parts are names with parts, e.g. `paymentsPage:open:c:a`) and
+  `db:crm.find` (the agent view's customer search, built from parts by `find_sql`, the same text as TS
+  `findStatement`). TS: `database/crm-route.ts` (`crmGoesToRust`), `CrmStore.sql` (`areaStatements`) and
+  `CrmStore.rust()`, `rust-bridge/db-crm.ts`, `db.ts`, `db-startup.ts`.
+- Writes stay TS: every CRM write is a `CrmStore.transaction` that reads its own rows, so the guard keeps it on TS (the
+  same as any write inside a save step). The two ways to move them are in `main-db-plan.md`, "CRM writes"; A (move
+  CATALOG's Rust CRM rules into `crates/db`, one endpoint per transaction) is proposed and asked of CATALOG in
+  integration-health. Until then the CRM still uses `.connection` for its writes, so it blocks the guard lift.
+- Single SQL source: `codebot_app_catalog::crm` (CATALOG, Tauri side) has its own copy of the same read statements;
+  asked to use `codebot_db::crm::{customer_columns, payment_select, statement, find_sql}`. The agent view has no Rust
+  port yet; whoever ports it should use `find_sql` and the `customerPayments:*` and `agentPayments:*` entries.
+- Tests: `src/main/rust-bridge/db-crm-routing.test.ts` ((a) 31+ reads on Rust equal the TS statements on the same
+  file, `setState` writes the same row; (b) inside a TS transaction no Rust call and rollback works; (c) off), unit
+  tests in `crm.rs` (names with parts, `find_sql` numbering).
+
 ## Routine errors, schedule hook, concurrent delete (Phase 7 batch 3)
 - `codebot_db::routines::INPUT_ERROR` (`"\u{1}input\u{1}"`, same value as `crates/runtime` `INPUT_ERROR`) prefixes bad-input errors: unknown owner kind, `Invalid time value`, a new schedule that does not parse, `This routine no longer exists.`. The TS bridge strips it (`db-sync.ts`, sets `data.reason = "input"`). Stored-data errors stay unmarked (storage failures).
 - Schedule hook: `routines.rs` calls `codebot_workflows::{schedule, routines, events, receipts}` only; it has no schedule maths of its own.
@@ -189,3 +208,41 @@ Next, in order:
 
 Open requests: integration-health "2026-12-10 04:00 REV-BD" (CORE3 commits and Cargo.lock edge, access store for the host, preview protocol, bytes form, coverage notes).
 
+
+## Handoff: P4-DB (2026-12-10 05:30, commits cc5ef82de, c923d5945)
+Done:
+- The 4 requests to the db owner (cc5ef82de): `open_with` makes missing folders 0700 and keeps the mode of an existing
+  one; `latest_roster_agents` turns lone surrogate escapes into U+FFFD before parsing; the receipts of agent and
+  channel memory saves have no owner key (as TS); `db:channels.markRead` takes the caller's decoded channel as
+  `result` for its receipt (`channel-store.ts` passes it). Answers in integration-health, "P4-DB".
+- CRM area (c923d5945), see "CRM" above: reads and `setState` behind `CODEBOT_RUST_DB_CRM`; writes stay TS.
+- The summary at the top of this file is corrected: areas 3 to 9 are done (DB-A, DB-B), CLIENTS has no SQL, SHELL is
+  the lift; the CRM is the one store left.
+Next, in order:
+1. CRM writes: needs the decision in `main-db-plan.md` "CRM writes" (way A asked of CATALOG and the manager). Then:
+   CRM rules in `crates/db`, `db:crm.apply|propose|sourceInsert|sourceDelete|sourceApply`, route the
+   `CrmStore.transaction` bodies, routing test (b) for a write.
+2. Recorded TS fixtures for the channel writes, the mailbox catalogue and the CRM reads (today they are proven by
+   routing tests that compare with TS live, not by a fixture `cargo test` replays). Way: in
+   `db-agentstate-parity.test.ts`, run each store call once with a capturing `rust` stub that records the
+   `db:*` params and throws, put the `randomUUID` counter and the fake clock back, then run the TS path for the result
+   (`Recorder.late`); replay in `crates/db/tests/slices_a.rs`.
+3. The guard lift (SHELL), after 1.
+Open problems:
+- My integration-health note is in the working tree only: the file holds other streams' uncommitted text, so I did not
+  commit it.
+- Not run by me: `cargo test -p codebot-core --test agent_groups_parity` (step 84 should now match) and the agent-host
+  tests that mark the old deviations (`tests/store.rs`, `tests/channel_store.rs`; their overrides still pass).
+- Build hazard found: a git worktree of this repo built into the same `target/slotN` leaves artifacts newer than the
+  repo's edits, and cargo then reuses them (a stale `codebot-db` lib without the new `Areas.crm`). Touch the edited
+  files, or build a worktree in its own target dir.
+How to run the tests:
+- `$OBC/tools/heavy.sh cargo test -p codebot-db --offline` (99 passed, 2 ignored) and
+  `$OBC/tools/heavy.sh cargo clippy -p codebot-db --all-targets --offline` (clean).
+- Copy `target/slotN/debug/codebot-main-db` to `$OBC/data/p4-db/bin/`, then
+  `CODEBOT_MAIN_DB_BIN=$OBC/data/p4-db/bin/codebot-main-db $OBC/tools/heavy.sh node node_modules/vitest/vitest.mjs run
+  src/main/rust-bridge/db-crm-routing.test.ts src/main/rust-bridge/db-channelstore-routing.test.ts
+  src/main/rust-bridge/db-channels-routing.test.ts src/main/rust-bridge/db-areas-routing.test.ts
+  src/main/rust-bridge/db-agentstate-routing.test.ts src/main/rust-bridge/db-slices-parity.test.ts` (6 files, 36 tests,
+  none skipped). The routing tests skip silently without the helper: check the count.
+- `tsc --noEmit -p tsconfig.rust-bridge.json` (0 errors) and biome on the changed files (clean).
