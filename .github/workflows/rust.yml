@@ -148,8 +148,13 @@ jobs:
           rustup show active-toolchain || rustup toolchain install
           rustup target add ${{ matrix.target }}
 
-      - name: Check the OS services crate
-        run: cargo check --locked --target ${{ matrix.target }} -p codebot-os --all-targets
+      - name: Check the crates without C code
+        # Only crates whose dependency tree has no C build step: a C build for MSVC needs the Windows SDK, which this
+        # runner lacks (ring, aws-lc-sys and bundled SQLite stop there). The full Windows build is the `test` job.
+        run: |
+          cargo check --locked --target ${{ matrix.target }} --all-targets \
+            -p codebot-os -p codebot-bridge -p codebot-claude -p codebot-contracts -p codebot-line-json \
+            -p codebot-velm-host -p codebot-workflows -p codebot-workspace-app
 
   # The Linux Secret Service code against a real D-Bus session and an unlocked gnome-keyring.
   linux-secret-service:
