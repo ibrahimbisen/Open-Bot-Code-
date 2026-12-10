@@ -130,6 +130,8 @@ pub struct Workflows {
     pub(super) lock: tokio::sync::Mutex<()>,
     /// The run engine's own state (engine.rs).
     pub(super) engine: Engine,
+    /// The app's version and the secret check of `workflows:export-file` (file_export.rs).
+    pub(super) export_side: RwLock<Option<super::file_export::ExportSide>>,
 }
 
 impl Workflows {
@@ -145,6 +147,7 @@ impl Workflows {
             queued_steps: Mutex::default(),
             lock: tokio::sync::Mutex::new(()),
             engine: Engine::default(),
+            export_side: RwLock::new(None),
         })
     }
 

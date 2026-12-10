@@ -73,6 +73,7 @@ type Step =
   | { kind: "write"; path: string; text: string }
   | { kind: "restart" }
   | { kind: "sweep"; seen: Json[] }
+  | { kind: "idle"; seen: Json[] }
   | {
       kind: "call";
       channel: string;
@@ -110,10 +111,24 @@ class Doubles {
   readonly seen: Json[] = [];
   readonly deliveries = new Map<string, string>();
   handoffs = 0;
+  texts = 0;
+  /** The model, media, post and GitHub doubles wait until an `idle` step opens them (so they never race a call). */
+  open = false;
 
   note(entry: Json): void {
     this.seen.push(json(entry));
   }
+
+  async until(): Promise<void> {
+    while (!this.open) await pause();
+  }
+}
+
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
+
+/** A background double: it runs once an `idle` step opens the gate. */
+function gated<A, E>(doubles: Doubles, work: () => Effect.Effect<A, E>): Effect.Effect<A, E> {
+  return Effect.promise(() => doubles.until()).pipe(Effect.flatMap(work));
 }
 
 class Recorder {
@@ -171,7 +186,33 @@ class Recorder {
               ? Effect.fail({ cause: new Error("The delivery could not be stopped.") })
               : Effect.void;
           }),
-        generateText: () => Effect.die("no text in this scenario"),
+        generateText: (request) =>
+          gated(doubles, () => {
+            doubles.note({ call: "generateText", request });
+            if (request.prompt.includes("FAIL")) return Effect.fail({ message: "The model could not answer." });
+            doubles.texts += 1;
+            return Effect.succeed(`Model text ${doubles.texts}.`);
+          }),
+        chooseTextModel: (request) =>
+          gated(doubles, () => {
+            const asked = { provider: request.provider, model: request.model, effort: request.effort };
+            doubles.note({ call: "chooseTextModel", request: asked });
+            return Effect.succeed({
+              provider: request.provider ?? "codex",
+              model: request.model ?? "model-default",
+              effort: request.effort ?? "medium",
+            });
+          }),
+        generateMedia: (request) =>
+          gated(doubles, () => {
+            doubles.note({ call: "generateMedia", request });
+            return Effect.succeed("picture-1");
+          }),
+        sizePicture: (attachmentId, size) =>
+          gated(doubles, () => {
+            doubles.note({ call: "sizePicture", attachmentId, size });
+            return Effect.succeed(`${attachmentId}-sized`);
+          }),
         keepPicture: (draftId, types) =>
           Effect.suspend(() => {
             doubles.note({ call: "keepPicture", draftId, types: [...types] });
@@ -200,8 +241,35 @@ class Recorder {
             return { credits: 7 };
           }),
         notify: (notice) => doubles.note({ call: "notify", notice }),
-        connectionOn: () => false,
-        post: () => Effect.die("no posts in this scenario"),
+        connectionOn: (connectionId) => connectionId === "conn-on",
+        post: (connectionId, placeId, markdown) =>
+          gated(doubles, () => {
+            doubles.note({ call: "post", connectionId, placeId, markdown });
+            return Effect.succeed({ posted: true as const });
+          }),
+        githubApi: {
+          attachFiles: (change) =>
+            gated(doubles, () => {
+              doubles.note({ call: "githubAttachFiles", change });
+              return Effect.succeed(change);
+            }),
+          change: (change) =>
+            gated(doubles, () => {
+              doubles.note({ call: "githubChange", change });
+              return change.title.includes("refused")
+                ? Effect.fail({ code: "noWrite" as const, message: "GitHub refused the change." })
+                : Effect.succeed({
+                    created: { kind: "issue" as const, number: 7 },
+                    url: "https://github.com/octo/app/issues/7",
+                  });
+            }),
+          options: () => Effect.fail({ code: "notConnected" as const, message: "Not connected." }),
+          recentEvents: (repository, event) =>
+            Effect.sync(() => {
+              doubles.note({ call: "githubRecentEvents", repository, event });
+              return [];
+            }),
+        },
         changed: (workflowId, agentId) =>
           doubles.note({
             event: { type: "workflows-changed", workflowId, ...(agentId === undefined ? {} : { agentId }) },
@@ -276,6 +344,23 @@ class Recorder {
     this.doubles.seen.length = 0;
     await Effect.runPromise(this.workflows.sweep());
     this.steps.push({ kind: "sweep", seen: this.rooted(this.doubles.seen.splice(0)) });
+  }
+
+  /** Opens the background doubles and waits until the engine is quiet (no work, no new calls for 50 ms). */
+  async idle(): Promise<void> {
+    if (!this.workflows) throw new Error("No workflows.");
+    this.doubles.seen.length = 0;
+    this.doubles.open = true;
+    let quiet = 0;
+    let count = -1;
+    for (let round = 0; round < 2000 && quiet < 10; round += 1) {
+      await pause();
+      const busy = this.workflows.working() || this.doubles.seen.length !== count;
+      count = this.doubles.seen.length;
+      quiet = busy ? 0 : quiet + 1;
+    }
+    this.doubles.open = false;
+    this.steps.push({ kind: "idle", seen: this.rooted(this.doubles.seen.splice(0)) });
   }
 
   clock(now: string): void {
@@ -771,6 +856,7 @@ async function scenario(r: Recorder): Promise<void> {
   );
   r.dump([FOLDERS_FILE, `${FOLDERS_FILE}.corrupt-${Date.parse(at("13:00:00"))}`]);
   await engine(r);
+  await outputs(r);
 }
 
 /** The run engine: runs, agent hand-offs, the sweep, approvals, stops, retries and solo steps. */
@@ -828,6 +914,73 @@ async function engine(r: Recorder): Promise<void> {
   r.clock(at("14:21:00"));
   await r.sweep();
   await r.call("workflows:runs", local({ workflowId: engineId, limit: 10 }));
+  r.dump([]);
+}
+
+const MODEL_CHAT = graph(
+  [
+    node("t", "trigger", { trigger: "manual" }),
+    node("p", "prompt", { text: "Cats sleep a lot." }),
+    node("l", "llm", { provider: "codex", model: "model-1", prompt: "Summarize the input." }),
+    node("o", "output", { target: "channel", connectionId: "conn-on", placeId: "place-1" }),
+  ],
+  [edge("e1", "t", "l"), edge("e2", "p", "l"), edge("e3", "l", "o")],
+);
+
+const MEDIA_GITHUB = graph(
+  [
+    node("t", "trigger", { trigger: "manual" }),
+    node("i", "image", { media: "image", prompt: "A cat on a hat." }),
+    node("g", "output", { target: "github", repository: "octo/app", action: "issue.create", title: "A new picture" }),
+  ],
+  [edge("e1", "t", "i"), edge("e2", "i", "g", { type: "image" })],
+);
+
+const FAILING = graph(
+  [
+    node("t", "trigger", { trigger: "manual" }),
+    node("p", "prompt", { text: "FAIL on purpose." }),
+    node("l", "llm", { prompt: "Answer." }),
+    node("o", "output", { target: "channel", connectionId: "conn-off", placeId: "place-1" }),
+    node("g", "output", { target: "github", repository: "octo/app", action: "issue.create", title: "A refused issue" }),
+  ],
+  [edge("e1", "t", "l"), edge("e2", "p", "l"), edge("e3", "t", "o"), edge("e4", "p", "g")],
+);
+
+/** The model, media, chat and GitHub outputs: the background work runs only inside `idle` steps. */
+async function outputs(r: Recorder): Promise<void> {
+  r.clock(at("15:00:00"));
+  const chat = await r.call("workflows:create", local({ title: "Model and chat", graph: MODEL_CHAT }));
+  const media = await r.call("workflows:create", local({ title: "Media and GitHub", graph: MEDIA_GITHUB }));
+  const failing = await r.call("workflows:create", local({ title: "Failing", graph: FAILING }));
+  r.sql(
+    `INSERT INTO projection_messaging_connections
+       (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)
+     VALUES ('conn-on', 'slack', 'T1', 'Team', 1, ?, ?)`,
+    at("15:00:00"),
+    at("15:00:00"),
+  );
+  r.clock(at("15:01:00"));
+  const first = await r.call("workflows:start-run", local({ workflowId: chat.summary.id, requestId: "req-out-1" }));
+  await r.idle();
+  r.clock(at("15:02:00"));
+  await r.sweep();
+  await r.idle();
+  await r.call("workflows:run", local(first.run.id));
+  r.clock(at("15:03:00"));
+  const second = await r.call("workflows:start-run", local({ workflowId: media.summary.id, requestId: "req-out-2" }));
+  await r.idle();
+  r.clock(at("15:04:00"));
+  await r.sweep();
+  await r.idle();
+  await r.call("workflows:run", local(second.run.id));
+  r.clock(at("15:05:00"));
+  const third = await r.call("workflows:start-run", local({ workflowId: failing.summary.id, requestId: "req-out-3" }));
+  await r.idle();
+  r.clock(at("15:06:00"));
+  await r.sweep();
+  await r.idle();
+  await r.call("workflows:run", local(third.run.id));
   r.dump([]);
 }
 

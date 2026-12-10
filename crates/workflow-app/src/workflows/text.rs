@@ -112,6 +112,10 @@ const TEXTS: &[(&str, &str)] = &[
         "error.workflow.sourceNotDone",
         "A step before this one failed or stopped the last time it ran. Run that step again first.",
     ),
+    (
+        "error.workflow.serverTooOld",
+        "This server does not support workflows. Update OpenBot Code on the computer that runs it.",
+    ),
     ("error.workflow.stepMissing", "This step no longer exists."),
     ("error.workflow.tooLarge", "This workflow is too large to save. Remove some drawings or long texts, then try again."),
     (

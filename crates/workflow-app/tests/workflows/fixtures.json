@@ -8461,8 +8461,8 @@
         }
       },
       "error": {
-        "message": "Connect GitHub on the computer that runs this workflow.",
-        "reference": "code/refused"
+        "message": "This step is not in the workflow.",
+        "reference": "code/missing"
       },
       "seen": []
     },
@@ -9431,6 +9431,2817 @@
             "updated_at": "2026-11-01T14:21:00.000Z",
             "settings_json": "{\"agentId\":\"agent-1\",\"task\":\"Check the text.\"}",
             "sources_json": "[{\"from\":\"t\",\"type\":\"text\",\"stepId\":\"uuid-000017\",\"attachmentId\":null},{\"from\":\"p\",\"type\":\"text\",\"stepId\":\"uuid-000023\",\"attachmentId\":null}]"
+          }
+        ]
+      },
+      "files": {}
+    },
+    {
+      "kind": "clock",
+      "now": "2026-11-01T15:00:00.000Z"
+    },
+    {
+      "kind": "call",
+      "channel": "workflows:create",
+      "payload": {
+        "serverId": "local",
+        "payload": {
+          "title": "Model and chat",
+          "graph": {
+            "nodes": [
+              {
+                "id": "t",
+                "kind": "trigger",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "trigger": "manual"
+                }
+              },
+              {
+                "id": "p",
+                "kind": "prompt",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "text": "Cats sleep a lot."
+                }
+              },
+              {
+                "id": "l",
+                "kind": "llm",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "provider": "codex",
+                  "model": "model-1",
+                  "prompt": "Summarize the input."
+                }
+              },
+              {
+                "id": "o",
+                "kind": "output",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "target": "channel",
+                  "connectionId": "conn-on",
+                  "placeId": "place-1"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "from": "t",
+                "to": "l",
+                "type": "text"
+              },
+              {
+                "id": "e2",
+                "from": "p",
+                "to": "l",
+                "type": "text"
+              },
+              {
+                "id": "e3",
+                "from": "l",
+                "to": "o",
+                "type": "text"
+              }
+            ],
+            "strokes": []
+          }
+        }
+      },
+      "result": {
+        "summary": {
+          "id": "uuid-000025",
+          "title": "Model and chat",
+          "steps": 4,
+          "updatedAt": "2026-11-01T15:00:00.000Z",
+          "lastRun": null
+        },
+        "graph": {
+          "nodes": [
+            {
+              "id": "t",
+              "kind": "trigger",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "trigger": "manual"
+              }
+            },
+            {
+              "id": "p",
+              "kind": "prompt",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "text": "Cats sleep a lot."
+              }
+            },
+            {
+              "id": "l",
+              "kind": "llm",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "provider": "codex",
+                "model": "model-1",
+                "prompt": "Summarize the input."
+              }
+            },
+            {
+              "id": "o",
+              "kind": "output",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "target": "channel",
+                "connectionId": "conn-on",
+                "placeId": "place-1"
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "t",
+              "to": "l",
+              "type": "text"
+            },
+            {
+              "id": "e2",
+              "from": "p",
+              "to": "l",
+              "type": "text"
+            },
+            {
+              "id": "e3",
+              "from": "l",
+              "to": "o",
+              "type": "text"
+            }
+          ],
+          "strokes": []
+        },
+        "revision": 0,
+        "triggers": [
+          {
+            "nodeId": "t",
+            "type": "manual",
+            "nextDueAt": null,
+            "webhookUrl": null
+          }
+        ],
+        "format": 1,
+        "hostFormat": 3
+      },
+      "seen": [
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "call": "armRoutines"
+        },
+        {
+          "call": "watchGitHub",
+          "repositories": ["octo/app", "octo/lib", "octo/new"]
+        }
+      ]
+    },
+    {
+      "kind": "call",
+      "channel": "workflows:create",
+      "payload": {
+        "serverId": "local",
+        "payload": {
+          "title": "Media and GitHub",
+          "graph": {
+            "nodes": [
+              {
+                "id": "t",
+                "kind": "trigger",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "trigger": "manual"
+                }
+              },
+              {
+                "id": "i",
+                "kind": "image",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "media": "image",
+                  "prompt": "A cat on a hat."
+                }
+              },
+              {
+                "id": "g",
+                "kind": "output",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "target": "github",
+                  "repository": "octo/app",
+                  "action": "issue.create",
+                  "title": "A new picture"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "from": "t",
+                "to": "i",
+                "type": "text"
+              },
+              {
+                "id": "e2",
+                "from": "i",
+                "to": "g",
+                "type": "image"
+              }
+            ],
+            "strokes": []
+          }
+        }
+      },
+      "result": {
+        "summary": {
+          "id": "uuid-000026",
+          "title": "Media and GitHub",
+          "steps": 3,
+          "updatedAt": "2026-11-01T15:00:00.000Z",
+          "lastRun": null
+        },
+        "graph": {
+          "nodes": [
+            {
+              "id": "t",
+              "kind": "trigger",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "trigger": "manual"
+              }
+            },
+            {
+              "id": "i",
+              "kind": "image",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "media": "image",
+                "prompt": "A cat on a hat."
+              }
+            },
+            {
+              "id": "g",
+              "kind": "output",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "target": "github",
+                "repository": "octo/app",
+                "action": "issue.create",
+                "title": "A new picture"
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "t",
+              "to": "i",
+              "type": "text"
+            },
+            {
+              "id": "e2",
+              "from": "i",
+              "to": "g",
+              "type": "image"
+            }
+          ],
+          "strokes": []
+        },
+        "revision": 0,
+        "triggers": [
+          {
+            "nodeId": "t",
+            "type": "manual",
+            "nextDueAt": null,
+            "webhookUrl": null
+          }
+        ],
+        "format": 1,
+        "hostFormat": 3
+      },
+      "seen": [
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000026"
+          }
+        },
+        {
+          "call": "armRoutines"
+        },
+        {
+          "call": "watchGitHub",
+          "repositories": ["octo/app", "octo/lib", "octo/new"]
+        }
+      ]
+    },
+    {
+      "kind": "call",
+      "channel": "workflows:create",
+      "payload": {
+        "serverId": "local",
+        "payload": {
+          "title": "Failing",
+          "graph": {
+            "nodes": [
+              {
+                "id": "t",
+                "kind": "trigger",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "trigger": "manual"
+                }
+              },
+              {
+                "id": "p",
+                "kind": "prompt",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "text": "FAIL on purpose."
+                }
+              },
+              {
+                "id": "l",
+                "kind": "llm",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "prompt": "Answer."
+                }
+              },
+              {
+                "id": "o",
+                "kind": "output",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "target": "channel",
+                  "connectionId": "conn-off",
+                  "placeId": "place-1"
+                }
+              },
+              {
+                "id": "g",
+                "kind": "output",
+                "at": {
+                  "x": 0,
+                  "y": 0
+                },
+                "fields": {
+                  "target": "github",
+                  "repository": "octo/app",
+                  "action": "issue.create",
+                  "title": "A refused issue"
+                }
+              }
+            ],
+            "edges": [
+              {
+                "id": "e1",
+                "from": "t",
+                "to": "l",
+                "type": "text"
+              },
+              {
+                "id": "e2",
+                "from": "p",
+                "to": "l",
+                "type": "text"
+              },
+              {
+                "id": "e3",
+                "from": "t",
+                "to": "o",
+                "type": "text"
+              },
+              {
+                "id": "e4",
+                "from": "p",
+                "to": "g",
+                "type": "text"
+              }
+            ],
+            "strokes": []
+          }
+        }
+      },
+      "result": {
+        "summary": {
+          "id": "uuid-000027",
+          "title": "Failing",
+          "steps": 5,
+          "updatedAt": "2026-11-01T15:00:00.000Z",
+          "lastRun": null
+        },
+        "graph": {
+          "nodes": [
+            {
+              "id": "t",
+              "kind": "trigger",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "trigger": "manual"
+              }
+            },
+            {
+              "id": "p",
+              "kind": "prompt",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "text": "FAIL on purpose."
+              }
+            },
+            {
+              "id": "l",
+              "kind": "llm",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "prompt": "Answer."
+              }
+            },
+            {
+              "id": "o",
+              "kind": "output",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "target": "channel",
+                "connectionId": "conn-off",
+                "placeId": "place-1"
+              }
+            },
+            {
+              "id": "g",
+              "kind": "output",
+              "at": {
+                "x": 0,
+                "y": 0
+              },
+              "fields": {
+                "target": "github",
+                "repository": "octo/app",
+                "action": "issue.create",
+                "title": "A refused issue"
+              }
+            }
+          ],
+          "edges": [
+            {
+              "id": "e1",
+              "from": "t",
+              "to": "l",
+              "type": "text"
+            },
+            {
+              "id": "e2",
+              "from": "p",
+              "to": "l",
+              "type": "text"
+            },
+            {
+              "id": "e3",
+              "from": "t",
+              "to": "o",
+              "type": "text"
+            },
+            {
+              "id": "e4",
+              "from": "p",
+              "to": "g",
+              "type": "text"
+            }
+          ],
+          "strokes": []
+        },
+        "revision": 0,
+        "triggers": [
+          {
+            "nodeId": "t",
+            "type": "manual",
+            "nextDueAt": null,
+            "webhookUrl": null
+          }
+        ],
+        "format": 1,
+        "hostFormat": 3
+      },
+      "seen": [
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "call": "armRoutines"
+        },
+        {
+          "call": "watchGitHub",
+          "repositories": ["octo/app", "octo/lib", "octo/new"]
+        }
+      ]
+    },
+    {
+      "kind": "sql",
+      "sql": "INSERT INTO projection_messaging_connections\n       (connection_id, platform, workspace_id, workspace_name, enabled, created_at, updated_at)\n     VALUES ('conn-on', 'slack', 'T1', 'Team', 1, ?, ?)",
+      "params": ["2026-11-01T15:00:00.000Z", "2026-11-01T15:00:00.000Z"]
+    },
+    {
+      "kind": "clock",
+      "now": "2026-11-01T15:01:00.000Z"
+    },
+    {
+      "kind": "call",
+      "channel": "workflows:start-run",
+      "payload": {
+        "serverId": "local",
+        "payload": {
+          "workflowId": "uuid-000025",
+          "requestId": "req-out-1"
+        }
+      },
+      "result": {
+        "run": {
+          "id": "uuid-000028",
+          "workflowId": "uuid-000025",
+          "number": 1,
+          "triggerNodeId": null,
+          "source": "manual",
+          "status": "running",
+          "error": null,
+          "startedAt": "2026-11-01T15:01:00.000Z",
+          "endedAt": null
+        },
+        "steps": [
+          {
+            "id": "uuid-000029",
+            "workflowId": "uuid-000025",
+            "runId": "uuid-000028",
+            "nodeId": "t",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:01:00.000Z",
+            "endedAt": "2026-11-01T15:01:00.000Z"
+          },
+          {
+            "id": "uuid-000030",
+            "workflowId": "uuid-000025",
+            "runId": "uuid-000028",
+            "nodeId": "p",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "Cats sleep a lot.",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:01:00.000Z",
+            "endedAt": "2026-11-01T15:01:00.000Z"
+          },
+          {
+            "id": "uuid-000031",
+            "workflowId": "uuid-000025",
+            "runId": "uuid-000028",
+            "nodeId": "l",
+            "attempt": 1,
+            "agentId": null,
+            "status": "running",
+            "output": null,
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:01:00.000Z",
+            "endedAt": null
+          }
+        ]
+      },
+      "seen": [
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "idle",
+      "seen": [
+        {
+          "call": "chooseTextModel",
+          "request": {
+            "provider": "codex",
+            "model": "model-1",
+            "effort": null
+          }
+        },
+        {
+          "call": "generateText",
+          "request": {
+            "provider": "codex",
+            "model": "model-1",
+            "effort": "medium",
+            "prompt": "Summarize the input.\n\n--- input ---\nCats sleep a lot.",
+            "images": []
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "call": "post",
+          "connectionId": "conn-on",
+          "placeId": "place-1",
+          "markdown": "**Model and chat**\n\nModel text 1."
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000025"
+          }
+        },
+        {
+          "call": "armRoutines"
+        }
+      ]
+    },
+    {
+      "kind": "clock",
+      "now": "2026-11-01T15:02:00.000Z"
+    },
+    {
+      "kind": "sweep",
+      "seen": []
+    },
+    {
+      "kind": "idle",
+      "seen": []
+    },
+    {
+      "kind": "call",
+      "channel": "workflows:run",
+      "payload": {
+        "serverId": "local",
+        "payload": "uuid-000028"
+      },
+      "result": {
+        "run": {
+          "id": "uuid-000028",
+          "workflowId": "uuid-000025",
+          "number": 1,
+          "triggerNodeId": null,
+          "source": "manual",
+          "status": "done",
+          "error": null,
+          "startedAt": "2026-11-01T15:01:00.000Z",
+          "endedAt": "2026-11-01T15:01:00.000Z"
+        },
+        "steps": [
+          {
+            "id": "uuid-000029",
+            "workflowId": "uuid-000025",
+            "runId": "uuid-000028",
+            "nodeId": "t",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:01:00.000Z",
+            "endedAt": "2026-11-01T15:01:00.000Z"
+          },
+          {
+            "id": "uuid-000030",
+            "workflowId": "uuid-000025",
+            "runId": "uuid-000028",
+            "nodeId": "p",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "Cats sleep a lot.",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:01:00.000Z",
+            "endedAt": "2026-11-01T15:01:00.000Z"
+          },
+          {
+            "id": "uuid-000031",
+            "workflowId": "uuid-000025",
+            "runId": "uuid-000028",
+            "nodeId": "l",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "Model text 1.",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:01:00.000Z",
+            "endedAt": "2026-11-01T15:01:00.000Z"
+          },
+          {
+            "id": "uuid-000032",
+            "workflowId": "uuid-000025",
+            "runId": "uuid-000028",
+            "nodeId": "o",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "Model text 1.",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:01:00.000Z",
+            "endedAt": "2026-11-01T15:01:00.000Z"
+          }
+        ]
+      },
+      "seen": []
+    },
+    {
+      "kind": "clock",
+      "now": "2026-11-01T15:03:00.000Z"
+    },
+    {
+      "kind": "call",
+      "channel": "workflows:start-run",
+      "payload": {
+        "serverId": "local",
+        "payload": {
+          "workflowId": "uuid-000026",
+          "requestId": "req-out-2"
+        }
+      },
+      "result": {
+        "run": {
+          "id": "uuid-000033",
+          "workflowId": "uuid-000026",
+          "number": 1,
+          "triggerNodeId": null,
+          "source": "manual",
+          "status": "running",
+          "error": null,
+          "startedAt": "2026-11-01T15:03:00.000Z",
+          "endedAt": null
+        },
+        "steps": [
+          {
+            "id": "uuid-000034",
+            "workflowId": "uuid-000026",
+            "runId": "uuid-000033",
+            "nodeId": "t",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:03:00.000Z",
+            "endedAt": "2026-11-01T15:03:00.000Z"
+          },
+          {
+            "id": "uuid-000035",
+            "workflowId": "uuid-000026",
+            "runId": "uuid-000033",
+            "nodeId": "i",
+            "attempt": 1,
+            "agentId": null,
+            "status": "running",
+            "output": null,
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:03:00.000Z",
+            "endedAt": null
+          }
+        ]
+      },
+      "seen": [
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000026"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000026"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000026"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000026"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "idle",
+      "seen": [
+        {
+          "call": "generateMedia",
+          "request": {
+            "kind": "image",
+            "provider": "codex",
+            "model": "gpt-image",
+            "catalogId": "gpt-image",
+            "account": null,
+            "specs": {
+              "aspect": "1:1",
+              "duration": 6,
+              "resolution": null,
+              "transparent": false,
+              "size": null,
+              "options": []
+            },
+            "prompt": "Make one image, aspect ratio 1:1.\n\nA cat on a hat.",
+            "images": [],
+            "voice": null
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000026"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000026"
+          }
+        },
+        {
+          "call": "githubAttachFiles",
+          "change": {
+            "action": "issue.create",
+            "repository": "octo/app",
+            "number": null,
+            "body": "",
+            "title": "A new picture",
+            "labels": [],
+            "people": [],
+            "reason": "completed",
+            "files": null
+          }
+        },
+        {
+          "call": "githubChange",
+          "change": {
+            "action": "issue.create",
+            "repository": "octo/app",
+            "number": null,
+            "body": "",
+            "title": "A new picture",
+            "labels": [],
+            "people": [],
+            "reason": "completed",
+            "files": null
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000026"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000026"
+          }
+        },
+        {
+          "call": "armRoutines"
+        }
+      ]
+    },
+    {
+      "kind": "clock",
+      "now": "2026-11-01T15:04:00.000Z"
+    },
+    {
+      "kind": "sweep",
+      "seen": []
+    },
+    {
+      "kind": "idle",
+      "seen": []
+    },
+    {
+      "kind": "call",
+      "channel": "workflows:run",
+      "payload": {
+        "serverId": "local",
+        "payload": "uuid-000033"
+      },
+      "result": {
+        "run": {
+          "id": "uuid-000033",
+          "workflowId": "uuid-000026",
+          "number": 1,
+          "triggerNodeId": null,
+          "source": "manual",
+          "status": "done",
+          "error": null,
+          "startedAt": "2026-11-01T15:03:00.000Z",
+          "endedAt": "2026-11-01T15:03:00.000Z"
+        },
+        "steps": [
+          {
+            "id": "uuid-000034",
+            "workflowId": "uuid-000026",
+            "runId": "uuid-000033",
+            "nodeId": "t",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:03:00.000Z",
+            "endedAt": "2026-11-01T15:03:00.000Z"
+          },
+          {
+            "id": "uuid-000035",
+            "workflowId": "uuid-000026",
+            "runId": "uuid-000033",
+            "nodeId": "i",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "picture-1",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:03:00.000Z",
+            "endedAt": "2026-11-01T15:03:00.000Z"
+          },
+          {
+            "id": "uuid-000036",
+            "workflowId": "uuid-000026",
+            "runId": "uuid-000033",
+            "nodeId": "g",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "https://github.com/octo/app/issues/7",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:03:00.000Z",
+            "endedAt": "2026-11-01T15:03:00.000Z"
+          }
+        ]
+      },
+      "seen": []
+    },
+    {
+      "kind": "clock",
+      "now": "2026-11-01T15:05:00.000Z"
+    },
+    {
+      "kind": "call",
+      "channel": "workflows:start-run",
+      "payload": {
+        "serverId": "local",
+        "payload": {
+          "workflowId": "uuid-000027",
+          "requestId": "req-out-3"
+        }
+      },
+      "result": {
+        "run": {
+          "id": "uuid-000037",
+          "workflowId": "uuid-000027",
+          "number": 1,
+          "triggerNodeId": null,
+          "source": "manual",
+          "status": "running",
+          "error": null,
+          "startedAt": "2026-11-01T15:05:00.000Z",
+          "endedAt": null
+        },
+        "steps": [
+          {
+            "id": "uuid-000038",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "t",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": "2026-11-01T15:05:00.000Z"
+          },
+          {
+            "id": "uuid-000039",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "p",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "FAIL on purpose.",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": "2026-11-01T15:05:00.000Z"
+          },
+          {
+            "id": "uuid-000040",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "o",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": "2026-11-01T15:05:00.000Z"
+          },
+          {
+            "id": "uuid-000041",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "l",
+            "attempt": 1,
+            "agentId": null,
+            "status": "running",
+            "output": null,
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": null
+          },
+          {
+            "id": "uuid-000042",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "g",
+            "attempt": 1,
+            "agentId": null,
+            "status": "running",
+            "output": null,
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": null
+          }
+        ]
+      },
+      "seen": [
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "idle",
+      "seen": [
+        {
+          "call": "chooseTextModel",
+          "request": {
+            "provider": null,
+            "model": null,
+            "effort": null
+          }
+        },
+        {
+          "call": "githubAttachFiles",
+          "change": {
+            "action": "issue.create",
+            "repository": "octo/app",
+            "number": null,
+            "body": "FAIL on purpose.",
+            "title": "A refused issue",
+            "labels": [],
+            "people": [],
+            "reason": "completed",
+            "files": null
+          }
+        },
+        {
+          "call": "generateText",
+          "request": {
+            "provider": "codex",
+            "model": "model-default",
+            "effort": "medium",
+            "prompt": "Answer.\n\n--- input ---\nFAIL on purpose.",
+            "images": []
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "call": "githubChange",
+          "change": {
+            "action": "issue.create",
+            "repository": "octo/app",
+            "number": null,
+            "body": "FAIL on purpose.",
+            "title": "A refused issue",
+            "labels": [],
+            "people": [],
+            "reason": "completed",
+            "files": null
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "event": {
+            "type": "workflows-changed",
+            "workflowId": "uuid-000027"
+          }
+        },
+        {
+          "call": "armRoutines"
+        }
+      ]
+    },
+    {
+      "kind": "clock",
+      "now": "2026-11-01T15:06:00.000Z"
+    },
+    {
+      "kind": "sweep",
+      "seen": []
+    },
+    {
+      "kind": "idle",
+      "seen": []
+    },
+    {
+      "kind": "call",
+      "channel": "workflows:run",
+      "payload": {
+        "serverId": "local",
+        "payload": "uuid-000037"
+      },
+      "result": {
+        "run": {
+          "id": "uuid-000037",
+          "workflowId": "uuid-000027",
+          "number": 1,
+          "triggerNodeId": null,
+          "source": "manual",
+          "status": "failed",
+          "error": null,
+          "startedAt": "2026-11-01T15:05:00.000Z",
+          "endedAt": "2026-11-01T15:05:00.000Z"
+        },
+        "steps": [
+          {
+            "id": "uuid-000038",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "t",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": "2026-11-01T15:05:00.000Z"
+          },
+          {
+            "id": "uuid-000039",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "p",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "FAIL on purpose.",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": "2026-11-01T15:05:00.000Z"
+          },
+          {
+            "id": "uuid-000040",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "o",
+            "attempt": 1,
+            "agentId": null,
+            "status": "done",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": "2026-11-01T15:05:00.000Z"
+          },
+          {
+            "id": "uuid-000041",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "l",
+            "attempt": 1,
+            "agentId": null,
+            "status": "failed",
+            "output": null,
+            "branch": null,
+            "error": "The model could not answer.",
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": "2026-11-01T15:05:00.000Z"
+          },
+          {
+            "id": "uuid-000042",
+            "workflowId": "uuid-000027",
+            "runId": "uuid-000037",
+            "nodeId": "g",
+            "attempt": 1,
+            "agentId": null,
+            "status": "failed",
+            "output": null,
+            "branch": null,
+            "error": "GitHub refused the change.",
+            "startedAt": "2026-11-01T15:05:00.000Z",
+            "endedAt": "2026-11-01T15:05:00.000Z"
+          }
+        ]
+      },
+      "seen": []
+    },
+    {
+      "kind": "dump",
+      "tables": {
+        "workflows": [
+          {
+            "workflow_id": "uuid-000001",
+            "title": "Alpha one",
+            "graph_revision": 4,
+            "strokes_json": "[]",
+            "next_run_number": 1,
+            "created_at": "2026-11-01T09:00:00.000Z",
+            "updated_at": "2026-11-01T09:50:00.000Z",
+            "paused": 1
+          },
+          {
+            "workflow_id": "uuid-000004",
+            "title": "Delta",
+            "graph_revision": 0,
+            "strokes_json": "[]",
+            "next_run_number": 1,
+            "created_at": "2026-11-01T09:03:00.000Z",
+            "updated_at": "2026-11-01T09:10:00.000Z",
+            "paused": 0
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "title": "Engine",
+            "graph_revision": 0,
+            "strokes_json": "[]",
+            "next_run_number": 3,
+            "created_at": "2026-11-01T14:00:00.000Z",
+            "updated_at": "2026-11-01T14:00:00.000Z",
+            "paused": 0
+          },
+          {
+            "workflow_id": "uuid-000025",
+            "title": "Model and chat",
+            "graph_revision": 0,
+            "strokes_json": "[]",
+            "next_run_number": 2,
+            "created_at": "2026-11-01T15:00:00.000Z",
+            "updated_at": "2026-11-01T15:00:00.000Z",
+            "paused": 0
+          },
+          {
+            "workflow_id": "uuid-000026",
+            "title": "Media and GitHub",
+            "graph_revision": 0,
+            "strokes_json": "[]",
+            "next_run_number": 2,
+            "created_at": "2026-11-01T15:00:00.000Z",
+            "updated_at": "2026-11-01T15:00:00.000Z",
+            "paused": 0
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "title": "Failing",
+            "graph_revision": 0,
+            "strokes_json": "[]",
+            "next_run_number": 2,
+            "created_at": "2026-11-01T15:00:00.000Z",
+            "updated_at": "2026-11-01T15:00:00.000Z",
+            "paused": 0
+          }
+        ],
+        "workflow_nodes": [
+          {
+            "workflow_id": "uuid-000004",
+            "node_id": "g1",
+            "position": 0,
+            "kind": "trigger",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"trigger\":\"github\",\"repository\":\"octo/app\",\"repositories\":\"octo/app\\nocto/lib\",\"event\":\"pr.opened\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000004",
+            "node_id": "g2",
+            "position": 1,
+            "kind": "trigger",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"trigger\":\"github\",\"repository\":\"octo/new\",\"event\":\"comment\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000004",
+            "node_id": "g3",
+            "position": 2,
+            "kind": "trigger",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"trigger\":\"github\",\"repository\":\"octo/app\",\"event\":\"issue.opened\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000004",
+            "node_id": "o",
+            "position": 3,
+            "kind": "output",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"target\":\"notify\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000001",
+            "node_id": "o",
+            "position": 3,
+            "kind": "output",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"target\":\"notify\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000001",
+            "node_id": "t",
+            "position": 0,
+            "kind": "trigger",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"trigger\":\"manual\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000001",
+            "node_id": "p",
+            "position": 1,
+            "kind": "prompt",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"text\":\"Ticket: a refund for order 7.\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000001",
+            "node_id": "m",
+            "position": 2,
+            "kind": "llm",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"prompt\":\"Read the ticket.\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "node_id": "t",
+            "position": 0,
+            "kind": "trigger",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"trigger\":\"manual\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "node_id": "p",
+            "position": 1,
+            "kind": "prompt",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"text\":\"Hello from the prompt.\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "node_id": "a",
+            "position": 2,
+            "kind": "agent",
+            "agent_id": "agent-1",
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"agentId\":\"agent-1\",\"task\":\"Check the text.\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "node_id": "q",
+            "position": 3,
+            "kind": "approval",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"question\":\"Send it?\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "node_id": "o",
+            "position": 4,
+            "kind": "output",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"target\":\"notify\",\"title\":\"Done\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000025",
+            "node_id": "t",
+            "position": 0,
+            "kind": "trigger",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"trigger\":\"manual\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000025",
+            "node_id": "p",
+            "position": 1,
+            "kind": "prompt",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"text\":\"Cats sleep a lot.\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000025",
+            "node_id": "l",
+            "position": 2,
+            "kind": "llm",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"provider\":\"codex\",\"model\":\"model-1\",\"prompt\":\"Summarize the input.\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000025",
+            "node_id": "o",
+            "position": 3,
+            "kind": "output",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"target\":\"channel\",\"connectionId\":\"conn-on\",\"placeId\":\"place-1\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000026",
+            "node_id": "t",
+            "position": 0,
+            "kind": "trigger",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"trigger\":\"manual\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000026",
+            "node_id": "i",
+            "position": 1,
+            "kind": "image",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"media\":\"image\",\"prompt\":\"A cat on a hat.\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000026",
+            "node_id": "g",
+            "position": 2,
+            "kind": "output",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"target\":\"github\",\"repository\":\"octo/app\",\"action\":\"issue.create\",\"title\":\"A new picture\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "node_id": "t",
+            "position": 0,
+            "kind": "trigger",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"trigger\":\"manual\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "node_id": "p",
+            "position": 1,
+            "kind": "prompt",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"text\":\"FAIL on purpose.\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "node_id": "l",
+            "position": 2,
+            "kind": "llm",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"prompt\":\"Answer.\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "node_id": "o",
+            "position": 3,
+            "kind": "output",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"target\":\"channel\",\"connectionId\":\"conn-off\",\"placeId\":\"place-1\"}",
+            "schedule_json": null
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "node_id": "g",
+            "position": 4,
+            "kind": "output",
+            "agent_id": null,
+            "x": 0,
+            "y": 0,
+            "width": null,
+            "height": null,
+            "font": null,
+            "locked": 0,
+            "fields_json": "{\"target\":\"github\",\"repository\":\"octo/app\",\"action\":\"issue.create\",\"title\":\"A refused issue\"}",
+            "schedule_json": null
+          }
+        ],
+        "workflow_edges": [
+          {
+            "workflow_id": "uuid-000004",
+            "edge_id": "e1",
+            "position": 0,
+            "from_node_id": "g1",
+            "to_node_id": "o",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000004",
+            "edge_id": "e2",
+            "position": 1,
+            "from_node_id": "g2",
+            "to_node_id": "o",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000004",
+            "edge_id": "e3",
+            "position": 2,
+            "from_node_id": "g3",
+            "to_node_id": "o",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000001",
+            "edge_id": "e1",
+            "position": 0,
+            "from_node_id": "t",
+            "to_node_id": "m",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000001",
+            "edge_id": "e2",
+            "position": 1,
+            "from_node_id": "p",
+            "to_node_id": "m",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000001",
+            "edge_id": "e3",
+            "position": 2,
+            "from_node_id": "m",
+            "to_node_id": "o",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "edge_id": "e1",
+            "position": 0,
+            "from_node_id": "t",
+            "to_node_id": "a",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "edge_id": "e2",
+            "position": 1,
+            "from_node_id": "p",
+            "to_node_id": "a",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "edge_id": "e3",
+            "position": 2,
+            "from_node_id": "a",
+            "to_node_id": "q",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "edge_id": "e4",
+            "position": 3,
+            "from_node_id": "q",
+            "to_node_id": "o",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000025",
+            "edge_id": "e1",
+            "position": 0,
+            "from_node_id": "t",
+            "to_node_id": "l",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000025",
+            "edge_id": "e2",
+            "position": 1,
+            "from_node_id": "p",
+            "to_node_id": "l",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000025",
+            "edge_id": "e3",
+            "position": 2,
+            "from_node_id": "l",
+            "to_node_id": "o",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000026",
+            "edge_id": "e1",
+            "position": 0,
+            "from_node_id": "t",
+            "to_node_id": "i",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000026",
+            "edge_id": "e2",
+            "position": 1,
+            "from_node_id": "i",
+            "to_node_id": "g",
+            "port_type": "image",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "edge_id": "e1",
+            "position": 0,
+            "from_node_id": "t",
+            "to_node_id": "l",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "edge_id": "e2",
+            "position": 1,
+            "from_node_id": "p",
+            "to_node_id": "l",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "edge_id": "e3",
+            "position": 2,
+            "from_node_id": "t",
+            "to_node_id": "o",
+            "port_type": "text",
+            "branch": null
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "edge_id": "e4",
+            "position": 3,
+            "from_node_id": "p",
+            "to_node_id": "g",
+            "port_type": "text",
+            "branch": null
+          }
+        ],
+        "workflow_versions": [
+          {
+            "version_id": "uuid-000006",
+            "workflow_id": "uuid-000001",
+            "graph_revision": 1,
+            "kind": "auto",
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p\",\"kind\":\"prompt\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"text\":\"Ticket: a refund for order 7.\"}},{\"id\":\"m\",\"kind\":\"llm\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"prompt\":\"Read the ticket.\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"notify\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"m\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"p\",\"to\":\"m\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"m\",\"to\":\"o\",\"type\":\"text\"}],\"strokes\":[]}",
+            "created_at": "2026-11-01T09:20:00.000Z"
+          },
+          {
+            "version_id": "uuid-000005",
+            "workflow_id": "uuid-000001",
+            "graph_revision": 2,
+            "kind": "auto",
+            "graph_json": "{\"nodes\":[{\"id\":\"s1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"schedule\",\"timezone\":\"America/New_York\"},\"schedule\":{\"kind\":\"daily\",\"time\":\"09:30\"}},{\"id\":\"s2\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"schedule\"},\"schedule\":{\"kind\":\"interval\",\"amount\":2,\"unit\":\"hours\",\"anchorAt\":\"2026-11-01T08:15:00.000Z\"}},{\"id\":\"w\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"webhook\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"notify\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"s1\",\"to\":\"o\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"s2\",\"to\":\"o\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"w\",\"to\":\"o\",\"type\":\"text\"}],\"strokes\":[]}",
+            "created_at": "2026-11-01T09:40:00.000Z"
+          },
+          {
+            "version_id": "uuid-000007",
+            "workflow_id": "uuid-000001",
+            "graph_revision": 3,
+            "kind": "restore",
+            "graph_json": "{\"nodes\":[{\"id\":\"g1\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"github\",\"repository\":\"octo/app\",\"repositories\":\"octo/app\\nocto/lib\",\"event\":\"pr.opened\"}},{\"id\":\"g2\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"github\",\"repository\":\"octo/new\",\"event\":\"comment\"}},{\"id\":\"g3\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"github\",\"repository\":\"octo/app\",\"event\":\"issue.opened\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"notify\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"g1\",\"to\":\"o\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"g2\",\"to\":\"o\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"g3\",\"to\":\"o\",\"type\":\"text\"}],\"strokes\":[]}",
+            "created_at": "2026-11-01T09:50:00.000Z"
+          },
+          {
+            "version_id": "uuid-000015",
+            "workflow_id": "uuid-000008",
+            "graph_revision": 0,
+            "kind": "run",
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p\",\"kind\":\"prompt\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"text\":\"Hello from the prompt.\"}},{\"id\":\"a\",\"kind\":\"agent\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"agentId\":\"agent-1\",\"task\":\"Check the text.\"}},{\"id\":\"q\",\"kind\":\"approval\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"question\":\"Send it?\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"notify\",\"title\":\"Done\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"a\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"p\",\"to\":\"a\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"a\",\"to\":\"q\",\"type\":\"text\"},{\"id\":\"e4\",\"from\":\"q\",\"to\":\"o\",\"type\":\"text\"}],\"strokes\":[]}",
+            "created_at": "2026-11-01T14:01:00.000Z"
+          },
+          {
+            "version_id": "uuid-000043",
+            "workflow_id": "uuid-000025",
+            "graph_revision": 0,
+            "kind": "run",
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p\",\"kind\":\"prompt\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"text\":\"Cats sleep a lot.\"}},{\"id\":\"l\",\"kind\":\"llm\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"provider\":\"codex\",\"model\":\"model-1\",\"prompt\":\"Summarize the input.\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"channel\",\"connectionId\":\"conn-on\",\"placeId\":\"place-1\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"l\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"p\",\"to\":\"l\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"l\",\"to\":\"o\",\"type\":\"text\"}],\"strokes\":[]}",
+            "created_at": "2026-11-01T15:01:00.000Z"
+          },
+          {
+            "version_id": "uuid-000044",
+            "workflow_id": "uuid-000026",
+            "graph_revision": 0,
+            "kind": "run",
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"i\",\"kind\":\"image\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"media\":\"image\",\"prompt\":\"A cat on a hat.\"}},{\"id\":\"g\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"github\",\"repository\":\"octo/app\",\"action\":\"issue.create\",\"title\":\"A new picture\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"i\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"i\",\"to\":\"g\",\"type\":\"image\"}],\"strokes\":[]}",
+            "created_at": "2026-11-01T15:03:00.000Z"
+          },
+          {
+            "version_id": "uuid-000045",
+            "workflow_id": "uuid-000027",
+            "graph_revision": 0,
+            "kind": "run",
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p\",\"kind\":\"prompt\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"text\":\"FAIL on purpose.\"}},{\"id\":\"l\",\"kind\":\"llm\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"prompt\":\"Answer.\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"channel\",\"connectionId\":\"conn-off\",\"placeId\":\"place-1\"}},{\"id\":\"g\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"github\",\"repository\":\"octo/app\",\"action\":\"issue.create\",\"title\":\"A refused issue\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"l\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"p\",\"to\":\"l\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"t\",\"to\":\"o\",\"type\":\"text\"},{\"id\":\"e4\",\"from\":\"p\",\"to\":\"g\",\"type\":\"text\"}],\"strokes\":[]}",
+            "created_at": "2026-11-01T15:05:00.000Z"
+          }
+        ],
+        "workflow_triggers": [
+          {
+            "workflow_id": "uuid-000001",
+            "node_id": "t",
+            "kind": "manual",
+            "timezone": null,
+            "schedule_json": null,
+            "next_due_at": null,
+            "updated_at": "2026-11-01T09:50:00.000Z"
+          },
+          {
+            "workflow_id": "uuid-000008",
+            "node_id": "t",
+            "kind": "manual",
+            "timezone": null,
+            "schedule_json": null,
+            "next_due_at": null,
+            "updated_at": "2026-11-01T14:00:00.000Z"
+          },
+          {
+            "workflow_id": "uuid-000025",
+            "node_id": "t",
+            "kind": "manual",
+            "timezone": null,
+            "schedule_json": null,
+            "next_due_at": null,
+            "updated_at": "2026-11-01T15:00:00.000Z"
+          },
+          {
+            "workflow_id": "uuid-000026",
+            "node_id": "t",
+            "kind": "manual",
+            "timezone": null,
+            "schedule_json": null,
+            "next_due_at": null,
+            "updated_at": "2026-11-01T15:00:00.000Z"
+          },
+          {
+            "workflow_id": "uuid-000027",
+            "node_id": "t",
+            "kind": "manual",
+            "timezone": null,
+            "schedule_json": null,
+            "next_due_at": null,
+            "updated_at": "2026-11-01T15:00:00.000Z"
+          }
+        ],
+        "workflow_runs": [
+          {
+            "run_id": "uuid-000009",
+            "workflow_id": "uuid-000008",
+            "number": 1,
+            "trigger_node_id": null,
+            "from_node_id": null,
+            "source": "manual",
+            "scheduled_for": null,
+            "idempotency_key": "manual:req-run-1",
+            "graph_revision": 0,
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p\",\"kind\":\"prompt\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"text\":\"Hello from the prompt.\"}},{\"id\":\"a\",\"kind\":\"agent\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"agentId\":\"agent-1\",\"task\":\"Check the text.\"}},{\"id\":\"q\",\"kind\":\"approval\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"question\":\"Send it?\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"notify\",\"title\":\"Done\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"a\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"p\",\"to\":\"a\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"a\",\"to\":\"q\",\"type\":\"text\"},{\"id\":\"e4\",\"from\":\"q\",\"to\":\"o\",\"type\":\"text\"}],\"strokes\":[]}",
+            "payload": null,
+            "status": "done",
+            "error": null,
+            "started_at": "2026-11-01T14:01:00.000Z",
+            "ended_at": "2026-11-01T14:04:00.000Z",
+            "updated_at": "2026-11-01T14:04:00.000Z"
+          },
+          {
+            "run_id": "uuid-000016",
+            "workflow_id": "uuid-000008",
+            "number": 2,
+            "trigger_node_id": null,
+            "from_node_id": null,
+            "source": "manual",
+            "scheduled_for": null,
+            "idempotency_key": "manual:req-run-2",
+            "graph_revision": 0,
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p\",\"kind\":\"prompt\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"text\":\"Hello from the prompt.\"}},{\"id\":\"a\",\"kind\":\"agent\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"agentId\":\"agent-1\",\"task\":\"Check the text.\"}},{\"id\":\"q\",\"kind\":\"approval\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"question\":\"Send it?\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"notify\",\"title\":\"Done\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"a\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"p\",\"to\":\"a\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"a\",\"to\":\"q\",\"type\":\"text\"},{\"id\":\"e4\",\"from\":\"q\",\"to\":\"o\",\"type\":\"text\"}],\"strokes\":[]}",
+            "payload": null,
+            "status": "stopped",
+            "error": null,
+            "started_at": "2026-11-01T14:10:00.000Z",
+            "ended_at": "2026-11-01T14:12:00.000Z",
+            "updated_at": "2026-11-01T14:12:00.000Z"
+          },
+          {
+            "run_id": "uuid-000028",
+            "workflow_id": "uuid-000025",
+            "number": 1,
+            "trigger_node_id": null,
+            "from_node_id": null,
+            "source": "manual",
+            "scheduled_for": null,
+            "idempotency_key": "manual:req-out-1",
+            "graph_revision": 0,
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p\",\"kind\":\"prompt\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"text\":\"Cats sleep a lot.\"}},{\"id\":\"l\",\"kind\":\"llm\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"provider\":\"codex\",\"model\":\"model-1\",\"prompt\":\"Summarize the input.\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"channel\",\"connectionId\":\"conn-on\",\"placeId\":\"place-1\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"l\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"p\",\"to\":\"l\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"l\",\"to\":\"o\",\"type\":\"text\"}],\"strokes\":[]}",
+            "payload": null,
+            "status": "done",
+            "error": null,
+            "started_at": "2026-11-01T15:01:00.000Z",
+            "ended_at": "2026-11-01T15:01:00.000Z",
+            "updated_at": "2026-11-01T15:01:00.000Z"
+          },
+          {
+            "run_id": "uuid-000033",
+            "workflow_id": "uuid-000026",
+            "number": 1,
+            "trigger_node_id": null,
+            "from_node_id": null,
+            "source": "manual",
+            "scheduled_for": null,
+            "idempotency_key": "manual:req-out-2",
+            "graph_revision": 0,
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"i\",\"kind\":\"image\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"media\":\"image\",\"prompt\":\"A cat on a hat.\"}},{\"id\":\"g\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"github\",\"repository\":\"octo/app\",\"action\":\"issue.create\",\"title\":\"A new picture\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"i\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"i\",\"to\":\"g\",\"type\":\"image\"}],\"strokes\":[]}",
+            "payload": null,
+            "status": "done",
+            "error": null,
+            "started_at": "2026-11-01T15:03:00.000Z",
+            "ended_at": "2026-11-01T15:03:00.000Z",
+            "updated_at": "2026-11-01T15:03:00.000Z"
+          },
+          {
+            "run_id": "uuid-000037",
+            "workflow_id": "uuid-000027",
+            "number": 1,
+            "trigger_node_id": null,
+            "from_node_id": null,
+            "source": "manual",
+            "scheduled_for": null,
+            "idempotency_key": "manual:req-out-3",
+            "graph_revision": 0,
+            "graph_json": "{\"nodes\":[{\"id\":\"t\",\"kind\":\"trigger\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"trigger\":\"manual\"}},{\"id\":\"p\",\"kind\":\"prompt\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"text\":\"FAIL on purpose.\"}},{\"id\":\"l\",\"kind\":\"llm\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"prompt\":\"Answer.\"}},{\"id\":\"o\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"channel\",\"connectionId\":\"conn-off\",\"placeId\":\"place-1\"}},{\"id\":\"g\",\"kind\":\"output\",\"at\":{\"x\":0,\"y\":0},\"fields\":{\"target\":\"github\",\"repository\":\"octo/app\",\"action\":\"issue.create\",\"title\":\"A refused issue\"}}],\"edges\":[{\"id\":\"e1\",\"from\":\"t\",\"to\":\"l\",\"type\":\"text\"},{\"id\":\"e2\",\"from\":\"p\",\"to\":\"l\",\"type\":\"text\"},{\"id\":\"e3\",\"from\":\"t\",\"to\":\"o\",\"type\":\"text\"},{\"id\":\"e4\",\"from\":\"p\",\"to\":\"g\",\"type\":\"text\"}],\"strokes\":[]}",
+            "payload": null,
+            "status": "failed",
+            "error": null,
+            "started_at": "2026-11-01T15:05:00.000Z",
+            "ended_at": "2026-11-01T15:05:00.000Z",
+            "updated_at": "2026-11-01T15:05:00.000Z"
+          }
+        ],
+        "workflow_steps": [
+          {
+            "step_id": "uuid-000010",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000009",
+            "node_id": "t",
+            "attempt": 1,
+            "request_id": "uuid-000009:t:1",
+            "kind": "trigger",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:01:00.000Z",
+            "ended_at": "2026-11-01T14:01:00.000Z",
+            "created_at": "2026-11-01T14:01:00.000Z",
+            "updated_at": "2026-11-01T14:01:00.000Z",
+            "settings_json": "{\"trigger\":\"manual\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000011",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000009",
+            "node_id": "p",
+            "attempt": 1,
+            "request_id": "uuid-000009:p:1",
+            "kind": "prompt",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "Hello from the prompt.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:01:00.000Z",
+            "ended_at": "2026-11-01T14:01:00.000Z",
+            "created_at": "2026-11-01T14:01:00.000Z",
+            "updated_at": "2026-11-01T14:01:00.000Z",
+            "settings_json": "{\"text\":\"Hello from the prompt.\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000012",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000009",
+            "node_id": "a",
+            "attempt": 1,
+            "request_id": "uuid-000009:a:1",
+            "kind": "agent",
+            "agent_id": "agent-1",
+            "status": "done",
+            "delivery_id": "handoff-1",
+            "turn_id": "turn-handoff-1",
+            "input": "The workflow \"Engine\" gives you one step.\n\nCheck the text.\n\n--- input ---\nHello from the prompt.",
+            "output": "The answer of turn-handoff-1.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:01:00.000Z",
+            "ended_at": "2026-11-01T14:03:00.000Z",
+            "created_at": "2026-11-01T14:01:00.000Z",
+            "updated_at": "2026-11-01T14:03:00.000Z",
+            "settings_json": "{\"agentId\":\"agent-1\",\"task\":\"Check the text.\"}",
+            "sources_json": "[{\"from\":\"t\",\"type\":\"text\",\"stepId\":\"uuid-000010\",\"attachmentId\":null},{\"from\":\"p\",\"type\":\"text\",\"stepId\":\"uuid-000011\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000013",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000009",
+            "node_id": "q",
+            "attempt": 1,
+            "request_id": "uuid-000009:q:1",
+            "kind": "approval",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "The answer of turn-handoff-1.",
+            "output": "The answer of turn-handoff-1.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:03:00.000Z",
+            "ended_at": "2026-11-01T14:04:00.000Z",
+            "created_at": "2026-11-01T14:03:00.000Z",
+            "updated_at": "2026-11-01T14:04:00.000Z",
+            "settings_json": "{\"question\":\"Send it?\"}",
+            "sources_json": "[{\"from\":\"a\",\"type\":\"text\",\"stepId\":\"uuid-000012\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000014",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000009",
+            "node_id": "o",
+            "attempt": 1,
+            "request_id": "uuid-000009:o:1",
+            "kind": "output",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "The answer of turn-handoff-1.",
+            "output": "The answer of turn-handoff-1.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:04:00.000Z",
+            "ended_at": "2026-11-01T14:04:00.000Z",
+            "created_at": "2026-11-01T14:04:00.000Z",
+            "updated_at": "2026-11-01T14:04:00.000Z",
+            "settings_json": "{\"target\":\"notify\",\"title\":\"Done\"}",
+            "sources_json": "[{\"from\":\"q\",\"type\":\"text\",\"stepId\":\"uuid-000013\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000017",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000016",
+            "node_id": "t",
+            "attempt": 1,
+            "request_id": "uuid-000016:t:1",
+            "kind": "trigger",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:10:00.000Z",
+            "ended_at": "2026-11-01T14:10:00.000Z",
+            "created_at": "2026-11-01T14:10:00.000Z",
+            "updated_at": "2026-11-01T14:10:00.000Z",
+            "settings_json": "{\"trigger\":\"manual\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000018",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000016",
+            "node_id": "p",
+            "attempt": 1,
+            "request_id": "uuid-000016:p:1",
+            "kind": "prompt",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "Hello from the prompt.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:10:00.000Z",
+            "ended_at": "2026-11-01T14:10:00.000Z",
+            "created_at": "2026-11-01T14:10:00.000Z",
+            "updated_at": "2026-11-01T14:10:00.000Z",
+            "settings_json": "{\"text\":\"Hello from the prompt.\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000019",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000016",
+            "node_id": "a",
+            "attempt": 1,
+            "request_id": "uuid-000016:a:1",
+            "kind": "agent",
+            "agent_id": "agent-1",
+            "status": "stopped",
+            "delivery_id": "handoff-2",
+            "turn_id": null,
+            "input": "The workflow \"Engine\" gives you one step.\n\nCheck the text.\n\n--- input ---\nHello from the prompt.",
+            "output": null,
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:10:00.000Z",
+            "ended_at": "2026-11-01T14:10:00.000Z",
+            "created_at": "2026-11-01T14:10:00.000Z",
+            "updated_at": "2026-11-01T14:10:00.000Z",
+            "settings_json": "{\"agentId\":\"agent-1\",\"task\":\"Check the text.\"}",
+            "sources_json": "[{\"from\":\"t\",\"type\":\"text\",\"stepId\":\"uuid-000017\",\"attachmentId\":null},{\"from\":\"p\",\"type\":\"text\",\"stepId\":\"uuid-000018\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000021",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000016",
+            "node_id": "q",
+            "attempt": 1,
+            "request_id": "uuid-000016:q:1",
+            "kind": "approval",
+            "agent_id": null,
+            "status": "skipped",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": null,
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:10:00.000Z",
+            "ended_at": "2026-11-01T14:10:00.000Z",
+            "created_at": "2026-11-01T14:10:00.000Z",
+            "updated_at": "2026-11-01T14:10:00.000Z",
+            "settings_json": null,
+            "sources_json": null
+          },
+          {
+            "step_id": "uuid-000022",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000016",
+            "node_id": "o",
+            "attempt": 1,
+            "request_id": "uuid-000016:o:1",
+            "kind": "output",
+            "agent_id": null,
+            "status": "skipped",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": null,
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:10:00.000Z",
+            "ended_at": "2026-11-01T14:10:00.000Z",
+            "created_at": "2026-11-01T14:10:00.000Z",
+            "updated_at": "2026-11-01T14:10:00.000Z",
+            "settings_json": null,
+            "sources_json": null
+          },
+          {
+            "step_id": "uuid-000020",
+            "workflow_id": "uuid-000008",
+            "run_id": "uuid-000016",
+            "node_id": "a",
+            "attempt": 2,
+            "request_id": "req-retry-1",
+            "kind": "agent",
+            "agent_id": "agent-1",
+            "status": "stopped",
+            "delivery_id": "handoff-3",
+            "turn_id": null,
+            "input": "The workflow \"Engine\" gives you one step.\n\nCheck the text.\n\n--- input ---\nHello from the prompt.",
+            "output": null,
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:11:00.000Z",
+            "ended_at": "2026-11-01T14:12:00.000Z",
+            "created_at": "2026-11-01T14:11:00.000Z",
+            "updated_at": "2026-11-01T14:12:00.000Z",
+            "settings_json": "{\"agentId\":\"agent-1\",\"task\":\"Check the text.\"}",
+            "sources_json": "[{\"from\":\"t\",\"type\":\"text\",\"stepId\":\"uuid-000017\",\"attachmentId\":null},{\"from\":\"p\",\"type\":\"text\",\"stepId\":\"uuid-000018\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000023",
+            "workflow_id": "uuid-000008",
+            "run_id": null,
+            "node_id": "p",
+            "attempt": 1,
+            "request_id": "req-solo-1",
+            "kind": "prompt",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "Hello from the prompt.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T14:20:00.000Z",
+            "ended_at": "2026-11-01T14:20:00.000Z",
+            "created_at": "2026-11-01T14:20:00.000Z",
+            "updated_at": "2026-11-01T14:20:00.000Z",
+            "settings_json": "{\"text\":\"Hello from the prompt.\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000024",
+            "workflow_id": "uuid-000008",
+            "run_id": null,
+            "node_id": "a",
+            "attempt": 1,
+            "request_id": "req-solo-2",
+            "kind": "agent",
+            "agent_id": "agent-1",
+            "status": "failed",
+            "delivery_id": "handoff-4",
+            "turn_id": null,
+            "input": "The workflow \"Engine\" gives you one step.\n\nCheck the text.\n\n--- input ---\nHello from the prompt.",
+            "output": null,
+            "branch": null,
+            "error": "The agent's message for this step was removed before it answered.",
+            "started_at": "2026-11-01T14:20:00.000Z",
+            "ended_at": "2026-11-01T14:21:00.000Z",
+            "created_at": "2026-11-01T14:20:00.000Z",
+            "updated_at": "2026-11-01T14:21:00.000Z",
+            "settings_json": "{\"agentId\":\"agent-1\",\"task\":\"Check the text.\"}",
+            "sources_json": "[{\"from\":\"t\",\"type\":\"text\",\"stepId\":\"uuid-000017\",\"attachmentId\":null},{\"from\":\"p\",\"type\":\"text\",\"stepId\":\"uuid-000023\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000029",
+            "workflow_id": "uuid-000025",
+            "run_id": "uuid-000028",
+            "node_id": "t",
+            "attempt": 1,
+            "request_id": "uuid-000028:t:1",
+            "kind": "trigger",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:01:00.000Z",
+            "ended_at": "2026-11-01T15:01:00.000Z",
+            "created_at": "2026-11-01T15:01:00.000Z",
+            "updated_at": "2026-11-01T15:01:00.000Z",
+            "settings_json": "{\"trigger\":\"manual\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000030",
+            "workflow_id": "uuid-000025",
+            "run_id": "uuid-000028",
+            "node_id": "p",
+            "attempt": 1,
+            "request_id": "uuid-000028:p:1",
+            "kind": "prompt",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "Cats sleep a lot.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:01:00.000Z",
+            "ended_at": "2026-11-01T15:01:00.000Z",
+            "created_at": "2026-11-01T15:01:00.000Z",
+            "updated_at": "2026-11-01T15:01:00.000Z",
+            "settings_json": "{\"text\":\"Cats sleep a lot.\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000031",
+            "workflow_id": "uuid-000025",
+            "run_id": "uuid-000028",
+            "node_id": "l",
+            "attempt": 1,
+            "request_id": "uuid-000028:l:1",
+            "kind": "llm",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "Cats sleep a lot.",
+            "output": "Model text 1.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:01:00.000Z",
+            "ended_at": "2026-11-01T15:01:00.000Z",
+            "created_at": "2026-11-01T15:01:00.000Z",
+            "updated_at": "2026-11-01T15:01:00.000Z",
+            "settings_json": "{\"provider\":\"codex\",\"model\":\"model-1\",\"prompt\":\"Summarize the input.\",\"effort\":\"medium\"}",
+            "sources_json": "[{\"from\":\"t\",\"type\":\"text\",\"stepId\":\"uuid-000029\",\"attachmentId\":null},{\"from\":\"p\",\"type\":\"text\",\"stepId\":\"uuid-000030\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000032",
+            "workflow_id": "uuid-000025",
+            "run_id": "uuid-000028",
+            "node_id": "o",
+            "attempt": 1,
+            "request_id": "uuid-000028:o:1",
+            "kind": "output",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "Model text 1.",
+            "output": "Model text 1.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:01:00.000Z",
+            "ended_at": "2026-11-01T15:01:00.000Z",
+            "created_at": "2026-11-01T15:01:00.000Z",
+            "updated_at": "2026-11-01T15:01:00.000Z",
+            "settings_json": "{\"target\":\"channel\",\"connectionId\":\"conn-on\",\"placeId\":\"place-1\"}",
+            "sources_json": "[{\"from\":\"l\",\"type\":\"text\",\"stepId\":\"uuid-000031\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000034",
+            "workflow_id": "uuid-000026",
+            "run_id": "uuid-000033",
+            "node_id": "t",
+            "attempt": 1,
+            "request_id": "uuid-000033:t:1",
+            "kind": "trigger",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:03:00.000Z",
+            "ended_at": "2026-11-01T15:03:00.000Z",
+            "created_at": "2026-11-01T15:03:00.000Z",
+            "updated_at": "2026-11-01T15:03:00.000Z",
+            "settings_json": "{\"trigger\":\"manual\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000035",
+            "workflow_id": "uuid-000026",
+            "run_id": "uuid-000033",
+            "node_id": "i",
+            "attempt": 1,
+            "request_id": "uuid-000033:i:1",
+            "kind": "image",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "picture-1",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:03:00.000Z",
+            "ended_at": "2026-11-01T15:03:00.000Z",
+            "created_at": "2026-11-01T15:03:00.000Z",
+            "updated_at": "2026-11-01T15:03:00.000Z",
+            "settings_json": "{\"media\":\"image\",\"prompt\":\"A cat on a hat.\",\"model\":\"gpt-image\",\"aspect\":\"1:1\",\"background\":\"solid\"}",
+            "sources_json": "[{\"from\":\"t\",\"type\":\"text\",\"stepId\":\"uuid-000034\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000036",
+            "workflow_id": "uuid-000026",
+            "run_id": "uuid-000033",
+            "node_id": "g",
+            "attempt": 1,
+            "request_id": "uuid-000033:g:1",
+            "kind": "output",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "https://github.com/octo/app/issues/7",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:03:00.000Z",
+            "ended_at": "2026-11-01T15:03:00.000Z",
+            "created_at": "2026-11-01T15:03:00.000Z",
+            "updated_at": "2026-11-01T15:03:00.000Z",
+            "settings_json": "{\"target\":\"github\",\"repository\":\"octo/app\",\"action\":\"issue.create\",\"title\":\"A new picture\"}",
+            "sources_json": "[{\"from\":\"i\",\"type\":\"image\",\"stepId\":\"uuid-000035\",\"attachmentId\":\"picture-1\"}]"
+          },
+          {
+            "step_id": "uuid-000038",
+            "workflow_id": "uuid-000027",
+            "run_id": "uuid-000037",
+            "node_id": "t",
+            "attempt": 1,
+            "request_id": "uuid-000037:t:1",
+            "kind": "trigger",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:05:00.000Z",
+            "ended_at": "2026-11-01T15:05:00.000Z",
+            "created_at": "2026-11-01T15:05:00.000Z",
+            "updated_at": "2026-11-01T15:05:00.000Z",
+            "settings_json": "{\"trigger\":\"manual\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000039",
+            "workflow_id": "uuid-000027",
+            "run_id": "uuid-000037",
+            "node_id": "p",
+            "attempt": 1,
+            "request_id": "uuid-000037:p:1",
+            "kind": "prompt",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "FAIL on purpose.",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:05:00.000Z",
+            "ended_at": "2026-11-01T15:05:00.000Z",
+            "created_at": "2026-11-01T15:05:00.000Z",
+            "updated_at": "2026-11-01T15:05:00.000Z",
+            "settings_json": "{\"text\":\"FAIL on purpose.\"}",
+            "sources_json": "[]"
+          },
+          {
+            "step_id": "uuid-000040",
+            "workflow_id": "uuid-000027",
+            "run_id": "uuid-000037",
+            "node_id": "o",
+            "attempt": 1,
+            "request_id": "uuid-000037:o:1",
+            "kind": "output",
+            "agent_id": null,
+            "status": "done",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "",
+            "output": "",
+            "branch": null,
+            "error": null,
+            "started_at": "2026-11-01T15:05:00.000Z",
+            "ended_at": "2026-11-01T15:05:00.000Z",
+            "created_at": "2026-11-01T15:05:00.000Z",
+            "updated_at": "2026-11-01T15:05:00.000Z",
+            "settings_json": "{\"target\":\"channel\",\"connectionId\":\"conn-off\",\"placeId\":\"place-1\"}",
+            "sources_json": "[{\"from\":\"t\",\"type\":\"text\",\"stepId\":\"uuid-000038\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000041",
+            "workflow_id": "uuid-000027",
+            "run_id": "uuid-000037",
+            "node_id": "l",
+            "attempt": 1,
+            "request_id": "uuid-000037:l:1",
+            "kind": "llm",
+            "agent_id": null,
+            "status": "failed",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "FAIL on purpose.",
+            "output": null,
+            "branch": null,
+            "error": "The model could not answer.",
+            "started_at": "2026-11-01T15:05:00.000Z",
+            "ended_at": "2026-11-01T15:05:00.000Z",
+            "created_at": "2026-11-01T15:05:00.000Z",
+            "updated_at": "2026-11-01T15:05:00.000Z",
+            "settings_json": "{\"prompt\":\"Answer.\",\"provider\":\"codex\",\"model\":\"model-default\",\"effort\":\"medium\"}",
+            "sources_json": "[{\"from\":\"t\",\"type\":\"text\",\"stepId\":\"uuid-000038\",\"attachmentId\":null},{\"from\":\"p\",\"type\":\"text\",\"stepId\":\"uuid-000039\",\"attachmentId\":null}]"
+          },
+          {
+            "step_id": "uuid-000042",
+            "workflow_id": "uuid-000027",
+            "run_id": "uuid-000037",
+            "node_id": "g",
+            "attempt": 1,
+            "request_id": "uuid-000037:g:1",
+            "kind": "output",
+            "agent_id": null,
+            "status": "failed",
+            "delivery_id": null,
+            "turn_id": null,
+            "input": "FAIL on purpose.",
+            "output": null,
+            "branch": null,
+            "error": "GitHub refused the change.",
+            "started_at": "2026-11-01T15:05:00.000Z",
+            "ended_at": "2026-11-01T15:05:00.000Z",
+            "created_at": "2026-11-01T15:05:00.000Z",
+            "updated_at": "2026-11-01T15:05:00.000Z",
+            "settings_json": "{\"target\":\"github\",\"repository\":\"octo/app\",\"action\":\"issue.create\",\"title\":\"A refused issue\"}",
+            "sources_json": "[{\"from\":\"p\",\"type\":\"text\",\"stepId\":\"uuid-000039\",\"attachmentId\":null}]"
           }
         ]
       },

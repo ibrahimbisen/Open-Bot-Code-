@@ -5,6 +5,7 @@
 //! the local branch runs. Another server: "Remote server not found." (the Tauri shell has no remote workflow routes).
 pub mod contract;
 pub mod engine;
+pub mod file_export;
 pub mod folders;
 pub mod github;
 pub mod media;
@@ -35,6 +36,7 @@ pub const METHODS: &[&str] = &[
     "workflows:create",
     "workflows:rename",
     "workflows:setPaused",
+    "workflows:export-file",
     "workflows:delete",
     "workflows:save-graph",
     "workflows:versions",
@@ -89,7 +91,11 @@ pub enum Parsed {
 fn parse(channel: &str, payload: &Value) -> Outcome<Parsed> {
     let id = |name: &str| contract::parse_id(Some(payload), name).map(Parsed::Id);
     match channel {
-        "workflows:get" | "workflows:delete" | "workflows:versions" | "workflows:github-history" => id("workflowId"),
+        "workflows:get"
+        | "workflows:delete"
+        | "workflows:versions"
+        | "workflows:github-history"
+        | "workflows:export-file" => id("workflowId"),
         "workflows:run" | "workflows:stop-run" => id("runId"),
         "workflows:step-settings" | "workflows:stop-step" => id("stepId"),
         "workflows:start-run" => contract::parse_start_run(payload).map(Parsed::Input),
@@ -156,6 +162,7 @@ pub async fn answer(workflows: &Arc<Workflows>, channel: &str, parsed: Parsed) -
         "workflows:rename" => workflows.rename(input).await,
         "workflows:setPaused" => workflows.set_paused(input).await,
         "workflows:delete" => workflows.remove(id).await,
+        "workflows:export-file" => workflows.export_file(id).await,
         "workflows:save-graph" => workflows.save_graph(input).await,
         "workflows:versions" => workflows.versions(id).await,
         "workflows:version-graph" => workflows.version_graph(input).await,
@@ -197,6 +204,9 @@ pub fn register(registry: &mut Registry, workflows: &Arc<Workflows>) {
             async move {
                 match route(&call.method, &call.params).map_err(RpcError::from)? {
                     (None, parsed) => answer(&workflows, &call.method, parsed).await.map_err(RpcError::from),
+                    (Some(server_id), Parsed::Id(id)) if call.method == "workflows:export-file" => {
+                        workflows.export_remote_file(&server_id, id).await.map_err(RpcError::from)
+                    }
                     (Some(server_id), parsed) if remote::REMOTE.contains(&call.method.as_str()) => {
                         let input = remote_input(parsed, &call.params);
                         let servers = workflows.services.servers();

@@ -4,14 +4,15 @@
 //!
 //! The server must have the capability of the channel (else `error.workflow.serverTooOld`), then the input is POSTed
 //! to the route of the channel and the answer must pass the decoder (else `error.remote.unsafeData`, from
-//! [`RemoteServers::request_decoded`]). `workflows:export-file` is not here (the file export is not ported).
+//! [`RemoteServers::request_decoded`]). `workflows:export-file` gets its source here ([`export_source`]); the save is
+//! file_export.rs.
 use super::contract::{
     self, BRANCHES, NODE_KINDS, PORT_TYPES, RUN_SOURCES, RUN_STATUSES, STEP_STATUSES, TRIGGER_TYPES, VERSION_KINDS,
     integer_in_range, is_fields, is_identifier, is_revision, is_workflow_graph, number, one_of,
 };
 use crate::fail::{Failure, Outcome};
 use crate::js;
-use crate::text::text;
+use super::text::text;
 use codebot_app_services::{Decoder, RemoteRequestInit, RemoteServers};
 use serde_json::{Map, Value, json};
 
@@ -35,16 +36,20 @@ pub const WORKFLOWS_HIGGSFIELD_CAPABILITY: &str = "workflows-higgsfield-v1";
 pub const WORKFLOWS_MEDIA_CATALOG_CAPABILITY: &str = "workflows-media-catalog-v1";
 /// `WORKFLOWS_MEDIA_CATALOG_V2_CAPABILITY`.
 pub const WORKFLOWS_MEDIA_CATALOG_V2_CAPABILITY: &str = "workflows-media-catalog-v2";
+/// `WORKFLOWS_PORTABLE_CAPABILITY`.
+pub const WORKFLOWS_PORTABLE_CAPABILITY: &str = "workflows-portable-v1";
 /// `WORKFLOW_FOLDERS_CAPABILITY`.
 pub const WORKFLOW_FOLDERS_CAPABILITY: &str = "workflow-folders-v1";
 
-/// The channels with an other-server branch (every `workflows` channel but `export-file`).
+/// The channels with an other-server branch (every `workflows` channel; `export-file` goes through
+/// `Workflows::export_remote_file`, not [`call`]).
 pub const REMOTE: &[&str] = &[
     "workflows:list",
     "workflows:get",
     "workflows:create",
     "workflows:rename",
     "workflows:setPaused",
+    "workflows:export-file",
     "workflows:delete",
     "workflows:save-graph",
     "workflows:versions",
@@ -92,6 +97,29 @@ const PRICE_MAX: f64 = 1_000_000_000.0;
 /// `Number.MAX_SAFE_INTEGER`.
 const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
 
+/// The `exportFile` source of another server: `workflows-portable-v1`, then `workflows-v1`, then
+/// `/v1/workflows/export` with `decodeRemoteWorkflowFileExport`.
+pub async fn export_source(servers: &dyn RemoteServers, server_id: &str, workflow_id: &str) -> Outcome<Value> {
+    for capability in [WORKFLOWS_PORTABLE_CAPABILITY, WORKFLOWS_CAPABILITY] {
+        if !servers.supports_capability(server_id, capability).await {
+            return Err(Failure::text(text("error.workflow.serverTooOld")));
+        }
+    }
+    let body = json!({ "workflowId": workflow_id });
+    servers
+        .request_decoded(server_id, "/v1/workflows/export", RemoteRequestInit::post(body), decode_file_export)
+        .await
+        .map_err(Failure::from)
+}
+
+fn decode_file_export(value: &Value) -> Result<Value, String> {
+    if super::file_export::is_host_export(value) {
+        Ok(value.clone())
+    } else {
+        invalid("remote workflow file")
+    }
+}
+
 /// Runs a checked request on another server. `input` is the parsed payload (an id is `Value::String`).
 pub async fn call(servers: &dyn RemoteServers, server_id: &str, channel: &str, input: Value) -> Outcome<Value> {
     let id = |name: &str| json!({ name: input.clone() });
@@ -117,6 +145,10 @@ pub async fn call(servers: &dyn RemoteServers, server_id: &str, channel: &str, i
     };
     let services = matches!(channel, "workflows:media-providers" | "workflows:media-credits" | "workflows:media-catalog");
     if let Some(extra) = extra {
+        if extra == WORKFLOW_FOLDERS_CAPABILITY && !has(extra).await {
+            // `remoteFolders`.
+            return Err(Failure::text(text("error.team.workflowFoldersUnsupported")));
+        }
         need(has(extra).await)?;
     }
     if channel == "workflows:media-price" {

@@ -13,11 +13,14 @@ use codebot_db::endpoints::MainDb;
 use codebot_db::schema::{parse_iso_millis, set_test_now_millis};
 use codebot_workflow_app::db::Database;
 use codebot_workflow_app::fail::{Failure, Outcome};
-use codebot_workflow_app::workflows::{self, WorkflowGitHub, Workflows, WorkflowsConfig, store::store_error};
+use codebot_workflow_app::workflows::{
+    self, GitHubFailure, WorkflowGitHub, WorkflowMessaging, Workflows, WorkflowsConfig, store::store_error,
+};
 use regex::Regex;
 use rusqlite::types::ValueRef;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
 /// The Electron ids: the recorder's counted ids, and the store's own `randomUUID` ids.
@@ -158,6 +161,9 @@ struct Seen {
     seen: Mutex<Vec<Value>>,
     deliveries: Mutex<HashMap<String, String>>,
     handoffs: Mutex<u32>,
+    texts: Mutex<u32>,
+    /// The model, media, post and GitHub doubles wait until an `idle` step opens them (the recorder's `gated`).
+    open: AtomicBool,
 }
 
 impl Seen {
@@ -167,6 +173,16 @@ impl Seen {
 
     fn take(&self) -> Vec<Value> {
         std::mem::take(&mut *self.seen.lock().expect("seen"))
+    }
+
+    fn count(&self) -> usize {
+        self.seen.lock().expect("seen").len()
+    }
+
+    async fn until(&self) {
+        while !self.open.load(Ordering::SeqCst) {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
     }
 }
 
@@ -232,6 +248,38 @@ impl AgentService for Agents {
         Ok(format!("handoff-{handoffs}"))
     }
 
+    async fn choose_workflow_model(&self, request: Value) -> Result<Value, ServiceError> {
+        self.0.until().await;
+        self.0.note(json!({ "call": "chooseTextModel", "request": request }));
+        let or = |name: &str, fallback: &str| {
+            if request[name].is_null() { json!(fallback) } else { request[name].clone() }
+        };
+        Ok(json!({ "provider": or("provider", "codex"), "model": or("model", "model-default"), "effort": or("effort", "medium") }))
+    }
+
+    async fn generate_workflow_text(&self, request: Value) -> Result<String, ServiceError> {
+        self.0.until().await;
+        self.0.note(json!({ "call": "generateText", "request": request }));
+        if request["prompt"].as_str().is_some_and(|prompt| prompt.contains("FAIL")) {
+            return Err(ServiceError::new("The model could not answer."));
+        }
+        let mut texts = self.0.texts.lock().expect("texts");
+        *texts += 1;
+        Ok(format!("Model text {texts}."))
+    }
+
+    async fn generate_workflow_media(&self, request: Value) -> Result<String, ServiceError> {
+        self.0.until().await;
+        self.0.note(json!({ "call": "generateMedia", "request": request }));
+        Ok("picture-1".to_owned())
+    }
+
+    async fn size_workflow_picture(&self, attachment_id: &str, size: Value) -> Result<String, ServiceError> {
+        self.0.until().await;
+        self.0.note(json!({ "call": "sizePicture", "attachmentId": attachment_id, "size": size }));
+        Ok(format!("{attachment_id}-sized"))
+    }
+
     async fn stop_workflow_delivery(&self, agent_id: &str, delivery_id: &str) -> Result<(), ServiceError> {
         self.0.note(json!({ "call": "stopDelivery", "agentId": agent_id, "deliveryId": delivery_id }));
         if agent_id == "agent-stuck" {
@@ -277,6 +325,46 @@ impl WorkflowGitHub for GitHub {
     fn watch(&self, repositories: Vec<String>) {
         self.0.note(json!({ "call": "watchGitHub", "repositories": repositories }));
     }
+
+    fn api(&self) -> bool {
+        true
+    }
+
+    async fn attach_files(&self, change: Value) -> Value {
+        self.0.until().await;
+        self.0.note(json!({ "call": "githubAttachFiles", "change": change }));
+        change
+    }
+
+    async fn change(&self, change: Value) -> Result<Value, GitHubFailure> {
+        self.0.until().await;
+        self.0.note(json!({ "call": "githubChange", "change": change }));
+        if change["title"].as_str().is_some_and(|title| title.contains("refused")) {
+            return Err(GitHubFailure { code: "noWrite".into(), message: "GitHub refused the change.".into() });
+        }
+        Ok(json!({ "created": { "kind": "issue", "number": 7 }, "url": "https://github.com/octo/app/issues/7" }))
+    }
+
+    async fn recent_events(&self, repository: &str, event: &str) -> Result<Vec<Value>, GitHubFailure> {
+        self.0.note(json!({ "call": "githubRecentEvents", "repository": repository, "event": event }));
+        Ok(Vec::new())
+    }
+}
+
+/// The messaging side: `conn-on` is on; posts wait for an `idle` step.
+struct Messaging(Arc<Seen>);
+
+#[async_trait]
+impl WorkflowMessaging for Messaging {
+    fn connection_on(&self, connection_id: &str) -> bool {
+        connection_id == "conn-on"
+    }
+
+    async fn post(&self, connection_id: &str, place_id: &str, markdown: &str) -> Value {
+        self.0.until().await;
+        self.0.note(json!({ "call": "post", "connectionId": connection_id, "placeId": place_id, "markdown": markdown }));
+        json!({ "posted": true })
+    }
 }
 
 fn check(actual: &Value, expected: &Value, what: &str, ts: &mut Ids, rust: &mut Ids) {
@@ -288,7 +376,30 @@ fn check(actual: &Value, expected: &Value, what: &str, ts: &mut Ids, rust: &mut 
 /// What the services saw, in order. The notices are compared in their own order: the recorder runs the TypeScript
 /// pass (`rustPlanner: null`), which sends a notice while it adds steps; the Rust engine plans the pass
 /// (`advanceWithPlan`), which sends the notices after the plan's writes, so only their place among the events differs.
+/// Compares the calls of an `idle` step as a multiset: parallel branches have no order (also in TS).
+fn check_unordered(actual: &Value, expected: &Value, what: &str, ts: &mut Ids, rust: &mut Ids) {
+    let sorted = |value: Value| {
+        let mut items = value.as_array().cloned().unwrap_or_default();
+        items.sort_by_key(Value::to_string);
+        Value::Array(items)
+    };
+    let actual = sorted(rust.canon(actual));
+    let expected = sorted(ts.canon(expected));
+    assert_eq!(actual, expected, "{what}");
+}
+
 fn check_seen(actual: &Value, expected: &Value, at: &str, ts: &mut Ids, rust: &mut Ids) {
+    check_seen_with(actual, expected, at, ts, rust, check);
+}
+
+fn check_seen_with(
+    actual: &Value,
+    expected: &Value,
+    at: &str,
+    ts: &mut Ids,
+    rust: &mut Ids,
+    check: fn(&Value, &Value, &str, &mut Ids, &mut Ids),
+) {
     let split = |value: &Value| -> (Value, Value) {
         let (notices, rest): (Vec<Value>, Vec<Value>) =
             value.as_array().cloned().unwrap_or_default().into_iter().partition(|entry| entry["call"] == "notify");
@@ -308,6 +419,7 @@ fn make(root: &std::path::Path, db: &Arc<MainDb>, services: &AppServices, seen: 
     });
     workflows.set_timezone(Arc::new(|| ZONE.to_owned()));
     workflows.set_github(Arc::new(GitHub(Arc::clone(seen))));
+    workflows.set_messaging(Arc::new(Messaging(Arc::clone(seen))));
     // `notify(notice)`: the desktop notices of the engine.
     let notes = Arc::clone(seen);
     std::mem::forget(workflows.notices().subscribe(move |name, args| {
@@ -377,6 +489,24 @@ async fn the_rust_workflow_channels_give_the_electron_answers() {
                 app.sweep().await;
                 let actual_seen = rooted(&Value::Array(seen.take()), &root_text);
                 check_seen(&actual_seen, &step["seen"], &at, &mut ts, &mut rust);
+            }
+            "idle" => {
+                // The recorder's `idle`: the background doubles run until the engine is quiet for 50 ms.
+                seen.take();
+                seen.open.store(true, Ordering::SeqCst);
+                let (mut quiet, mut count) = (0, usize::MAX);
+                for _ in 0..2000 {
+                    if quiet >= 10 {
+                        break;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                    let busy = app.working() || seen.count() != count;
+                    count = seen.count();
+                    quiet = if busy { 0 } else { quiet + 1 };
+                }
+                seen.open.store(false, Ordering::SeqCst);
+                let actual_seen = rooted(&Value::Array(seen.take()), &root_text);
+                check_seen_with(&actual_seen, &step["seen"], &at, &mut ts, &mut rust, check_unordered);
             }
             "restart" => {
                 app = make(&root, &db, &services, &seen);
