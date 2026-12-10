@@ -486,7 +486,8 @@ in Electron (bad input on purpose, signed out, no remote server).
 The shell run itself failed: the WebKit store was not removed at the quit (`failed to remove data store`, 3.2 s after
 SIGTERM; quit 3346 ms; the 00:42 shell removed it in about 110 ms), probably because the overlay windows (on by
 default since then) still use it (CORE3). The harness removed the store itself. The page shows "Connecting…
-Reconnecting to Local" at `agent:list-models` (RT-WIRE3); `projects:list` is answered now. No page error (the two
+Reconnecting to Local" at `agent:list-models` (RT-WIRE3); `projects:list` is answered now. (Stale since the 05:19 shell: BOOT's
+`boot-main` reaches the first-run screen with a fresh profile; `app:save-setup` still answers "not ready".) No page error (the two
 unhandled rejections of 00:44 are gone). The front app changed during the run, but the shell was never the front
 app (someone used the computer). Filed in `integration-health.md`, "Open problems", 03:05.
 Harness notes from these runs: (1) Electron drops events that `sendToRenderer` sends while the main frame is still
@@ -682,6 +683,11 @@ SMOKE_REAL=1 $OBC/tools/heavy.sh /usr/bin/sandbox-exec -p '<LOOPBACK_ONLY_PROFIL
   /bin/bash crates/local-server/tools/smoke.sh <copy of the kept shell> $OBC/data/qa-e2e-b/headless-N
 ```
 
+Same test paths (commit `5e24c9942`, agreed with QA-E2E): with `CODEBOT_E2E_QA_B=1` both apps get
+`CODEBOT_SHELL_TEST_SAVE_DIR=<session root>/saves`, and Electron's `showSaveDialog` takes the Tauri shell's test rule
+(`e2e/harness/save-dialog-hook.ts`), so exports save a file in both apps. Both apps always get
+`CODEBOT_E2E_SIGN_IN_PAGE_FILE`; `qab-auth-sign-in` signs in against `e2e/mocks/account.ts` (loopback, test values).
+
 Sandbox note: the Tauri shell runs loopback-only (`sandbox-exec`), Electron behind the refusing proxy. A refused
 download reads `connect ECONNRESET <host>:443` in Tauri and `Request was cancelled.` in Electron; these diffs are the
 harness, not the app, and are not filed.
@@ -698,7 +704,7 @@ harness, not the app, and are not filed.
 | 12-10 04:58 | `qb2` | 10:38Z | providerAdmin, providerRuntimes, customProviders (`qab-provider-admin`, 19) | differs | `hermes` row (PROV-ADMIN); `clear-api-key` error has no reference (AGENT-PROV); the rest is the sandbox text |
 | 12-10 05:55 | `qb4` | 11:19Z | vault, password managers (`qab-vault`, 12: API key saved with the event, revealed, wrong field, codes, host list, deleted, bad save, unknown delete; both manager lists) | same | early look, CONN has not reported done |
 | 12-10 05:55 | `qb4` | 11:19Z | storage, maintenance (`qab-storage`, 6) | same but exports | exports: Electron waits on the native save dialog (no answer in 20 s), Tauri's test mode cancels (`saved: false`); harness, not filed |
-| 12-10 05:55 | `qb4` | 11:19Z | providerDetection, localModelServers, acpRegistry (`qab-client-b`, 5) | same but `test` text | `localModelServers.test` of 127.0.0.1:9: Electron goes through the harness proxy ("not reachable"), Tauri the sandbox ("refused the connection"); harness, not filed |
+| 12-10 05:55 | `qb4` | 11:19Z | providerDetection, localModelServers, acpRegistry (`qab-client-b`, 5) | differs (CLIENT-B) | `localModelServers.test` of 127.0.0.1:9: Electron "not reachable", Tauri "refused the connection". Corrected 06:40: not the harness; port 9 is a Fetch "bad port" (undici fails before connecting), filed to CLIENT-B |
 | 12-10 06:00 | `qb5` | 11:19Z | providerAdmin (`qab-provider-admin`, after 308c330b0) | differs (AGENT-PROV) | the `hermes` row is there from the first read (fixed); it stays `ready` because the agent host keeps Hermes `not-started` (filed 05:25) |
 | 12-10 06:05 | `qb6` | 11:19Z | rerun: hostAdmin, host/events, servers, voice, livePages, vault | same but 1 | only `events:list-activity` (SRV2, open) |
 | 12-10 04:50 | `headless-1` | 10:38Z | HEADLESS local server child (shell binary, `SMOKE_REAL=1`) | pass | READY with a loopback `apiUrl`, Team API answers (426 for an unknown route), account directory taken, stop with exit 0 |
@@ -714,3 +720,7 @@ harness, not the app, and are not filed.
    `runtimes`, `download`, `cancel`, `status`.
 3. AGENT-PROV / RT-WIRE3: `provider-admin:clear-api-key` (deepseek, no Pi CLI): Electron `Error[ref:code/missing]: The
    Pi CLI is not installed. Download it in Settings.`, Tauri the same text without the `[ref:code/missing]` reference.
+4. CLIENT-B (filed 06:40, low): local model server reads to a Fetch "bad port" (`http://127.0.0.1:9/v1`): Electron
+   `...is not reachable...` (undici: `fetch failed`, cause `bad port`), Tauri `...refused the connection...`. The list
+   is in `crates/mcp/src/fetch.rs:325`. `qb4`, step `qab-client-b.test`; `testClosed` (a normal closed port) is the
+   control.
