@@ -44,7 +44,12 @@ export interface ScreenComparison {
   interactiveOnlyWebkit: string[];
 }
 
-const key = (item: LayoutItem) => `${item.depth}|${item.path}|${item.text}`;
+const GENERATED_ID = /(#|-)cl-\d+(-[a-z-]+)?/gu;
+const stablePath = (path: string) => path.replace(GENERATED_ID, "");
+const key = (item: LayoutItem) => `${item.depth}|${stablePath(item.path)}|${item.text}`;
+const VIEWPORT = { width: 1200, height: 820 };
+const onScreen = (item: LayoutItem) =>
+  item.x < VIEWPORT.width && item.y < VIEWPORT.height && item.x + item.w > 0 && item.y + item.h > 0;
 const box = (item: { x: number; y: number; w: number; h: number }) => `${item.x},${item.y} ${item.w}x${item.h}`;
 
 function align(chromium: LayoutItem[], webkit: LayoutItem[]) {
@@ -108,7 +113,7 @@ export function compareScreen(chromiumDir: string, webkitDir: string, screen: st
   const webkitLayout = layoutFile(webkitDir);
   if (chromiumLayout && webkitLayout) {
     result.layoutItems = { chromium: chromiumLayout.layout.length, webkit: webkitLayout.layout.length };
-    const { pairs, missingInWebkit, missingInChromium } = align(chromiumLayout.layout, webkitLayout.layout);
+    const { pairs, missingInWebkit, missingInChromium } = align(chromiumLayout.layout.filter(onScreen), webkitLayout.layout.filter(onScreen));
     result.missingInWebkit = missingInWebkit.slice(0, 40);
     result.missingInChromium = missingInChromium.slice(0, 40);
     for (const [a, b] of pairs) {

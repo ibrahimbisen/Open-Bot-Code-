@@ -12,6 +12,7 @@ struct Options {
   var height = 820.0
   var timeout = 600.0
   var transparent = false
+  var dark = false
 }
 
 func parseOptions() -> Options {
@@ -29,6 +30,7 @@ func parseOptions() -> Options {
     case "--height": options.height = Double(value) ?? options.height
     case "--timeout": options.timeout = Double(value) ?? options.timeout
     case "--transparent": options.transparent = value == "1"
+    case "--appearance": options.dark = value == "dark"
     default:
       FileHandle.standardError.write("unknown option \(key)\n".data(using: .utf8)!)
       exit(2)
@@ -155,6 +157,14 @@ final class Runner: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
       }
     case "snapshot":
       snapshot(name: sanitize(body["name"] as? String ?? "shot"), body: body, reply: replyHandler)
+    case "click":
+      let x = body["x"] as? Double ?? 0
+      let y = body["y"] as? Double ?? 0
+      click(x: x, y: y, count: body["count"] as? Int ?? 1)
+      replyHandler(true, nil)
+    case "type":
+      type(text: body["text"] as? String ?? "")
+      replyHandler(true, nil)
     case "resize":
       let width = body["width"] as? Double ?? options.width
       let height = body["height"] as? Double ?? options.height
@@ -181,6 +191,42 @@ final class Runner: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
     let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_."))
     let cleaned = String(name.unicodeScalars.map { allowed.contains($0) ? Character($0) : "_" })
     return cleaned.hasPrefix(".") ? "_\(cleaned)" : cleaned
+  }
+
+  var eventNumber = 0
+
+  func mouse(_ type: NSEvent.EventType, at point: NSPoint, count: Int) -> NSEvent? {
+    eventNumber += 1
+    return NSEvent.mouseEvent(
+      with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+      windowNumber: window.windowNumber, context: nil, eventNumber: eventNumber, clickCount: count,
+      pressure: type == .leftMouseUp || type == .mouseMoved ? 0 : 1)
+  }
+
+  func click(x: Double, y: Double, count: Int) {
+    let point = NSPoint(x: x, y: webView.bounds.height - y)
+    if let moved = mouse(.mouseMoved, at: point, count: 0) { webView.mouseMoved(with: moved) }
+    for click in 1...max(1, count) {
+      if let down = mouse(.leftMouseDown, at: point, count: click) { webView.mouseDown(with: down) }
+      if let up = mouse(.leftMouseUp, at: point, count: click) { webView.mouseUp(with: up) }
+    }
+  }
+
+  func key(_ type: NSEvent.EventType, characters: String, keyCode: UInt16) -> NSEvent? {
+    eventNumber += 1
+    return NSEvent.keyEvent(
+      with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+      windowNumber: window.windowNumber, context: nil, characters: characters,
+      charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode)
+  }
+
+  func type(text: String) {
+    for character in text {
+      let special: [Character: (String, UInt16)] = ["\n": ("\r", 36), "\t": ("\t", 48)]
+      let (characters, keyCode) = special[character] ?? (String(character), 0)
+      if let down = key(.keyDown, characters: characters, keyCode: keyCode) { webView.keyDown(with: down) }
+      if let up = key(.keyUp, characters: characters, keyCode: keyCode) { webView.keyUp(with: up) }
+    }
   }
 
   func snapshot(name: String, body: [String: Any], reply: @escaping (Any?, String?) -> Void) {
@@ -341,11 +387,11 @@ window.ignoresMouseEvents = true
 window.hasShadow = false
 window.collectionBehavior = [.transient, .ignoresCycle, .canJoinAllSpaces]
 window.isExcludedFromWindowsMenu = true
-window.appearance = NSAppearance(named: .darkAqua)
+window.appearance = NSAppearance(named: options.dark ? .darkAqua : .aqua)
 
 let webView = WKWebView(frame: frame, configuration: configuration)
 webView.autoresizingMask = [.width, .height]
-webView.appearance = NSAppearance(named: .darkAqua)
+webView.appearance = NSAppearance(named: options.dark ? .darkAqua : .aqua)
 if options.transparent {
   webView.setValue(false, forKey: "drawsBackground")
 }

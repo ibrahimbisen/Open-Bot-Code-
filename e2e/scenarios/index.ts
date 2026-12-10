@@ -15,7 +15,15 @@ import {
   waitForReply,
 } from "../harness/codebot";
 import { rustSidecars } from "../harness/processes";
-import { type Json, type Scenario, type ScenarioContext, Skipped, toJson, until } from "../harness/scenario";
+import {
+  type Json,
+  type Scenario,
+  type ScenarioContext,
+  type ScenarioReturn,
+  Skipped,
+  toJson,
+  until,
+} from "../harness/scenario";
 import { TELEGRAM_CHAT_ID, TELEGRAM_TOKEN } from "../mocks/telegram";
 import { PAGE_MARKER, PAGE_TITLE } from "../mocks/web";
 
@@ -509,7 +517,7 @@ const messaging: Scenario = {
   id: "messaging",
   phase: "first",
   title: "Messaging direct mode (Telegram) against the mock: probe, connect, a mention gets the agent's answer",
-  async run(context) {
+  async run(context): Promise<ScenarioReturn> {
     const mode = await call<{ available: boolean }>(context.page, "messaging.getDirectMode");
     const expected = flagOn(context, "CODEBOT_RUST_MESSAGING") && flagOn(context, "CODEBOT_RUST_CORE");
     const input = { platform: "telegram", botToken: TELEGRAM_TOKEN, place: String(TELEGRAM_CHAT_ID) };

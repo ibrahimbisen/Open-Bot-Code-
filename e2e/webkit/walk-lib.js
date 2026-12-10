@@ -95,6 +95,18 @@
     pointer(element, "click");
     await settle(options.wait ?? 300);
   };
+  const nativeClick = async (element, options = {}) => {
+    if (!element) throw new Error("nativeClick: no element");
+    element.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    await frame();
+    const { x, y } = centre(element);
+    await runner.call({ cmd: "click", x, y, count: options.count ?? 1 });
+    await settle(options.wait ?? 300);
+  };
+  const nativeType = async (text, options = {}) => {
+    await runner.call({ cmd: "type", text });
+    await settle(options.wait ?? 300);
+  };
   const hover = async (element) => {
     pointer(element, "pointerover", { buttons: 0 });
     pointer(element, "pointerenter", { buttons: 0 });
@@ -173,7 +185,7 @@
       await action();
     } catch (error) {
       record.ok = false;
-      record.error = String(error?.stack ?? error).slice(0, 1500);
+      record.error = `${String(error?.message ?? error)}\n${String(error?.stack ?? "")}`.slice(0, 1500);
     }
     record.ms = Math.round(performance.now() - started);
     record.newErrors = errors().slice(errorCount).filter((entry) => entry.kind !== "console.warn");
@@ -194,5 +206,5 @@
     await write("steps.json", { host: runner.host, results, errors: errors() });
     await runner.call({ cmd: "done", code });
   };
-  window.__walk = { sleep, frame, settle, visible, all, label, waitFor, find, click, hover, key, escape, typeText, interactive, layout, errors, step, shot, write, done, results, host: runner.host };
+  window.__walk = { sleep, frame, settle, visible, all, label, waitFor, find, click, nativeClick, nativeType, hover, key, escape, typeText, interactive, layout, errors, step, shot, write, done, results, host: runner.host };
 })();

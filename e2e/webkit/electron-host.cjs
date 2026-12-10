@@ -1,10 +1,10 @@
-const { app, BrowserWindow, ipcMain, net, protocol } = require("electron");
+const { app, BrowserWindow, ipcMain, nativeTheme, net, protocol } = require("electron");
 const { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync } = require("node:fs");
 const { join, resolve, normalize, sep } = require("node:path");
 const { pathToFileURL } = require("node:url");
 
 function parseOptions(argv) {
-  const options = { root: "", page: "index.html?mode=mock", drivers: [], out: "", width: 1200, height: 820, timeout: 600, scale: 1 };
+  const options = { root: "", page: "index.html?mode=mock", drivers: [], out: "", width: 1200, height: 820, timeout: 600, scale: 1, dark: false };
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index];
     const value = argv[index + 1] ?? "";
@@ -18,6 +18,7 @@ function parseOptions(argv) {
     else if (key === "--height") options.height = Number(value);
     else if (key === "--timeout") options.timeout = Number(value);
     else if (key === "--scale") options.scale = Number(value);
+    else if (key === "--appearance") options.dark = value === "dark";
   }
   return options;
 }
@@ -60,6 +61,7 @@ if (process.platform === "darwin") {
 
 app.whenReady().then(async () => {
   if (process.platform === "darwin" && app.dock) app.dock.hide();
+  nativeTheme.themeSource = options.dark ? "dark" : "light";
   protocol.handle("tauri", (request) => {
     const url = new URL(request.url);
     let path = decodeURIComponent(url.pathname);
@@ -128,11 +130,38 @@ app.whenReady().then(async () => {
         const size = image.getSize();
         return { file, width: size.width, height: size.height };
       }
+      case "click": {
+        const x = Math.round(message.x ?? 0);
+        const y = Math.round(message.y ?? 0);
+        contents.sendInputEvent({ type: "mouseMove", x, y });
+        for (let count = 1; count <= Math.max(1, message.count ?? 1); count += 1) {
+          contents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: count });
+          contents.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: count });
+        }
+        return true;
+      }
+      case "type": {
+        for (const character of String(message.text ?? "")) {
+          if (character === "\n" || character === "\t") {
+            const keyCode = character === "\n" ? "Enter" : "Tab";
+            contents.sendInputEvent({ type: "keyDown", keyCode });
+            contents.sendInputEvent({ type: "char", keyCode: character === "\n" ? "\r" : "\t" });
+            contents.sendInputEvent({ type: "keyUp", keyCode });
+          } else {
+            contents.sendInputEvent({ type: "keyDown", keyCode: character });
+            contents.sendInputEvent({ type: "char", keyCode: character });
+            contents.sendInputEvent({ type: "keyUp", keyCode: character });
+          }
+        }
+        return true;
+      }
       case "resize":
         window.setContentSize(Math.round(message.width ?? options.width), Math.round(message.height ?? options.height));
         return { width: message.width, height: message.height };
       case "appearance":
-        return message.dark ?? true;
+        nativeTheme.themeSource = message.dark === false ? "light" : "dark";
+        await new Promise((done) => setTimeout(done, 100));
+        return message.dark !== false;
       case "done":
         log(`done ${message.code ?? 0}`);
         finish(Number(message.code ?? 0));

@@ -616,6 +616,16 @@
   clip-path: inset(-100vh -100vw -100vh var(--side-panel-slide));
 }
 
+:root[data-codebot-engine="webkit"] .conversation-panel.browser-panel-active {
+  --side-panel-reveal-inherited: var(--side-panel-reveal);
+}
+
+:root[data-codebot-engine="webkit"]
+  .conversation-panel.browser-panel-active
+  > :is(.side-panel-header, .browser-panel, .settings-panel, .side-splits) {
+  --side-panel-reveal: var(--side-panel-reveal-inherited);
+}
+
 html:active-view-transition-type(side-panel-close)
   .side-panel-docked
   > :is(.side-panel-header, .browser-panel, .settings-panel, .side-splits) {

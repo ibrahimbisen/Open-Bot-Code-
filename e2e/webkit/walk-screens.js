@@ -8,7 +8,15 @@
   const need = async (selector, text, what, timeout = 8_000) =>
     w.waitFor(() => w.find(selector, text), timeout, what ?? `${selector} ${String(text ?? "")}`);
   const needButton = (text, timeout) => need("button, [role=button], a[href]", text, `button ${String(text)}`, timeout);
-  const menuItem = (text) => need("[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option]", text, `menu item ${String(text)}`);
+  const MENU_ITEMS = "[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option]";
+  const menuItem = async (text) => {
+    try {
+      return await need(MENU_ITEMS, text, `menu item ${String(text)}`, 5_000);
+    } catch (error) {
+      const shown = w.all(MENU_ITEMS).filter(w.visible).map((item) => w.label(item));
+      throw new Error(`${error.message}; visible items: ${JSON.stringify(shown).slice(0, 400)}`);
+    }
+  };
   const openLayer = () =>
     w.all("[role=dialog], [role=menu], [role=listbox], [data-popper-positioner] > *, [role=tooltip]").filter(w.visible);
 
@@ -25,6 +33,10 @@
     const chief = w.find("button", /^Chief, /u);
     if (chief) await w.click(chief, { wait: 500 });
     await closeLayers();
+    const mainChat = button("Open main chat");
+    if (mainChat) await w.click(mainChat, { wait: 500 });
+    const close = button("Close side panel");
+    if (close) await w.click(close, { wait: 700 });
   }
 
   async function screen(name, action, options = {}) {
@@ -74,6 +86,47 @@
   const first = agents[0]?.name;
   await w.waitFor(() => first && document.body.textContent.includes(first), 30_000, "first agent");
   await w.settle(1_200);
+
+  async function check(name, action) {
+    if (!wanted(name)) return;
+    await w.step(name, action);
+  }
+
+  await check("check-engine-flag", async () => {
+    const flag = document.documentElement.dataset.codebotEngine ?? null;
+    const want = w.host === "webkit" ? "webkit" : null;
+    if (flag !== want) throw new Error(`data-codebot-engine is ${flag}, expected ${want}`);
+  });
+
+  await check("check-ime-enter", async () => {
+    const field = document.createElement("input");
+    document.body.append(field);
+    const seen = [];
+    field.addEventListener("keydown", (event) => seen.push({ key: event.key, composing: event.isComposing }));
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 229, bubbles: true, cancelable: true }));
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
+    field.remove();
+    const [ime, plain] = seen;
+    if (ime?.key !== "Process" || ime.composing !== true) throw new Error(`IME Enter reached handlers as ${JSON.stringify(ime)}`);
+    if (plain?.key !== "Enter" || plain.composing !== false) throw new Error(`plain Enter changed: ${JSON.stringify(plain)}`);
+  });
+
+  await check("check-side-panel-reveal", async () => {
+    await home();
+    await w.click(await needButton("Agents"), { wait: 400 });
+    await w.click(await w.waitFor(() => w.find("button", /^Chief, /u), 5_000, "Chief row"), { wait: 500 });
+    for (const name of ["Preview AGENTS.md", "Preview start-types.d.ts"]) {
+      await w.click(await needButton(name), { wait: 1_200 });
+      const header = await w.waitFor(() => w.find(".conversation-panel > .side-panel-header"), 5_000, "side panel header");
+      const panel = header.parentElement.getBoundingClientRect();
+      const box = header.getBoundingClientRect();
+      if (Math.abs(box.right - panel.right) > 1) throw new Error(`side panel header sits at ${box.left}-${box.right}, panel ends at ${panel.right}`);
+      const scrolled = w.all(".app-frame-panes").find((element) => element.scrollLeft !== 0);
+      if (scrolled) throw new Error(`.app-frame-panes scrolled to ${scrolled.scrollLeft}`);
+    }
+    const close = button("Close side panel");
+    if (close) await w.click(close, { wait: 600 });
+  });
 
   await screen("chat-home", async () => {
     await w.waitFor(() => w.find("[role=textbox], [contenteditable=true]"), 8_000, "composer");
@@ -267,8 +320,174 @@
     }
   }
 
+  const treeItem = (name) =>
+    w.waitFor(
+      () => w.all("[role=treeitem]").find((row) => w.visible(row) && (row.textContent ?? "").replace(/\s+/gu, " ").trim().startsWith(name)),
+      8_000,
+      `tree item ${name}`,
+    );
+
+  async function openPane(name) {
+    await w.click(await needButton("Open side panel"), { wait: 900 });
+    for (let attempt = 0; attempt < 8 && !button(name); attempt += 1) {
+      const tabClose = w
+        .all(".side-panel-header button")
+        .find((element) => w.visible(element) && /^Close /u.test(w.label(element)) && w.label(element) !== "Close side panel");
+      if (!tabClose) break;
+      await w.click(tabClose, { wait: 400 });
+    }
+    await w.click(await needButton(name), { wait: 1_200 });
+  }
+
+  async function openExplorer() {
+    await openPane("Open Explorer");
+    await w.waitFor(() => w.find("[role=tree]"), 8_000, "file tree");
+  }
+
+  async function openTreeFile(path) {
+    const parts = path.split("/");
+    for (const [index, part] of parts.entries()) {
+      const row = await treeItem(part);
+      if (index < parts.length - 1 && row.getAttribute("aria-expanded") === "true") continue;
+      await w.click(row, { wait: 700 });
+    }
+  }
+
+  const monacoReady = () =>
+    w.waitFor(() => w.all(".monaco-editor .view-lines").find((lines) => w.visible(lines) && lines.textContent.trim().length > 0), 15_000, "monaco text");
+
+  await screen("explorer-tree", async () => {
+    await openExplorer();
+  });
+
+  await screen("explorer-markdown-preview", async () => {
+    await openExplorer();
+    await openTreeFile("README.md");
+    await w.waitFor(() => w.find("table"), 8_000, "markdown table");
+  });
+
+  await screen("explorer-markdown-source-monaco", async () => {
+    await openExplorer();
+    await openTreeFile("README.md");
+    await w.click(await need("[role=tab]", "Source", "Source tab"), { wait: 1_000 });
+    await monacoReady();
+  });
+
+  await screen("explorer-monaco-tsx", async () => {
+    await openExplorer();
+    await openTreeFile("src/App.tsx");
+    await monacoReady();
+  });
+
+  await screen("explorer-monaco-typing", async () => {
+    await openExplorer();
+    await openTreeFile("src/format.ts");
+    await monacoReady();
+    const lines = w.find(".monaco-editor .view-lines");
+    await w.nativeClick(lines.querySelector(".view-line") ?? lines, { wait: 400 });
+    await w.nativeType("const typed = 1;\n", { wait: 600 });
+    const text = w.find(".monaco-editor .view-lines").textContent.replace(/\u00a0/gu, " ");
+    if (!text.includes("const typed = 1;")) throw new Error(`typing into Monaco did not change its text: ${text.slice(0, 120)}`);
+  });
+
+  await screen("explorer-changes-diff", async () => {
+    await openPane("Open Changes & Git");
+    const row = await w.waitFor(
+      () => w.all("button, [role=button], [role=treeitem], li").find((element) => w.visible(element) && /\.(tsx?|py|json|md|css)\b/u.test(w.label(element)) && element.closest("[class*=changes]")),
+      8_000,
+      "changed file",
+    );
+    await w.click(row, { wait: 1_500 });
+    await w.waitFor(() => w.find(".monaco-diff-editor"), 15_000, "monaco diff");
+    await w.settle(800);
+  });
+
+  const MARKDOWN_PROBE = [
+    "Inline math $e^{i\\pi} + 1 = 0$ and a block:",
+    "",
+    "$$\\int_0^1 x^2 \\, dx = \\frac{1}{3}$$",
+    "",
+    "| Engine | Version |",
+    "| --- | --- |",
+    "| WebKit | 27 |",
+    "",
+    "```ts",
+    "const answer: number = 42;",
+    "```",
+    "",
+    "```mermaid",
+    "flowchart LR",
+    "  A[Electron] --> B[Tauri]",
+    "```",
+  ].join("\n");
+
+  await screen("chat-markdown-math-table-code", async () => {
+    const composer = await need("[role=textbox][contenteditable=true], [contenteditable=true]", null, "composer");
+    await w.click(composer, { wait: 150 });
+    composer.focus();
+    for (const [index, line] of MARKDOWN_PROBE.split("\n").entries()) {
+      if (index > 0) document.execCommand("insertLineBreak");
+      if (line) document.execCommand("insertText", false, line);
+    }
+    await w.settle(200);
+    await w.key(composer, "Enter", { code: "Enter", wait: 1_500 });
+    await w.waitFor(() => w.all(".katex").filter(w.visible).length >= 2, 10_000, "rendered math");
+    await w.waitFor(() => w.find("table"), 6_000, "rendered table");
+    const math = w.all(".katex").filter(w.visible).at(-1);
+    math?.scrollIntoView({ block: "center" });
+    await w.settle(1_500);
+  });
+
+  await screen("agent-settings-skills", async () => {
+    await w.click(await needButton("View agent settings"), { wait: 900 });
+    await w.click(await need("button, [role=button], a", "Skills", "Skills row"), { wait: 900 });
+  });
+
+  if (wanted("advanced")) {
+    await home();
+    await w.click(await needButton("Settings"), { wait: 900 });
+    await w.click(await need("[role=tab]", "Advanced features", "Advanced features tab"), { wait: 700 });
+    const switches = w.all("[role=switch]").filter(w.visible);
+    for (const toggle of switches) {
+      if (toggle.getAttribute("aria-checked") !== "true" && !toggle.hasAttribute("disabled")) await w.click(toggle, { wait: 400 });
+    }
+    await screen("advanced-settings-all-on", async () => {}, { home: false });
+    await closeLayers();
+
+    await screen("advanced-page-schedule", async () => {
+      await w.click(await needButton("More"), { wait: 500 });
+      await w.click(await menuItem("Schedule"), { wait: 1_000 });
+    });
+
+    await screen("advanced-page-marketplace", async () => {
+      const market = button("Marketplace");
+      if (market) {
+        await w.click(market, { wait: 1_000 });
+      } else {
+        await w.click(await needButton("More"), { wait: 500 });
+        await w.click(await menuItem("Marketplace"), { wait: 1_000 });
+      }
+    });
+
+    await screen("advanced-chat-app-connections", async () => {
+      await w.click(await needButton("Settings"), { wait: 900 });
+      await w.click(await need("[role=tab]", "Advanced features", "Advanced features tab"), { wait: 700 });
+      const row = await w.waitFor(
+        () => w.all("button").find((element) => w.visible(element) && w.label(element) === "Open" && element.closest("[class*=item], li, div")?.textContent?.includes("Chat app connections")),
+        6_000,
+        "chat app connections button",
+      );
+      await w.click(row, { wait: 1_200 });
+    });
+
+    await screen("advanced-agent-routines", async () => {
+      await w.click(await needButton("View agent settings"), { wait: 900 });
+      await w.click(await need("button, [role=button], a", "Routines", "Routines row"), { wait: 900 });
+    });
+  }
+
   if (wanted("dark")) {
-    await window.__runner.call({ cmd: "appearance", value: "dark" });
+    await window.__runner.call({ cmd: "appearance", dark: true });
     await w.settle(800);
     for (const [name, open] of [
       ["dark-chat-home", async () => {}],
@@ -277,7 +496,7 @@
     ]) {
       await screen(name, open);
     }
-    await window.__runner.call({ cmd: "appearance", value: "light" });
+    await window.__runner.call({ cmd: "appearance", dark: false });
   }
 
   await w.write("shots.json", shots);

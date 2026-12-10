@@ -1,0 +1,191 @@
+{
+  "css": [
+    {
+      "text": "-webkit-app-region: drag",
+      "reason": "Electron window dragging; the Tauri build mirrors it into --codebot-app-region and the shell's window-drag.ts acts on it"
+    },
+    {
+      "text": "-webkit-app-region: no-drag",
+      "reason": "same as -webkit-app-region: drag"
+    },
+    {
+      "text": "-webkit-app-region: initial",
+      "reason": "same as -webkit-app-region: drag"
+    },
+    {
+      "text": "user-select: none",
+      "reason": "source only: the Tauri build adds -webkit-user-select; the built-CSS check covers the result"
+    },
+    {
+      "text": "user-select: text",
+      "reason": "source only: the Tauri build adds -webkit-user-select; the built-CSS check covers the result"
+    },
+    {
+      "text": "overflow-clip-margin: 8px",
+      "reason": "fallback in app-shell.css: @supports not (overflow-clip-margin: 1px) turns content-visibility off"
+    },
+    {
+      "text": "overflow-clip-margin: var(--codebot-space-1)",
+      "reason": "fallback in routine-schedule.css: @supports not (overflow-clip-margin: 1px) uses clip-path: inset(-margin)"
+    },
+    {
+      "text": "overflow-clip-margin: var(--codebot-space-3)",
+      "reason": "fallbacks in agent-steps.css and messages.css: @supports not (overflow-clip-margin: 1px) uses clip-path: inset(-margin)"
+    },
+    {
+      "text": "interpolate-size: allow-keywords",
+      "reason": "progressive: in WebKit the model picker width and the workflow world snap instead of animating to auto"
+    },
+    {
+      "text": "min-width: calc-size(max-content, min(96px, 100%, size))",
+      "reason": "inside @supports (min-width: calc-size(max-content, size)); WebKit keeps the plain min-width"
+    },
+    {
+      "text": "-webkit-text-size-adjust: 100%",
+      "reason": "iOS-only property from a library reset; no effect on desktop"
+    },
+    {
+      "text": "-webkit-tap-highlight-color: transparent",
+      "reason": "touch-only property; no effect on desktop"
+    },
+    {
+      "text": "text-spacing-trim: space-all",
+      "reason": "Monaco: CJK punctuation trimming, progressive"
+    }
+  ],
+  "api": {
+    "requestIdleCallback": {
+      "webkit": "undefined",
+      "reason": "guarded: the code checks that the API exists and skips or hides the feature in WebKit (completion-sound.ts, perf-probes.ts)"
+    },
+    "readableStreamFrom": {
+      "webkit": "function",
+      "reason": "WebKit has more here; the renderer does not use it"
+    },
+    "moveBefore": {
+      "webkit": "undefined",
+      "reason": "not used by the renderer"
+    },
+    "closeWatcher": {
+      "webkit": "undefined",
+      "reason": "not used by the renderer"
+    },
+    "eyeDropper": {
+      "webkit": "undefined",
+      "reason": "guarded: the code checks that the API exists and skips or hides the feature in WebKit: the color picker hides its eyedropper button"
+    },
+    "keyboardLayout": {
+      "webkit": "undefined",
+      "reason": "guarded: the code checks that the API exists and skips or hides the feature in WebKit: voice-talk-key.ts falls back to key codes"
+    },
+    "userAgentData": {
+      "webkit": "undefined",
+      "reason": "not used by the renderer"
+    },
+    "speechRecognition": {
+      "webkit": "undefined",
+      "reason": "voice input records audio and transcribes on the host; no Web Speech API"
+    },
+    "mediaStreamTrackProcessor": {
+      "webkit": "undefined",
+      "reason": "not used by the renderer"
+    },
+    "imageDecoder": {
+      "webkit": "undefined",
+      "reason": "guarded: the code checks that the API exists and skips or hides the feature in WebKit: avatar-image.ts keeps the first frame of animated GIF and WebP"
+    },
+    "showOpenFilePicker": {
+      "webkit": "undefined",
+      "reason": "the renderer uses <input type=file> and host dialogs"
+    },
+    "fileSystemAccessHandle": {
+      "webkit": "undefined",
+      "reason": "not used by the renderer"
+    },
+    "popoverHint": {
+      "webkit": "manual",
+      "reason": "the renderer does not use popover=hint"
+    },
+    "temporal": {
+      "webkit": "undefined",
+      "reason": "not used by the renderer"
+    }
+  },
+  "source": [
+    {
+      "pattern": "requestIdleCallback",
+      "file": "src/renderer/src/completion-sound.ts",
+      "reason": "guarded: the code checks that the API exists and skips or hides the feature in WebKit"
+    },
+    {
+      "pattern": "requestIdleCallback",
+      "file": "src/renderer/src/perf-probes.ts",
+      "reason": "bench-only and guarded: the code checks that the API exists and skips or hides the feature in WebKit"
+    },
+    {
+      "pattern": "keyboard-layout",
+      "file": "src/renderer/src/features/conversation/voice-talk-key.ts",
+      "reason": "guarded: the code checks that the API exists and skips or hides the feature in WebKit"
+    },
+    {
+      "pattern": "ImageDecoder",
+      "file": "packages/ui/src/avatar-image.ts",
+      "reason": "guarded: the code checks that the API exists and skips or hides the feature in WebKit"
+    },
+    {
+      "pattern": "EyeDropper",
+      "file": "packages/ui/src/color-picker.tsx",
+      "reason": "guarded: the code checks that the API exists and skips or hides the feature in WebKit"
+    },
+    {
+      "pattern": "requestIdleCallback",
+      "file": "crates/tauri-shell/web/src/compat.tsx",
+      "reason": "the shell's probe table only detects the API"
+    },
+    {
+      "pattern": "SpeechRecognition",
+      "file": "crates/tauri-shell/web/src/compat.tsx",
+      "reason": "the shell's probe table only detects the API"
+    },
+    {
+      "pattern": "file-system-access",
+      "file": "crates/tauri-shell/web/src/compat.tsx",
+      "reason": "the shell's probe table only detects the API"
+    },
+    {
+      "pattern": "userAgentData",
+      "file": "crates/tauri-shell/web/src/compat.tsx",
+      "reason": "the shell's probe table only detects the API"
+    },
+    {
+      "pattern": "EyeDropper",
+      "file": "crates/tauri-shell/web/src/compat.tsx",
+      "reason": "the shell's probe table only detects the API"
+    },
+    {
+      "pattern": "requestIdleCallback",
+      "file": "crates/tauri-shell/web/src/main.tsx",
+      "reason": "a comment"
+    }
+  ],
+  "walk": {
+    "maxPixelShare": 0.015,
+    "screens": {},
+    "ignoreLayout": [
+      {
+        "match": "chat-action-marker-time",
+        "reason": "Intl date style: WebKit's ICU writes 'Aug 19, 2026 at 4:44 AM', Chromium 'Aug 19, 2026, 4:44 AM'"
+      }
+    ],
+    "ignoreErrors": [
+      {
+        "match": "^%c  ERR color: #f33 write@\\[native code\\]",
+        "reason": "Monaco's WebKit-only clipboard workaround (BrowserClipboardService.installWebKitWriteTextWorkaround) logs when navigator.clipboard.write is refused; the walk's synthetic clicks carry no user activation"
+      },
+      {
+        "match": "^cancel@tauri://localhost/assets/editor\\.api-",
+        "reason": "the same Monaco workaround cancels its pending clipboard promise on the next synthetic click"
+      }
+    ]
+  }
+}

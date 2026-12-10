@@ -138,6 +138,20 @@ function rustStopLines(label: string): string[] {
     .map((line) => line.replace(/^\S+ /u, "").slice(0, 240));
 }
 
+function missingLogLines(): string[] {
+  const wanted = profile.logLines ?? [];
+  if (wanted.length === 0) return [];
+  let text = "";
+  try {
+    text = readFileSync(join(outDir, "app-A.log"), "utf8");
+  } catch {
+    return [...wanted];
+  }
+  const quitAt = text.indexOf("[main] Quitting:");
+  const beforeQuit = quitAt < 0 ? text : text.slice(0, quitAt);
+  return wanted.filter((line) => !beforeQuit.includes(line));
+}
+
 function logSize(path: string): number {
   try {
     return statSync(path).size;
@@ -450,11 +464,15 @@ async function finish(): Promise<void> {
   const unexpected = profile.name === "off" ? result.sidecarsSeen : [];
   const trouble = rustTroubleLines();
   const troubleCount = [...trouble.values()].reduce((sum, count) => sum + count, 0);
+  const missingLines = missingLogLines();
   const problems = [
     ...(result.sidecarsMissing.length > 0
       ? [`Expected Rust processes never ran: ${result.sidecarsMissing.join(", ")}.`]
       : []),
     ...(unexpected.length > 0 ? [`Rust processes ran with every flag off: ${unexpected.join(", ")}.`] : []),
+    ...(missingLines.length > 0
+      ? [`The first launch never logged that the Rust part is on: ${missingLines.join(" | ")}`]
+      : []),
     ...(troubleCount > 0
       ? [
           `The app log shows Rust calls that failed or fell back to TypeScript (${troubleCount} lines before quit): ${[
@@ -474,12 +492,14 @@ async function finish(): Promise<void> {
       expectedSidecarsRan: result.sidecarsMissing.length === 0,
       unexpectedSidecars: unexpected.length,
       rustFallbackLines: troubleCount,
+      partsLogged: missingLines.length === 0,
     },
     evidence: {
       seen: result.sidecarsSeen,
       expected: profile.sidecars,
       missing: result.sidecarsMissing,
       fallbacks: Object.fromEntries(trouble),
+      missingLogLines: missingLines,
     },
     ...(problems.length > 0 ? { detail: problems.join(" ") } : {}),
   });

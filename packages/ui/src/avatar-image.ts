@@ -1,4 +1,4 @@
-import { AVATAR_MIME_TYPES } from "@codebot/contracts/avatar-images";
+import { AVATAR_MIME_TYPES, isAvatarMimeType } from "@codebot/contracts/avatar-images";
 import { AVATAR_IMAGE_LIMITS } from "@codebot/contracts/input-limits";
 import type { AvatarImageInput } from "@codebot/contracts/ipc";
 import { isOneOf } from "@codebot/contracts/runtime-values";
@@ -20,7 +20,7 @@ export async function normalizeAvatarFile(file: File): Promise<AvatarImageInput>
     throw new Error(currentText().t("app.avatar.size"));
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const animated = isAnimatedWebp(bytes) || (file.type === "image/gif" && typeof ImageDecoder !== "undefined");
+  const animated = typeof ImageDecoder !== "undefined" && (isAnimatedWebp(bytes) || file.type === "image/gif");
   const source = animated ? null : await createImageBitmap(file);
   try {
     for (const [index, outputSize] of OUTPUT_SIZES.entries()) {
@@ -30,7 +30,7 @@ export async function normalizeAvatarFile(file: File): Promise<AvatarImageInput>
         : await renderAnimatedAvatar(bytes, file.type, outputSize, quality);
       if (blob && blob.size <= AVATAR_IMAGE_LIMITS.storedBytes) {
         return {
-          mimeType: "image/webp",
+          mimeType: isAvatarMimeType(blob.type) ? blob.type : "image/webp",
           bytes: new Uint8Array(await blob.arrayBuffer()),
         };
       }

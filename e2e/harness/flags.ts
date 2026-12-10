@@ -6,7 +6,11 @@ export interface FlagProfile {
   note: string;
   keepWorkerArgv?: boolean;
   optional?: boolean;
+  logLines?: string[];
 }
+
+const TURN_ENGINE = "The Rust turn engine runs new turns.";
+const TOOL_ROUTER = "The Rust tool router answers CodeBot tools.";
 
 export const DB_AREAS = [
   "memory",
@@ -88,14 +92,24 @@ export const PROFILES: FlagProfile[] = [
     owner: "RT-WIRE",
     flags: { ...CORE, CODEBOT_RUST_RUNTIME: "1,turns" },
     sidecars: ["codebot-core"],
+    logLines: [TURN_ENGINE],
     note: "The Rust turn loop owns turns (RustTurnRoute).",
   },
   {
     name: "runtime-data",
     owner: "RT-WIRE",
-    flags: { ...CORE, CODEBOT_RUST_RUNTIME: "1,turns,channels,data" },
+    flags: { ...CORE, CODEBOT_RUST_RUNTIME: "1,turns,channels,data,tools" },
     sidecars: ["codebot-core"],
-    note: "Rust turn loop, channel turns, and conversation/session/usage reads from the sidecar's app database.",
+    logLines: [TURN_ENGINE, TOOL_ROUTER],
+    note: "Rust turn loop, channel turns, conversation/session/usage reads from the sidecar's app database, and the CodeBot tool router.",
+  },
+  {
+    name: "runtime-tools",
+    owner: "RT-WIRE",
+    flags: { ...CORE, CODEBOT_RUST_RUNTIME: "1,tools" },
+    sidecars: ["codebot-core"],
+    logLines: [TOOL_ROUTER],
+    note: "The CodeBot tool router in Rust (runtime:tools.*): data tools, sidebar tools; turns stay on TypeScript.",
   },
   {
     name: "workflows",
@@ -182,7 +196,7 @@ export const PROFILES: FlagProfile[] = [
       CODEBOT_RUST_PROVIDERS: "1",
       CODEBOT_RUST_ACP_FACADE: "1",
       CODEBOT_RUST_CLAUDE: "1",
-      CODEBOT_RUST_RUNTIME: "1,turns,channels,data",
+      CODEBOT_RUST_RUNTIME: "1,turns,channels,data,tools",
       CODEBOT_RUST_WORKFLOWS: "1",
       CODEBOT_RUST_BROWSER: "1",
       CODEBOT_RUST_BROWSER_PAGES: "1",
@@ -199,6 +213,7 @@ export const PROFILES: FlagProfile[] = [
       "codebot-browser-host",
       "catalog-probe",
     ],
+    logLines: [TURN_ENGINE, TOOL_ROUTER],
     note: "Every switch that has a reader in the app, at once (CODEBOT_RUST_REMOTE stays off by decision).",
   },
 ];
