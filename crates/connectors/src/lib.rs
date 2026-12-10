@@ -6,8 +6,10 @@ pub mod events;
 pub mod files;
 pub mod installer;
 pub mod ipc;
+pub mod onepassword;
 pub mod password_managers;
 pub mod record_store;
+pub mod redact;
 pub mod serde_js;
 pub mod text;
 pub mod vault;
@@ -18,6 +20,7 @@ use codebot_services::bw_host::HostParts;
 use codebot_services::secret_cipher::{AppCipher, StorageParams};
 use effects::{EffectSlot, Effects};
 use events::Events;
+use onepassword::{OnePassword, OnePasswordOptions, OnePasswordParts};
 use password_managers::{PasswordManagerParts, PasswordManagers};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -38,11 +41,12 @@ pub struct ConnectorsConfig {
     pub storage: Option<StorageParams>,
     pub bitwarden_parts: Option<HostParts>,
     pub password_manager_parts: Option<PasswordManagerParts>,
+    pub onepassword_parts: Option<OnePasswordParts>,
 }
 
 impl ConnectorsConfig {
     pub fn new(user_data: PathBuf) -> Self {
-        Self { user_data, cipher: None, storage: None, bitwarden_parts: None, password_manager_parts: None }
+        Self { user_data, cipher: None, storage: None, bitwarden_parts: None, password_manager_parts: None, onepassword_parts: None }
     }
 }
 
@@ -54,6 +58,7 @@ pub struct Connectors {
     vault: Arc<VaultService>,
     bitwarden: Arc<Bitwarden>,
     password_managers: PasswordManagers,
+    onepassword: Arc<OnePassword>,
 }
 
 impl Connectors {
@@ -72,10 +77,23 @@ impl Connectors {
         let shared: Arc<dyn SecretCipher> = Arc::new(app_cipher.clone());
         let events = Arc::new(Events::default());
         let vault = VaultService::new(VaultStore::new(config.user_data.join(VAULT_FILE), Arc::clone(&shared)), Arc::clone(&shared), Arc::clone(&events));
-        let bitwarden = Arc::new(Bitwarden::new(&config.user_data, app_cipher, config.bitwarden_parts, Arc::clone(&events)));
+        let bitwarden = Arc::new(Bitwarden::new(&config.user_data, app_cipher.clone(), config.bitwarden_parts, Arc::clone(&events)));
         let parts = config.password_manager_parts.unwrap_or_else(|| PasswordManagerParts::system(&config.user_data));
         let password_managers = PasswordManagers::new(&config.user_data, shared, parts, &events);
-        Self { user_data: config.user_data, events, effects: EffectSlot::default(), started: tokio::sync::OnceCell::new(), vault, bitwarden, password_managers }
+        let parts = config.onepassword_parts.unwrap_or_else(|| OnePasswordParts::system(&config.user_data));
+        let onepassword = OnePassword::new(
+            OnePasswordOptions {
+                store_path: config.user_data.join(ONEPASSWORD_CONNECTOR_FILE),
+                cipher: Box::new(app_cipher),
+                host_name: parts.host_name,
+                installer: parts.installer,
+                find_cli: parts.find_cli,
+                parent_env: parts.parent_env,
+                now: parts.now,
+            },
+            Arc::clone(&events),
+        );
+        Self { user_data: config.user_data, events, effects: EffectSlot::default(), started: tokio::sync::OnceCell::new(), vault, bitwarden, password_managers, onepassword }
     }
 
     pub async fn start(&self) {
@@ -85,6 +103,7 @@ impl Connectors {
                 self.vault.load_async().await;
                 let bitwarden = Arc::clone(&self.bitwarden);
                 let _ = tokio::task::spawn_blocking(move || bitwarden.load()).await;
+                self.onepassword.load().await;
                 self.password_managers.load().await;
             })
             .await;
@@ -99,7 +118,12 @@ impl Connectors {
         self.password_managers.dispose().await;
     }
 
+    pub async fn stop_onepassword(&self) {
+        self.onepassword.dispose().await;
+    }
+
     pub async fn stop(&self) {
+        self.stop_onepassword().await;
         self.stop_bitwarden().await;
         self.stop_password_managers().await;
     }
@@ -130,5 +154,9 @@ impl Connectors {
 
     pub fn password_managers(&self) -> &PasswordManagers {
         &self.password_managers
+    }
+
+    pub fn onepassword(&self) -> &Arc<OnePassword> {
+        &self.onepassword
     }
 }

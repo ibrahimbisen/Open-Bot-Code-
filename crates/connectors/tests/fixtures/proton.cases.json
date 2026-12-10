@@ -1,0 +1,3063 @@
+{
+  "now": 1700000000000,
+  "cases": [
+    {
+      "name": "list and refusals",
+      "file": null,
+      "installer": true,
+      "script": {},
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "connect",
+          "input": {
+            "manager": "bitwarden",
+            "method": {
+              "kind": "browser"
+            }
+          }
+        },
+        {
+          "op": "cancel",
+          "manager": "onepassword"
+        },
+        {
+          "op": "disconnect",
+          "manager": "bitwarden"
+        },
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "extra-password",
+              "password": "x"
+            }
+          }
+        },
+        {
+          "op": "cancel",
+          "manager": "protonpass"
+        },
+        {
+          "op": "signInPage",
+          "manager": "protonpass"
+        },
+        {
+          "op": "signInPage",
+          "manager": "onepassword"
+        }
+      ],
+      "expected": [
+        {
+          "result": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "disconnected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "error": "OpenBot Code does not know this password manager.",
+          "reference": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "error": "OpenBot Code does not know this password manager.",
+          "reference": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "error": "OpenBot Code does not know this password manager.",
+          "reference": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "error": "Proton Pass did not ask for an extra password.",
+          "reference": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "disconnected",
+            "step": null,
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "invalid key",
+      "file": null,
+      "installer": true,
+      "script": {},
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "key",
+              "key": "abc"
+            }
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "failed",
+            "step": null,
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": "Enter a Proton Pass access key that starts with pst_.",
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "Enter a Proton Pass access key that starts with pst_.",
+              "errorCode": null
+            }
+          ],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "Enter a Proton Pass access key that starts with pst_.",
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "key connect then index then disconnect",
+      "file": null,
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": 0
+          }
+        ],
+        "vault list --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"vaults\":[{\"name\":\"Personal\",\"share_id\":\"s1\"},{\"name\":\"Shared with CodeBot\",\"share_id\":\"s2\"}]}"
+          },
+          {
+            "code": 0,
+            "stdout": "{\"vaults\":[{\"name\":\"Personal\",\"share_id\":\"s1\"},{\"name\":\"Shared with CodeBot\",\"share_id\":\"s2\"}]}"
+          }
+        ],
+        "item list --share-id s1 --filter-type login --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"items\":[{\"id\":\"i1\",\"share_id\":\"s1\",\"state\":1,\"modify_time\":100,\"title\":\"Login i1\"}]}"
+          }
+        ],
+        "item list --share-id s2 --filter-type login --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"items\":[{\"id\":\"i2\",\"share_id\":\"s2\",\"state\":1,\"modify_time\":100,\"title\":\"Login i2\"},{\"id\":\"i3\",\"share_id\":\"s2\",\"state\":1,\"modify_time\":101,\"title\":\"Login i3\"}]}"
+          }
+        ],
+        "item view pass://s1/i1 --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"item\":{\"content\":{\"content\":{\"Login\":{\"username\":\"me\",\"urls\":[\"https://example.com\"],\"password\":\"pw\",\"totp_uri\":\"otpauth://x\"}}}}}"
+          }
+        ],
+        "item view pass://s2/i2 --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"item\":{\"content\":{\"content\":{\"Login\":{\"username\":\"you\",\"urls\":[\"example.org\"],\"password\":\"pw\",\"totp_uri\":\"\"}}}}}"
+          }
+        ],
+        "item view pass://s2/i3 --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"item\":{\"content\":{\"email\":\"e@x.test\",\"urls\":\"bad\",\"totp\":\"123\"}}}"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "key",
+              "key": "  PROTON_PASS_PERSONAL_ACCESS_TOKEN=pst_abc::def  "
+            }
+          }
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "file"
+        },
+        {
+          "op": "dataExists"
+        },
+        {
+          "op": "disconnect",
+          "manager": "protonpass"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "file"
+        },
+        {
+          "op": "dataExists"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "setup",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": 3,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser.",
+                "PROTON_PASS_PERSONAL_ACCESS_TOKEN": "pst_abc::def"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "list",
+                "--share-id",
+                "s1",
+                "--filter-type",
+                "login",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "list",
+                "--share-id",
+                "s2",
+                "--filter-type",
+                "login",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "view",
+                "pass://s1/i1",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "view",
+                "pass://s2/i2",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "view",
+                "pass://s2/i3",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": 3,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": {
+            "keys": [
+              "version",
+              "record"
+            ],
+            "endsWithNewline": true,
+            "record": {
+              "token": "pst_abc::def",
+              "agentName": null,
+              "method": "key",
+              "expiresAt": null,
+              "encryptionKey": "$key0",
+              "vaultNames": [
+                "Personal",
+                "Shared with CodeBot"
+              ],
+              "connectedAt": 1700000000000
+            }
+          },
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": false,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "disconnected",
+            "step": null,
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "disconnected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "disconnected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": false,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "key connect with a vault list that fails",
+      "file": null,
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": 0
+          }
+        ],
+        "vault list --output json": [
+          {
+            "code": 2,
+            "stderr": "invalid or expired personal access token"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "key",
+              "key": "  PROTON_PASS_PERSONAL_ACCESS_TOKEN=pst_abc::def  "
+            }
+          }
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "setup",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "The Proton Pass access ended. Connect again.",
+              "errorCode": "expired"
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser.",
+                "PROTON_PASS_PERSONAL_ACCESS_TOKEN": "pst_abc::def"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "The Proton Pass access ended. Connect again.",
+              "errorCode": "expired"
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "plan missing",
+      "file": null,
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": 1,
+            "stdout": "This user is not yet allowed to use our CLI"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "key",
+              "key": "  PROTON_PASS_PERSONAL_ACCESS_TOKEN=pst_abc::def  "
+            }
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "setup",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "Your Proton plan does not include the Proton Pass CLI. It needs a Proton plan that includes Pass Plus. Change the plan, then connect again.",
+              "errorCode": "plan"
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser.",
+                "PROTON_PASS_PERSONAL_ACCESS_TOKEN": "pst_abc::def"
+              },
+              "timeoutMs": 60000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "Your Proton plan does not include the Proton Pass CLI. It needs a Proton plan that includes Pass Plus. Change the plan, then connect again.",
+              "errorCode": "plan"
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "no installer",
+      "file": null,
+      "installer": false,
+      "script": {},
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "key",
+              "key": "  PROTON_PASS_PERSONAL_ACCESS_TOKEN=pst_abc::def  "
+            }
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "setup",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "Could not install the Proton Pass CLI. Check the network connection, then connect again.",
+              "errorCode": null
+            }
+          ],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "Could not install the Proton Pass CLI. Check the network connection, then connect again.",
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "index read expires the access",
+      "file": null,
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": 0
+          },
+          {
+            "code": 0
+          },
+          {
+            "code": 1,
+            "stderr": "Token invalid, expired or has been deleted"
+          }
+        ],
+        "vault list --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"vaults\":[{\"name\":\"Personal\",\"share_id\":\"s1\"},{\"name\":\"Shared with CodeBot\",\"share_id\":\"s2\"}]}"
+          },
+          {
+            "code": 3,
+            "stderr": "session gone"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "key",
+              "key": "  PROTON_PASS_PERSONAL_ACCESS_TOKEN=pst_abc::def  "
+            }
+          }
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "key",
+              "key": "  PROTON_PASS_PERSONAL_ACCESS_TOKEN=pst_abc::def  "
+            }
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "setup",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser.",
+                "PROTON_PASS_PERSONAL_ACCESS_TOKEN": "pst_abc::def"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser.",
+                "PROTON_PASS_PERSONAL_ACCESS_TOKEN": "pst_abc::def"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "setup",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "The Proton Pass access ended. Connect again.",
+              "errorCode": "expired"
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key1",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser.",
+                "PROTON_PASS_PERSONAL_ACCESS_TOKEN": "pst_abc::def"
+              },
+              "timeoutMs": 60000
+            }
+          ],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "The Proton Pass access ended. Connect again.",
+              "errorCode": "expired"
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "browser sign in",
+      "file": null,
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": 0,
+            "chunks": [
+              "Open http://evil.test/x and ",
+              "https://account.proton.me/authorize?code=1 in a browser\n"
+            ],
+            "hold": true
+          },
+          {
+            "code": 0
+          }
+        ],
+        "vault list --output json": [
+          {
+            "code": 0,
+            "stdout": "[{\"title\":\"Personal\",\"share_id\":\"s1\"}]"
+          },
+          {
+            "code": 0,
+            "stdout": "{\"vaults\":[{\"name\":\"Personal\",\"share_id\":\"s1\"},{\"name\":\"Shared with CodeBot\",\"share_id\":\"s2\"}]}"
+          },
+          {
+            "code": 0,
+            "stdout": "{\"vaults\":[{\"name\":\"Personal\",\"share_id\":\"s1\"},{\"name\":\"Shared with CodeBot\",\"share_id\":\"s2\"}]}"
+          }
+        ],
+        "vault create --name Shared with CodeBot": [
+          {
+            "code": 0
+          }
+        ],
+        "agent create $agent --expiration 1y --vault Shared with CodeBot": [
+          {
+            "code": 0,
+            "stdout": "{\"token\":\"pst_new::secret\"}"
+          }
+        ],
+        "logout": [
+          {
+            "code": 1
+          }
+        ],
+        "logout --force": [
+          {
+            "code": 0
+          }
+        ],
+        "item list --share-id s1 --filter-type login --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"items\":[]}"
+          }
+        ],
+        "item list --share-id s2 --filter-type login --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"items\":[]}"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "browser"
+            }
+          }
+        },
+        {
+          "op": "signInPage",
+          "manager": "protonpass"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "release",
+          "key": "login"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "browser",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "browser",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "browser",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": "https://account.proton.me/authorize?code=1",
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 660000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": "https://account.proton.me/authorize?code=1",
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "browser",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": "https://account.proton.me/authorize?code=1",
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": true,
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": null,
+              "expiresAt": 1731536000000,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": 0,
+              "expiresAt": 1731536000000,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "create",
+                "--name",
+                "Shared with CodeBot"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "agent",
+                "create",
+                "CodeBot test-host $hex",
+                "--expiration",
+                "1y",
+                "--vault",
+                "Shared with CodeBot"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "logout"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 10000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "logout",
+                "--force"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 10000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key1",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser.",
+                "PROTON_PASS_PERSONAL_ACCESS_TOKEN": "pst_new::secret"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key1",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key1",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "list",
+                "--share-id",
+                "s1",
+                "--filter-type",
+                "login",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key1",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "list",
+                "--share-id",
+                "s2",
+                "--filter-type",
+                "login",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key1",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            }
+          ],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": 0,
+              "expiresAt": 1731536000000,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": {
+            "keys": [
+              "version",
+              "record"
+            ],
+            "endsWithNewline": true,
+            "record": {
+              "token": "pst_new::secret",
+              "agentName": "CodeBot test-host $hex",
+              "method": "browser",
+              "expiresAt": 1731536000000,
+              "encryptionKey": "$key1",
+              "vaultNames": [
+                "Personal",
+                "Shared with CodeBot"
+              ],
+              "connectedAt": 1700000000000
+            }
+          },
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "browser sign in times out",
+      "file": null,
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": null
+          }
+        ],
+        "logout": [
+          {
+            "code": 0
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "browser"
+            }
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "browser",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "browser",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "The Proton sign-in took too long. Connect again.",
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 660000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "logout"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 10000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "The Proton sign-in took too long. Connect again.",
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "browser sign in without the shared vault fails",
+      "file": null,
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": 0
+          }
+        ],
+        "vault list --output json": [
+          {
+            "code": 0,
+            "stdout": "[]"
+          }
+        ],
+        "vault create --name Shared with CodeBot": [
+          {
+            "code": 1
+          }
+        ],
+        "logout": [
+          {
+            "code": 0
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "browser"
+            }
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "browser",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "browser",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "Could not make the vault Shared with CodeBot or its access key in Proton Pass. Connect again.",
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 660000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "create",
+                "--name",
+                "Shared with CodeBot"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "logout"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 10000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "Could not make the vault Shared with CodeBot or its access key in Proton Pass. Connect again.",
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "cancel a browser sign in",
+      "file": null,
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": 0,
+            "chunks": [
+              "https://account.proton.me/login\n"
+            ],
+            "hold": true
+          }
+        ],
+        "logout": [
+          {
+            "code": 0
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "browser"
+            }
+          }
+        },
+        {
+          "op": "cancel",
+          "manager": "protonpass"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "signInPage",
+          "manager": "protonpass"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "browser",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "browser",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "browser",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": "https://account.proton.me/login",
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 660000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "disconnected",
+            "step": null,
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "disconnected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "logout"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/sign-in-$hex/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_EXTRA_PASSWORD_FILE": "$data/provider-state/protonpass-host/sign-in-$hex/extra-password"
+              },
+              "timeoutMs": 10000
+            }
+          ],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "disconnected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "load an expired record",
+      "file": {
+        "token": "pst_old::key",
+        "encryptionKey": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "agentName": "CodeBot old 000000",
+        "vaultNames": [
+          "Personal",
+          "Shared with CodeBot"
+        ],
+        "method": "browser",
+        "expiresAt": 1600000000000,
+        "connectedAt": 1500000000000
+      },
+      "installer": true,
+      "script": {},
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "disconnect",
+          "manager": "protonpass"
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "file"
+        }
+      ],
+      "expected": [
+        {
+          "result": null,
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "The Proton Pass access ended. Connect again.",
+              "errorCode": "expired"
+            }
+          ],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "failed",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": "The Proton Pass access ended. Connect again.",
+              "errorCode": "expired"
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "disconnected",
+            "step": null,
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "disconnected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "disconnected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "load a record",
+      "file": {
+        "token": "pst_old::key",
+        "encryptionKey": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+        "agentName": null,
+        "vaultNames": [
+          "Shared with CodeBot",
+          "Personal"
+        ],
+        "method": "key",
+        "expiresAt": null,
+        "connectedAt": 1500000000000
+      },
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": 1,
+            "stderr": "Already authenticated"
+          }
+        ],
+        "vault list --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"vaults\":[{\"name\":\"Personal\",\"share_id\":\"s1\"},{\"name\":\"Shared with CodeBot\",\"share_id\":\"s2\"}]}"
+          },
+          {
+            "code": 0,
+            "stdout": "{\"vaults\":[{\"name\":\"Personal\",\"share_id\":\"s1\"},{\"name\":\"Shared with CodeBot\",\"share_id\":\"s2\"}]}"
+          }
+        ],
+        "item list --share-id s1 --filter-type login --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"items\":[{\"id\":\"i1\",\"share_id\":\"s1\",\"state\":1,\"modify_time\":100,\"title\":\"Login i1\"}]}"
+          }
+        ],
+        "item list --share-id s2 --filter-type login --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"items\":[{\"id\":\"i2\",\"share_id\":\"s2\",\"state\":1,\"modify_time\":100,\"title\":\"Login i2\"},{\"id\":\"i3\",\"share_id\":\"s2\",\"state\":1,\"modify_time\":101,\"title\":\"Login i3\"}]}"
+          }
+        ],
+        "item view pass://s1/i1 --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"item\":{\"content\":{\"content\":{\"Login\":{\"username\":\"me\",\"urls\":[\"https://example.com\"],\"password\":\"pw\",\"totp_uri\":\"otpauth://x\"}}}}}"
+          }
+        ],
+        "item view pass://s2/i2 --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"item\":{\"content\":{\"content\":{\"Login\":{\"username\":\"you\",\"urls\":[\"example.org\"],\"password\":\"pw\",\"totp_uri\":\"\"}}}}}"
+          }
+        ],
+        "item view pass://s2/i3 --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"item\":{\"content\":{\"email\":\"e@x.test\",\"urls\":\"bad\",\"totp\":\"123\"}}}"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": null,
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": 3,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser.",
+                "PROTON_PASS_PERSONAL_ACCESS_TOKEN": "pst_old::key"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "list",
+                "--share-id",
+                "s1",
+                "--filter-type",
+                "login",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "list",
+                "--share-id",
+                "s2",
+                "--filter-type",
+                "login",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "view",
+                "pass://s1/i1",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "view",
+                "pass://s2/i2",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "view",
+                "pass://s2/i3",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": 3,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "index with a damaged item",
+      "file": null,
+      "installer": true,
+      "script": {
+        "login": [
+          {
+            "code": 0
+          }
+        ],
+        "vault list --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"vaults\":[{\"name\":\"Personal\",\"share_id\":\"s1\"},{\"name\":\"Shared with CodeBot\",\"share_id\":\"s2\"}]}"
+          },
+          {
+            "code": 0,
+            "stdout": "{\"vaults\":[{\"name\":\"Personal\",\"share_id\":\"s1\"},{\"name\":\"Shared with CodeBot\",\"share_id\":\"s2\"}]}"
+          }
+        ],
+        "item list --share-id s1 --filter-type login --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"items\":[{\"id\":\"i1\",\"share_id\":\"s1\",\"state\":1,\"modify_time\":100,\"title\":\"Login i1\"}]}"
+          }
+        ],
+        "item list --share-id s2 --filter-type login --output json": [
+          {
+            "code": 0,
+            "stdout": "{\"items\":[{\"id\":4}]}"
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "connect",
+          "input": {
+            "manager": "protonpass",
+            "method": {
+              "kind": "key",
+              "key": "  PROTON_PASS_PERSONAL_ACCESS_TOKEN=pst_abc::def  "
+            }
+          }
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": {
+            "manager": "protonpass",
+            "state": "signing-in",
+            "step": "setup",
+            "methods": [
+              "browser",
+              "key"
+            ],
+            "signInUrl": null,
+            "vaultNames": [],
+            "loginCount": null,
+            "expiresAt": null,
+            "error": null,
+            "errorCode": null
+          },
+          "events": [
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "signing-in",
+              "step": "setup",
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            },
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "calls": [
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "login"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser.",
+                "PROTON_PASS_PERSONAL_ACCESS_TOKEN": "pst_abc::def"
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "vault",
+                "list",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "list",
+                "--share-id",
+                "s1",
+                "--filter-type",
+                "login",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            },
+            {
+              "executable": "/fake/pass-cli",
+              "args": [
+                "item",
+                "list",
+                "--share-id",
+                "s2",
+                "--filter-type",
+                "login",
+                "--output",
+                "json"
+              ],
+              "env": {
+                "PROTON_PASS_SESSION_DIR": "$data/provider-state/protonpass-host/session",
+                "PROTON_PASS_KEY_PROVIDER": "env",
+                "PROTON_PASS_ENCRYPTION_KEY": "$key0",
+                "PROTON_PASS_AGENT_REASON": "CodeBot fills this login in its browser."
+              },
+              "timeoutMs": 60000
+            }
+          ],
+          "installs": 1
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "connected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [
+                "Shared with CodeBot",
+                "Personal"
+              ],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    },
+    {
+      "name": "load a damaged record",
+      "file": "not a record",
+      "installer": true,
+      "script": {},
+      "steps": [
+        {
+          "op": "load"
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "expected": [
+        {
+          "result": null,
+          "events": [],
+          "calls": [],
+          "installs": 0
+        },
+        {
+          "result": [
+            {
+              "manager": "protonpass",
+              "state": "disconnected",
+              "step": null,
+              "methods": [
+                "browser",
+                "key"
+              ],
+              "signInUrl": null,
+              "vaultNames": [],
+              "loginCount": null,
+              "expiresAt": null,
+              "error": null,
+              "errorCode": null
+            }
+          ],
+          "events": [],
+          "calls": [],
+          "installs": 0
+        }
+      ]
+    }
+  ]
+}

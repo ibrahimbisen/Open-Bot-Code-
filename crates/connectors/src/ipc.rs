@@ -41,9 +41,20 @@ pub const RENDERER_METHODS: &[&str] = &[
     "password-managers:host-cancel",
     "password-managers:host-disconnect",
     "password-managers:host-open-sign-in",
+    "onepassword-connector:status",
+    "onepassword-connector:check-setup",
+    "onepassword-connector:install-cli",
+    "onepassword-connector:open-app",
+    "onepassword-connector:connect",
+    "onepassword-connector:connect-with-token",
+    "onepassword-connector:cancel",
+    "onepassword-connector:disconnect",
+    "onepassword-connector:host-status",
+    "onepassword-connector:host-connect-with-token",
+    "onepassword-connector:host-disconnect",
 ];
 
-pub const RENDERER_EVENTS: &[&str] = &["vault:changed", "bitwarden-connector:changed", "password-managers:changed"];
+pub const RENDERER_EVENTS: &[&str] = &["vault:changed", "bitwarden-connector:changed", "password-managers:changed", "onepassword-connector:changed"];
 
 pub fn scoped_payload(params: &Value) -> Result<Value, ConnError> {
     if !params.is_object() {
@@ -114,4 +125,5 @@ pub fn register(registry: &mut Registry, connectors: &Arc<Connectors>) {
     crate::vault::ipc::register(registry, connectors);
     crate::bitwarden::register(registry, connectors);
     crate::password_managers::register(registry, connectors);
+    crate::onepassword::ipc::register(registry, connectors);
 }
