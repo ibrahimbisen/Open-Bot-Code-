@@ -81,15 +81,18 @@ In the working tree, not committed (and who commits it):
   (and the one comment line in `main.rs` at the event dispatch, temporary index) only after CLIENT-B commits
   `channels/local_model_servers.rs` and its folder, or HEAD stops building.
 - `crates/tauri-shell/src/main.rs`: WS's three `ws_groups` lines (WS's module is in HEAD; CORE3-INT commits them) and
-  another stream's `spike_report` guard (debug or test mode only, `spike_report_file` + 2 tests; REVIEW-PORT W-17
-  item 6). Never `git commit -- main.rs` whole: temporary index, own hunks only. Never rustfmt `main.rs`.
+  CORE3-INT's `spike_report` guard (debug or test mode only, `spike_report_file` + 2 tests; W-17 item 6): both in
+  CORE3-INT's queue (manager, 06:00). Never `git commit -- main.rs` whole: temporary index, own hunks only. Never rustfmt `main.rs`.
 - `crates/core/src/channels/app/tests.rs` (CORE3-B's untracked folder): the font test expects Node's
   `localeCompare` order (`["ä Font", "alpha", "Arial", "Helvetica Neue", "Zapfino"]`); passes. CORE3-B commits it
   with its module.
 
 How to run the checks (each takes one cargo lane; logs in `$OBC/tmp/core3/`):
-- Green tree: `PATH=$OBC/tmp/core3/bin:$PATH $OBC/tools/heavy.sh cargo-core3w` (`cargo check --workspace
-  --all-targets --keep-going --offline`, `check.log`).
+- Green tree: `PATH=$OBC/tmp/core3/bin:$PATH $OBC/tools/heavy.sh cargo-core3w`: `cargo check --workspace
+  --all-targets --keep-going --offline` of the working tree (`check.log`), then of a clean snapshot of HEAD
+  (`git archive HEAD` into `$OBC/tmp/core3/head-src`, `check-head.log`, with a `--locked` lock check first). The
+  working tree hides breaks of HEAD (05:56: two of them).
+- A debug shell from HEAD for QA runs: `... heavy.sh cargo-core3h` (copied to `$OBC/data/core3/bin/`).
 - CORE3 tests: `... heavy.sh cargo-core3t` (temporary HOME: core `--test app_db_open --test app_channels`, core
   `--lib -- channels:: agent_wiring`, then `cargo test -p codebot-tauri-shell`; `core3-tests.log`,
   `core-lib-channels.log`, `shell-tests.log`). `cargo-core3r`: core `app_channels` + shell tests only.
@@ -113,8 +116,36 @@ Open problems:
   window only, as Electron's (`main-window.ts:1153`).
 - Not CORE3's (forwarded 05:22): `fancy-regex` in agent-host, WF-B desktop notices, the shell's
   `ProviderContext::agent_environment`, P4-DB's SQL copies in `core/src/app_config.rs` (low).
-- Unverified: protocols wiring, the local server child and early data folder in a running shell, the voice signing and
-  verify steps (workflow not run here), the live editor in a release bundle, the quit timing of `web_data.rs`.
+- Unverified: the voice signing step and the CI workflow steps (not run here), the live editor inside a release
+  bundle, the early data folder on Linux. The rest ran on this Mac: "QA runs of the shell" below.
+
+### QA runs of the shell (CORE3, 2026-12-10 05:59-06:02, this Mac, macOS arm64)
+
+Binary: a debug build of a clean snapshot of HEAD f6221600c (`$OBC/tmp/core3/bin/cargo-core3h`, with
+`CORE3_PATCH_HEAD=1` for the two HEAD breaks of 05:56 in the copy only: `storage.rs:57` `.await`, core `libc`).
+Every run: test mode (`CODEBOT_SHELL_TEST=1`, test keys), its own data folder under `$OBC/data/core3/`, a HOME inside
+the run, `sandbox-exec` loopback only (QA-E2E's profile), `<user data>/provider-runtimes/.downloads` a file (the Bun
+download stopped with EEXIST before any request; no upstream call). Scripts: `$OBC/data/core3/run-shell.sh <0|1>`,
+`protocols-page.js`, `sandboxed-shell.sh`.
+- Protocols wiring (`features::protocols::register` in `main.rs`): with `CODEBOT_TAURI_PROTOCOLS=1` every one of the
+  6 schemes answers the page (`fetch(.., {mode: "no-cors"})` opaque; the shell logged "A remote attachment could not
+  be shown. error=Remote server not found." for the remote one, so the core's services answered); the control
+  `codebot-video://` (never registered) fails ("Load failed"). Without the flag all 6 fail as the control: off by
+  default. A CORS fetch of an unknown file fails (the 404 has no `Access-Control-Allow-Origin`; real files carry it,
+  `cors_headers`, unit test). Run folders `shell/run-055937-protocols1`, `shell/run-055951-protocols0`.
+- Quit and web data (`web_data.rs`): SIGTERM -> "quit reason=signal", the test web data store removed (1600 ms and
+  396 ms), the in-process core stopped, exit 0 within 2 s.
+- Local server child (`run_local_server_child`): HEADLESS's `crates/local-server/tools/smoke.sh` with `SMOKE_REAL=1`
+  on the sandboxed shell binary: READY line, the Team API answers on loopback (HTTP 426 for an unknown route), the
+  account directory is taken, the stop gives exit 0 (`child/run-77356`).
+- Early data folder (`early_user_data` -> `overlays::before_start`): used only on Linux (X11 for overlays); on macOS
+  a no-op, nothing to see here. The app data folder came from `CODEBOT_USER_DATA` ("source=Environment").
+- Voice check (`tools/verify-voice-runtime.ts`): no staged voice runtime on this Mac (making one needs a download).
+  On stand-ins: real arm64 Mach-O files in place of the two libraries -> "complete for darwin arm64"; a folder with
+  a zero-filled library, the Node addon and two files missing -> exactly those 4 problems. The macOS signing step
+  (`codesign --timestamp`) needs Apple's identity and timestamp server: CI only, not run.
+- Live editor bundle (74f113908): the four source files are tracked in `vendor/live-editor/`; the release config
+  test checks the map against `electron-builder.yml`. No release bundle built here (rule).
 
 ## Wave 3 (CORE3, 2026-12-09)
 

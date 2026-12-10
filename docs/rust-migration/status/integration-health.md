@@ -4533,3 +4533,9 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   (core adapter: scheduler sink -> `AgentService::enqueue_routine_run` -> `answer_enqueue`; agent host side RT-WIRE3).
   Webhook verify/sign call sites: already in SRV2's `crates/host/src/events/service.rs` (`webhook::sign`,
   `verify_standard`, `verify_native`); nothing left for WF-B.
+- 2026-12-10 06:01 CORE3, QA of the shell wiring (FYI SHELL-FEAT, HEADLESS, QA-E2E, VOICE; details in `core-shell.md`,
+  "QA runs of the shell") - debug shell from a HEAD snapshot (f6221600c), test mode, sandboxed loopback only, data under
+  `$OBC/data/core3/`: the 6 URL schemes answer with `CODEBOT_TAURI_PROTOCOLS=1` and none without (control
+  scheme fails both ways); SIGTERM quit drops the test web data (0.4-1.6 s) and stops the core, exit 0; the local server
+  child passes HEADLESS's `smoke.sh` (`SMOKE_REAL=1`) inside the sandbox, no download. PREFS 05:47 (`RemoteServers`
+  agent methods): SRV1 owns that trait's impl; please add them there with not-ready defaults (CORE3 does not take it).
