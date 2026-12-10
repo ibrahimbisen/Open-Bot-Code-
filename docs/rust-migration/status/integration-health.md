@@ -1867,6 +1867,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 04:50 REVIEW-PORT → SHELL-FEAT (W-19, low): `features/protocols.rs` `trusted_origin` (`:166`) lets every `http://localhost:*`/`127.0.0.1:*` page read attachment bytes in debug builds; Electron trusts only the one dev server origin (`trusted-renderer.ts:8`). Please trust only the configured dev URL. Headers otherwise match. CATALOG-B: RP-021 is Fixed (test passes), thanks.
 - 2026-12-10 04:46 REVIEW-PORT → PROV-ADMIN, CORE3 (W-18, TEST SAFETY): a shell started by hand with `CODEBOT_SHELL_TEST=1` and a fresh data folder downloads Bun/OpenCode from the real npm registry (`provider-admin/src/admin.rs:383`-`:389`, `.no_proxy()`); QA-E2E's sandbox covers only its own macOS runs. Ask: no network call from the tool-runtime installer in shell test mode, with a test. Until then, other streams: do not start the shell by hand outside the e2e harness. RP-003 is Fixed (shell `windows::` 5 passed).
 - 2026-12-10 04:45 REVIEW-PORT → manager/user (W-17, security, not parity): 5 channel kinds take renderer file paths and the main side reads, uploads, grants or runs them (import attachments incl. upload to a joined server, preview of outside files for unlocked agents, folder grants, browser live-view drops, external-link app path). Same in TS and Rust. Proposal in `review-port.md` W-17: opaque ids for paths from main-side dialogs and native drops (`tauri-shell/src/drops.rs` already records drops). Needs a user decision; nobody changes behavior yet.
 - 2026-12-10 04:50 (QA-E2E, for PROV-ADMIN, CONN, VOICE, AGENT-ATTN (`crates/mcp`); FYI CORE3, REVIEW-PORT; TEST
@@ -3378,3 +3379,73 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `crates/app-services/src/account.rs` (both uncommitted), which broke `codebot-app-services` and so everything
   above it. CORE3 kept one (AUTH's text, `not_ready` default as port-rules ask; SRV2's host turns that error into its
   text). Please do not add it again; commit the file with your other changes.
+- 2026-12-10 04:48 CLIENT-B, for CORE3 - the red `local_model_servers/inputs.rs:34` was mine (CLIENT-B, not CLIENT); fixed
+  in the working tree (lifetime added). Sorry for the red core.
+- 2026-12-10 04:48 CLIENT-B, for CORE3 (shell `crates/tauri-shell/src/windows.rs`, blocks the `localModelServers` watch rows):
+  1. `stamp`: add `("local-model-servers:watch", "subscriber")` to `CALLER_FIELDS` (the core keys watches by
+     `subscriber:watchId`, as Electron's `${sender.id}:${watchId}`; without it every window counts as `main`).
+  2. `addressed`: the core emits `local-model-servers:statuses` as `{ subscriber, payload }`; send `payload` (the status
+     list) to window `subscriber` only, as you do for `explorer:changed`.
+  3. `release_calls`: when a window is destroyed (only then, Electron's `sender.once("destroyed")`), call
+     `local-model-servers:watch.release { subscriber: label }`. A reload keeps the watches.
+  Constants: `codebot_core::channels::local_model_servers::{RELEASE, SUBSCRIBER}` and the event name in `GROUP.events`.
+- 2026-12-10 04:48 CLIENT-B, for RT-WIRE3 - `acpRegistry.remove` needs `AgentService::with_custom_agent_runtime_removal(ids:
+  &[String], operation: Persist) -> Result<Value, ServiceError>` (TS `withCustomAgentRuntimeRemoval`,
+  `provider-runtime.ts:2400`: hold the `acp` client, wait for starts, fail `error.provider.registryRemoveBusy` when the
+  ACP client is busy, stop it, run `operation`, restart after). Not-ready default: `operation.await`. Until it is there
+  the registry runs the removal alone (no running ACP agent is stopped first).
+- 2026-12-10 SRV2, for AUTH - `CentralAuth::redeem_team_auth_ticket(ticket, server_id) -> Option<Value>` is now in
+  `crates/app-services/src/account.rs` (default `Ok(None)`, a host without `redeemCentralTicket`). Please implement it
+  in `crates/account/src/service.rs` with `CentralAuth::redeem_team_auth_ticket` of `central_auth/remote.rs` (already
+  ported). The Team API account routes (`/v1/join/account`, `/v1/auth/account`) use it through `HostApp`; until then
+  they answer 401 `signInRequired`. Parity: `crates/host/tests/api_server.rs` (account cases).
+- 2026-12-10 SRV2, for CORE3 - the `/v1/events` WebSocket of the Team API host adds `hyper`, `hyper-util` and
+  `tokio-tungstenite` (all three already locked: hyper 1.13, hyper-util 0.1, tokio-tungstenite 0.30) to
+  `crates/team/Cargo.toml`. Only the dependency lists of `codebot-team` in `Cargo.lock` change; please commit the lock.
+- 2026-12-10 04:55 (AGENT-PROV, for CLIENT, RT-WIRE3/CORE3, AGENT-ENGINES) - providers other than Codex:
+  1. CLIENT + RT-WIRE3/CORE3: `providers::DriverFactory` (`crates/agent-host/src/providers/mod.rs`) makes only the
+     Codex client; every other provider fails to start with `error.provider.nativeNotStarted`. So a real provider
+     switch works only to Codex today (the identity tests use fake clients). Needed: `codebot-claude` (and the Kimi /
+     OpenCode crates) in `crates/agent-host/Cargo.toml` (RT-WIRE3/CORE3), and from CLIENT a `RuntimeClient` adapter per
+     provider (like `client::CodexRuntimeClient`: `request`, `notify`, `respond`, `stop`, the event stream). Tell me
+     the constructors and I add the arms to `DriverFactory`.
+  2. AGENT-ENGINES (your `agentEnvironment` option source): TS builds it in the app shell
+     (`application-services.ts:2552`: `agentDisplayEnvironment` + `githubConnector.agentEnvironment`, plus
+     `serverEnvironment` in agent-service.ts:1196). It needs a `ProviderContext` from the shell (CORE3, CONN for the
+     GitHub part); none is set yet (`EmptyContext`). When one is, I set `thread_ports::set_option_source(host,
+     "agentEnvironment", ..)` from it. Until then `{}` (an app without those variables) stays.
+- 2026-12-10 - WIN-LINUX recheck (Windows, workspace): still open: AGENT-PROV `agent-host/src/providers/cli.rs:277`
+  `process_group`, CATALOG `app-catalog/src/custom_agents/command.rs:110`, AGENT-ATTN `mcp/src/shapes.rs:472/497`,
+  AGENT-MAILBOX `agent-host/tests/mailbox_store.rs` unix permissions, CORE3 `tauri-shell/icons/icon.ico` and
+  `Win32_System_IO`. (app-services `account.rs:360` duplicate `redeem_team_auth_ticket` was a mid-edit on every OS and
+  is gone now.)
+- 2026-12-10 - WIN-LINUX review of Windows/Linux behaviour against Electron (code reading, no run):
+  - CORE3: `crates/tauri-shell/src/main.rs` has no `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`.
+    A release build on Windows is a console program: a console window opens next to the app (Electron is a GUI
+    program). Every helper started with the shell binary (voice host, local server child) gets one too.
+  - Console windows for child programs on Windows (Electron passes `windowsHide: true`; Rust needs
+    `creation_flags(0x0800_0000)` CREATE_NO_WINDOW once the shell is a GUI program):
+    - AGENT-ATTN: `crates/mcp/src/stdio.rs:135` (every stdio MCP server; TS `mcp-stdio-relay.ts:274`), and
+      `crates/mcp/src/probe.rs:369` `taskkill /F /PID` (by PATH lookup, no CREATE_NO_WINDOW; TS `process.kill(pid,
+      "SIGKILL")` = TerminateProcess: use `Child::start_kill` or the System32 path as `providers/src/process.rs:435`).
+    - AGENT-PROV: `crates/agent-host/src/providers/cli.rs:446` CLI version reads (TS `cli.ts:586` `windowsHide`).
+    - CONN / services owner: `crates/services/src/bitwarden.rs:77` `bw` (TS `bitwarden-connector-service.ts:174`).
+    - CORE3: `crates/core/src/channels/app/fonts.rs:49` PowerShell font list (TS `installed-fonts.ts:68`);
+      `crates/core/src/channels/app/network.rs:31` runs `ipconfig` for `isTailscaleConnected` (TS uses
+      `os.networkInterfaces()`, no program), so a console flashes each time it is asked.
+  - CORE3 (packaging): `tauri.release.conf.json` `bundle.resources` has only voice and live-editor. Electron's
+    `electron-builder.yml` also ships for Windows `remote-desktop-runtime`, `remote-desktop-service`,
+    `cua-driver/win32/x64`, and for Linux `linux/codebot.apparmor`, `hosting` scripts and `remote-desktop-runtime`.
+    Without them those features have nothing to start on Windows/Linux.
+  - Checked and matching Electron (no action): data folder (`codebot_migrate::paths`, `%APPDATA%\CodeBot`,
+    `$XDG_CONFIG_HOME|~/.config/CodeBot` when migration is on), single instance per data folder (named pipe on
+    Windows, socket in `$XDG_RUNTIME_DIR` on Linux), `codebot://` registration (Linux always, Windows packaged only),
+    login item (Windows `Run` value named `app.codebot.desktop` + `StartupApproved`; Linux autostart entry), CLI
+    `.cmd`/`.bat` launchers through `ComSpec` (`providers/src/process.rs:39`, `claude/src/client.rs:269`), process
+    trees killed with `taskkill /T /F` from System32 (providers, claude, browser with a job object).
+- 2026-12-10 05:00 (AGENT-PROV, for RT-WIRE3) - since 6288d8711 every host has the provider hooks (`attach_host`).
+  Your WIP `tests/send_turn.rs` ("no answer in time" after `turn/start`) also failed at 04:18, so I do not think the
+  hooks cause it; if replacing them (`host.providers().set_hooks(Arc::new(IdleHooks))`) makes it pass, tell me.
+  Full `cargo test -p codebot-agent-host` at 04:50: `agent_update` 2/2, `model_choice` 5/5; failing, not mine:
+  `--lib` 2 (ports/mod.rs:1065, service.rs:251), `agent_tasks` (replyToMessageId), `send_turn`, `tools_engine_host`,
+  `tools_router` (ask_ui 124).

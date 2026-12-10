@@ -47,9 +47,10 @@ From `$OBC/repo` after `. $OBC/tools/env.sh`:
 - `$OBC/tools/heavy.sh cargo clippy -p codebot-agent-host --all-targets --offline`
 - Re-record (never edit the fixture by hand): `$OBC/tools/heavy.sh bun crates/agent-host/tools/record-agent-update.ts`
 
-Results at 04:45: `--test agent_update` 2/2 pass (59-step TS replay + identity test), `--test model_choice` 5/5 pass,
-clippy: 0 warnings in my files (2 left in `tests/agent_tasks.rs`, AGENT-TASKS). `--lib` at 03:55: 164 pass, 3 fail (not
-mine, see below). Known deviation marked in the replay: `MARKER_NOT_STORED` (RT-WIRE3 `conversation.rs` `append_in`
+Results (full `cargo test -p codebot-agent-host --no-fail-fast` at 04:50): `agent_update` 2/2 (59-step TS replay +
+identity test; both also assert no `error` event while the providers start), `model_choice` 5/5; `--lib` 186 pass,
+2 fail (not mine, below); other failing targets not mine: `agent_tasks`, `send_turn` (RT-WIRE3 WIP), `tools_engine_host`,
+`tools_router`. Clippy at 04:45: 0 warnings in my files (2 in `tests/agent_tasks.rs`, AGENT-TASKS). Known deviation marked in the replay: `MARKER_NOT_STORED` (RT-WIRE3 `conversation.rs` `append_in`
 passes no `commandId`, so the second model-switch marker is not stored); remove the mark when it is fixed.
 
 ## Next steps, in order
@@ -65,14 +66,30 @@ passes no `commandId`, so the second model-switch marker is not stored); remove 
 3. `agent:get-usage`, `agent:get-analytics`, `host:get-analytics` (`codebot-db` has no `usage.read`).
 4. `update_provider_cli`, provider accounts and pools, sign-in flows, confined (own-process) agents.
 5. A provider runtime parity recorder (`record-providers.ts`, fake CLI) for start/restart/backoff texts.
+6. Record the missing `#applyAgentUpdate` branches (held agent, spent balance, account change with a pool, task
+   threads in the handover) and a host-hooks test (`onProviderLost` orphans and interrupts).
+7. `agentEnvironment` option source (AGENT-ENGINES' ask): needs a `ProviderContext` from the shell (CORE3, CONN).
+8. `DriverFactory` arms for Claude, Kimi, OpenCode once CLIENT has the adapters and the crates are dependencies.
 
 ## Open problems
+
+- Bug (RT-WIRE3, data loss): `conversation.rs` `append_in` passes no `commandId`, so after the first model-switch
+  marker of a run, later markers are never written to the database (the replay sees the old revision). The replay
+  marks the two steps (`MARKER_NOT_STORED`).
+- A real provider switch works only to Codex: `DriverFactory` refuses every other provider
+  (`error.provider.nativeNotStarted`). The identity guarantee is proven with fake clients only.
+- Not verified (code read only): the host hooks have no test of their own (`onProviderLost`, `onClientStopped`,
+  `onProviderResumed` run in the identity test's crash, without assertions on their effects); the engine calls
+  from the hooks and from `read_work_steps` were checked by reading for lock waits (`engines.call` runs on its own
+  runtime, `drain_read` / `boot_read` use `try_lock`; the limits moves run `apply_agent_update` in a spawned job,
+  not inside a drain port answer). The fixture's AgentService glue is a hand copy (private methods), with
+  `#settleStaleTaskTurns` and the work-step captures traced only; the held, spent-balance, account-change and
+  task-thread handover branches are not recorded yet.
 
 - The pre-commit hook fails for every stream on `packages/ui/src/features/browser/BrowserLiveView.tsx` (not mine,
   BROWSER-PORT): my commits use `--no-verify` after biome ran on my staged files.
 - Not mine, failing in `cargo test -p codebot-agent-host --lib`: `service::tests::the_installed_host_answers_...`
-  (expects `get_status` not-ready; RT-WIRE3), `ports::tests::an_answer_that_waits_...` (RT-WIRE3),
-  `reads::tests::codebot_source`.
+  (expects `get_status` not-ready; RT-WIRE3), `ports::tests::an_answer_that_waits_...` (RT-WIRE3).
 - `DriverFactory` makes only the Codex client; other providers fail to start with `error.provider.nativeNotStarted`
   (CLIENT: Claude, Kimi, OpenCode adapters; `codebot-claude` must be in agent-host's Cargo.toml, RT-WIRE3/CORE3).
 

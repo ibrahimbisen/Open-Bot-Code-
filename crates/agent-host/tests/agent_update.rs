@@ -362,6 +362,11 @@ async fn run_step(host: Arc<AgentHost>, step: Value, agent_id: String, initiatin
     })
 }
 
+/// The `error` events so far (a provider start runs the host's `onProvidersReady`: its failures are `error` events).
+fn errors(events: &Mutex<Vec<Value>>) -> Vec<Value> {
+    lock(events).iter().filter(|event| event["type"] == "error").cloned().collect()
+}
+
 /// The events of a step as the recorder keeps them.
 fn step_events(events: Vec<Value>) -> Vec<Value> {
     events
@@ -415,6 +420,7 @@ async fn replay(scenario: &Value) -> Vec<String> {
         normalizer.ids.push(id);
     }
     flush(&host).await;
+    assert_eq!(errors(&world.events), Vec::<Value>::new(), "the providers start without an error event");
     lock(&world.events).clear();
     let id_of = |name: &str| -> String {
         names.iter().position(|candidate| candidate == name).map_or_else(|| name.to_string(), |index| normalizer.ids[index].clone())
@@ -525,6 +531,8 @@ async fn the_agent_keeps_its_thread_across_provider_switches_and_restarts() {
     let host = Arc::clone(&world.host);
     start_provider(&host, "codex").await;
     start_provider(&host, "claude").await;
+    flush(&host).await;
+    assert_eq!(errors(&world.events), Vec::<Value>::new(), "the providers start without an error event");
     let id = create_agent(&host, "a1").await;
     let thread_id = {
         let id = id.clone();
