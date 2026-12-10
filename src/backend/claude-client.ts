@@ -425,6 +425,7 @@ interface ThreadConfig {
   developerInstructions: string;
   additionalDirectories: string[];
   persistSession: boolean;
+  shortPromptCache: boolean;
   profileGeneration: boolean;
   outputSchema: DynamicRecord | null;
   computerUse: boolean;
@@ -432,6 +433,7 @@ interface ThreadConfig {
   workspaceOnly: boolean;
   excludedFolders: string[];
   excludedInstructionFiles: string[];
+  configIsolatedRoots: string[];
   folderLock: FolderLock | null;
   agentId: string | null;
   chrome: boolean;
@@ -697,6 +699,14 @@ type ClaudeEffortCapability = { supported: ClaudeEffort[]; defaultEffort: Claude
 
 const queryLogger = createCodeBotLogger("claude-query");
 const lastAuthStatuses = new Map<string, DynamicRecord>();
+
+function claudeSdkDirectories(
+  config: Pick<ThreadConfig, "additionalDirectories" | "configIsolatedRoots">,
+  sources: NonNullable<Options["settingSources"]>,
+): string[] {
+  if (!sources.includes("project")) return config.additionalDirectories;
+  return config.additionalDirectories.filter((folder) => !config.configIsolatedRoots.includes(folder));
+}
 
 function claudeSettingSources(
   config: Pick<ThreadConfig, "profileGeneration" | "workspaceOnly">,
@@ -1902,7 +1912,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         prompt: input,
         options: {
           cwd: config.cwd,
-          ...((lockContainer ? { hostLaunch: { container: lockContainer } } : {}) as object),
+          ...(lockContainer ? { hostLaunch: { container: lockContainer } } : {}),
           ...this.#sdkLaunch,
           ...(lockContainer
             ? {
@@ -1935,7 +1945,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
           permissionMode: "default",
           includePartialMessages: true,
           persistSession: config.persistSession,
-          additionalDirectories: config.additionalDirectories,
+          additionalDirectories: claudeSdkDirectories(config, settingSources),
           canUseTool,
           onElicitation,
           ...(settingsFile
@@ -1960,6 +1970,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             ...(resume && cliEnvironment.MCP_CONNECTION_NONBLOCKING === undefined
               ? { MCP_CONNECTION_NONBLOCKING: "0" }
               : {}),
+            ...(config.shortPromptCache ? shortPromptCacheEnvironment(cliEnvironment) : {}),
             CLAUDE_CODE_ENABLE_TODO_TOOLS: "1",
             CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
             ...(handoff ? { CLAUDE_CODE_TERMINAL_MCP_TOOLS: claudeTerminalTools(config.channelTools).join(",") } : {}),
@@ -4058,6 +4069,18 @@ class AsyncMessageQueue implements AsyncIterable<SDKUserMessage> {
   }
 }
 
+const PROMPT_CACHE_CHOICE_VARIABLES = [
+  "ENABLE_PROMPT_CACHING_1H",
+  "FORCE_PROMPT_CACHING_5M",
+  "CLAUDE_CODE_PROMPT_CACHE_TTL",
+  "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL",
+] as const;
+
+function shortPromptCacheEnvironment(environment: NodeJS.ProcessEnv): Record<string, string> {
+  if (PROMPT_CACHE_CHOICE_VARIABLES.some((name) => environment[name] !== undefined)) return {};
+  return { CLAUDE_CODE_PROMPT_CACHE_TTL: "5m", CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL: "5m" };
+}
+
 function readThreadConfig(params: unknown, chrome: boolean): ThreadConfig {
   const roots =
     isRecord(params) && Array.isArray(params.runtimeWorkspaceRoots)
@@ -4076,6 +4099,7 @@ function readThreadConfig(params: unknown, chrome: boolean): ThreadConfig {
     developerInstructions: getString(params, "developerInstructions") ?? "",
     additionalDirectories: [...new Set([cwd, ...roots])],
     persistSession: !isRecord(params) || params.persistSession !== false,
+    shortPromptCache: isRecord(params) && params.shortPromptCache === true,
     profileGeneration,
     outputSchema:
       isRecord(params) && params.profileGeneration === true && isDynamicRecord(params.outputSchema)
@@ -4091,6 +4115,10 @@ function readThreadConfig(params: unknown, chrome: boolean): ThreadConfig {
     excludedInstructionFiles:
       isRecord(params) && Array.isArray(params.excludedInstructionFiles)
         ? params.excludedInstructionFiles.filter((value): value is string => isString(value))
+        : [],
+    configIsolatedRoots:
+      isRecord(params) && Array.isArray(params.configIsolatedRoots)
+        ? params.configIsolatedRoots.filter((value): value is string => isString(value) && value !== cwd)
         : [],
     folderLock,
     agentId: mcpAgentParam(params),

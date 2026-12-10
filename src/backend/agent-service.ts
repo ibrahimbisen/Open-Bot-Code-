@@ -1421,6 +1421,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       hooks: {
         emit: (event, memberId) => this.#emit(event, memberId),
         listAgents: () => this.listAgents(),
+        saveStreamedText: (agentId) => this.#deltas.saveAgent(agentId),
       },
     });
     this.#attachments = new AttachmentGateway({
@@ -1914,6 +1915,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         orphanedDeliveryRecovery: (agentId) =>
           this.#mayRecoverOrphanedDeliveries(agentId) ? this.#recoverOrphanedDeliveries(agentId) : null,
         turnRestarting: (turnId) => this.#turn.forgetEnded(turnId),
+        runsAgainAfterEmptyAnswer: (deliveryId) => this.#turn.runsAgainAfterEmptyAnswer(deliveryId),
         deliveriesStarting: (deliveryIds, start) => this.#turn.deliveriesStarting(deliveryIds, start),
         startRequestedNewChat: (agentId, queuedRuns) => this.#startRequestedNewChat(agentId, queuedRuns),
         dropRequestedNewChat: (agentId) => {
@@ -6690,6 +6692,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readTaskPage(input: ReadAgentTaskPageInput, exclusions: ConversationMarkerExclusions = {}): AgentTaskPage {
     const { threadId } = this.#tasks.require(input.agentId, input.taskId);
+    this.#deltas.saveAgent(input.agentId);
     const database = this.#store.database;
     const none = (hasOlder: boolean): AgentTaskPage => ({
       conversation: { agentId: input.agentId, threadId, activeTurnId: null, revision: 0, messages: [] },
@@ -6720,6 +6723,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readTaskAround(input: ReadAgentTaskAroundInput, exclusions: ConversationMarkerExclusions = {}): AgentTaskWindow {
     const { threadId } = this.#tasks.require(input.agentId, input.taskId);
+    this.#deltas.saveAgent(input.agentId);
     const database = this.#store.database;
     const page = database.readConversationPage(
       input.agentId,

@@ -27,6 +27,7 @@ import { causeHelpers } from "../effect-boundary";
 import { channelLane, type DeliveryContext, laneChannelId, type MailboxStore, MESSAGING_LANE } from "../mailbox-store";
 import type { MessagingThreads } from "../messaging/messaging-threads";
 import { chatRuntimeOverride, projectProviderUse } from "../projects/project-context";
+import { refreshAgentFileMap } from "../projects/project-scaffold";
 import { decodeTurnResponse } from "../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import type { ContextCompaction } from "./context-compaction";
@@ -126,6 +127,7 @@ export interface DrainHooks {
   ): Effect.Effect<void> | null;
   orphanedDeliveryRecovery(agentId: string): Effect.Effect<void> | null;
   turnRestarting(turnId: string): void;
+  runsAgainAfterEmptyAnswer(deliveryId: string): boolean;
   deliveriesStarting(deliveryIds: readonly string[], start: DeliveryStart): void;
   startRequestedNewChat(agentId: string, queuedRuns?: readonly string[]): Effect.Effect<void>;
   dropRequestedNewChat(agentId: string): void;
@@ -948,7 +950,7 @@ export class DrainScheduler {
           return;
         }
         routineThreadId = yield* this.#threads
-          .startRoutineThread(agent, client, execution?.threadId)
+          .startRoutineThread(agent, client, execution?.threadId, this.#routines.runsTooFarApartForLongCache(agent.id))
           .pipe(toDeliveryStartFailed);
       }
       let threadId =
@@ -1015,10 +1017,20 @@ export class DrainScheduler {
           [...stillWorking],
         );
         const restarted = batch.filter((item) => item.restartedResult);
-        return restarted.length
+        const emptyAnswer =
+          batch.length > 0 &&
+          batch.every(
+            (item) =>
+              !item.restartedResult &&
+              !item.resumeAfterUsageLimit &&
+              !item.planContinuation &&
+              this.#hooks.runsAgainAfterEmptyAnswer(item.delivery.id),
+          );
+        return restarted.length || emptyAnswer
           ? restartedResultInput(input, {
               routine: restarted.some((item) => item.delivery.sender.kind === "routine"),
               result: restarted.some((item) => item.delivery.sender.kind !== "routine"),
+              emptyAnswer,
             })
           : input;
       };
@@ -1095,6 +1107,7 @@ export class DrainScheduler {
       const startTurn = (providerThreadId: string) =>
         Effect.gen({ self: this }, function* () {
           yield* drainStep(requireServedModel(this.#providers.configRevision(client)));
+          yield* Effect.forkDetach(refreshAgentFileMap(agent));
           return yield* this.#threads
             .requestWithArchivedThreadRecovery(
               agent,

@@ -1520,6 +1520,46 @@ for teammates and the Team API; it keeps its meaning and its 2,000-character lim
   the file name when it is not `AGENTS.md`, and the file text. A change to the file starts a new
   Codex session. Other providers read the file again when they start or resume a session.
 
+## Project template and file map
+
+Server settings → Memory → Project files holds one host setting (`project-scaffold-v1`,
+`ProjectScaffoldSetting`, file `codebot-project-scaffold-v1.json`): `templateCopy` (default on),
+`templateFolder` (default empty: the built-in template) and `fileMap` (default on).
+
+- The built-in template is `resources/project-template` (`CLAUDE.md` and `.claude/`). The build puts
+  it in `<resources>/project-template`. Each skill in `.claude/skills/` comes from a public
+  repository with a license that permits redistribution; its license text is in its folder, and
+  `NOTICE` names its source. Add a skill only when its source and license are known, and add it to
+  `NOTICE` in the same change. Scan the copy for keys, tokens and personal paths before you commit it.
+- `src/backend/projects/project-scaffold.ts` copies the template into a folder that has no
+  `CLAUDE.md` and no `.claude`. It never replaces, merges or follows a link: it copies regular files
+  with `COPYFILE_EXCL`, skips a file or a link that appeared in the meantime, and stops at 5,000
+  files or 64 MB. It runs for a project folder when the project is created, when a folder is added,
+  when the main folder changes, and when a chat session of a project agent starts. A project gets
+  both entries. A new agent that is not in a project gets only `.claude/` in its own folder, once,
+  when it is created, because its `AGENTS.md` is its Instructions and a `CLAUDE.md` there would
+  become the Instructions file of an agent without one.
+- A custom template folder must be an absolute path to a folder with `CLAUDE.md` or `.claude/`. It
+  cannot be a disk root, the home folder or a parent of the home folder, so the copy cannot take
+  `~/.claude` (sign-ins, history) into a project. On a joined server, an admin can turn the switches,
+  but only the owner can change the folder (`route-project-scaffold.ts`).
+- `src/backend/projects/project-file-map.ts` writes `.claude/docs/file-map.md` (about 4,000 tokens
+  at most) in the project main folder, or in an agent folder that is a code project. It walks the
+  folder without a provider call, follows `.gitignore` files, skips build and dependency folders,
+  and describes each listed file by its first heading, doc comment or exports. A session start
+  writes a missing map. Each turn start checks the map in the background and scans again when the
+  last scan is 10 minutes old; it writes the file only when the text changed. This costs one walk
+  per folder per 10 minutes and no file watcher. It replaces only a map that it wrote: a
+  `file-map.md` that does not start with its title and owner line stays as it is, and no note is sent.
+- When a map exists and the folder `CLAUDE.md` that the CLI reads does not name `file-map.md`,
+  `ThreadLifecycle` sends `fileMapNote`. `TurnContext` puts this one line in front of the first
+  turn of a session, and again after a compaction.
+- A project agent works in the project folder. Its own folder stays a writable root, but Claude
+  does not get it as an additional directory when Claude reads project settings
+  (`configIsolatedRoots`), so the skills, commands and agents in the agent folder's `.claude/` do
+  not load in the project.
+- `scripts/project-scaffold-e2e.ts` checks the default copy, the no-overwrite rules and the file map.
+
 ## Agent import
 
 Server Settings > Import moves agents from a `.zip` export into the local host, or into a remote host

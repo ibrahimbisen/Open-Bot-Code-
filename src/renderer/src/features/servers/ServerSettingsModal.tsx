@@ -93,6 +93,7 @@ import type { ServerMemoryReviewOptions } from "./ServerMemoryReviewSetting";
 import { createServerMemorySection } from "./ServerMemorySection";
 import { createServerOwnerTransferSection, type OwnerTransferCalls } from "./ServerOwnerTransferSection";
 import { type ServerPersonalityOptions, ServerPersonalitySetting } from "./ServerPersonalitySetting";
+import type { ServerProjectScaffoldOptions } from "./ServerProjectScaffoldSetting";
 import { createServerRolesSection, type ServerAgentAccessOptions } from "./ServerRolesSection";
 import { type ServerRoutineFeedOptions, ServerRoutineFeedPanel } from "./ServerRoutineFeedPanel";
 import { ServerSharingPanel } from "./ServerSharingPanel";
@@ -147,6 +148,7 @@ export interface ServerSettingsModalProps {
   hostMemoryLimit?: ServerMemoryLimitOptions | undefined;
   memoryReview?: ServerMemoryReviewOptions | undefined;
   skillLearning?: ServerSkillLearningOptions | undefined;
+  projectScaffold?: ServerProjectScaffoldOptions | undefined;
   browsingMemory?: ServerBrowsingMemoryOptions | undefined;
   hostPromptCacheTtl?: HostPromptCacheTtlOptions | undefined;
   claudeUserSetup?: HostClaudeUserSetupOptions | undefined;
@@ -244,6 +246,8 @@ const SECTION_ROWS: Partial<Record<Section, readonly AppTextKey[]>> = {
     "server.settings.memoryReview",
     "server.settings.skillLearning",
     "server.settings.browsingMemory",
+    "server.settings.projectTemplate",
+    "server.settings.fileMap",
   ],
   members: [
     "server.settings.publish",

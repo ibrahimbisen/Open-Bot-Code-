@@ -110,6 +110,7 @@ import { PASSWORD_MANAGER_BRANDS } from "../backend/password-vault";
 import { passwordVaultRouter } from "../backend/password-vault-router";
 import { perfTime } from "../backend/perf-probe-hooks";
 import type { ProjectOperations } from "../backend/projects/project-operations";
+import { setProjectScaffoldSource } from "../backend/projects/project-scaffold";
 import { ProjectService } from "../backend/projects/project-service";
 import { sweepProviderTemp } from "../backend/provider-temp";
 import { routineFlowRoutines } from "../backend/routine-flows/routine-flow-routines";
@@ -427,6 +428,12 @@ import { ProtonPassDriver, protonPassRecordSchema } from "./password-managers/pr
 import { PointerForwardingGate } from "./pointer-forwarding-gate";
 import { ProcessLauncher } from "./process-launcher";
 import { createProjectProviderUseStore } from "./project-provider-use-store";
+import {
+  createProjectScaffoldPreferenceStore,
+  PROJECT_SCAFFOLD_PREFERENCE_FILE,
+  type ProjectScaffoldControl,
+  projectScaffoldControl,
+} from "./project-scaffold-preference-store";
 import { PromptCacheTtlPreferenceStore } from "./prompt-cache-ttl-preference-store";
 import { ProviderAccountsHost } from "./provider-accounts-host";
 import { ProviderCredentialStore } from "./provider-credential-store";
@@ -833,6 +840,7 @@ export interface ApplicationServices {
   claudeChrome: ClaudeChromeControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
+  projectScaffold: ProjectScaffoldControl;
   browserSwitch: BrowserSwitchControl;
   browserTabLimit: BrowserTabLimitControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
@@ -1740,6 +1748,9 @@ export async function createApplicationServices({
   const cacheExpiryCompaction = createCacheExpiryCompactionPreferenceStore(
     join(app.getPath("userData"), CACHE_EXPIRY_COMPACTION_PREFERENCE_FILE),
   );
+  const projectScaffoldStore = createProjectScaffoldPreferenceStore(
+    join(app.getPath("userData"), PROJECT_SCAFFOLD_PREFERENCE_FILE),
+  );
   const crmPreference = createCrmPreferenceStore(join(app.getPath("userData"), CRM_PREFERENCE_FILE));
   const claudeCompactWindow = createClaudeCompactWindowPreferenceStore(
     join(app.getPath("userData"), CLAUDE_COMPACT_WINDOW_PREFERENCE_FILE),
@@ -1794,6 +1805,7 @@ export async function createApplicationServices({
       promptCacheTtl.load(),
       claudeUserSetup.load(),
       claudeChrome.load(),
+      projectScaffoldStore.load(),
       cacheExpiryCompaction.load(),
       advancedFeaturesStore.load(),
       crmPreference.load(),
@@ -1816,6 +1828,13 @@ export async function createApplicationServices({
     runCauseEffect(mcpAccessStore.load()),
     runCauseEffect(loadPreferences),
   ]);
+  const projectScaffold = projectScaffoldControl(projectScaffoldStore);
+  setProjectScaffoldSource({
+    settings: () => projectScaffold.get(),
+    bundledTemplate: app.isPackaged
+      ? join(process.resourcesPath, "project-template")
+      : resolve(__dirname, "../../resources/project-template"),
+  });
   teardown.push(TEARDOWN_ORDER.themePalettes, "the theme palette watch", palettesWatch);
   if (!rolesLoaded)
     logger.warn("The roles file did not load. Members get no access to agents until an admin saves the roles.");
@@ -3743,6 +3762,7 @@ export async function createApplicationServices({
       browserTabLimit,
       cacheExpiryCompaction: cacheExpiryCompactionSetting,
       claudeCompactWindow: claudeCompactWindowSetting,
+      projectScaffold,
       providerEnvironment: providerEnvironmentSetting,
       providerInstances,
       providerDetection: { detection: providerDetection, settings: providerDetectionSettings },
@@ -4708,6 +4728,7 @@ export async function createApplicationServices({
     browserTabLimit,
     cacheExpiryCompaction: cacheExpiryCompactionSetting,
     claudeCompactWindow: claudeCompactWindowSetting,
+    projectScaffold,
     providerEnvironment: providerEnvironmentSetting,
     openCodeServer: openCodeServerSetting,
     providerInstances,

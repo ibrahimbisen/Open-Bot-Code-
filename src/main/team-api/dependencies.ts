@@ -90,6 +90,7 @@ import type { ModelVisibility } from "../model-visibility";
 import type { OnePasswordConnectorService } from "../onepassword-connector-service";
 import type { PasswordManagersService } from "../password-managers/password-managers-service";
 import type { PreferenceFileFailure } from "../preference-file";
+import type { ProjectScaffoldControl } from "../project-scaffold-preference-store";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
 import type { ProviderAccountsHost } from "../provider-accounts-host";
 import type { ProviderCredentialStore } from "../provider-credential-store";
@@ -497,6 +498,7 @@ export interface TeamApiAdmin {
   claudeUserSetup?: ClaudeUserSetupControl;
   claudeChrome?: ClaudeChromeControl;
   cacheExpiryCompaction?: CacheExpiryCompactionControl;
+  projectScaffold?: ProjectScaffoldControl;
   advancedFeatures?: AdvancedFeaturesControl;
   browserSwitch?: BrowserSwitchControl;
   browserTabLimit?: BrowserTabLimitControl;

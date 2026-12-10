@@ -590,7 +590,7 @@ describe("RustTurnRoute", () => {
         store: store as never,
         conversation,
         mailboxSync: mailboxSync as never,
-        hooks: { emit: () => undefined, listAgents: () => [agent as never] },
+        hooks: { emit: () => undefined, saveStreamedText: () => undefined, listAgents: () => [agent as never] },
       });
       const r = fakeRust();
       const base = deps().deps as unknown as Record<string, Record<string, unknown>>;

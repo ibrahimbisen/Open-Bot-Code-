@@ -128,12 +128,13 @@ const callNext = (turn) => {
     params: { threadId: turn.threadId, turnId: turn.turnId, callId: "call-" + id, namespace: "codebot", tool: call.tool, arguments: call.arguments || {} },
   });
 };
+const EMPTY_NOTE = "ended with no text and no step";
 const decide = (text, model) => {
   const result = /TEAM-RESULT mode:([a-z-]+)/.exec(text);
   if (result) {
     const mode = result[1];
     const run = nextRun(mode);
-    const empty = mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
+    const empty = (mode === "empty-until-note" && !text.includes(EMPTY_NOTE)) || mode === "empty-always" || mode === "pending-empty" || mode === "repeat-new" || (mode === "repeat" && run > 1) || mode === "thread-empty-always" || mode === "chat-empty-always" || mode === "channel-empty-always" || ((mode === "empty-once" || mode === "thread-empty-once" || mode === "chat-empty-once" || mode === "channel-empty-once") && run === 1) || (mode === "empty-on-primary" && model === PRIMARY) || (mode === "restart-replay" && run > 1);
     return { kind: "result", mode, calls: [], empty, crash: mode === "restart-replay" && run === 1, reply: "Team done." };
   }
   const named = /<<CALLS([\\s\\S]*?)CALLS>>/.exec(text);
@@ -166,7 +167,7 @@ const answer = (message) => {
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       const turn = { threadId: params.threadId, turnId, ...decide(text, params.model) };
-      appendFileSync(LOG, JSON.stringify({ turnId, model: params.model, kind: turn.kind, mode: turn.mode ?? null, empty: turn.empty }) + "\\n");
+      appendFileSync(LOG, JSON.stringify({ turnId, model: params.model, kind: turn.kind, mode: turn.mode ?? null, empty: turn.empty, emptyNote: text.includes(EMPTY_NOTE) }) + "\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       if (turn.crash) {
@@ -210,6 +211,7 @@ interface FakeTurn {
   kind: "result" | "calls" | "question" | "empty" | "step-empty" | "chat" | "narration";
   mode: string | null;
   empty: boolean;
+  emptyNote?: boolean;
 }
 
 const report: {
@@ -493,6 +495,11 @@ try {
       ],
     );
     assert.deepEqual(
+      outcome.turns.map((turn) => turn.emptyNote === true),
+      [false, true],
+      "Only the second run tells the lead that its last turn had no answer.",
+    );
+    assert.deepEqual(
       outcome.results.map((result) => result.status),
       ["completed", "completed"],
     );
@@ -505,10 +512,33 @@ try {
     const outcome = await askTeam(lead.id, [alpha.id, beta.id], "empty-always");
     assert.equal(outcome.turns.length, 2, `The results run again only once: ${JSON.stringify(outcome)}`);
     assert.deepEqual(
+      outcome.turns.map((turn) => turn.emptyNote === true),
+      [false, true],
+    );
+    assert.deepEqual(
       outcome.results.map((result) => result.status),
       ["failed", "failed"],
     );
     assert.deepEqual(outcome.errors, [TEAMMATE_NO_ANSWER]);
+    return outcome;
+  });
+
+  await check("a lead that answers only after the empty-turn note completes with no error", async () => {
+    const outcome = await askTeam(lead.id, [alpha.id, beta.id], "empty-until-note");
+    assert.deepEqual(
+      outcome.turns.map((turn) => [turn.empty, turn.emptyNote === true]),
+      [
+        [true, false],
+        [false, true],
+      ],
+      JSON.stringify(outcome),
+    );
+    assert.deepEqual(
+      outcome.results.map((result) => result.status),
+      ["completed", "completed"],
+    );
+    assert.deepEqual(outcome.errors, [], "No error shows when the noted run answers.");
+    assert.equal(await lastAnswer(lead.id), "Team done.");
     return outcome;
   });
 
@@ -664,6 +694,11 @@ try {
         [BACKUP, false],
       ],
       JSON.stringify(outcome),
+    );
+    assert.deepEqual(
+      outcome.turns.map((turn) => turn.emptyNote === true),
+      [false, true],
+      "The run on the backup model also gets the empty-turn note.",
     );
     assert.deepEqual(
       outcome.results.map((result) => result.status),
@@ -861,6 +896,11 @@ try {
         [PRIMARY, false],
       ],
       JSON.stringify(outcome),
+    );
+    assert.deepEqual(
+      outcome.turns.map((turn) => turn.emptyNote === true),
+      [false, false],
+      "A channel task keeps its own second run, with no empty-turn note.",
     );
     assert.equal(outcome.state, "completed", JSON.stringify(outcome));
     assert.equal(outcome.error, null);

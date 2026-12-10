@@ -38,6 +38,7 @@ export type TurnLoop = Pick<
   | "interruptTurnsOf"
   | "hasEnded"
   | "forgetEnded"
+  | "runsAgainAfterEmptyAnswer"
   | "isCompleting"
   | "handleNotification"
   | "handleStreamingDelta"
@@ -687,6 +688,8 @@ export class RustTurnRoute implements TurnLoop {
     this.#tell(() => this.#rust.turns.trackItem(itemId, turnId));
   };
 
+  readonly runsAgainAfterEmptyAnswer: TurnLoop["runsAgainAfterEmptyAnswer"] = (deliveryId) =>
+    this.#ts.runsAgainAfterEmptyAnswer(deliveryId);
   readonly forgetEnded: TurnLoop["forgetEnded"] = (turnId) => {
     this.#ts.forgetEnded(turnId);
     this.#ended.delete(turnId);

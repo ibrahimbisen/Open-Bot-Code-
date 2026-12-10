@@ -238,6 +238,10 @@ export class CodeBotDatabase {
     return this.#conversations.readConversationRevision(agentId, threadId);
   }
 
+  reserveConversationRevision(): number {
+    return this.#core.reserveSequence();
+  }
+
   readConversationRuntime(
     agentId: string,
     threadId: string | null,

@@ -545,6 +545,7 @@ import type {
   OpenCodeServerUpdate,
 } from "./ipc-opencode-server";
 import type { PasswordManagerConnectInput, PasswordManagerId, PasswordManagerStatus } from "./ipc-password-managers";
+import type { ProjectScaffoldSetting } from "./ipc-project-scaffold";
 import type {
   ChooseProjectFolderInput,
   CreateProjectAgentInput,
@@ -1416,6 +1417,10 @@ export const IPC_ENDPOINTS = {
     ),
     setCacheExpiryCompaction: scopedRequest<boolean, CacheExpiryCompactionSetting, "required">()(
       "host-admin:set-cache-expiry-compaction",
+    ),
+    getProjectScaffold: scopedQuery<ProjectScaffoldSetting, "required">()("host-admin:get-project-scaffold"),
+    setProjectScaffold: scopedRequest<ProjectScaffoldSetting, ProjectScaffoldSetting, "required">()(
+      "host-admin:set-project-scaffold",
     ),
     getClaudeUserSetup: scopedQuery<ClaudeUserSetupSetting, "required">()("host-admin:get-claude-user-setup"),
     setClaudeUserSetup: scopedRequest<boolean, ClaudeUserSetupSetting, "required">()(

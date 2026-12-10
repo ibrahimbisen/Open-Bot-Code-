@@ -19,6 +19,7 @@ import {
   decodeHostUpdateStatus,
   decodeHostVoiceModel,
   decodeMachineAlertSettings,
+  decodeProjectScaffoldSetting,
   decodePromptCacheTtlSetting,
   decodeProviderModelVisibility,
   decodeServerAuditLog,
@@ -41,6 +42,7 @@ import {
   LOCAL_SERVER_ID,
   type MachineAlertSettings,
   PROVIDER_ENVIRONMENT_LIMITS,
+  type ProjectScaffoldSetting,
   type PromptCacheTtl,
   type ProviderEnvironmentProvider,
   type ProviderEnvironmentUpdate,
@@ -146,6 +148,10 @@ import {
   MODEL_VISIBILITY_ROUTES,
 } from "@codebot/contracts/team-protocol/model-visibility-v1";
 import {
+  PROJECT_SCAFFOLD_CAPABILITY,
+  PROJECT_SCAFFOLD_ROUTES,
+} from "@codebot/contracts/team-protocol/project-scaffold-v1";
+import {
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_ROUTES,
 } from "@codebot/contracts/team-protocol/prompt-cache-ttl-v1";
@@ -181,6 +187,7 @@ import type { HostVoiceModelService } from "../host-voice-model";
 import type { MachineAlertMonitor } from "../machine-alerts";
 import type { MemoryReviewPreferenceStore } from "../memory-review-preference-store";
 import type { ModelVisibility } from "../model-visibility";
+import type { ProjectScaffoldControl } from "../project-scaffold-preference-store";
 import type { PromptCacheTtlPreferenceStore } from "../prompt-cache-ttl-preference-store";
 import type { ProviderEnvironmentControl } from "../provider-environment-store";
 import type { ProviderInstanceControl } from "../provider-instance-store";
@@ -232,6 +239,7 @@ interface HostAdminIpcDependencies {
   claudeChrome: ClaudeChromeControl;
   cacheExpiryCompaction: CacheExpiryCompactionControl;
   advancedFeatures: AdvancedFeaturesControl;
+  projectScaffold: ProjectScaffoldControl;
   browserSwitch: BrowserSwitchControl;
   browserTabLimit: BrowserTabLimitControl;
   claudeCompactWindow: ClaudeCompactWindowControl;
@@ -267,6 +275,7 @@ export function hostAdminIpcHandlers({
   claudeChrome,
   cacheExpiryCompaction,
   advancedFeatures,
+  projectScaffold,
   browserSwitch,
   browserTabLimit,
   claudeCompactWindow,
@@ -382,6 +391,17 @@ export function hostAdminIpcHandlers({
       throw new Error(sourceText("error.team.cacheExpiryCompactionUnsupported"));
     return runCauseEffect(
       remoteServers.request(serverId, route, decodeCacheExpiryCompactionResponse, { method: "POST", body }),
+    );
+  }
+  function remoteProjectScaffold(
+    serverId: string,
+    route: string,
+    body: ProjectScaffoldSetting | Record<string, never>,
+  ) {
+    if (!remoteServers.supportsCapability(serverId, PROJECT_SCAFFOLD_CAPABILITY))
+      throw new Error(sourceText("error.team.projectScaffoldUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeProjectScaffoldSetting, { method: "POST", body }),
     );
   }
   function remoteClaudeCompactWindow(serverId: string, route: string, body: { tokens?: number | null }) {
@@ -703,6 +723,14 @@ export function hostAdminIpcHandlers({
         local: (enabled) => runCauseEffect(cacheExpiryCompaction.set(enabled)),
         remote: (enabled, serverId) =>
           remoteCacheExpiryCompaction(serverId, CACHE_EXPIRY_COMPACTION_ROUTES.update, { enabled }),
+      }),
+      getProjectScaffold: scopedQueryHandler({
+        local: () => projectScaffold.get(),
+        remote: (serverId) => remoteProjectScaffold(serverId, PROJECT_SCAFFOLD_ROUTES.settings, {}),
+      }),
+      setProjectScaffold: scopedHandler(decodeProjectScaffoldSetting, {
+        local: (setting) => runCauseEffect(projectScaffold.set(setting)),
+        remote: (setting, serverId) => remoteProjectScaffold(serverId, PROJECT_SCAFFOLD_ROUTES.update, setting),
       }),
       getClaudeCompactWindow: scopedQueryHandler({
         local: () => claudeCompactWindow.get(),

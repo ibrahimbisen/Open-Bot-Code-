@@ -42,6 +42,7 @@ const SERVICES = packageTests(
   "team-protocol-v10",
   "team-protocol-decoders",
   "conversation-ownership",
+  "conversation-live-window-order",
   "team-webrtc-wire-parity",
   "remote-viewer-proxy",
   "remote-desktop-sound-monitors",
@@ -111,6 +112,7 @@ const SERVICES = packageTests(
   "agent-commit-co-author-tool",
   "claude-usage-resume",
   "claude-background-hold",
+  "claude-quiet-background",
   "claude-turn-context",
   "claude-late-steer",
   "claude-steer-now",
@@ -292,6 +294,8 @@ const DESKTOP = [
     "live-page-host-smoke",
     "live-page-previews-smoke",
     "claude-chrome-e2e",
+    "project-scaffold-e2e",
+    "streaming-disk-writes-e2e",
   ].map((script) => ({ name: script, command: [`scripts/${script}.ts`] })),
 ];
 

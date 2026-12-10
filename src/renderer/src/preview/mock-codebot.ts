@@ -107,6 +107,7 @@ import {
   DEFAULT_EXTERNAL_LINK_PREFERENCE,
   DEFAULT_MACHINE_ALERT_SETTINGS,
   DEFAULT_MEMORY_REVIEW_INTERVAL,
+  DEFAULT_PROJECT_SCAFFOLD,
   DEFAULT_PROMPT_CACHE_TTL,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   DEFAULT_PROVIDER_DETECTION_SETTINGS,
@@ -120,6 +121,7 @@ import {
   type DynamicIslandPreference,
   type DynamicIslandPresentation,
   decodeMachineAlertSettings,
+  decodeProjectScaffoldSetting,
   defaultProviderModel,
   type ExternalLinkBrowsers,
   type ExternalLinkPreference,
@@ -158,6 +160,7 @@ import {
   type PinnedMessage,
   type PinnedMessagesSnapshot,
   PLAN_CONTINUATION_ITEM_TYPE,
+  type ProjectScaffoldSetting,
   type PromptCacheTtlSetting,
   type ProviderAccountStatus,
   type ProviderDetectionSettings,
@@ -528,6 +531,7 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
   let claudeUserSetup: ClaudeUserSetupSetting = { ...DEFAULT_CLAUDE_USER_SETUP };
   let claudeChrome: ClaudeChromeSetting = { ...DEFAULT_CLAUDE_CHROME };
   let cacheExpiryCompaction: CacheExpiryCompactionSetting = { ...DEFAULT_CACHE_EXPIRY_COMPACTION };
+  let projectScaffold: ProjectScaffoldSetting = { ...DEFAULT_PROJECT_SCAFFOLD };
   let claudeCompactWindow: ClaudeCompactWindowSetting = { ...DEFAULT_CLAUDE_COMPACT_WINDOW };
   const providerVariables = new Map<
     ProviderEnvironmentProvider,
@@ -3783,6 +3787,11 @@ export function createMockCodeBot(options: MockCodeBotOptions = {}): MockCodeBot
         if (typeof enabled !== "boolean") throw new Error("Invalid cache expiry compaction setting.");
         cacheExpiryCompaction = { enabled };
         return clone(cacheExpiryCompaction);
+      },
+      getProjectScaffold: async () => clone(projectScaffold),
+      setProjectScaffold: async (setting) => {
+        projectScaffold = decodeProjectScaffoldSetting(setting);
+        return clone(projectScaffold);
       },
       getClaudeUserSetup: async () => clone(claudeUserSetup),
       setClaudeUserSetup: async (enabled) => {
