@@ -341,7 +341,8 @@ impl AcpFacade {
             config_options: guard.config_options.clone(),
             context_used: guard.context_used,
             answer_optional: true,
-        });
+        })
+        .with_subagents(self.subagent_hook());
         let start = mapper.start();
         guard.started_at = self.next_started_at();
         Self::begin_turn(guard, mapper);

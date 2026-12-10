@@ -262,6 +262,19 @@ await run({
 });
 
 await run({
+  name: "history-held",
+  agent: {
+    capabilities: { loadSession: true, sessionCapabilities: { additionalDirectories: {} } },
+    history: [text("user_message_chunk", "first q", "u1"), text("agent_message_chunk", "first a", "a1")],
+  },
+  run: async (c) => {
+    await init(c);
+    await c.request("thread/resume", { threadId: "old-1", cwd: c.workspace, runtimeWorkspaceRoots: [c.workspace, `${c.workspace}/lib`] });
+    await c.request("thread/read", { threadId: "old-1", includeTurns: true, cwd: c.workspace });
+  },
+});
+
+await run({
   name: "history-missing",
   agent: { capabilities: { loadSession: true }, missing: ["gone-1"] },
   run: async (c) => {

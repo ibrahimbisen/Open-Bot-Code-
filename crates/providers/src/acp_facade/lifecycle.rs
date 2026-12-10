@@ -300,6 +300,7 @@ impl AcpFacade {
                 developer_instructions: Some(guard.instructions.text.clone()),
                 dynamic_tools: guard.dynamic_tools.clone(),
                 workspace_roots: guard.workspace_roots.clone(),
+                workspace_roots_given: true,
                 computer_use_off: guard.computer_use_off,
                 model: guard.current_model.clone(),
                 effort: None,
@@ -350,6 +351,7 @@ impl AcpFacade {
         if (recovering && self.closes_sessions() && !self.supports_session_resume() && !watching)
             || (held.is_none() && self.loads_sessions() && forced && !released)
         {
+            self.stop_thread_subagents(thread_id);
             self.close_session_now(thread_id).await;
         }
         let opened = self.open_session(Some(thread_id), open).await;
@@ -362,7 +364,9 @@ impl AcpFacade {
     fn refused_as_active(&self, held: &Arc<Mutex<Thread>>, open: &OpenParams, error: &ClientError) -> bool {
         let Some(request) = request_error(error) else { return false };
         let guard = held.lock().unwrap();
-        let roots_changed = self.accepts_additional_directories() && guard.workspace_roots.join("\n") != open.workspace_roots.join("\n");
+        let roots_changed = self.accepts_additional_directories()
+            && open.workspace_roots_given
+            && guard.workspace_roots.join("\n") != open.workspace_roots.join("\n");
         guard.abandoned_turn
             && guard.computer_use_off == open.computer_use_off
             && !roots_changed
@@ -373,6 +377,7 @@ impl AcpFacade {
         if held.lock().unwrap().background_until.is_some() {
             return self.keep_active_session(thread_id, held, open).await;
         }
+        self.stop_thread_subagents(thread_id);
         let _ = self.inner.client.cancel(thread_id);
         self.close_session_now(thread_id).await;
         match self.open_session(Some(thread_id), open).await {

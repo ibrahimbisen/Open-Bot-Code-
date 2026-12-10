@@ -125,7 +125,7 @@ fn normalize(value: &Value) -> Value {
 }
 
 /// Plays the agent side of a recorded trace. Returns when the facade has written every recorded line.
-async fn play(trace: &'static str, agent_io: tokio::io::DuplexStream, hide_mcp: bool) {
+async fn play(trace: &'static str, agent_io: tokio::io::DuplexStream) {
     let (read, mut write) = tokio::io::split(agent_io);
     let mut lines = BufReader::new(read).lines();
     let mut ids: std::collections::HashMap<String, Value> = Default::default();
@@ -146,9 +146,6 @@ async fn play(trace: &'static str, agent_io: tokio::io::DuplexStream, hide_mcp: 
                 }
                 for message in [&mut got, &mut msg] {
                     message.as_object_mut().unwrap().remove("id");
-                    if hide_mcp && message["method"] == "session/load" {
-                        message["params"]["mcpServers"] = json!("<mcp>");
-                    }
                 }
                 assert_eq!(normalize(&got), normalize(&msg), "the facade wrote another line than the TS client");
             }
@@ -183,7 +180,7 @@ async fn play(trace: &'static str, agent_io: tokio::io::DuplexStream, hide_mcp: 
     }
 }
 
-async fn scenario(name: &str, flavor: Flavor, options: FacadeOptions, hide_mcp: bool) -> (Run, tokio::task::JoinHandle<()>) {
+async fn scenario(name: &str, flavor: Flavor, options: FacadeOptions) -> (Run, tokio::task::JoinHandle<()>) {
     let trace: &'static str = Box::leak(std::fs::read_to_string(format!("{}/tests/fixtures/ts-session-{name}.jsonl", env!("CARGO_MANIFEST_DIR"))).unwrap().into_boxed_str());
     let (client_side, agent_side) = tokio::io::duplex(1 << 20);
     let (client_read, client_write) = tokio::io::split(client_side);
@@ -197,7 +194,7 @@ async fn scenario(name: &str, flavor: Flavor, options: FacadeOptions, hide_mcp: 
     });
     client.attach(client_read, client_write);
     let (facade, out) = AcpFacade::with_options(client, events, flavor, FacadeOptions { label: "fake".into(), ..options });
-    let agent = tokio::spawn(play(trace, agent_side, hide_mcp));
+    let agent = tokio::spawn(play(trace, agent_side));
     (Run { facade, events: out, results: Vec::new(), seen: Vec::new(), open: Vec::new() }, agent)
 }
 
@@ -221,7 +218,7 @@ fn options() -> FacadeOptions {
 const INIT: &str = r#"{"clientInfo": {"name": "codebot", "title": "CodeBot", "version": "0.1.0"}}"#;
 
 async fn discovery(name: &str) {
-    let (mut run, agent) = scenario(name, custom_agent_flavor("fake"), options(), false).await;
+    let (mut run, agent) = scenario(name, custom_agent_flavor("fake"), options()).await;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
     run.call("model/list", json!({"includeHidden": false})).await;
     finish(name, run, agent).await;
@@ -243,7 +240,7 @@ async fn discovery_without_models() {
 }
 
 async fn resume(name: &str, id: &str) {
-    let (mut run, agent) = scenario(name, custom_agent_flavor("fake"), options(), false).await;
+    let (mut run, agent) = scenario(name, custom_agent_flavor("fake"), options()).await;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
     run.call("thread/start", json!({"cwd": "/w", "runtimeWorkspaceRoots": ["/w"]})).await;
     run.call("thread/resume", json!({"threadId": id, "cwd": "/w", "runtimeWorkspaceRoots": ["/w"]})).await;
@@ -272,17 +269,31 @@ async fn resume_when_the_agent_cannot() {
 
 #[tokio::test]
 async fn history_is_replayed_into_turns() {
-    let (mut run, agent) = scenario("history", custom_agent_flavor("fake"), options(), true).await;
+    let (mut run, agent) = scenario("history", custom_agent_flavor("fake"), options()).await;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
-    run.call("thread/read", json!({"threadId": "old-1", "includeTurns": true, "cwd": "/w"})).await;
+    run.call("thread/read", json!({"threadId": "old-1", "includeTurns": true, "cwd": "/w", "codebotBridgeServers": history_bridge()})).await;
     finish("history", run, agent).await;
+}
+
+fn history_bridge() -> Value {
+    let server = |name: &str| json!({"type": "http", "name": name, "url": "http://127.0.0.1:0/mcp", "headers": [{"name": "Authorization", "value": "Bearer <token>"}]});
+    json!([server("codebot"), server("codebot_browser")])
+}
+
+#[tokio::test]
+async fn history_of_an_open_session_is_not_loaded_again() {
+    let (mut run, agent) = scenario("history-held", custom_agent_flavor("fake"), options()).await;
+    run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
+    run.call("thread/resume", json!({"threadId": "old-1", "cwd": "/w", "runtimeWorkspaceRoots": ["/w", "/w/lib"]})).await;
+    run.call("thread/read", json!({"threadId": "old-1", "includeTurns": true, "cwd": "/w", "codebotBridgeServers": history_bridge()})).await;
+    finish("history-held", run, agent).await;
 }
 
 #[tokio::test]
 async fn history_of_a_missing_session_is_empty() {
-    let (mut run, agent) = scenario("history-missing", custom_agent_flavor("fake"), options(), true).await;
+    let (mut run, agent) = scenario("history-missing", custom_agent_flavor("fake"), options()).await;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
-    run.call("thread/read", json!({"threadId": "gone-1", "includeTurns": true, "cwd": "/w"})).await;
+    run.call("thread/read", json!({"threadId": "gone-1", "includeTurns": true, "cwd": "/w", "codebotBridgeServers": history_bridge()})).await;
     finish("history-missing", run, agent).await;
 }
 
@@ -304,7 +315,7 @@ async fn mcp_servers_go_with_new_and_resumed_sessions() {
     ];
     let handoff = acp_mcp_servers(&servers, &[], &McpForm::default());
     assert_eq!(handoff.dropped.len(), 1);
-    let (mut run, agent) = scenario("mcp", custom_agent_flavor("fake"), FacadeOptions { mcp_servers: handoff.servers, ..options() }, false).await;
+    let (mut run, agent) = scenario("mcp", custom_agent_flavor("fake"), FacadeOptions { mcp_servers: handoff.servers, ..options() }).await;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
     run.call("thread/start", json!({"cwd": "/w", "runtimeWorkspaceRoots": ["/w"]})).await;
     run.call("thread/resume", json!({"threadId": "old-1", "cwd": "/w", "runtimeWorkspaceRoots": ["/w"]})).await;
@@ -313,7 +324,7 @@ async fn mcp_servers_go_with_new_and_resumed_sessions() {
 
 #[tokio::test]
 async fn silent_turn_is_ended_by_the_stall_clock() {
-    let (mut run, agent) = scenario("stall", custom_agent_flavor("fake"), FacadeOptions { turn_stall: Some(Duration::from_millis(400)), ..options() }, false).await;
+    let (mut run, agent) = scenario("stall", custom_agent_flavor("fake"), FacadeOptions { turn_stall: Some(Duration::from_millis(400)), ..options() }).await;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
     let started = run.call("thread/start", json!({"cwd": "/w", "runtimeWorkspaceRoots": ["/w"]})).await;
     let thread = started["result"]["thread"]["id"].as_str().unwrap().to_string();
@@ -324,7 +335,7 @@ async fn silent_turn_is_ended_by_the_stall_clock() {
 
 #[tokio::test]
 async fn steering_by_prompt_ends_both_prompts_together() {
-    let (mut run, agent) = scenario("steer", Flavor::Devin, options(), false).await;
+    let (mut run, agent) = scenario("steer", Flavor::Devin, options()).await;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
     let started = run.call("thread/start", json!({"cwd": "/w", "runtimeWorkspaceRoots": ["/w"]})).await;
     let thread = started["result"]["thread"]["id"].as_str().unwrap().to_string();
@@ -358,7 +369,7 @@ async fn turn(run: &mut Run, thread: &str, extra: Value, text: &str) -> Value {
 }
 
 async fn open_scenario(name: &str, flavor: Flavor, options: FacadeOptions) -> (Run, tokio::task::JoinHandle<()>) {
-    let (mut run, agent) = scenario(name, flavor, options, false).await;
+    let (mut run, agent) = scenario(name, flavor, options).await;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
     (run, agent)
 }
@@ -474,7 +485,7 @@ async fn no_models_means_signed_out_when_the_flavor_says_so() {
 #[tokio::test]
 async fn no_models_is_an_error_unless_allowed() {
     let options = FacadeOptions { allow_no_models: false, ..options() };
-    let (run, agent) = scenario("signin-no-models-error", custom_agent_flavor("fake"), options, false).await;
+    let (run, agent) = scenario("signin-no-models-error", custom_agent_flavor("fake"), options).await;
     let mut run = run;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
     finish("signin-no-models-error", run, agent).await;
@@ -491,7 +502,7 @@ async fn authenticate_is_sent_when_the_agent_lists_the_method() {
 
 #[tokio::test]
 async fn unusable_sign_in_is_retried_once_then_reported() {
-    let (run, agent) = scenario("signin-unusable", Flavor::Cursor, options(), false).await;
+    let (run, agent) = scenario("signin-unusable", Flavor::Cursor, options()).await;
     let mut run = run;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
     finish("signin-unusable", run, agent).await;
@@ -677,9 +688,11 @@ async fn finished_turns_are_recorded_before_turn_completed_when_asked() {
 
 #[tokio::test]
 async fn history_fragments_are_served_for_the_app_store() {
-    let (mut run, agent) = scenario("history", custom_agent_flavor("fake"), options(), true).await;
+    let (mut run, agent) = scenario("history", custom_agent_flavor("fake"), options()).await;
     run.call("initialize", serde_json::from_str(INIT).unwrap()).await;
-    let answer = run.call("codebot/historyFragments", json!({"threadId": "old-1", "cwd": "/w", "items": "full"})).await;
+    let ask = json!({"threadId": "old-1", "cwd": "/w", "items": "full", "codebotBridgeServers": history_bridge()});
+    let answer = run.call("codebot/historyFragments", ask).await;
+    assert_eq!(answer["result"]["opened"], true);
     let fragments = answer["result"]["fragments"].as_array().unwrap();
     assert!(!fragments.is_empty());
     assert_eq!(answer["result"]["hasUpdates"], true);

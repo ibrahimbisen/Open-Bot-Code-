@@ -151,6 +151,7 @@ pub struct OpenParams {
     pub cwd: String,
     /// `runtimeWorkspaceRoots`.
     pub workspace_roots: Vec<String>,
+    pub workspace_roots_given: bool,
     /// Model and effort of the thread (config writes after the session opened).
     pub model: Option<String>,
     pub effort: Option<String>,
@@ -294,6 +295,8 @@ struct Inner {
     background_token: AtomicU64,
     opening_turns: Mutex<HashMap<String, usize>>,
     starting: Mutex<HashMap<String, lifecycle::Started>>,
+    /// `#subagents`, `#subagentThreads` and `#openCodeLaunches`.
+    subagents: Arc<Mutex<crate::acp_subagents::Subagents>>,
 }
 
 #[derive(Clone)]
@@ -378,6 +381,7 @@ impl AcpFacade {
             background_token: AtomicU64::new(1),
             opening_turns: Mutex::new(HashMap::new()),
             starting: Mutex::new(HashMap::new()),
+            subagents: Arc::new(Mutex::new(crate::acp_subagents::Subagents::default())),
         });
         let facade = AcpFacade { inner };
         facade.pump(events, barrier_rx);
@@ -525,7 +529,10 @@ impl AcpFacade {
             AcpEvent::Request { id, method, params } => self.handle_request(id, &method, params),
             AcpEvent::Notification { .. } => {}
             AcpEvent::Diagnostic(text) => self.emit(FacadeEvent::Diagnostic(text)),
-            AcpEvent::Exit { message, detail } => self.emit(FacadeEvent::Exit { message, detail }),
+            AcpEvent::Exit { message, detail } => {
+                self.stop_subagents();
+                self.emit(FacadeEvent::Exit { message, detail });
+            }
         }
     }
 
@@ -546,6 +553,27 @@ impl AcpFacade {
                 "hostPlugins": {"project": false, "user": false},
             }),
         }));
+    }
+
+    /// The subagent cards of a turn, for flavors with `subagentTools` or `childSessionUpdates`.
+    fn subagent_hook(&self) -> Option<crate::acp_subagents::SubagentHook> {
+        let tools: Option<Vec<String>> = flavor_value(self.inner.flavor, "subagentTools")
+            .as_array()
+            .map(|names| names.iter().filter_map(Value::as_str).map(str::to_string).collect());
+        let child_sessions = self.flag("childSessionUpdates") == json!(true);
+        (tools.is_some() || child_sessions).then(|| crate::acp_subagents::SubagentHook { book: self.inner.subagents.clone(), tools, child_sessions })
+    }
+
+    /// `#stopSubagents`: the client stopped or its agent ended; every running subagent stops.
+    fn stop_subagents(&self) {
+        let notes = self.inner.subagents.lock().unwrap().stop_all(&crate::acp_subagents::now_iso());
+        self.emit_all(notes);
+    }
+
+    /// `#stopThreadSubagents`: the thread's session closes; its running subagents stop.
+    fn stop_thread_subagents(&self, thread_id: &str) {
+        let notes = self.inner.subagents.lock().unwrap().stop_thread(thread_id, &crate::acp_subagents::now_iso());
+        self.emit_all(notes);
     }
 
     /// A flavor flag, unless the options override it.
@@ -945,6 +973,7 @@ impl AcpFacade {
         self.inner.released.lock().unwrap().clear();
         self.inner.pending.lock().unwrap().clear();
         *self.inner.initialization.lock().unwrap() = None;
+        self.stop_subagents();
     }
 
     pub async fn close(&self) {
@@ -1138,11 +1167,6 @@ impl AcpFacade {
         }))
     }
 
-    fn register_thread(&self, id: &str, cwd: &str, response: &Value) {
-        let thread = self.build_thread(cwd, response, &OpenParams::default());
-        self.add_thread(id, thread);
-    }
-
     /// A failed open: the sign-in problems of the flavor sign the facade out (`authRequiredSignsOut`), and a
     /// signed out facade answers with the sign-in text.
     fn open_failed(&self, error: ClientError) -> ClientError {
@@ -1203,7 +1227,9 @@ impl AcpFacade {
         if let Some(held) = held.as_ref().filter(|_| !recovering) {
             let (reopen, keep) = {
                 let guard = held.lock().unwrap();
-                let roots_changed = self.accepts_additional_directories() && guard.workspace_roots.join("\n") != open.workspace_roots.join("\n");
+                let roots_changed = self.accepts_additional_directories()
+                    && open.workspace_roots_given
+                    && guard.workspace_roots.join("\n") != open.workspace_roots.join("\n");
                 let idle = guard.mapper.is_none() && !guard.opening;
                 let changed = idle && (guard.computer_use_off != open.computer_use_off || roots_changed);
                 (changed, !changed)
@@ -1236,6 +1262,7 @@ impl AcpFacade {
         let removed = self.inner.threads.lock().unwrap().remove(thread_id);
         if let Some(thread) = &removed {
             self.note_idle_stop(thread_id, thread);
+            self.stop_thread_subagents(thread_id);
         }
         if removed.is_none() || !self.inner.client.is_running() {
             return;
@@ -1353,6 +1380,7 @@ impl AcpFacade {
             (guard.open.clone(), guard.instructions.sent.clone(), guard.context_used, guard.instructions.prompts_since)
         };
         self.note_idle_stop(id, &thread);
+        self.stop_thread_subagents(id);
         self.inner.released.lock().unwrap().insert(id.to_string(), Released { open, sent, context_used, prompts_since });
         if self.inner.client.is_running() {
             let mut params = json!({"sessionId": id});
@@ -1439,22 +1467,25 @@ impl AcpFacade {
         if self.supports_session_resume() || !self.loads_sessions() {
             return Ok(None);
         }
-        if self.thread(thread_id).is_some_and(|t| t.lock().unwrap().mapper.is_some()) {
+        let busy = |facade: &AcpFacade| facade.thread(thread_id).is_some_and(|t| t.lock().unwrap().mapper.is_some());
+        if self.inner.opening_turns.lock().unwrap().contains_key(thread_id) || busy(self) {
             return Ok(None);
         }
         self.inner.replays.lock().unwrap().insert(thread_id.to_string(), Replay { state: HistoryReplay::new(full), fragments: Vec::new() });
-        let loaded = self.restore(thread_id, open).await;
+        let opened = self.thread_resume(thread_id, open).await;
         self.settle().await;
         let replay = self.inner.replays.lock().unwrap().remove(thread_id);
-        let response = match loaded {
-            Ok(response) => response,
+        if !busy(self) {
+            self.mark_idle(thread_id);
+        }
+        match opened {
+            Ok(_) => {}
             Err(error) if error.to_string().starts_with("ACP session not found") => return Ok(None),
             Err(error) => return Err(error),
-        };
+        }
         let Some(mut replay) = replay else { return Ok(None) };
         let last = replay.state.finish_turn();
         replay.fragments.extend(last);
-        self.register_thread(thread_id, &open.cwd, &response);
         let updates = replay.state.has_updates();
         Ok(Some((replay.fragments, updates)))
     }
@@ -1543,7 +1574,8 @@ impl AcpFacade {
                 config_options: guard.config_options.clone(),
                 context_used: guard.context_used,
                 answer_optional: params.answer_optional,
-            });
+            })
+            .with_subagents(self.subagent_hook());
             let start = mapper.start();
             guard.started_at = self.next_started_at();
             let blocks = self.with_turn_context(thread_id, &mut guard, &params.blocks);
@@ -1740,6 +1772,7 @@ impl AcpFacade {
             Ok(OpenParams {
                 cwd: required("cwd")?,
                 workspace_roots: strings("runtimeWorkspaceRoots"),
+                workspace_roots_given: params.get("runtimeWorkspaceRoots").is_some_and(Value::is_array),
                 model: text_of("model").filter(|m| !m.is_empty()),
                 effort: text_of("effort").filter(|m| !m.is_empty()),
                 dynamic_tools: list("dynamicTools").unwrap_or_default().into_iter().filter(is_dynamic_namespace).collect(),
@@ -1793,8 +1826,8 @@ impl AcpFacade {
             "thread/read" => {
                 let id = required("threadId")?;
                 if params.get("includeTurns").and_then(Value::as_bool) == Some(true) {
-                    let cwd = text_of("cwd").map(|cwd| OpenParams { cwd, ..OpenParams::default() });
-                    self.thread_read(&id, cwd.as_ref()).await
+                    let open = text_of("cwd").map(|_| open()).transpose()?;
+                    self.thread_read(&id, open.as_ref()).await
                 } else {
                     Ok(json!({"thread": {"id": id, "turns": []}}))
                 }
@@ -1845,12 +1878,19 @@ impl AcpFacade {
                 Ok(json!({}))
             }
             "codebot/historyFragments" => {
-                let cwd = required("cwd")?;
+                let id = required("threadId")?;
                 let full = params.get("items").and_then(Value::as_str) == Some("full");
-                let replay = self.history_replay(&required("threadId")?, &OpenParams { cwd, ..OpenParams::default() }, full).await?;
+                let before = self.thread(&id);
+                let replay = self.history_replay(&id, &open()?, full).await?;
+                let opened = match (before, self.thread(&id)) {
+                    (None, Some(_)) => true,
+                    (Some(before), Some(after)) => !Arc::ptr_eq(&before, &after),
+                    _ => false,
+                };
                 Ok(match replay {
-                    None => json!({"fragments": null}),
+                    None => json!({"fragments": null, "opened": opened}),
                     Some((fragments, updates)) => json!({
+                        "opened": opened,
                         "hasUpdates": updates,
                         "fragments": fragments.iter().map(|f| {
                             let mut value = json!({"turnId": f.turn_id, "items": f.items, "complete": f.complete});

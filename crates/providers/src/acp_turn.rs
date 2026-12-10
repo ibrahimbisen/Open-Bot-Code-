@@ -5,8 +5,9 @@
 //! Conformance: `tests/acp_updates.rs` against `tests/fixtures/acp-updates.cases.json`
 //! (recorded from the TS client with a scripted agent, `tests/ts/record-acp-updates.ts`).
 //!
+//! Subagent cards (`#foldSubagentTool`, `endSubagentTurn`) go through the client's [`SubagentHook`].
 //! Not modelled (stay with the caller or in TS): sdk harness flavors (Antigravity), wake and echo
-//! turns, sub-agent folding, media tools, approved edit sweeps, retry progress lines, steering,
+//! turns, media tools, approved edit sweeps, retry progress lines, steering,
 //! background task watching, secret redaction of failure text, ending the agent process.
 
 use regex::Regex;
@@ -20,6 +21,7 @@ use crate::acp_flavor::{
     turn_failure,
 };
 use crate::acp_slash::decode_acp_available_commands;
+use crate::acp_subagents::{SubagentHook, ToolCall};
 
 /// A facade notification (`method` + `params`) for the app.
 #[derive(Debug, Clone, PartialEq)]
@@ -123,6 +125,7 @@ pub struct TurnMapper {
     text_message_start: usize,
     unprompted: bool,
     abandoned: bool,
+    subagents: Option<SubagentHook>,
 }
 
 impl TurnMapper {
@@ -159,7 +162,14 @@ impl TurnMapper {
             text_message_start: 0,
             unprompted: false,
             abandoned: false,
+            subagents: None,
         }
+    }
+
+    /// The subagent cards of the client (flavors with `subagentTools` or `childSessionUpdates`).
+    pub fn with_subagents(mut self, hook: Option<SubagentHook>) -> Self {
+        self.subagents = hook;
+        self
     }
 
     pub fn new_unprompted(options: TurnOptions) -> Self {
@@ -547,7 +557,8 @@ impl TurnMapper {
             self.complete_message("commentary", false, out);
         }
         let id = update.get("toolCallId").and_then(Value::as_str).unwrap_or("").to_string();
-        let name = non_null(update.get("title"))
+        let name = non_null(update.get("name"))
+            .or_else(|| non_null(update.get("title")))
             .and_then(Value::as_str)
             .map(str::to_string)
             .or_else(|| Self::remembered(&self.tool_names, &id))
@@ -594,6 +605,17 @@ impl TurnMapper {
         match self.tool_items.iter_mut().find(|(k, _)| *k == id) {
             Some(entry) => entry.1 = item.clone(),
             None => self.tool_items.push((id.clone(), item.clone())),
+        }
+        if let Some(hook) = &self.subagents {
+            let call = ToolCall {
+                id: &id,
+                name: item.get("name").and_then(Value::as_str).unwrap_or(""),
+                status: item.get("status").and_then(Value::as_str),
+                raw_input: item.get("arguments"),
+                raw_output: item.get("result"),
+                content: update.get("content"),
+            };
+            out.extend(hook.fold_tool(self.thread(), self.turn(), &call));
         }
         let done = matches!(reported.as_deref(), Some("completed" | "failed"));
         let mut params = Map::new();
@@ -797,6 +819,9 @@ impl TurnMapper {
             }
         }
         self.tool_locations.clear();
+        if let Some(hook) = &self.subagents {
+            out.extend(hook.end_turn(self.turn()));
+        }
         self.drop_streamed_copy();
         let answer = self.text.clone();
         let failure_report = status == "failed"

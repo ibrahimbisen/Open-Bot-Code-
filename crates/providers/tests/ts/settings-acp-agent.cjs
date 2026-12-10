@@ -37,6 +37,10 @@ function handle(message) {
       for (const update of config.afterNew ?? []) write({ method: "session/update", params: { sessionId, update } });
       return;
     }
+    case "session/load":
+      if (config.logLoad) fs.appendFileSync(config.logLoad, `${JSON.stringify(params)}\n`);
+      for (const update of config.loadHistory ?? []) write({ method: "session/update", params: { sessionId: params.sessionId, update } });
+      return write({ id, result: {} });
     case "session/set_model":
       return write(config.setModelError ? { id, error: config.setModelError } : { id, result: {} });
     case "session/set_config_option": {

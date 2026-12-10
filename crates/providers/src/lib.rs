@@ -21,6 +21,7 @@ pub mod acp_prompt;
 pub mod acp_sign_in;
 pub mod acp_slash;
 pub mod acp_steering;
+pub mod acp_subagents;
 pub mod acp_turn;
 pub mod codex;
 pub mod models;

@@ -1,0 +1,29 @@
+{
+ "events": [],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/resume",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "old-1"
+    }
+   }
+  },
+  {
+   "method": "thread/read",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "old-1",
+     "turns": []
+    }
+   }
+  }
+ ]
+}
