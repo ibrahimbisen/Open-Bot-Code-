@@ -114,7 +114,6 @@ describe("rust providers adapter", () => {
     expect(sent[1]).toHaveLength(1);
   });
 
-  const fakeAcp = join(targetDir, "debug", process.platform === "win32" ? "fake-acp.exe" : "fake-acp");
   it.skipIf(!existsSync(binary) || !existsSync(fakeAcp))("runs an ACP agent through the host pipe", async () => {
     const host = new RustProviderHost(process.env, binary);
     const toAgent = new TransformStream();
@@ -456,6 +455,16 @@ describe("rust providers adapter", () => {
     expect(create(KIMI_ACP_FLAVOR)).toBeNull();
     expect(create({ ...customAgentFlavor("agent"), unsentBackgroundTurns: true })).toBeNull();
     expect(create({ ...customAgentFlavor("kimi"), wakesAfterPromptEnds: true })).toBeNull();
+  });
+
+  it("hands the host the command that discards the turns a Hermes agent lost, with the session id left open", () => {
+    const { host, calls } = fakeHost(() => ({}));
+    const create = (flavor: AcpFlavor, executable: string) =>
+      createRustAcpFacadeClient(host, { executable } as AgentCliInfo, 1000, { provider: "acp", flavor, argv: ["acp"] } as unknown as AcpProviderOptions);
+    create(customAgentFlavor("hermes"), "/opt/bin/hermes")!.start();
+    create(customAgentFlavor("agent"), "/opt/bin/agent")!.start();
+    const opened = calls.filter((call) => call.op === "open").map((call) => call.params.lostTurnsCommand);
+    expect(opened).toEqual([{ executable: "/opt/bin/hermes", args: ["sessions", "discard", "{sessionId}", "--yes"], windowsVerbatim: false }, undefined]);
   });
 
   it("refuses a turn while the agent runs one it started itself, with the error the drain scheduler retries", async () => {

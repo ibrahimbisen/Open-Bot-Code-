@@ -48,6 +48,10 @@ interface Step {
   capture?: (body: any, ctx: Ctx) => void;
   /** Changes the store directly (on both servers alike) before the request. */
   setup?: (store: TeamStore, ctx: Ctx) => Promise<void>;
+  /** An accepted difference (see the QA doc): the error text each side must give, with the same status and headers. */
+  accepted?: { off: string; on: string };
+  /** A body over the limit: the 413 answer and a closed connection count as one outcome. */
+  tooLarge?: boolean;
 }
 
 const json = (value: unknown) => JSON.stringify(value);
@@ -164,8 +168,11 @@ function steps(tag: string): Step[] {
     },
     { name: "login unknown user", req: post("/v1/auth/login", { username: "nobody.here", password: PASSWORD }) },
     {
+      // Both paths answer with the same TS code (`readBodyWithin`, then 413), whose early return destroys the request:
+      // the 413 arrives only when the whole body was in already, which the extra round trip to Rust makes likelier.
       name: "login body too large",
       req: post("/v1/auth/login", json({ username: "x", password: "y".repeat(2_000_000) })),
+      tooLarge: true,
     },
     {
       name: "login body with invalid UTF-8",
@@ -180,8 +187,17 @@ function steps(tag: string): Step[] {
     },
     { name: "login password 1e400", req: post("/v1/auth/login", '{"username":"num.one","password":1e400}') },
     {
+      // Accepted: serde_json stops at 128 levels (its guard against stack overflow); JSON.parse reads any depth. Only a
+      // body no client writes, and Rust refuses it before it counts a sign-in try.
       name: "login with a deep extra field",
       req: post("/v1/auth/login", `{"username":"deep.one","password":"x","extra":${deep(200)}}`),
+      accepted: { off: "The username or password is incorrect.", on: "A valid JSON object is required." },
+    },
+    {
+      // serde_json refuses a number beyond the f64 range; JSON.parse gives Infinity, which the TS request codec refuses
+      // in any field (every value must be finite JSON), so both answer alike.
+      name: "login with 1e400 in an extra field",
+      req: post("/v1/auth/login", '{"username":"num.two","password":"x","extra":1e400}'),
     },
     {
       name: "login with a duplicate key",
@@ -273,10 +289,12 @@ function steps(tag: string): Step[] {
       req: post("/v1/team/invites", { role: "admin", email: "Friend@Example.com", permanent: true }, "owner"),
     },
     {
-      name: "invites (two made in the store)",
+      name: "invites (three made in the store)",
       setup: async (store, ctx) => {
         const first = await runCauseEffect(store.createInvite("member"));
-        const second = await runCauseEffect(store.createInvite("admin", "friend@example.com", { permanent: true }));
+        const second = await runCauseEffect(store.createInvite("admin", "friend@example.com"));
+        // A permanent link has no email address (the store refuses both).
+        await runCauseEffect(store.createInvite("member", undefined, { permanent: true }));
         ctx.invite = first.token;
         ctx.inviteId = first.id;
         ctx.invite2Id = second.id;
@@ -322,9 +340,12 @@ function steps(tag: string): Step[] {
       name: "sessions after join",
       req: get("/v1/team/sessions", "owner"),
       capture: (body, ctx) => {
-        ctx.friendSessionId = (body as Array<{ id: string; memberId: string }>).find(
-          (session) => session.memberId === ctx.friendId,
-        )?.id as string;
+        const list: Array<{ id: string; memberId: string }> = Array.isArray(body)
+          ? body
+          : Array.isArray(body?.sessions)
+            ? body.sessions
+            : [];
+        ctx.friendSessionId = list.find((session) => session.memberId === ctx.friendId)?.id ?? "";
       },
     },
     ...(
@@ -459,6 +480,7 @@ function steps(tag: string): Step[] {
   ];
 }
 
+const TOO_LARGE = "Request body is too large.";
 const DROPPED_HEADERS = new Set(["date", "connection", "keep-alive", "content-length", "transfer-encoding"]);
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/u;
 const TOKEN = /^[A-Za-z0-9+/_.=-]{16,}$/u;
@@ -592,8 +614,16 @@ describe.skipIf(!built || process.platform === "win32")("QA Team HTTP: CODEBOT_R
           browser: fake({ listTabs: () => [], releaseUserControlHeldBy: () => {} }) as any,
           ...(callbacks
             ? {
+                // What `HostService.createInvite` gives: an `InviteSummary` (a link in place of the token; a fixed
+                // one here, so both servers answer the same text).
                 createInvite: ((input: { role: "admin" | "member"; email?: string; permanent?: boolean }) =>
-                  store.createInvite(input.role, input.email, { permanent: input.permanent })) as any,
+                  store.createInvite(input.role, input.email, { permanent: input.permanent }).pipe(
+                    Effect.map(({ token: _token, ...invite }) => ({
+                      ...invite,
+                      usedAt: null,
+                      inviteUrl: "https://invite.example/join",
+                    })),
+                  )) as any,
                 updateMember: ((input: { memberId: string; role?: "admin" | "member"; disabled?: boolean }) =>
                   store.updateMember(input.memberId, {
                     ...(input.role === undefined ? {} : { role: input.role }),
@@ -620,21 +650,32 @@ describe.skipIf(!built || process.platform === "win32")("QA Team HTTP: CODEBOT_R
     it("answers every request the same way", async () => {
       const rows: unknown[] = [];
       const differences: unknown[] = [];
-      for (const step of steps(callbacks ? "cb" : "bare")) {
-        const replies: unknown[] = [];
-        for (const side of sides) {
-          await step.setup?.(side.store, side.ctx);
-          if (!step.req) continue;
-          const reply = await call(side, step.req(side.ctx));
-          if ("body" in reply) step.capture?.(reply.body, side.ctx);
-          replies.push(side.norm(reply));
+      try {
+        for (const step of steps(callbacks ? "cb" : "bare")) {
+          const replies: unknown[] = [];
+          for (const side of sides) {
+            await step.setup?.(side.store, side.ctx);
+            if (!step.req) continue;
+            const reply = await call(side, step.req(side.ctx));
+            if ("body" in reply) step.capture?.(reply.body, side.ctx);
+            const refused =
+              step.tooLarge &&
+              ("error" in reply || (reply.status === 413 && json(reply.body) === json({ error: TOO_LARGE })));
+            replies.push(refused ? `413 "${TOO_LARGE}" or a closed connection` : side.norm(reply));
+          }
+          const [off, on] = replies;
+          rows.push({ step: step.name, off, on });
+          const same = step.accepted
+            ? json(off) === json(on).replace(json(step.accepted.on), json(step.accepted.off)) &&
+              json(off).includes(json(step.accepted.off))
+            : json(off) === json(on);
+          if (!same) differences.push({ step: step.name, off, on });
         }
-        const [off, on] = replies;
-        rows.push({ step: step.name, off, on });
-        if (json(off) !== json(on)) differences.push({ step: step.name, off, on });
+      } finally {
+        // Also when a step throws: the rows so far show where it stopped.
+        const out = process.env.QA_TEAM_HTTP_OUT;
+        if (out) writeFileSync(`${out}.${callbacks ? "cb" : "bare"}.json`, JSON.stringify(rows, null, 1));
       }
-      const out = process.env.QA_TEAM_HTTP_OUT;
-      if (out) writeFileSync(`${out}.${callbacks ? "cb" : "bare"}.json`, JSON.stringify(rows, null, 1));
       expect(differences, variant).toEqual([]);
     }, 180_000);
   });

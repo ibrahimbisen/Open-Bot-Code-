@@ -743,9 +743,11 @@ export interface RustAcpFacadeOptions {
   history?: AcpHistoryPersistence | undefined;
   /** Replaces secrets in diagnostics that the provider options name. */
   redactValues?: (() => readonly string[]) | undefined;
+  lostTurnsCommand?: { executable: string; args: readonly string[]; windowsVerbatim: boolean } | undefined;
 }
 
 const IMAGE_FIT_BYTES = 1024 * 1024;
+const LOST_TURNS_SESSION = "{sessionId}";
 
 /**
  * ACP client whose whole facade runs in Rust (`AcpFacade` in the host, kind `acp-facade`): the TS side only
@@ -917,6 +919,7 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         noModelsWhenSignedOut: this.#options.noModelsWhenSignedOut === true,
         signInMessage: this.#options.signInMessage ?? "",
         ...(this.#options.turnStallMs === undefined ? {} : { turnStallMs: this.#options.turnStallMs }),
+        ...(this.#options.lostTurnsCommand ? { lostTurnsCommand: this.#options.lostTurnsCommand } : {}),
         timeoutMs: this.#options.requestTimeoutMs,
       })
       .catch((error: HostError) => {
@@ -1353,10 +1356,21 @@ export function createRustAcpFacadeClient(
   // Same launch steps as the TS connection: launcher rewrite, then confinement (the private temp folder is made at start).
   const direct = cliSpawnTarget(cli.executable, options.argv);
   const target = options.confine ? options.confine(direct) : direct;
+  const discard = flavor.lostTurns ? cliSpawnTarget(cli.executable, flavor.lostTurns.discard(LOST_TURNS_SESSION)) : null;
+  const discardTarget = discard && options.confine ? options.confine(discard) : discard;
   return new RustAcpFacadeClient(host, {
     executable: target.command,
     args: target.args,
     prepared: target.windowsVerbatimArguments,
+    ...(discardTarget
+      ? {
+          lostTurnsCommand: {
+            executable: discardTarget.command,
+            args: discardTarget.args,
+            windowsVerbatim: discardTarget.windowsVerbatimArguments === true,
+          },
+        }
+      : {}),
     privateTemp: options.privateTemp,
     servesModel: options.servesModel,
     history: options.history,

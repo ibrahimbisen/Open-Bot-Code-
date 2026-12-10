@@ -145,6 +145,23 @@ describe.skipIf(!existsSync(binary))("threads routing rule (CODEBOT_RUST_DB_THRE
     }
   });
 
+  it("(a) the changed-message check on Rust gives back the caller's own message objects", async () => {
+    const rsDir = newDir();
+    startHelper(rsDir);
+    const database = await openDatabase(rsDir, helper);
+    try {
+      setThreadsRust(rust);
+      database.persistConversation(snapshot([message("m1", "user", "hello")]), "conversation.updated", {});
+      const written = [message("m1", "user", "hello"), message("m2", "agent", "new")];
+      const changed = database.changedConversationMessages("th1", written);
+      expect(calls).toContain("db:threads.writer.changedMessages");
+      expect(changed).toHaveLength(1);
+      expect(changed[0]).toBe(written[1]);
+    } finally {
+      database.close();
+    }
+  });
+
   it("(a) composite saves outside a transaction call one Rust endpoint and match TS", async () => {
     const empty = {
       messageIds: new Set<string>(),

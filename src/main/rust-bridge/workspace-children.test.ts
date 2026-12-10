@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { Writable } from "node:stream";
+import { PassThrough, Writable } from "node:stream";
 import type { ServerSummary } from "@codebot/contracts/ipc";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -13,6 +13,7 @@ import { formatLocalServerReady } from "../local-server-child";
 import { LocalServers, type LocalServersOptions, type SpawnChild } from "../local-servers/local-servers";
 import type { LocalServerAttachInput } from "../remote-server-manager";
 import { RustBridgeClient, RustBridgeUnavailableError } from "./client";
+import { onJsonLines } from "./json-lines";
 import {
   controlDescriptor,
   LOCAL_SERVER_PROCESS,
@@ -187,7 +188,8 @@ describe("rustLocalServerSpawn", () => {
       ["/app", ["--x"]],
       ["/app", ["--inherit"]],
     ]);
-    expect(core.of(LOCAL_SERVER_PROCESS.spawn)).toHaveLength(0);
+    // Only the two processes above reached the core.
+    expect(core.of(LOCAL_SERVER_PROCESS.spawn)).toHaveLength(2);
   });
 
   it("takes the control descriptor from Node's stdio like Node fills it in", () => {
@@ -262,6 +264,27 @@ describe("RustLocalServerProcess", () => {
     core.exit(child.processId, 0, null);
     expect(exits).toHaveLength(1);
     expect(core.events.size + core.statuses.size).toBe(0);
+  });
+
+  it("gives LocalServers the lines a Node child gives (onJsonLines on the same bytes)", async () => {
+    // Output with CRLF, a lone CR, U+2028 and U+2029, and a last line without "\n". The core cuts it at "\n" only
+    // (crates/workspace/src/children.rs, test `cuts_lines_at_newlines_only` on the same bytes) into these events.
+    const output = "one\r\ntwo\rthree\n\u2028x\u2029\nlast\r";
+    const events = ["one\r", "two\rthree", "\u2028x\u2029", "last\r"];
+    const core = new FakeCore();
+    const child = new RustLocalServerProcess(core, "/app", [], {});
+    await settle();
+    const viaCore: string[] = [];
+    if (child.stdout) onJsonLines(child.stdout, (line) => viaCore.push(line));
+    for (const line of events) core.line(child.processId, line);
+    core.exit(child.processId, 0, null);
+    const fromNode: string[] = [];
+    const stdout = new PassThrough();
+    onJsonLines(stdout, (line) => fromNode.push(line));
+    stdout.end(output);
+    await settle();
+    expect(fromNode).toEqual(["one", "two\rthree", "\u2028x\u2029", "last"]);
+    expect(viaCore).toEqual(fromNode);
   });
 
   it("writes the control lines to descriptor 3 when stdio asks for it (LocalServers on Windows)", async () => {
@@ -486,6 +509,18 @@ describe("LocalServers over the core", () => {
   });
 });
 
+/** The first line of the file at `path` once it has one, waiting up to `waitMs`. */
+async function firstLine(path: string, waitMs: number): Promise<string> {
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const text = await readFile(path, "utf8").catch(() => "");
+    const newline = text.indexOf("\n");
+    if (newline >= 0) return text.slice(0, newline);
+    if (Date.now() > end) throw new Error(`${path} got no line in time.`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
 const target = process.env.CARGO_TARGET_DIR ?? "";
 const binary = join(target, "debug", process.platform === "win32" ? "codebot-core.exe" : "codebot-core");
 const built = target !== "" && existsSync(binary);
@@ -524,13 +559,11 @@ describe("LocalServers over the real codebot-core", () => {
         expect(servers.list().servers).toEqual([{ serverId: READY.serverId, name: READY.serverName, published: true }]);
         const [pid] = [...servers.pids()];
         expect(pid).toBeGreaterThan(0);
+        // The publish line reaches the stand-in through the core. Wait for it before the stop: on macOS and Linux the
+        // stop also sends SIGTERM, which ends a Node process before it reads the input that is still in the pipe.
+        expect(JSON.parse(await firstLine(control, 10_000))).toEqual({ type: "publish", machineToken: MACHINE_TOKEN });
         await Effect.runPromise(servers.stop());
         expect([...servers.pids()]).toEqual([]);
-        const received = await readFile(control, "utf8");
-        expect(JSON.parse(received.trim().split("\n")[0] ?? "")).toEqual({
-          type: "publish",
-          machineToken: MACHINE_TOKEN,
-        });
         expect(() => process.kill(pid ?? 0, 0)).toThrow();
         expect(warnings).toEqual([]);
       } finally {

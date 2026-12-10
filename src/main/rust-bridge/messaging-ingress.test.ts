@@ -356,8 +356,10 @@ describe("rustRelayIngress", () => {
     core.hold();
     const github = ingress.acquireGitHub();
     expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([false, false]);
+    // The state shows `connecting` while the hold waits as well, so wait for the answer itself (microtasks only).
     core.answer();
-    await vi.waitFor(() => expect(ingress.state()).toBe("connecting"));
+    await settle();
+    expect(ingress.state()).toBe("connecting");
     expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([false, false]);
     // The core's events bring the readiness back, route by route.
     ingress.apply({ type: "ingress", change: "state", version: 4, snapshot: snapshot("online") });

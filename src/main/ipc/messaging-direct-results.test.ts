@@ -69,14 +69,14 @@ describe("direct mode results for the renderer", () => {
       places: [
         { id: "", name: "No id", kind: "server" },
         { id: "3", name: "n".repeat(400), kind: "k".repeat(100) },
-        ...Array.from({ length: 300 }, (_, index) => ({ id: String(index + 10), name: "Guild", kind: "server" })),
+        ...Array.from({ length: 10_100 }, (_, index) => ({ id: String(index + 10), name: "Guild", kind: "server" })),
       ],
       place: { id: "3", name: "Three", kind: "server" },
       missingScopes: Array.from({ length: 40 }, (_, index) => `scope:${index}`),
     });
     expect(view).not.toHaveProperty("appId");
     expect(view.botName).toHaveLength(256);
-    expect(view.places).toHaveLength(200);
+    expect(view.places).toHaveLength(10_000);
     expect(view.places[0]).toEqual({ id: "3", name: "n".repeat(256), kind: "k".repeat(64) });
     expect(view.place).toEqual({ id: "3", name: "Three", kind: "server" });
     expect(view.missingScopes).toHaveLength(32);
