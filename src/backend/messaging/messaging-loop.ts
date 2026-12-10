@@ -22,8 +22,8 @@ import type {
   IngressDelivery,
   MessageTarget,
   MessagingAdapter,
-  MessagingIngress,
   MessagingRelayAccount,
+  SharedRelayIngress,
 } from "./messaging-types";
 
 /**
@@ -58,7 +58,8 @@ export interface MessagingLoopHost {
   redactText(text: string): string;
   /**
    * The account of the relay ingress (`SignalIngress.relayAccount`). With it the loop runs the relay connections of
-   * Slack, Discord and Telegram too, on its own relay ingress; without it they stay in TypeScript.
+   * Slack, Discord and Telegram too, on its own relay ingress, which then carries this host's one socket (the app's
+   * ingress attaches to it, with its webhook and GitHub routes); without it they stay in TypeScript.
    */
   relay?: MessagingRelayAccount | null;
 }
@@ -117,7 +118,7 @@ export interface MessagingLoop {
   /** Called when the core restarted and the loop lost its connections: the service starts them again. */
   onRestart(listener: () => void): () => void;
   /** The loop's relay ingress while it runs the relay connections (it opened with a relay account); else null. */
-  ingress(): MessagingIngress | null;
+  ingress(): SharedRelayIngress | null;
   /** A relay delivery the service routed to a connection the loop runs. */
   deliver(connectionId: string, delivery: IngressDelivery): Promise<IngressAnswer>;
 }

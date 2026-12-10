@@ -121,7 +121,13 @@ function fakeTs() {
   return { ts: ts as never, calls, values };
 }
 
-function deps(options: { channelThreads?: string[]; checkFinish?: (agentId: string, input: unknown) => unknown } = {}) {
+function deps(
+  options: {
+    channelThreads?: string[];
+    compactionThreads?: string[];
+    checkFinish?: (agentId: string, input: unknown) => unknown;
+  } = {},
+) {
   const usageCalls: unknown[][] = [];
   const agentThreads = new Map([
     ["thr-a", "a"],
@@ -150,6 +156,7 @@ function deps(options: { channelThreads?: string[]; checkFinish?: (agentId: stri
         get: (agentId: string) => ({ id: agentId, threadId: `thr-${agentId}` }),
       },
       mailbox: { findDeliveriesByTurn: () => [] },
+      compaction: { requested: (threadId: string) => options.compactionThreads?.includes(threadId) === true },
     } as never,
   };
 }
@@ -170,6 +177,7 @@ async function route(
   options: {
     initFails?: boolean;
     channelThreads?: string[];
+    compactionThreads?: string[];
     parts?: string[];
     checkFinish?: (agentId: string, input: unknown) => unknown;
   } = {},
@@ -928,6 +936,37 @@ describe("RustTurnRoute", () => {
     expect(turns.turnStartedAt("t1")).toBeNull();
   });
 
+  it("counts a turn as started from the moment its start event arrives", async () => {
+    const { turns, replies } = await route();
+    const source = client();
+    let answer: (reply: Reply) => void = () => undefined;
+    replies.handleNotification = () => new Promise<Reply>((resolve) => (answer = resolve));
+    const handled = Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), source));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(turns.turnStartedAt("t1")).toEqual(expect.any(Number));
+    answer({ status: "ok", result: null, probe: running("t1", "c1", 1234) });
+    await handled;
+    expect(turns.turnStartedAt("t1")).toBe(1234);
+    replies.handleNotification = () => ({ status: "ok", result: null, probe: { running: {}, ended: ["t1"] } });
+    await Effect.runPromise(turns.handleNotification(completed("thr-a", "t1"), source));
+    expect(turns.turnStartedAt("t1")).toBeNull();
+  });
+
+  it("does not count a start that a requested compaction may claim, or a thread of no agent", async () => {
+    const { turns, replies } = await route({ compactionThreads: ["thr-a"] });
+    const pending: ((reply: Reply) => void)[] = [];
+    replies.handleNotification = () => new Promise<Reply>((resolve) => pending.push(resolve));
+    const first = Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
+    const second = Effect.runPromise(turns.handleNotification(started("thr-x", "t2"), client()));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(turns.turnStartedAt("t1")).toBeNull();
+    expect(turns.turnStartedAt("t2")).toBeNull();
+    for (const resolve of pending.splice(0)) resolve({ status: "ok", result: null });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const resolve of pending.splice(0)) resolve({ status: "ok", result: null });
+    await Promise.all([first, second]);
+  });
+
   it("falls back to TypeScript when the engine request fails", async () => {
     const { turns, replies, calls, requests } = await route();
     replies.handleNotification = () => {
@@ -983,6 +1022,53 @@ describe("TurnLifecycle.adoptTurn", () => {
     expect(loop.channelNote("t1", "m0")).toBe("result");
     expect(loop.channelNote("t1", "m1")).toBe("pending");
     expect(loop.channelNote("t1", "other")).toBe("running");
+  });
+});
+
+describe("TurnLifecycle turn start", () => {
+  async function startingLoop(claim: Promise<boolean>, requested = false) {
+    const { TurnLifecycle } = await import("./turn-lifecycle");
+    const loop = new TurnLifecycle({
+      mailbox: { useTaskRunsInProvider: () => undefined },
+      store: { get: () => undefined },
+      conversation: { agentForThread: () => "a" },
+      compaction: {
+        requested: () => requested,
+        claimTurn: () => Effect.promise(() => claim),
+        beginTurn: () => Effect.void,
+      },
+    } as never);
+    const handled = Effect.runPromiseExit(loop.handleNotification(started("thr-a", "t1") as never, client()));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { loop, handled };
+  }
+
+  it("counts a turn as started while the context budget still decides on it", async () => {
+    let claim: (claimed: boolean) => void = () => undefined;
+    const { loop, handled } = await startingLoop(new Promise((resolve) => (claim = resolve)));
+    expect(loop.turnStartedAt("t1")).toEqual(expect.any(Number));
+    expect(loop.turnStartedAt("t2")).toBeNull();
+    claim(true);
+    expect(Exit.isSuccess(await handled)).toBe(true);
+    expect(loop.turnStartedAt("t1")).toBeNull();
+  });
+
+  it("does not count the turn of a requested compaction before the budget decides", async () => {
+    let claim: (claimed: boolean) => void = () => undefined;
+    const { loop, handled } = await startingLoop(new Promise((resolve) => (claim = resolve)), true);
+    expect(loop.turnStartedAt("t1")).toBeNull();
+    claim(true);
+    await handled;
+    expect(loop.turnStartedAt("t1")).toBeNull();
+  });
+
+  it("forgets the start when the budget call fails", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    const { loop, handled } = await startingLoop(new Promise((_resolve, reject) => (fail = reject)));
+    expect(loop.turnStartedAt("t1")).toEqual(expect.any(Number));
+    fail(new Error("sidecar gone"));
+    expect(Exit.isFailure(await handled)).toBe(true);
+    expect(loop.turnStartedAt("t1")).toBeNull();
   });
 });
 

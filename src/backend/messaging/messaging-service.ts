@@ -310,6 +310,8 @@ export class MessagingService {
   readonly #statusPath: string | null;
   /** The Rust loop, while it runs (a failed open leaves every connection here). */
   #loop: MessagingLoop | null = null;
+  /** The loop's relay ingress the app's ingress is attached to: this host's one socket. */
+  #attached: MessagingIngress | null = null;
   #started = false;
   #connectionsStarted = false;
   #telegramLinkLease: { release: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
@@ -342,6 +344,9 @@ export class MessagingService {
       : null;
     this.#sidebar = options.sidebar ?? null;
     this.#direct = options.direct ?? null;
+    // CODEBOT_RUST_MESSAGING: the loop's relay ingress is to be this host's one socket. Until the loop opened, the
+    // app's ingress opens none (`#openLoop` attaches it to the loop's ingress, or gives it its own socket back).
+    if (this.#direct?.loop) this.#ingress?.park?.();
     this.#statusPath = options.statusPath ?? null;
     this.#status = new MessagingStatusPosts(options.statusPath ?? null);
     this.#posts = this.#status.posts;
@@ -509,6 +514,11 @@ export class MessagingService {
     const loop = this.#loop;
     this.#loop = null;
     if (loop) yield* this.#loopTry(() => loop.stop());
+    // The loop's ingress is gone: the app's ingress waits for the next start, without a socket of its own.
+    if (this.#attached) {
+      this.#attached = null;
+      this.#ingress?.park?.();
+    }
     this.#whatsappRuntime?.closeAll();
     yield* Scope.close(this.#scope, Exit.void);
   }, Effect.uninterruptible).bind(this);
@@ -531,11 +541,14 @@ export class MessagingService {
     return this.#loop?.ingress() ?? this.#ingress;
   }
 
-  /** New routes: the sockets open again with their tickets (the app's socket also keeps webhooks and GitHub). */
+  /**
+   * New routes: the socket opens again with their tickets. Attached to the loop's ingress, the app's ingress hands
+   * its reconnect to it: one socket, one reconnect.
+   */
   #reconnectIngress(): void {
     this.#ingress?.reconnect();
     const loopIngress = this.#loop?.ingress();
-    if (loopIngress && loopIngress !== this.#ingress) loopIngress.reconnect();
+    if (loopIngress && loopIngress !== this.#ingress && loopIngress !== this.#attached) loopIngress.reconnect();
   }
 
   slackOverview(): MessagingOverview {
@@ -2479,7 +2492,11 @@ export class MessagingService {
     return record ? loop.runs(record.platform, this.#isDirect(connectionId)) : false;
   }
 
-  /** Opens the Rust loop and starts it with the status posts of its connections. Returns the connections it runs. */
+  /**
+   * Opens the Rust loop and starts it with the status posts of its connections. Returns the connections it runs. With
+   * the relay, the loop's relay ingress is this host's one socket: the app's ingress attaches to it (its webhook and
+   * GitHub holds go there too). Without it, the app's ingress opens its own socket.
+   */
   readonly #openLoop = Effect.fn("MessagingService.openLoop")(function* (this: MessagingService) {
     const loop = this.#direct?.loop ?? null;
     this.#loop = null;
@@ -2492,8 +2509,16 @@ export class MessagingService {
         importPath: statusPath,
       }),
     );
-    if (!opened) return new Set<string>();
+    if (!opened) {
+      this.#ownSocket();
+      return new Set<string>();
+    }
     this.#loop = loop;
+    const core = loop.ingress();
+    if (core && this.#ingress?.attach) {
+      this.#ingress.attach(core);
+      this.#attached = core;
+    } else this.#ownSocket();
     const ids = new Set(
       this.#threads.store
         .connections()
@@ -2501,11 +2526,18 @@ export class MessagingService {
         .map((record) => record.connectionId),
     );
     if (yield* this.#loopTry(() => loop.start([...ids]))) return ids;
-    // The loop did not start: every connection runs here.
+    // The loop did not start: every connection runs here, on the app's own socket.
     this.#loop = null;
     yield* this.#loopTry(() => loop.stop());
+    this.#ownSocket();
     return new Set<string>();
   });
+
+  /** The loop's relay ingress is not there: the app's ingress opens its own socket (as without the Rust loop). */
+  #ownSocket(): void {
+    this.#attached = null;
+    this.#ingress?.unpark?.();
+  }
 
   /** The core restarted and its loop opened again: its connections start again. */
   readonly #loopRestarted = Effect.fn("MessagingService.loopRestarted")(function* (this: MessagingService) {

@@ -294,9 +294,46 @@ export interface MessagingIngress {
   onLinkedRoutes(platform: LinkedRoutePlatform, listener: (ids: ReadonlySet<string> | null) => void): () => void;
   /**
    * The account of this ingress (`SignalIngress`), for the relay ingress of the Rust core (CODEBOT_RUST_MESSAGING):
-   * that one opens its own socket for the messaging routes with these tickets.
+   * that one opens this host's socket with these tickets.
    */
   relayAccount?(): MessagingRelayAccount;
+  /**
+   * CODEBOT_RUST_MESSAGING: the relay ingress of the Rust core is this host's one socket. `park`: this ingress opens
+   * no socket of its own (its holds wait) while the core's ingress opens. `attach`: its holds, the webhook and GitHub
+   * ones too, and its calls go to the core's ingress. `unpark`: it opens its own socket again (the core's ingress is
+   * not there).
+   */
+  park?(): void;
+  attach?(core: SharedRelayIngress): void;
+  unpark?(): void;
+}
+
+/**
+ * The relay ingress of the Rust core as the app's ingress hands it its holds (`SignalIngress.attach`): the messaging
+ * routes, and this host's webhook and GitHub routes.
+ */
+export interface SharedRelayIngress extends MessagingIngress {
+  acquireWebhooks(): () => void;
+  acquireGitHub(): () => void;
+  webhookReady(): boolean;
+  githubReady(): boolean;
+}
+
+/** A webhook delivery of the core's relay ingress (`WebhookIngressDelivery` of `signal-ingress.ts`). */
+export interface RelayWebhookDelivery {
+  routeId: string;
+  deliveryId: string;
+  timestamp: string;
+  signature: string;
+  body: Uint8Array;
+  format?: string;
+}
+
+/** A GitHub delivery of the core's relay ingress (`GitHubIngressDelivery`). */
+export interface RelayGitHubDelivery {
+  event: string;
+  deliveryId: string;
+  body: Uint8Array;
 }
 
 export type LinkedRoutePlatform = "slack" | "telegram";
@@ -310,7 +347,8 @@ export interface MessagingRelayRoute {
 /**
  * What the relay ingress of the Rust core asks of the app (`crates/messaging/src/relay/account.rs`): the sign-in, the
  * route tickets, the ingress queue key (the private key stays here: kept deliveries are opened here) and the proxy
- * settings.
+ * settings; and where its webhook and GitHub deliveries go (the app's handlers, which check the signatures and drop
+ * the repeats).
  */
 export interface MessagingRelayAccount {
   host(): { hostId: string | null; signedIn: boolean };
@@ -325,11 +363,16 @@ export interface MessagingRelayAccount {
   openQueued(hostId: string, sealed: string): Promise<unknown>;
   /** Chromium's proxy rules for the address ("DIRECT" when they cannot be read). */
   resolveProxy(url: string): Promise<string>;
-  /**
-   * Calls `listener` each time the app's ingress opens again (`SignalIngress.reconnect`: at start and when the
-   * host's sign-in changes), so the core's ingress can follow a new sign-in at once instead of after its backoff.
-   */
-  onReconnect?(listener: () => void): () => void;
+  /** The ticket of this host's webhook routes. */
+  webhookRoute(hostId: string): Promise<string>;
+  /** The ticket of the GitHub repositories this host follows. */
+  githubRoute(hostId: string): Promise<string>;
+  /** A webhook delivery for the app's webhook handler: its status (503 without a handler, or when it failed). */
+  deliverWebhook(delivery: RelayWebhookDelivery): Promise<{ status: number }>;
+  /** A GitHub delivery for the app's GitHub handler: its status (503 without a handler, or when it failed). */
+  deliverGitHub(delivery: RelayGitHubDelivery): Promise<{ status: number }>;
+  /** The GitHub route was down while held, from `from` to `to` (ms since the epoch). */
+  githubOffline(from: number, to: number): Promise<void>;
 }
 
 export interface DiscordUploadFile {

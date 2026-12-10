@@ -449,6 +449,7 @@ export class TurnLifecycle {
   readonly #turnRetries = new Map<string, number>();
   readonly #capacityNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
+  readonly #startingTurns = new Map<string, number>();
   readonly #runningTurns = new Map<
     string,
     {
@@ -605,7 +606,7 @@ export class TurnLifecycle {
   }
 
   turnStartedAt(turnId: string): number | null {
-    return this.#runningTurns.get(turnId)?.startedAt ?? null;
+    return this.#runningTurns.get(turnId)?.startedAt ?? this.#startingTurns.get(turnId) ?? null;
   }
 
   /**
@@ -713,6 +714,7 @@ export class TurnLifecycle {
     this.#followUpTurns.clear();
     this.#failoverTurns.clear();
     this.#failoverRetries.clear();
+    this.#startingTurns.clear();
     this.#runningTurns.clear();
     this.#noUpdateTurns.clear();
     this.#taskStartTurns.clear();
@@ -1475,8 +1477,15 @@ export class TurnLifecycle {
         const turn = getRecord(params, "turn");
         const turnId = getString(turn, "id");
         if (!turnId) return;
-        if (yield* this.#compaction.claimTurn(agentId, threadId, turnId)) return;
-        yield* this.#compaction.beginTurn(threadId);
+        if (!this.#compaction.requested(threadId)) this.#startingTurns.set(turnId, Date.now());
+        const claimed = yield* this.#compaction.claimTurn(agentId, threadId, turnId).pipe(
+          Effect.tap((claimed) => (claimed ? Effect.void : this.#compaction.beginTurn(threadId))),
+          Effect.onExit((exit) =>
+            Exit.isFailure(exit) ? Effect.sync(() => this.#startingTurns.delete(turnId)) : Effect.void,
+          ),
+        );
+        this.#startingTurns.delete(turnId);
+        if (claimed) return;
         const unprompted = isRecord(params) && params.unprompted === true;
         const laneId = this.#laneForThread(agentId, threadId);
         const starting = unprompted

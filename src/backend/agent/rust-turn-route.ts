@@ -147,6 +147,7 @@ export class RustTurnRoute implements TurnLoop {
   #disabled = false;
   #seq = 0;
   #running: NonNullable<TurnProbe["running"]> = {};
+  readonly #starting = new Map<string, number>();
   #completing = new Set<string>();
   #ended = new Set<string>();
   #failed = new Map<string, string>();
@@ -549,8 +550,31 @@ export class RustTurnRoute implements TurnLoop {
     }
   }
 
-  readonly handleNotification: TurnLoop["handleNotification"] = (notification, source) =>
-    Effect.promise(() => this.#enqueue(() => this.#route(notification, source)));
+  readonly handleNotification: TurnLoop["handleNotification"] = (notification, source) => {
+    const starting = this.#noteStart(notification);
+    return Effect.promise(() =>
+      this.#enqueue(() =>
+        this.#route(notification, source).finally(() => {
+          if (starting) this.#starting.delete(starting);
+        }),
+      ),
+    );
+  };
+
+  #noteStart(notification: Notification): string | null {
+    if (notification.method !== "turn/started") return null;
+    const params = record(notification.params);
+    const threadId = text(params?.threadId);
+    const turnId = text(record(params?.turn)?.id);
+    if (!threadId || !turnId || this.#starting.has(turnId)) return null;
+    if (!this.#deps.conversation.agentForThread(threadId) || this.#deps.compaction.requested(threadId)) return null;
+    this.#starting.set(turnId, Date.now());
+    for (const oldest of this.#starting.keys()) {
+      if (this.#starting.size <= OWNER_LIMIT) break;
+      this.#starting.delete(oldest);
+    }
+    return turnId;
+  }
 
   readonly handleStreamingDelta: TurnLoop["handleStreamingDelta"] = (notification) => {
     void this.#enqueue(() => this.#route(notification, null));
@@ -563,7 +587,7 @@ export class RustTurnRoute implements TurnLoop {
   };
 
   readonly turnStartedAt: TurnLoop["turnStartedAt"] = (turnId) =>
-    this.#running[turnId]?.startedAt ?? this.#ts.turnStartedAt(turnId);
+    this.#running[turnId]?.startedAt ?? this.#ts.turnStartedAt(turnId) ?? this.#starting.get(turnId) ?? null;
 
   readonly earliestRunningTurnStartedAt: TurnLoop["earliestRunningTurnStartedAt"] = () => {
     const starts = Object.values(this.#running).map((turn) => turn.startedAt);
