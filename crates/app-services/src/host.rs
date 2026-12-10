@@ -43,6 +43,24 @@ pub trait HostService: Send + Sync {
         None
     }
 
+    /// `agentVisibleToMembers(agentId): boolean` (the agent service's `crmAgentVisibleToMembers`, the Velm and CRM
+    /// guards). Not ready: false, the answer of a host whose team store is not configured (no members).
+    fn agent_visible_to_members(&self, agent_id: &str) -> bool {
+        false
+    }
+
+    /// `channelPersonIsRemote(personId): boolean` (the channels' `remotePerson` hook, the tool router's remote-member
+    /// checks). Not ready: the answer of a signed-out app, where only the signed-out person `local` is local.
+    fn channel_person_is_remote(&self, person_id: &str) -> bool {
+        person_id != "local"
+    }
+
+    /// `personCanAdminister(personId): boolean`. Not ready: a local person can, and a remote person is not a member of
+    /// an unconfigured team store, so it cannot.
+    fn person_can_administer(&self, person_id: &str) -> bool {
+        !self.channel_person_is_remote(person_id)
+    }
+
     /// `conversationSender(): ConversationMessageSender | undefined`: the person at this app as the sender of a
     /// message (`undefined` when nobody is signed in). Not ready: none.
     async fn conversation_sender(&self) -> Option<Value> {
