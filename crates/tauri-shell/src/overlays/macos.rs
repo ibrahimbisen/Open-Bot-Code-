@@ -138,10 +138,22 @@ pub fn configure(ns_window: *mut c_void, options: WindowOptions) -> Result<(), S
     Ok(())
 }
 
+/// Whether `class` is `ancestor` or one of its subclasses.
+fn inherits(class: &AnyClass, ancestor: &AnyClass) -> bool {
+    let mut current = Some(class);
+    while let Some(candidate) = current {
+        if std::ptr::eq(candidate, ancestor) {
+            return true;
+        }
+        current = candidate.superclass();
+    }
+    false
+}
+
 fn make_panel(window: &NSWindow) -> Result<(), String> {
     let current = object(window).class();
     let panel = OverlayPanel::class();
-    if !current.is_subclass_of(NSPanel::class()) {
+    if !inherits(current, NSPanel::class()) {
         if panel.instance_size() > current.instance_size() {
             return Err(format!(
                 "{} is smaller than NSPanel; the window stays a normal window.",
@@ -404,7 +416,7 @@ pub fn report(ns_window: *mut c_void) -> Value {
     let style = window.styleMask();
     json!({
         "class": object(window).class().name().to_string_lossy(),
-        "isPanel": object(window).class().is_subclass_of(NSPanel::class()),
+        "isPanel": inherits(object(window).class(), NSPanel::class()),
         "windowNumber": window.windowNumber(),
         "level": window.level(),
         "styleMask": style.0,

@@ -8,9 +8,10 @@
 
 use std::path::Path;
 
-use gtk::glib::Cast;
+use gtk::glib::object::Cast;
 use gtk::prelude::{GtkWindowExt, WidgetExt};
-use x11_dl::xfixes::XFixes;
+// x11-dl names the libXfixes table `Xlib` too.
+use x11_dl::xfixes::Xlib as XFixes;
 use x11_dl::xlib::{self, Xlib};
 
 use super::geometry::Rect;

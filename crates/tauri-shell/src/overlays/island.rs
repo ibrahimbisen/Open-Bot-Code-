@@ -104,10 +104,6 @@ impl Island {
         self.windows.values().any(|window| window == label)
     }
 
-    pub fn labels(&self) -> Vec<String> {
-        self.windows.values().cloned().collect()
-    }
-
     fn display_of(&self, label: &str) -> Option<u64> {
         self.windows.iter().find(|(_, window)| window.as_str() == label).map(|(display, _)| *display)
     }
@@ -375,7 +371,8 @@ impl Island {
         };
         self.windows.insert(display.id, label.clone());
         if let Err(error) = host.open(&spec) {
-            tracing::error!(%error, display = display.id, "Unable to load Dynamic Island on a display");
+            let display_id = display.id;
+            tracing::error!(%error, display = display_id, "Unable to load Dynamic Island on a display");
             self.windows.remove(&display.id);
             self.notch_sizes.remove(&display.id);
             if host.exists(&label) {
@@ -602,7 +599,7 @@ mod tests {
         assert_eq!(host.window("island-1-1").bounds.height, 380, "stays tall while the island animates closed");
         let timers = host.take_timers();
         assert_eq!(timers.len(), 1);
-        let (delay, Timer::IslandCollapse { display, generation }) = timers[0];
+        let (delay, Timer::IslandCollapse { display, generation }) = timers[0] else { panic!("no collapse timer") };
         assert_eq!(delay, 700);
         island.reconcile(&host);
         assert_eq!(host.window("island-1-1").bounds.height, 380, "a pending collapse holds the size");
@@ -616,7 +613,7 @@ mod tests {
         let mut island = island(Some(WindowKind::Panel));
         island.reconcile(&host);
         island.set_interactive(&host, "island-1-1", State::default());
-        let (_, Timer::IslandCollapse { display, generation }) = host.take_timers()[0];
+        let (_, Timer::IslandCollapse { display, generation }) = host.take_timers()[0] else { panic!("no collapse timer") };
         island.set_interactive(&host, "island-1-1", State { interactive: true, ..State::default() });
         island.collapse_due(&host, display, generation);
         assert_eq!(host.window("island-1-1").bounds.height, 380);

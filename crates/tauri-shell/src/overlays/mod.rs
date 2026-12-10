@@ -139,6 +139,8 @@ pub struct Controllers {
     pub island: Island,
     pub dock: Dock,
     pub pip: PictureInPicture,
+    /// The XWayland markers (Linux).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     user_data: PathBuf,
     display_signature: String,
     last_watch: Option<Instant>,
@@ -233,6 +235,8 @@ type Waiters = HashMap<String, Vec<oneshot::Sender<Result<(), String>>>>;
 pub struct Overlays {
     app: AppHandle,
     kind: Option<WindowKind>,
+    /// The XWayland markers (Linux).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     user_data: PathBuf,
     state: Mutex<State>,
     jobs: Mutex<VecDeque<Job>>,
@@ -611,14 +615,15 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
         "browser:picture-in-picture-close" => overlays.ask(|controllers, host| controllers.pip.close(host)).await.map(null),
         "browser:picture-in-picture-dock" => overlays.ask(|controllers, host| controllers.pip.dock(host)).await.map(null),
         "browser:picture-in-picture-hide" => overlays.ask(|controllers, host| controllers.pip.hide(host)).await.map(null),
+        // The renderer asks this when a page starts; for the main window it is also Electron's `did-finish-load` of
+        // the main window (the dock's chat owner is told to close its chat).
         "shell:overlays-state" => {
-            let kind = overlays.kind;
             overlays
                 .ask(move |controllers, host| {
                     if from_main {
                         controllers.handle(host, Event::MainLoaded);
                     }
-                    json!({ "available": kind.is_some(), "platform": std::env::consts::OS })
+                    json!({ "available": controllers.island.available(), "platform": std::env::consts::OS })
                 })
                 .await
         }

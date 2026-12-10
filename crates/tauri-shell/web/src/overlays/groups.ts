@@ -7,6 +7,8 @@ import type { CodeBotDesktopApi } from "@codebot/contracts/ipc";
 type Browser = CodeBotDesktopApi["browser"];
 
 export interface OverlayGroups {
+  /** Whether the shell can show the island and dock here (no on Linux Wayland: `dynamicIslandUnavailable`). */
+  available: boolean;
   dynamicIsland: CodeBotDesktopApi["dynamicIsland"];
   agentDock: CodeBotDesktopApi["agentDock"];
   browser: Pick<
@@ -28,15 +30,17 @@ export function overlayGroups(): Promise<OverlayGroups | null> {
 }
 
 async function load(): Promise<OverlayGroups | null> {
-  const tauri = window.__TAURI__;
+  const tauri = (window as unknown as { __TAURI__?: { core: { invoke: (cmd: string, args?: unknown) => Promise<unknown> } } })
+    .__TAURI__;
   if (!tauri) return null;
-  const state = await tauri.core
+  const state = (await tauri.core
     .invoke("ipc_invoke", { channel: "shell:overlays-state", args: [] })
-    .catch(() => null);
+    .catch(() => null)) as { available?: unknown } | null;
   if (!state) return null;
   await import("../../../../../src/preload/index");
   const real = window.codebot;
   return {
+    available: state.available === true,
     dynamicIsland: real.dynamicIsland,
     agentDock: real.agentDock,
     browser: {
@@ -49,8 +53,12 @@ async function load(): Promise<OverlayGroups | null> {
   };
 }
 
-/** Puts the real groups into a mock window.codebot. */
+/** Puts the real groups into a mock window.codebot, and tells the app when the island cannot show here. */
 export function useOverlayGroups(api: CodeBotDesktopApi, groups: OverlayGroups): void {
+  if (!groups.available) {
+    const getAppInfo = api.getAppInfo.bind(api);
+    api.getAppInfo = async () => ({ ...(await getAppInfo()), dynamicIslandUnavailable: true });
+  }
   api.dynamicIsland = groups.dynamicIsland;
   api.agentDock = groups.agentDock;
   Object.assign(api.browser, groups.browser);

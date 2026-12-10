@@ -6,9 +6,15 @@ import { isOverlaySurface } from "./surface";
 describe("overlay groups of the Tauri shell", () => {
   it("puts the real island, dock and Picture in Picture calls into the mock and keeps the other browser calls", () => {
     const mockBrowser = { openPictureInPicture: () => "mock", listTabs: () => "mock tabs" };
-    const api = { dynamicIsland: "mock", agentDock: "mock", browser: mockBrowser } as unknown as CodeBotDesktopApi;
+    const api = {
+      dynamicIsland: "mock",
+      agentDock: "mock",
+      browser: mockBrowser,
+      getAppInfo: async () => ({ platform: "darwin" }),
+    } as unknown as CodeBotDesktopApi;
     const real = () => "real";
     const groups = {
+      available: true,
       dynamicIsland: { getPreference: real },
       agentDock: { getPresentation: real },
       browser: {
@@ -25,6 +31,18 @@ describe("overlay groups of the Tauri shell", () => {
     expect(api.browser.openPictureInPicture).toBe(real);
     expect(api.browser.onPictureInPictureEvent).toBe(real);
     expect((api.browser as unknown as typeof mockBrowser).listTabs()).toBe("mock tabs");
+  });
+
+  it("keeps the app info where the island can show and marks it unavailable elsewhere", async () => {
+    const make = () =>
+      ({ browser: {}, getAppInfo: async () => ({ platform: "linux" }) }) as unknown as CodeBotDesktopApi;
+    const groups = (available: boolean) => ({ available, browser: {} }) as unknown as OverlayGroups;
+    const shown = make();
+    useOverlayGroups(shown, groups(true));
+    expect(await shown.getAppInfo()).toEqual({ platform: "linux" });
+    const wayland = make();
+    useOverlayGroups(wayland, groups(false));
+    expect(await wayland.getAppInfo()).toEqual({ platform: "linux", dynamicIslandUnavailable: true });
   });
 
   it("knows the overlay surfaces", () => {

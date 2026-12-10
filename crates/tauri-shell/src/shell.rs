@@ -9,10 +9,14 @@ use serde_json::{Value, json};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub const DEEP_LINK_SCHEME: &str = "codebot";
 pub const MAIN_LABEL: &str = "main";
+/// The start of every chat window's label ([`chat_label`]).
+pub const CHAT_PREFIX: &str = "chat-";
+/// The Tauri event that carries the app's IPC events (`{channel, value}`; `ipcRenderer.on` in `web/src/electron-shim.ts`).
+pub const IPC_EVENT: &str = "codebot://ipc";
 const TRAY_ICON: &[u8] = include_bytes!("../icons/icon.png");
 
 /// Links that arrived before the renderer was ready (cold start from a link). The renderer takes them with
@@ -128,7 +132,7 @@ fn present(window: &WebviewWindow) {
 /// Same key rule as `chatWindowKey` in main-window.ts: one window per server and agent. Returns the window label.
 pub fn chat_label(server_id: &str, agent_id: &str) -> String {
     let clean = |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect::<String>();
-    format!("chat-{}-{}", clean(server_id), clean(agent_id))
+    format!("{CHAT_PREFIX}{}-{}", clean(server_id), clean(agent_id))
 }
 
 fn encode(value: &str) -> String {
@@ -159,7 +163,7 @@ pub fn open_chat_window(app: &AppHandle, server_id: &str, agent_id: &str) -> tau
 pub fn chat_window_targets(app: &AppHandle) -> Vec<Value> {
     app.webview_windows()
         .into_iter()
-        .filter(|(label, _)| label.starts_with("chat-"))
+        .filter(|(label, _)| label.starts_with(CHAT_PREFIX))
         .filter_map(|(_, window)| {
             let url = window.url().ok()?;
             let get = |key: &str| url.query_pairs().find(|(k, _)| k == key).map(|(_, v)| v.into_owned());
@@ -168,10 +172,42 @@ pub fn chat_window_targets(app: &AppHandle) -> Vec<Value> {
         .collect()
 }
 
-/// Tells the main window which chat windows exist (event `app:chat-windows`, like `announceChatWindows`).
+/// Tells the main window which chat windows exist (event `app:chat-windows`, like `announceChatWindows`, which sends it
+/// to the main window only).
 pub fn announce_chat_windows(app: &AppHandle) {
     let targets = chat_window_targets(app);
-    let _ = app.emit("codebot://ipc", json!({ "channel": "app:chat-windows", "value": targets }));
+    let _ = emit_to_main_window(app, "app:chat-windows", json!(targets));
+}
+
+/// True for the windows that get the app's events: the main window and the chat windows, as Electron's `appWindows()`
+/// (`src/main/renderer-forwarders.ts`). The island, dock and Picture in Picture windows get only the events that their
+/// controllers send to them (`overlays`, with `emit_to`).
+pub fn is_app_window(label: &str) -> bool {
+    label == MAIN_LABEL || label.starts_with(CHAT_PREFIX)
+}
+
+/// The filter of [`emit_to_app_windows`]. Tauri gives it the target of each listener, not the window: the shim listens
+/// with its own webview label (`EventTarget::AnyLabel`), so every labelled target is checked (a filter on
+/// `EventTarget::WebviewWindow` alone would reach no shim). A listener without a target (`EventTarget::Any`) gets
+/// every event in any case (Tauri's `match_any_or_filter`); the shim never listens so.
+pub fn listens_in_app_window(target: &EventTarget) -> bool {
+    match target {
+        EventTarget::AnyLabel { label }
+        | EventTarget::Window { label }
+        | EventTarget::Webview { label }
+        | EventTarget::WebviewWindow { label } => is_app_window(label),
+        _ => false,
+    }
+}
+
+/// Sends the app event `channel` to the main window and the chat windows ([`is_app_window`]).
+pub fn emit_to_app_windows<R: Runtime>(app: &impl Emitter<R>, channel: &str, value: Value) -> tauri::Result<()> {
+    app.emit_filter(IPC_EVENT, json!({ "channel": channel, "value": value }), listens_in_app_window)
+}
+
+/// Sends the app event `channel` to the main window only.
+pub fn emit_to_main_window<R: Runtime>(app: &impl Emitter<R>, channel: &str, value: Value) -> tauri::Result<()> {
+    app.emit_to(MAIN_LABEL, IPC_EVENT, json!({ "channel": channel, "value": value }))
 }
 
 pub fn install_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -212,8 +248,9 @@ pub fn accept_deep_links(app: &AppHandle, urls: impl IntoIterator<Item = String>
             store.0.lock().unwrap().extend(links);
         }
     } else {
+        // The main window handles links (Electron sends its link events to the main window only).
         for url in &links {
-            let _ = app.emit("codebot://ipc", json!({ "channel": "shell:deep-link", "value": { "url": url } }));
+            let _ = emit_to_main_window(app, "shell:deep-link", json!({ "url": url }));
         }
     }
     let _ = open_main_window(app);
@@ -245,5 +282,31 @@ mod tests {
         assert_eq!(hook.take_for(PageLoadEvent::Finished, &page), Some(script));
         assert_eq!(hook.take_for(PageLoadEvent::Finished, &page), None, "a reload does not run it again");
         assert_eq!(EvalOnLoad::new(None).take_for(PageLoadEvent::Finished, &page), None);
+    }
+
+    /// App events go to the main and chat windows only, as Electron's `appWindows()`. Tauri checks the target of each
+    /// listener, and the shim listens with its own webview label (`{ target: label }`, `EventTarget::AnyLabel`), so
+    /// that target must pass for the main and chat windows and fail for the island, dock and Picture in Picture.
+    #[test]
+    fn app_events_reach_the_main_and_chat_windows_only() {
+        let chat = chat_label("local", "agent 1");
+        assert_eq!(chat, "chat-local-agent_1");
+        for label in [MAIN_LABEL, chat.as_str()] {
+            assert!(is_app_window(label), "{label}");
+            for target in [
+                EventTarget::AnyLabel { label: label.into() },
+                EventTarget::Window { label: label.into() },
+                EventTarget::Webview { label: label.into() },
+                EventTarget::WebviewWindow { label: label.into() },
+            ] {
+                assert!(listens_in_app_window(&target), "{target:?}");
+            }
+        }
+        for label in ["island-1-0", "dock-1-0", "pip-1", "mainframe", "chat", ""] {
+            assert!(!is_app_window(label), "{label}");
+            assert!(!listens_in_app_window(&EventTarget::AnyLabel { label: label.into() }), "{label}");
+            assert!(!listens_in_app_window(&EventTarget::WebviewWindow { label: label.into() }), "{label}");
+        }
+        assert!(!listens_in_app_window(&EventTarget::App));
     }
 }

@@ -549,10 +549,6 @@ pub struct DockAction {
 }
 
 impl DockAction {
-    pub fn server_id(&self) -> Option<&str> {
-        self.value.get("serverId").and_then(Value::as_str)
-    }
-
     /// `open-chat` with `seat: null` closes the chat.
     pub fn closes_chat(&self) -> bool {
         self.kind == "open-chat" && self.value.get("seat").is_some_and(Value::is_null)

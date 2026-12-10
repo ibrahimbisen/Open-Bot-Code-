@@ -14,11 +14,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::dialogs;
 use crate::update::{self, Preference, ShellBackend, Updates};
+use crate::{dialogs, shell};
 
 pub const APP_CHANNELS: &[&str] = &["app:open-url"];
 
@@ -83,10 +83,7 @@ impl Native {
             update::shell_backend(app),
             update::read_preference(&preference_file),
             Box::new(move |status| {
-                let _ = emitter.emit(
-                    "codebot://ipc",
-                    json!({ "channel": "update:event", "value": status }),
-                );
+                let _ = shell::emit_to_app_windows(&emitter, "update:event", json!(status));
             }),
         );
         Arc::new(Self {
@@ -142,10 +139,7 @@ pub async fn call(
             update::write_preference(&native.preference_file, &preference)
                 .map_err(|e| e.to_string())?;
             let value = serde_json::to_value(preference).map_err(|e| e.to_string())?;
-            let _ = app.emit(
-                "codebot://ipc",
-                json!({ "channel": "update:preference-event", "value": value }),
-            );
+            let _ = shell::emit_to_app_windows(app, "update:preference-event", value.clone());
             Ok(value)
         }
         "shell:dialog.open" => Ok(dialogs::open_result(

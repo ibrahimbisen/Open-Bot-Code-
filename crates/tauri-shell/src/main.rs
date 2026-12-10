@@ -10,12 +10,12 @@ use std::time::Instant;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 mod core;
 mod dialogs;
 mod native;
-// ISLAND-DOCK: Dynamic Island, agent dock and Picture in Picture windows (off unless CODEBOT_TAURI_OVERLAYS=1).
+// Dynamic Island, agent dock and Picture in Picture windows (off unless CODEBOT_TAURI_OVERLAYS=1).
 mod overlays;
 mod prefs;
 mod routes;
@@ -50,7 +50,8 @@ async fn ipc_invoke(
     match channel.as_str() {
         "spike:ping" => return Ok(json!({ "pong": first })),
         "spike:emit" => {
-            app.emit("codebot://ipc", json!({ "channel": "spike:event", "value": { "hello": "from rust" } })).map_err(|e| e.to_string())?;
+            shell::emit_to_app_windows(&app, "spike:event", json!({ "hello": "from rust" }))
+                .map_err(|e| e.to_string())?;
             return Ok(Value::Null);
         }
         "app:open-chat-window" => {
@@ -66,7 +67,7 @@ async fn ipc_invoke(
         }
         _ => {}
     }
-    // ISLAND-DOCK: the island, dock and Picture in Picture channels (off unless CODEBOT_TAURI_OVERLAYS=1).
+    // The island, dock and Picture in Picture channels (off unless CODEBOT_TAURI_OVERLAYS=1).
     if overlays::handles(&channel) {
         return overlays::call(&app, webview.label(), &channel, &args).await;
     }
@@ -147,7 +148,7 @@ fn spike_report(kind: String, data: String) -> Result<Value, String> {
 
 fn main() {
     let _ = STARTED.set(Instant::now());
-    // ISLAND-DOCK: Linux only, before GTK starts: XWayland for the windows above other apps.
+    // Linux only, before GTK starts: XWayland for the windows above other apps (overlays).
     overlays::before_start(std::env::var_os("CODEBOT_USER_DATA").map(PathBuf::from));
     let mut builder = tauri::Builder::default();
     // Test mode (`CODEBOT_SHELL_TEST`, see `shell::test_mode`): the start does not take the focus from the app the user
@@ -170,16 +171,15 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             let events = handle.clone();
-            // Only app events of the core reach the renderer (`core::renderer_events`); internal ones stay here.
+            // Only app events of the core reach the renderer (`core::renderer_events`); internal ones stay here. They
+            // go to the main and chat windows (`velm:` events to the main window only), never to an overlay window.
             let core = Core::start(
                 core::services_config(),
                 core::renderer_events(move |channel, value| {
-                    let main_only = velm::main_window_only(&channel);
-                    let message = json!({ "channel": channel, "value": value });
-                    let _ = if main_only {
-                        events.emit_to(shell::MAIN_LABEL, "codebot://ipc", message)
+                    let _ = if velm::main_window_only(&channel) {
+                        shell::emit_to_main_window(&events, &channel, value)
                     } else {
-                        events.emit("codebot://ipc", message)
+                        shell::emit_to_app_windows(&events, &channel, value)
                     };
                 }),
             );
@@ -214,7 +214,7 @@ fn main() {
                 shell::install_tray(&handle)?;
             }
             shell::open_main_window(&handle)?;
-            // ISLAND-DOCK: the overlay windows (off unless CODEBOT_TAURI_OVERLAYS=1).
+            // The overlay windows (off unless CODEBOT_TAURI_OVERLAYS=1).
             overlays::setup(&handle, user_data_dir(&handle));
             // Test hook (debug measurements and screenshots): run a script file in the main window after a delay. In
             // the test mode the main window runs it when its page has finished loading (`shell::open_main_window`).
@@ -258,6 +258,8 @@ fn main() {
             }
         }
         tauri::RunEvent::Exit => {
+            // Close the overlay windows first, so none reopens while the app quits.
+            overlays::shutdown(handle);
             if let Some(core) = handle.try_state::<Arc<Core>>() {
                 core.shutdown();
             }

@@ -161,7 +161,7 @@ impl TauriHost<'_> {
             }
             active = true;
             #[cfg(windows)]
-            if let Ok(hwnd) = window.hwnd() {
+            if let Some(hwnd) = native_hwnd(&window) {
                 super::windows_os::keep_topmost(hwnd);
             }
         }
@@ -189,6 +189,7 @@ impl TauriHost<'_> {
         let mut windows = serde_json::Map::new();
         for label in labels {
             let Some(window) = self.window(&label) else { continue };
+            #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
             let mut entry = json!({
                 "bounds": self.bounds(&label).map(Rect::to_json),
                 "visible": window.is_visible().unwrap_or(false),
@@ -222,16 +223,15 @@ impl TauriHost<'_> {
             }
         }
         #[cfg(windows)]
-        if let Ok(hwnd) = window.hwnd() {
-            if !pip {
-                super::windows_os::make_tool_window(hwnd);
-            }
+        if !pip && let Some(hwnd) = native_hwnd(window) {
+            super::windows_os::make_tool_window(hwnd);
         }
         #[cfg(target_os = "linux")]
-        if !pip && self.kind == Some(WindowKind::X11) {
-            if let Ok(gtk_window) = window.gtk_window() {
-                super::linux::configure_overlay(&gtk_window, spec.surface == Surface::Dock);
-            }
+        if !pip
+            && self.kind == Some(WindowKind::X11)
+            && let Ok(gtk_window) = window.gtk_window()
+        {
+            super::linux::configure_overlay(&gtk_window, spec.surface == Surface::Dock);
         }
         let _ = (window, pip);
     }
@@ -267,6 +267,34 @@ pub fn island_context_menu(app: &AppHandle, label: &str) -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     let menu = Menu::with_items(app, &[&item]).map_err(|error| error.to_string())?;
     window.popup_menu(&menu).map_err(|error| error.to_string())
+}
+
+/// The window handle in the `windows` version of `windows_os.rs` (Tauri's may be another version).
+#[cfg(windows)]
+fn native_hwnd(window: &WebviewWindow) -> Option<windows::Win32::Foundation::HWND> {
+    window.hwnd().ok().map(|hwnd| windows::Win32::Foundation::HWND(hwnd.0))
+}
+
+/// `windowBackgroundColor(PICTURE_IN_PICTURE_DARK_BACKGROUND)`: dark or light by the system appearance.
+fn pip_background(theme: tauri::Theme) -> Color {
+    let (red, green, blue) = if theme == tauri::Theme::Light { pip::LIGHT_BACKGROUND } else { pip::DARK_BACKGROUND };
+    Color(red, green, blue, 255)
+}
+
+/// `followAppearance`: the Picture in Picture background follows the system appearance.
+fn follow_appearance(app: &AppHandle, window: &WebviewWindow, label: &str) {
+    if let Ok(theme) = window.theme() {
+        let _ = window.set_background_color(Some(pip_background(theme)));
+    }
+    let app = app.clone();
+    let label = label.to_owned();
+    window.on_window_event(move |event| {
+        if let WindowEvent::ThemeChanged(theme) = event
+            && let Some(window) = app.get_webview_window(&label)
+        {
+            let _ = window.set_background_color(Some(pip_background(*theme)));
+        }
+    });
 }
 
 fn display_json(display: &Display) -> Value {
@@ -368,11 +396,10 @@ impl Host for TauriHost<'_> {
                 run_event(&loads, event);
             });
         builder = if pip {
-            let (red, green, blue) = pip::DARK_BACKGROUND;
             builder
                 .shadow(true)
                 .min_inner_size(super::geometry::PIP_MIN_WIDTH, super::geometry::PIP_MIN_HEIGHT)
-                .background_color(Color(red, green, blue, 255))
+                .background_color(pip_background(tauri::Theme::Dark))
         } else {
             builder.transparent(true).shadow(false).background_color(Color(0, 0, 0, 0))
         };
@@ -388,6 +415,9 @@ impl Host for TauriHost<'_> {
         self.configure_native(&window, spec);
         self.set_bounds(&spec.label, spec.bounds, spec.display.as_ref());
         self.watch(&window, &spec.label);
+        if pip {
+            follow_appearance(self.app, &window, &spec.label);
+        }
         Ok(())
     }
 
@@ -447,7 +477,7 @@ impl Host for TauriHost<'_> {
             super::macos::order_front(ns_window);
         }
         #[cfg(windows)]
-        if let Ok(hwnd) = window.hwnd() {
+        if let Some(hwnd) = native_hwnd(&window) {
             super::windows_os::show_inactive(hwnd);
         }
         #[cfg(target_os = "linux")]
@@ -475,7 +505,7 @@ impl Host for TauriHost<'_> {
             super::macos::order_front(ns_window);
         }
         #[cfg(windows)]
-        if let Ok(hwnd) = window.hwnd() {
+        if let Some(hwnd) = native_hwnd(&window) {
             super::windows_os::move_top(hwnd);
         }
         #[cfg(target_os = "linux")]
@@ -523,7 +553,7 @@ impl Host for TauriHost<'_> {
             super::macos::set_key_allowed(ns_window, focusable);
         }
         #[cfg(windows)]
-        if let Ok(hwnd) = window.hwnd() {
+        if let Some(hwnd) = native_hwnd(&window) {
             super::windows_os::set_activatable(hwnd, focusable);
         }
         #[cfg(target_os = "linux")]
@@ -576,7 +606,7 @@ impl Host for TauriHost<'_> {
             })
             .collect();
         #[cfg(windows)]
-        if let Ok(hwnd) = window.hwnd() {
+        if let Some(hwnd) = native_hwnd(&window) {
             super::windows_os::set_shape(hwnd, &device);
         }
         #[cfg(target_os = "linux")]
