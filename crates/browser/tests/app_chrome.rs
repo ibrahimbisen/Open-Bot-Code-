@@ -200,7 +200,8 @@ async fn tabs_pages_history_preview_and_saved_tabs() {
     assert_eq!(restored.len(), 1, "{restored:?}");
     assert_eq!((restored[0]["id"].clone(), restored[0]["sleeping"].clone(), restored[0]["title"].clone()), (json!(id), json!(true), json!("127.0.0.1")));
     again.activate(&id).await.unwrap();
-    let awake = until_tab(&again, 10_000, &id, |t| t["title"] == "01-form" && t.get("sleeping").is_none()).await;
+    // The wake loads the page, then clears the history: wait for the end state (the title shows earlier).
+    let awake = until_tab(&again, 10_000, &id, |t| t["title"] == "01-form" && t.get("sleeping").is_none() && t["loading"] == false && t["canGoBack"] == false).await;
     assert_eq!((awake["url"].clone(), awake["canGoBack"].clone()), (json!(first), json!(false)), "{awake}");
     again.shutdown().await;
     let _ = std::fs::remove_dir_all(&root);
