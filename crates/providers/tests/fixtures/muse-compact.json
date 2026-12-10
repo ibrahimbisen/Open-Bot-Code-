@@ -1,0 +1,731 @@
+{
+  "name": "compact",
+  "setup": {},
+  "script": {
+    "rules": [
+      {
+        "method": "initialize",
+        "result": {
+          "schema": {
+            "version": 1,
+            "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+          },
+          "sessionDurability": "durable",
+          "grantedCapabilities": ["sessionMcp"],
+          "serverInfo": {
+            "name": "fake-muse",
+            "version": "0.0.0"
+          }
+        }
+      },
+      {
+        "method": "session/start",
+        "result": {
+          "session": {
+            "sessionId": "$p.sessionId"
+          }
+        }
+      },
+      {
+        "method": "session/compact",
+        "times": 1,
+        "result": {
+          "commandId": "$p.commandId",
+          "status": "accepted"
+        },
+        "then": [
+          {
+            "notify": "item/started",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "k1",
+                "kind": "compaction",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": null
+              }
+            }
+          },
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "k1",
+                "kind": "compaction",
+                "revision": 2,
+                "status": "completed",
+                "turnId": null,
+                "outcome": "compacted"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "method": "session/compact",
+        "times": 1,
+        "result": {
+          "commandId": "$p.commandId",
+          "status": "rejected"
+        }
+      },
+      {
+        "method": "session/compact",
+        "times": 1,
+        "result": {
+          "commandId": "$p.commandId",
+          "status": "accepted"
+        },
+        "then": [
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "k2",
+                "kind": "compaction",
+                "revision": 1,
+                "status": "completed",
+                "turnId": null,
+                "outcome": "noop"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "method": "turn/start",
+        "result": {
+          "turnId": "$p.commandId"
+        },
+        "then": [
+          {
+            "notify": "turn/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "turnId": "$p.commandId",
+              "terminal": "completed"
+            },
+            "delayMs": 10
+          }
+        ]
+      },
+      {
+        "method": "session/read",
+        "result": {
+          "session": {
+            "sessionId": "$p.sessionId"
+          },
+          "history": {
+            "mode": "items",
+            "items": [],
+            "snapshot": null
+          }
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s0.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "first"
+          }
+        ]
+      }
+    },
+    {
+      "wait": "turn/completed"
+    },
+    {
+      "request": "thread/compact/start",
+      "params": {
+        "threadId": "$s0.thread.id"
+      }
+    },
+    {
+      "wait": "turn/completed",
+      "count": 2
+    },
+    {
+      "request": "thread/compact/start",
+      "params": {
+        "threadId": "$s0.thread.id"
+      }
+    },
+    {
+      "request": "thread/compact/start",
+      "params": {
+        "threadId": "$s0.thread.id"
+      }
+    },
+    {
+      "wait": "turn/completed",
+      "count": 4
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s0.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "/help"
+          }
+        ]
+      }
+    },
+    {
+      "wait": "turn/completed",
+      "count": 5
+    },
+    {
+      "stop": true
+    }
+  ],
+  "recorded": {
+    "procs": [
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "commandId": "<uuid-2>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "turn/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "input": [
+                {
+                  "type": "text",
+                  "text": "Be brief."
+                },
+                {
+                  "type": "text",
+                  "text": "first"
+                }
+              ],
+              "workspaceRoots": ["<ws>"],
+              "ifBusy": "queue",
+              "commandId": "<uuid-3>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": {
+              "turnId": "<uuid-3>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "turn/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "turnId": "<uuid-3>",
+              "terminal": "completed"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "session/read",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "excludeItems": false
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              },
+              "history": {
+                "mode": "items",
+                "items": [],
+                "snapshot": null
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "session/compact",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "commandId": "<uuid-4>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "result": {
+              "commandId": "<uuid-4>",
+              "status": "accepted"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/started",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "k1",
+                "kind": "compaction",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": null
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "k1",
+                "kind": "compaction",
+                "revision": 2,
+                "status": "completed",
+                "turnId": null,
+                "outcome": "compacted"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "session/compact",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "commandId": "<uuid-5>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "result": {
+              "commandId": "<uuid-5>",
+              "status": "rejected"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "session/compact",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "commandId": "<uuid-6>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "result": {
+              "commandId": "<uuid-6>",
+              "status": "accepted"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "k2",
+                "kind": "compaction",
+                "revision": 1,
+                "status": "completed",
+                "turnId": null,
+                "outcome": "noop"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "turn/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "input": [
+                {
+                  "type": "text",
+                  "text": "Be brief."
+                },
+                {
+                  "type": "text",
+                  "text": "/help"
+                }
+              ],
+              "workspaceRoots": ["<ws>"],
+              "ifBusy": "queue",
+              "commandId": "<uuid-7>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "result": {
+              "turnId": "<uuid-7>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "turn/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "turnId": "<uuid-7>",
+              "terminal": "completed"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "session/read",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "excludeItems": false
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              },
+              "history": {
+                "mode": "items",
+                "items": [],
+                "snapshot": null
+              }
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ]
+    ],
+    "events": [
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "notification": "turn/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "completed"
+          }
+        }
+      },
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-4>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "notification": "item/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "k1",
+            "status": "inProgress",
+            "type": "contextCompaction"
+          }
+        }
+      },
+      {
+        "notification": "item/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "k1",
+            "status": "completed",
+            "type": "contextCompaction"
+          }
+        }
+      },
+      {
+        "notification": "turn/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-4>",
+            "status": "completed"
+          }
+        }
+      },
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-5>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "notification": "turn/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-5>",
+            "status": "failed"
+          }
+        }
+      },
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-6>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "notification": "item/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-6>",
+          "item": {
+            "id": "k2",
+            "status": "completed",
+            "type": "contextCompaction"
+          }
+        }
+      },
+      {
+        "notification": "turn/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-6>",
+            "status": "failed"
+          }
+        }
+      },
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-7>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "notification": "turn/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-7>",
+            "status": "completed"
+          }
+        }
+      }
+    ],
+    "results": [
+      {
+        "step": 0,
+        "ok": {
+          "thread": {
+            "id": "<uuid-1>"
+          }
+        }
+      },
+      {
+        "step": 1,
+        "ok": {
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "step": 3,
+        "ok": {
+          "turn": {
+            "id": "<uuid-4>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "step": 5,
+        "error": "Muse did not accept compaction."
+      },
+      {
+        "step": 6,
+        "ok": {
+          "turn": {
+            "id": "<uuid-6>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "step": 8,
+        "ok": {
+          "turn": {
+            "id": "<uuid-7>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "step": 10,
+        "ok": null
+      }
+    ]
+  }
+}

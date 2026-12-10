@@ -1,0 +1,582 @@
+{
+  "name": "interrupt-steer",
+  "setup": {},
+  "script": {
+    "rules": [
+      {
+        "method": "initialize",
+        "result": {
+          "schema": {
+            "version": 1,
+            "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+          },
+          "sessionDurability": "durable",
+          "grantedCapabilities": ["sessionMcp"],
+          "serverInfo": {
+            "name": "fake-muse",
+            "version": "0.0.0"
+          }
+        }
+      },
+      {
+        "method": "session/start",
+        "result": {
+          "session": {
+            "sessionId": "$p.sessionId"
+          }
+        }
+      },
+      {
+        "method": "turn/start",
+        "times": 1,
+        "save": {
+          "turn": "$p.commandId"
+        },
+        "result": {
+          "turnId": "$p.commandId"
+        },
+        "then": [
+          {
+            "notify": "item/started",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": "$p.commandId",
+                "text": "working"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "method": "turn/steer",
+        "result": {
+          "commandId": "$p.commandId"
+        }
+      },
+      {
+        "method": "turn/interrupt",
+        "result": {
+          "commandId": "$p.commandId"
+        },
+        "then": [
+          {
+            "delayMs": 10,
+            "notify": "turn/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "turnId": "$p.turnId",
+              "terminal": "cancelled"
+            }
+          }
+        ]
+      },
+      {
+        "method": "session/read",
+        "result": {
+          "session": {
+            "sessionId": "$p.sessionId"
+          },
+          "history": {
+            "mode": "items",
+            "items": [],
+            "snapshot": null
+          }
+        }
+      },
+      {
+        "method": "view/unsubscribe",
+        "result": {}
+      }
+    ]
+  },
+  "steps": [
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s0.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "go"
+          }
+        ]
+      }
+    },
+    {
+      "wait": "item/started"
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s0.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "again"
+          }
+        ]
+      }
+    },
+    {
+      "request": "turn/steer",
+      "params": {
+        "threadId": "$s0.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "more"
+          },
+          {
+            "type": "mention",
+            "path": "/x/y.ts"
+          }
+        ]
+      }
+    },
+    {
+      "request": "turn/steer",
+      "params": {
+        "threadId": "$s0.thread.id",
+        "input": []
+      }
+    },
+    {
+      "canRelease": true
+    },
+    {
+      "release": "$s0.thread.id"
+    },
+    {
+      "request": "turn/interrupt",
+      "params": {
+        "threadId": "$s0.thread.id"
+      }
+    },
+    {
+      "wait": "turn/completed"
+    },
+    {
+      "request": "turn/steer",
+      "params": {
+        "threadId": "$s0.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "late"
+          }
+        ]
+      }
+    },
+    {
+      "request": "turn/interrupt",
+      "params": {
+        "threadId": "$s0.thread.id"
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "nope",
+        "input": [
+          {
+            "type": "text",
+            "text": "x"
+          }
+        ]
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "input": [
+          {
+            "type": "text",
+            "text": "x"
+          }
+        ]
+      }
+    },
+    {
+      "canRelease": true
+    },
+    {
+      "release": "$s0.thread.id"
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s0.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "x"
+          }
+        ]
+      }
+    },
+    {
+      "release": "unknown-thread"
+    },
+    {
+      "stop": true
+    }
+  ],
+  "recorded": {
+    "procs": [
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "commandId": "<uuid-2>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "turn/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "input": [
+                {
+                  "type": "text",
+                  "text": "Be brief."
+                },
+                {
+                  "type": "text",
+                  "text": "go"
+                }
+              ],
+              "workspaceRoots": ["<ws>"],
+              "ifBusy": "queue",
+              "commandId": "<uuid-3>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": {
+              "turnId": "<uuid-3>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/started",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": "<uuid-3>",
+                "text": "working"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "turn/steer",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "expectedTurnId": "<uuid-3>",
+              "input": [
+                {
+                  "type": "text",
+                  "text": "more"
+                },
+                {
+                  "type": "text",
+                  "text": "Attached local file: /x/y.ts"
+                }
+              ],
+              "commandId": "<uuid-4>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "result": {
+              "commandId": "<uuid-4>"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "turn/interrupt",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "turnId": "<uuid-3>",
+              "commandId": "<uuid-5>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "result": {
+              "commandId": "<uuid-5>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "turn/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "turnId": "<uuid-3>",
+              "terminal": "cancelled"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "session/read",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "excludeItems": false
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              },
+              "history": {
+                "mode": "items",
+                "items": [],
+                "snapshot": null
+              }
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ]
+    ],
+    "events": [
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "notification": "item/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-3>",
+          "item": {
+            "id": "a1",
+            "status": "inProgress",
+            "type": "agentMessage",
+            "text": "working"
+          }
+        }
+      },
+      {
+        "notification": "turn/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "interrupted"
+          }
+        }
+      }
+    ],
+    "results": [
+      {
+        "step": 0,
+        "ok": {
+          "thread": {
+            "id": "<uuid-1>"
+          }
+        }
+      },
+      {
+        "step": 1,
+        "ok": {
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "step": 3,
+        "error": "Muse session is busy."
+      },
+      {
+        "step": 4,
+        "ok": {
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "inProgress"
+          },
+          "turnId": "<uuid-3>"
+        }
+      },
+      {
+        "step": 5,
+        "error": "Muse needs text or an image."
+      },
+      {
+        "step": 6,
+        "ok": false
+      },
+      {
+        "step": 7,
+        "error": "Muse session is busy."
+      },
+      {
+        "step": 8,
+        "ok": {}
+      },
+      {
+        "step": 10,
+        "error": "Muse has no active turn to steer."
+      },
+      {
+        "step": 11,
+        "ok": {}
+      },
+      {
+        "step": 12,
+        "error": "Unknown Muse session."
+      },
+      {
+        "step": 13,
+        "error": "threadId is required."
+      },
+      {
+        "step": 14,
+        "ok": true
+      },
+      {
+        "step": 15,
+        "ok": null
+      },
+      {
+        "step": 16,
+        "error": "Unknown Muse session."
+      },
+      {
+        "step": 17,
+        "ok": null
+      },
+      {
+        "step": 18,
+        "ok": null
+      }
+    ]
+  }
+}

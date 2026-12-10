@@ -1,0 +1,1045 @@
+{
+  "name": "errors",
+  "setup": {},
+  "script": {
+    "rules": [
+      {
+        "method": "initialize",
+        "result": {
+          "schema": {
+            "version": 1,
+            "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+          },
+          "sessionDurability": "durable",
+          "grantedCapabilities": ["sessionMcp"],
+          "serverInfo": {
+            "name": "fake-muse",
+            "version": "0.0.0"
+          }
+        }
+      },
+      {
+        "method": "model/list",
+        "times": 1,
+        "result": {
+          "providerId": "x",
+          "models": []
+        }
+      },
+      {
+        "method": "model/list",
+        "times": 1,
+        "result": {
+          "providerId": "meta",
+          "models": [
+            {
+              "modelId": 3
+            }
+          ]
+        }
+      },
+      {
+        "method": "model/list",
+        "times": 1,
+        "delayMs": 400,
+        "result": {
+          "providerId": "meta",
+          "models": []
+        }
+      },
+      {
+        "method": "session/start",
+        "proc": 2,
+        "error": {
+          "code": -32000,
+          "message": "boom",
+          "data": {
+            "kind": "internal"
+          }
+        }
+      },
+      {
+        "method": "session/start",
+        "proc": 3,
+        "error": {
+          "code": -32000,
+          "message": "no kind"
+        }
+      },
+      {
+        "method": "session/start",
+        "proc": 4,
+        "result": {
+          "session": {
+            "sessionId": "other"
+          }
+        }
+      },
+      {
+        "method": "session/start",
+        "proc": 5,
+        "result": {
+          "session": {}
+        }
+      },
+      {
+        "method": "session/start",
+        "proc": 6,
+        "result": {
+          "commandId": "wrong",
+          "session": {
+            "sessionId": "$p.sessionId"
+          }
+        }
+      },
+      {
+        "method": "session/start",
+        "result": {
+          "session": {
+            "sessionId": "$p.sessionId"
+          }
+        }
+      },
+      {
+        "method": "turn/start",
+        "result": {
+          "turnId": "different"
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "request": "foo/bar",
+      "params": {}
+    },
+    {
+      "request": "model/list",
+      "params": {}
+    },
+    {
+      "request": "model/list",
+      "params": {}
+    },
+    {
+      "request": "model/list",
+      "params": {},
+      "timeoutMs": 150
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s10.thread.id",
+        "input": []
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s10.thread.id",
+        "input": [
+          {
+            "type": "localImage",
+            "path": "$ws/missing.png"
+          }
+        ]
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s10.thread.id",
+        "input": [
+          {
+            "type": "localImage",
+            "path": "$ws"
+          }
+        ]
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s10.thread.id",
+        "input": [
+          {
+            "type": "other"
+          },
+          7
+        ]
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s10.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "go"
+          }
+        ]
+      }
+    },
+    {
+      "wait": "exit"
+    },
+    {
+      "canRelease": true
+    },
+    {
+      "request": "plugin/list",
+      "params": {}
+    },
+    {
+      "stop": true
+    }
+  ],
+  "recorded": {
+    "procs": [
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "model/list",
+            "params": {}
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "providerId": "x",
+              "models": []
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "model/list",
+            "params": {}
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": {
+              "providerId": "meta",
+              "models": [
+                {
+                  "modelId": 3
+                }
+              ]
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "model/list",
+            "params": {}
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "result": {
+              "providerId": "meta",
+              "models": []
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ],
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "commandId": "<uuid-2>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "error": {
+              "code": -32000,
+              "message": "boom",
+              "data": {
+                "kind": "internal"
+              }
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ],
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-3>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "commandId": "<uuid-4>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "error": {
+              "code": -32000,
+              "message": "no kind"
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ],
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-5>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "commandId": "<uuid-6>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "session": {
+                "sessionId": "other"
+              }
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ],
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-7>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "commandId": "<uuid-8>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "session": {}
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ],
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-9>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "commandId": "<uuid-10>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "commandId": "wrong",
+              "session": {
+                "sessionId": "<uuid-9>"
+              }
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ],
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "eof": true
+        }
+      ],
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-11>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "commandId": "<uuid-12>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-11>"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "turn/start",
+            "params": {
+              "sessionId": "<uuid-11>",
+              "input": [
+                {
+                  "type": "text",
+                  "text": "Be brief."
+                },
+                {
+                  "type": "text",
+                  "text": "go"
+                }
+              ],
+              "workspaceRoots": ["<ws>"],
+              "ifBusy": "queue",
+              "commandId": "<uuid-13>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": {
+              "turnId": "different"
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ]
+    ],
+    "events": [
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-11>",
+          "turn": {
+            "id": "<uuid-13>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "exit": "Muse connection failed. Resume the conversation to recover its saved history."
+      }
+    ],
+    "results": [
+      {
+        "step": 0,
+        "error": "Muse does not support foo/bar."
+      },
+      {
+        "step": 1,
+        "error": "Muse returned an unexpected model provider."
+      },
+      {
+        "step": 2,
+        "error": "Muse returned an invalid protocol response."
+      },
+      {
+        "step": 3,
+        "error": "Muse request timed out: model/list",
+        "timeout": true
+      },
+      {
+        "step": 4,
+        "error": "boom"
+      },
+      {
+        "step": 5,
+        "error": "MSP error response has no data.kind"
+      },
+      {
+        "step": 6,
+        "error": "Muse returned a different session."
+      },
+      {
+        "step": 7,
+        "error": "Muse returned an invalid protocol response."
+      },
+      {
+        "step": 8,
+        "error": "session/start ack commandId wrong did not echo <uuid-10>"
+      },
+      {
+        "step": 9,
+        "error": "cwd is required."
+      },
+      {
+        "step": 10,
+        "ok": {
+          "thread": {
+            "id": "<uuid-11>"
+          }
+        }
+      },
+      {
+        "step": 11,
+        "error": "Muse needs text or an image."
+      },
+      {
+        "step": 12,
+        "error": "ENOENT: no such file or directory, open '<ws>/missing.png'"
+      },
+      {
+        "step": 13,
+        "error": "EISDIR: illegal operation on a directory, read"
+      },
+      {
+        "step": 14,
+        "error": "Muse needs text or an image."
+      },
+      {
+        "step": 15,
+        "error": "Muse returned a different turn."
+      },
+      {
+        "step": 17,
+        "ok": false
+      },
+      {
+        "step": 18,
+        "error": "Muse client is not running."
+      },
+      {
+        "step": 19,
+        "ok": null
+      }
+    ]
+  }
+}

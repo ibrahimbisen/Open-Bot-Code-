@@ -85,6 +85,11 @@ fn sign_in_dialogues_match_the_ts_code() {
         let urls: Vec<&str> = actions.iter().filter_map(|a| if let Action::SignInUrl(u) = a { Some(u.as_str()) } else { None }).collect();
         let want_urls: Vec<&str> = case["urls"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         assert_eq!(urls, want_urls, "{name}: sign-in urls");
+        // `registerSecretValue` of the opened page and the delegated link (`acp-sign-in.ts:135`, `:224`): RP-017.
+        for link in opened.iter().chain(urls.iter()) {
+            let logged = codebot_runtime::redaction::redact_text(&format!("open {link} now"));
+            assert!(!logged.contains(link), "{name}: {logged}");
+        }
     }
 }
 

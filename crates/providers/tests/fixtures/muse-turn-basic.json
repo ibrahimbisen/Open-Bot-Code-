@@ -1,0 +1,1594 @@
+{
+  "name": "turn-basic",
+  "setup": {},
+  "script": {
+    "rules": [
+      {
+        "method": "initialize",
+        "result": {
+          "schema": {
+            "version": 1,
+            "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+          },
+          "sessionDurability": "durable",
+          "grantedCapabilities": ["sessionMcp"],
+          "serverInfo": {
+            "name": "fake-muse",
+            "version": "0.0.0"
+          }
+        }
+      },
+      {
+        "method": "model/list",
+        "result": {
+          "providerId": "meta",
+          "models": [
+            {
+              "modelId": "muse-1",
+              "displayLabel": "Muse 1",
+              "providerId": "meta",
+              "variants": ["low", "high"],
+              "defaultReasoningEffort": "low"
+            },
+            {
+              "modelId": "muse-2",
+              "displayLabel": "Muse 2",
+              "providerId": "meta",
+              "variants": "unknown"
+            },
+            {
+              "modelId": "other",
+              "displayLabel": "Other",
+              "providerId": "x"
+            }
+          ]
+        }
+      },
+      {
+        "method": "session/start",
+        "result": {
+          "session": {
+            "sessionId": "$p.sessionId"
+          }
+        }
+      },
+      {
+        "method": "session/setModel",
+        "result": {
+          "commandId": "$p.commandId"
+        }
+      },
+      {
+        "method": "turn/start",
+        "times": 1,
+        "save": {
+          "turn": "$p.commandId"
+        },
+        "result": {
+          "turnId": "$p.commandId",
+          "commandId": "$p.commandId"
+        },
+        "then": [
+          {
+            "delayMs": 20,
+            "notify": "item/started",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": "$p.commandId",
+                "text": "Hel"
+              }
+            }
+          },
+          {
+            "notify": "item/delta",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "itemId": "a1",
+              "delta": "lo wor"
+            }
+          },
+          {
+            "notify": "item/delta",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "itemId": "a1",
+              "field": "text",
+              "delta": "ld"
+            }
+          },
+          {
+            "notify": "item/updated",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 2,
+                "status": "inProgress",
+                "turnId": "$p.commandId",
+                "text": "Hello wor"
+              }
+            }
+          },
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 3,
+                "status": "completed",
+                "turnId": "$p.commandId",
+                "text": "Hello world"
+              }
+            }
+          },
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "completed",
+                "turnId": "$p.commandId",
+                "text": "old"
+              }
+            }
+          },
+          {
+            "notify": "item/started",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "r1",
+                "kind": "reasoning",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": "$p.commandId",
+                "summary": ["Think"]
+              }
+            }
+          },
+          {
+            "notify": "item/delta",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "itemId": "r1",
+              "field": "summary",
+              "delta": "ing"
+            }
+          },
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "r1",
+                "kind": "reasoning",
+                "revision": 2,
+                "status": "completed",
+                "turnId": "$p.commandId",
+                "summary": ["Thinking", "Done"]
+              }
+            }
+          },
+          {
+            "notify": "item/started",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "c1",
+                "kind": "commandExecution",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": "$p.commandId",
+                "commandText": "ls",
+                "visibleOutput": ""
+              }
+            }
+          },
+          {
+            "notify": "item/delta",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "itemId": "c1",
+              "field": "visibleOutput",
+              "delta": "a.txt\n"
+            }
+          },
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "c1",
+                "kind": "commandExecution",
+                "revision": 2,
+                "status": "completed",
+                "turnId": "$p.commandId",
+                "commandText": "ls",
+                "visibleOutput": "a.txt\n",
+                "exitCode": 0
+              }
+            }
+          },
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "t1",
+                "kind": "webSearch",
+                "revision": 1,
+                "status": "failed",
+                "turnId": "$p.commandId",
+                "tool": "search",
+                "args": "{\"q\":1}",
+                "failureReason": "no network"
+              }
+            }
+          },
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "s1",
+                "kind": "userShell",
+                "revision": 1,
+                "status": "completed",
+                "turnId": "$p.commandId",
+                "commandText": "pwd"
+              }
+            }
+          },
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "x1",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "completed",
+                "turnId": "another-turn",
+                "text": "not ours"
+              }
+            }
+          },
+          {
+            "notify": "item/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "item": {
+                "itemId": "k1",
+                "kind": "compaction",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": null
+              }
+            }
+          },
+          {
+            "notify": "item/delta",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "itemId": "missing",
+              "delta": "nobody"
+            }
+          },
+          {
+            "notify": "session/tokenUsage",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "turnId": "$p.commandId",
+              "cumulative": {
+                "promptTokens": 10,
+                "totalTokens": 15,
+                "outputTokens": 5,
+                "cacheReadTokens": 2
+              }
+            }
+          },
+          {
+            "notify": "other/event",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "anything": true
+            }
+          },
+          {
+            "notify": "item/started",
+            "params": {
+              "sessionId": "unknown-session",
+              "item": {
+                "itemId": "z",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "inProgress"
+              }
+            }
+          },
+          {
+            "notify": "turn/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "turnId": "$p.commandId",
+              "terminal": "completed"
+            },
+            "delayMs": 10
+          }
+        ]
+      },
+      {
+        "method": "turn/start",
+        "result": {
+          "turnId": "$p.commandId"
+        },
+        "then": [
+          {
+            "notify": "turn/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "turnId": "$p.commandId",
+              "terminal": "completed"
+            },
+            "delayMs": 10
+          }
+        ]
+      },
+      {
+        "method": "session/read",
+        "result": {
+          "session": {
+            "sessionId": "$p.sessionId"
+          },
+          "history": {
+            "mode": "items",
+            "items": [
+              {
+                "itemId": "u1",
+                "kind": "userMessage",
+                "revision": 1,
+                "status": "completed",
+                "turnId": "$v.turn",
+                "text": "<codebot_turn_context>\nx\n</codebot_turn_context>\n\nhi"
+              },
+              {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 4,
+                "status": "completed",
+                "turnId": "$v.turn",
+                "text": "Hello world!"
+              },
+              {
+                "itemId": "r1",
+                "kind": "reasoning",
+                "revision": 2,
+                "status": "completed",
+                "turnId": "$v.turn",
+                "summary": ["Thinking", "Done"]
+              }
+            ],
+            "snapshot": null
+          }
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "request": "initialize",
+      "params": {
+        "clientInfo": {
+          "name": "codebot",
+          "version": "1"
+        }
+      }
+    },
+    {
+      "request": "account/read",
+      "params": {}
+    },
+    {
+      "request": "account/rateLimits/read",
+      "params": {}
+    },
+    {
+      "request": "plugin/list",
+      "params": {}
+    },
+    {
+      "request": "model/list",
+      "params": {}
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"],
+        "model": "muse-1",
+        "turnStyleReminder": true,
+        "savedLogins": true
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s5.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "hi"
+          },
+          {
+            "type": "mention",
+            "path": "$ws/a.txt"
+          },
+          {
+            "type": "localImage",
+            "path": "$ws/pic.png"
+          }
+        ],
+        "effort": "high",
+        "model": "muse-1"
+      }
+    },
+    {
+      "wait": "turn/completed"
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s5.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "again"
+          }
+        ],
+        "model": "default"
+      }
+    },
+    {
+      "wait": "turn/completed",
+      "count": 2
+    },
+    {
+      "canRelease": true
+    },
+    {
+      "request": "account/read",
+      "params": {}
+    },
+    {
+      "stop": true
+    }
+  ],
+  "recorded": {
+    "procs": [
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "model/list",
+            "params": {}
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "providerId": "meta",
+              "models": [
+                {
+                  "modelId": "muse-1",
+                  "displayLabel": "Muse 1",
+                  "providerId": "meta",
+                  "variants": ["low", "high"],
+                  "defaultReasoningEffort": "low"
+                },
+                {
+                  "modelId": "muse-2",
+                  "displayLabel": "Muse 2",
+                  "providerId": "meta",
+                  "variants": "unknown"
+                },
+                {
+                  "modelId": "other",
+                  "displayLabel": "Other",
+                  "providerId": "x"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ],
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "modelId": "muse-1",
+              "commandId": "<uuid-2>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "session/setModel",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "model": {
+                "modelId": "muse-1",
+                "providerId": "meta"
+              },
+              "commandId": "<uuid-3>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": {
+              "commandId": "<uuid-3>"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "turn/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "input": [
+                {
+                  "type": "text",
+                  "text": "Be brief."
+                },
+                {
+                  "type": "text",
+                  "text": "<codebot_saved_logins>\nThe user shares saved logins with CodeBot, from 1Password, Bitwarden, Proton Pass, or the CodeBot Vault: before a username, password, or authenticator-app step, and before request_takeover for a signed-out site, call codebot_browser.list_logins for the tab and follow the browser guidance. When a login fits, sign in with it; do not ask the user to type its password.\nIn a routine run, first check saved logins with codebot_browser.list_logins. Use a matching login's username and submit_secret with its loginId for a password or authenticator code. With several logins, use only the account that the task names. When no login fits, the account is unclear, a fill fails, or the page needs a person (email or SMS sign-in code, CAPTCHA, passkey, or a payment confirmation that you cannot complete), report the sign-in requirement; do not call request_takeover or submit_secret without loginId.\n</codebot_saved_logins>"
+                },
+                {
+                  "type": "text",
+                  "text": "<codebot_turn_style>\nIf you use a tool, first write one plain line: what you understood and check first, not which tool. Write it and any update in the user's reply language. The user's instruction files come first: when they ask for no status line or progress updates, write none and give only the result.\n</codebot_turn_style>"
+                },
+                {
+                  "type": "text",
+                  "text": "hi"
+                },
+                {
+                  "type": "text",
+                  "text": "Attached local file: <ws>/a.txt"
+                },
+                {
+                  "type": "image",
+                  "base64Data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+                  "mediaType": "image/png"
+                }
+              ],
+              "workspaceRoots": ["<ws>"],
+              "ifBusy": "queue",
+              "reasoningEffort": "high",
+              "commandId": "<uuid-4>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "result": {
+              "turnId": "<uuid-4>",
+              "commandId": "<uuid-4>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/started",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": "<uuid-4>",
+                "text": "Hel"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/delta",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "itemId": "a1",
+              "delta": "lo wor"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/delta",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "itemId": "a1",
+              "field": "text",
+              "delta": "ld"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/updated",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 2,
+                "status": "inProgress",
+                "turnId": "<uuid-4>",
+                "text": "Hello wor"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 3,
+                "status": "completed",
+                "turnId": "<uuid-4>",
+                "text": "Hello world"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "a1",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "completed",
+                "turnId": "<uuid-4>",
+                "text": "old"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/started",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "r1",
+                "kind": "reasoning",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": "<uuid-4>",
+                "summary": ["Think"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/delta",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "itemId": "r1",
+              "field": "summary",
+              "delta": "ing"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "r1",
+                "kind": "reasoning",
+                "revision": 2,
+                "status": "completed",
+                "turnId": "<uuid-4>",
+                "summary": ["Thinking", "Done"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/started",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "c1",
+                "kind": "commandExecution",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": "<uuid-4>",
+                "commandText": "ls",
+                "visibleOutput": ""
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/delta",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "itemId": "c1",
+              "field": "visibleOutput",
+              "delta": "a.txt\n"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "c1",
+                "kind": "commandExecution",
+                "revision": 2,
+                "status": "completed",
+                "turnId": "<uuid-4>",
+                "commandText": "ls",
+                "visibleOutput": "a.txt\n",
+                "exitCode": 0
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "t1",
+                "kind": "webSearch",
+                "revision": 1,
+                "status": "failed",
+                "turnId": "<uuid-4>",
+                "tool": "search",
+                "args": "{\"q\":1}",
+                "failureReason": "no network"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "s1",
+                "kind": "userShell",
+                "revision": 1,
+                "status": "completed",
+                "turnId": "<uuid-4>",
+                "commandText": "pwd"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "x1",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "completed",
+                "turnId": "another-turn",
+                "text": "not ours"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "item": {
+                "itemId": "k1",
+                "kind": "compaction",
+                "revision": 1,
+                "status": "inProgress",
+                "turnId": null
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/delta",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "itemId": "missing",
+              "delta": "nobody"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "session/tokenUsage",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "turnId": "<uuid-4>",
+              "cumulative": {
+                "promptTokens": 10,
+                "totalTokens": 15,
+                "outputTokens": 5,
+                "cacheReadTokens": 2
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "other/event",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "anything": true
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "item/started",
+            "params": {
+              "sessionId": "unknown-session",
+              "item": {
+                "itemId": "z",
+                "kind": "agentMessage",
+                "revision": 1,
+                "status": "inProgress"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "turn/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "turnId": "<uuid-4>",
+              "terminal": "completed"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "session/read",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "excludeItems": false
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              },
+              "history": {
+                "mode": "items",
+                "items": [
+                  {
+                    "itemId": "u1",
+                    "kind": "userMessage",
+                    "revision": 1,
+                    "status": "completed",
+                    "turnId": "<uuid-4>",
+                    "text": "<codebot_turn_context>\nx\n</codebot_turn_context>\n\nhi"
+                  },
+                  {
+                    "itemId": "a1",
+                    "kind": "agentMessage",
+                    "revision": 4,
+                    "status": "completed",
+                    "turnId": "<uuid-4>",
+                    "text": "Hello world!"
+                  },
+                  {
+                    "itemId": "r1",
+                    "kind": "reasoning",
+                    "revision": 2,
+                    "status": "completed",
+                    "turnId": "<uuid-4>",
+                    "summary": ["Thinking", "Done"]
+                  }
+                ],
+                "snapshot": null
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "turn/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "input": [
+                {
+                  "type": "text",
+                  "text": "<codebot_turn_style>\nIf you use a tool, first write one plain line: what you understood and check first, not which tool. Write it and any update in the user's reply language. The user's instruction files come first: when they ask for no status line or progress updates, write none and give only the result.\n</codebot_turn_style>"
+                },
+                {
+                  "type": "text",
+                  "text": "again"
+                }
+              ],
+              "workspaceRoots": ["<ws>"],
+              "ifBusy": "queue",
+              "commandId": "<uuid-5>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "result": {
+              "turnId": "<uuid-5>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "turn/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "turnId": "<uuid-5>",
+              "terminal": "completed"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "session/read",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "excludeItems": false
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              },
+              "history": {
+                "mode": "items",
+                "items": [
+                  {
+                    "itemId": "u1",
+                    "kind": "userMessage",
+                    "revision": 1,
+                    "status": "completed",
+                    "turnId": "<uuid-4>",
+                    "text": "<codebot_turn_context>\nx\n</codebot_turn_context>\n\nhi"
+                  },
+                  {
+                    "itemId": "a1",
+                    "kind": "agentMessage",
+                    "revision": 4,
+                    "status": "completed",
+                    "turnId": "<uuid-4>",
+                    "text": "Hello world!"
+                  },
+                  {
+                    "itemId": "r1",
+                    "kind": "reasoning",
+                    "revision": 2,
+                    "status": "completed",
+                    "turnId": "<uuid-4>",
+                    "summary": ["Thinking", "Done"]
+                  }
+                ],
+                "snapshot": null
+              }
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ]
+    ],
+    "events": [
+      {
+        "diagnostic": "Muse authentication is not verified. The first model request will check the configured credentials."
+      },
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-4>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "notification": "item/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "a1",
+            "status": "inProgress",
+            "type": "agentMessage",
+            "text": "Hel"
+          }
+        }
+      },
+      {
+        "notification": "item/agentMessage/delta",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "itemId": "a1",
+          "delta": "lo wor",
+          "summaryIndex": 0
+        }
+      },
+      {
+        "notification": "item/agentMessage/delta",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "itemId": "a1",
+          "delta": "ld",
+          "summaryIndex": 0
+        }
+      },
+      {
+        "notification": "item/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "a1",
+            "status": "inProgress",
+            "type": "agentMessage",
+            "text": "Hello wor"
+          }
+        }
+      },
+      {
+        "notification": "item/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "a1",
+            "status": "completed",
+            "type": "agentMessage",
+            "text": "Hello world"
+          }
+        }
+      },
+      {
+        "notification": "item/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "r1",
+            "status": "inProgress",
+            "type": "reasoning",
+            "summary": [
+              {
+                "type": "summaryText",
+                "text": "Think"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "notification": "item/reasoning/summaryTextDelta",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "itemId": "r1",
+          "delta": "ing",
+          "summaryIndex": 0
+        }
+      },
+      {
+        "notification": "item/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "r1",
+            "status": "completed",
+            "type": "reasoning",
+            "summary": [
+              {
+                "type": "summaryText",
+                "text": "Thinking"
+              },
+              {
+                "type": "summaryText",
+                "text": "Done"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "notification": "item/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "c1",
+            "status": "inProgress",
+            "type": "commandExecution",
+            "command": "ls",
+            "aggregatedOutput": "",
+            "exitCode": null
+          }
+        }
+      },
+      {
+        "notification": "item/commandExecution/outputDelta",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "itemId": "c1",
+          "delta": "a.txt\n",
+          "summaryIndex": 0
+        }
+      },
+      {
+        "notification": "item/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "c1",
+            "status": "completed",
+            "type": "commandExecution",
+            "command": "ls",
+            "aggregatedOutput": "a.txt\n",
+            "exitCode": 0
+          }
+        }
+      },
+      {
+        "notification": "item/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "t1",
+            "status": "failed",
+            "type": "mcpToolCall",
+            "server": "muse",
+            "tool": "search",
+            "arguments": "{\"q\":1}",
+            "result": "",
+            "error": "no network"
+          }
+        }
+      },
+      {
+        "notification": "item/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "s1",
+            "status": "completed",
+            "type": "commandExecution",
+            "command": "pwd",
+            "aggregatedOutput": "",
+            "exitCode": null
+          }
+        }
+      },
+      {
+        "notification": "item/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "k1",
+            "status": "inProgress",
+            "type": "contextCompaction"
+          }
+        }
+      },
+      {
+        "notification": "codebot/usage",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "usage": {
+            "inputTokens": 10,
+            "outputTokens": 5,
+            "cachedReadTokens": 2,
+            "cachedWriteTokens": 0
+          }
+        }
+      },
+      {
+        "notification": "item/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "u1",
+            "status": "completed",
+            "type": "userMessage",
+            "content": [
+              {
+                "type": "inputText",
+                "text": "<codebot_turn_context>\nx\n</codebot_turn_context>\n\nhi"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "notification": "item/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-4>",
+          "item": {
+            "id": "a1",
+            "status": "completed",
+            "type": "agentMessage",
+            "text": "Hello world!"
+          }
+        }
+      },
+      {
+        "notification": "turn/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-4>",
+            "status": "completed"
+          }
+        }
+      },
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-5>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "notification": "turn/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-5>",
+            "status": "completed"
+          }
+        }
+      }
+    ],
+    "results": [
+      {
+        "step": 0,
+        "ok": {}
+      },
+      {
+        "step": 1,
+        "ok": {
+          "account": {
+            "type": "muse-unverified",
+            "email": null,
+            "planType": null
+          },
+          "requiresOpenaiAuth": false
+        }
+      },
+      {
+        "step": 2,
+        "ok": {
+          "rateLimits": null,
+          "rateLimitsByLimitId": null
+        }
+      },
+      {
+        "step": 3,
+        "ok": {
+          "marketplaces": []
+        }
+      },
+      {
+        "step": 4,
+        "ok": {
+          "data": [
+            {
+              "model": "muse-1",
+              "displayName": "Muse 1",
+              "defaultReasoningEffort": "low",
+              "supportedReasoningEfforts": [
+                {
+                  "reasoningEffort": "low"
+                },
+                {
+                  "reasoningEffort": "high"
+                }
+              ]
+            },
+            {
+              "model": "muse-2",
+              "displayName": "Muse 2",
+              "defaultReasoningEffort": "high",
+              "supportedReasoningEfforts": [
+                {
+                  "reasoningEffort": "low"
+                },
+                {
+                  "reasoningEffort": "medium"
+                },
+                {
+                  "reasoningEffort": "high"
+                },
+                {
+                  "reasoningEffort": "xhigh"
+                },
+                {
+                  "reasoningEffort": "max"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "step": 5,
+        "ok": {
+          "thread": {
+            "id": "<uuid-1>"
+          }
+        }
+      },
+      {
+        "step": 6,
+        "ok": {
+          "turn": {
+            "id": "<uuid-4>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "step": 8,
+        "ok": {
+          "turn": {
+            "id": "<uuid-5>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "step": 10,
+        "ok": true
+      },
+      {
+        "step": 11,
+        "ok": {
+          "account": {
+            "type": "muse-unverified",
+            "email": null,
+            "planType": null
+          },
+          "requiresOpenaiAuth": false
+        }
+      },
+      {
+        "step": 12,
+        "ok": null
+      }
+    ]
+  }
+}

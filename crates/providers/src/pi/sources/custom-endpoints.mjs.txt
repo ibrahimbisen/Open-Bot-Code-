@@ -1,0 +1,29 @@
+export default function (pi) {
+  const slot = Symbol.for("codebot.pi.customEndpoints");
+  globalThis[slot] ??= process.env.CODEBOT_PI_CUSTOM_ENDPOINTS;
+  delete process.env.CODEBOT_PI_CUSTOM_ENDPOINTS;
+  const payload = globalThis[slot];
+  if (!payload) return;
+  const literal = (value) => value.replaceAll("$", "$$$$").replace(/^!/, "$$!");
+  for (const endpoint of JSON.parse(payload)) {
+    pi.registerProvider(endpoint.id, {
+      name: endpoint.name,
+      baseUrl: endpoint.baseUrl,
+      api: endpoint.api,
+      apiKey: endpoint.apiKey ? literal(endpoint.apiKey) : "codebot",
+      headers: Object.fromEntries(Object.entries(endpoint.headers).map(([name, value]) => [name, literal(value)])),
+      models: endpoint.models.map((model) => ({
+        type: "chat",
+        id: model.id,
+        name: model.name,
+        reasoning: model.thinkingLevelMap !== undefined,
+        ...(model.thinkingLevelMap ? { thinkingLevelMap: model.thinkingLevelMap } : {}),
+        input: model.input,
+        ...(endpoint.compat ? { compat: endpoint.compat } : {}),
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        contextWindow: model.contextWindow,
+        maxTokens: model.maxTokens,
+      })),
+    });
+  }
+}

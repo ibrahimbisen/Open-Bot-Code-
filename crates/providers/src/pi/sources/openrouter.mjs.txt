@@ -1,0 +1,17 @@
+export default function (pi) {
+  const slot = Symbol.for("codebot.pi.openrouterApiKey");
+  globalThis[slot] ??= process.env.CODEBOT_PI_OPENROUTER_API_KEY;
+  delete process.env.CODEBOT_PI_OPENROUTER_API_KEY;
+  const key = globalThis[slot];
+  if (!key) return;
+  const literal = key.replaceAll("$", "$$$$");
+  const apiKey = literal.replace(/^!/, "$$!");
+  pi.registerProvider("openrouter", { apiKey, headers: { Authorization: "Bearer " + literal, "x-api-key": literal } });
+  const OUTPUT_CAP = 128000;
+  pi.on("before_provider_request", (event) => {
+    const payload = event.payload;
+    const field = ["max_tokens", "max_completion_tokens"].find((name) => payload?.[name] > OUTPUT_CAP);
+    if (!field || (payload.thinking?.budget_tokens ?? 0) >= OUTPUT_CAP) return undefined;
+    return { ...payload, [field]: OUTPUT_CAP };
+  });
+}

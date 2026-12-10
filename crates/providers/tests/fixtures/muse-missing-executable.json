@@ -1,0 +1,40 @@
+{
+  "name": "missing-executable",
+  "setup": {
+    "missingExecutable": true
+  },
+  "script": {
+    "rules": []
+  },
+  "steps": [
+    {
+      "request": "initialize",
+      "params": {}
+    },
+    {
+      "request": "initialize",
+      "params": {}
+    },
+    {
+      "stop": true
+    }
+  ],
+  "recorded": {
+    "procs": [],
+    "events": [],
+    "results": [
+      {
+        "step": 0,
+        "error": "spawn /Users/ibrahimbisen/OBC-Finish/data/muse-client/rec/missing-executable/bin/missing-muse ENOENT"
+      },
+      {
+        "step": 1,
+        "error": "spawn /Users/ibrahimbisen/OBC-Finish/data/muse-client/rec/missing-executable/bin/missing-muse ENOENT"
+      },
+      {
+        "step": 2,
+        "error": "spawn /Users/ibrahimbisen/OBC-Finish/data/muse-client/rec/missing-executable/bin/missing-muse ENOENT"
+      }
+    ]
+  }
+}

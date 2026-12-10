@@ -1,0 +1,37 @@
+export default function (pi) {
+  const slot = Symbol.for("codebot.pi.deepseekApiKey");
+  globalThis[slot] ??= process.env.CODEBOT_PI_DEEPSEEK_API_KEY;
+  delete process.env.CODEBOT_PI_DEEPSEEK_API_KEY;
+  const key = globalThis[slot];
+  if (!key) return;
+  const literal = key.replaceAll("$", "$$$$");
+  const apiKey = literal.replace(/^!/, "$$!");
+  pi.registerProvider("deepseek", { apiKey, headers: { Authorization: "Bearer " + literal } });
+  const nestsClass = (pattern) => {
+    let inClass = false;
+    for (let index = 0; index < pattern.length; index++) {
+      if (pattern[index] === "\\") index++;
+      else if (pattern[index] === "[") {
+        if (inClass) return true;
+        inClass = true;
+      } else if (pattern[index] === "]") inClass = false;
+    }
+    return false;
+  };
+  const DATA = new Set(["const", "default", "enum", "examples"]);
+  const NAMES = new Set(["properties", "patternProperties", "$defs", "definitions", "dependentSchemas"]);
+  const portable = (value, names = false) => {
+    if (Array.isArray(value)) return value.map((item) => portable(item));
+    if (value === null || typeof value !== "object") return value;
+    return Object.fromEntries(
+      Object.entries(value).flatMap(([key, item]) => {
+        if (names) return [[key, portable(item)]];
+        if (key === "pattern" && typeof item === "string" && nestsClass(item)) return [];
+        return [[key, DATA.has(key) ? item : portable(item, NAMES.has(key))]];
+      }),
+    );
+  };
+  pi.on("before_provider_request", (event) =>
+    Array.isArray(event.payload?.tools) ? { ...event.payload, tools: portable(event.payload.tools) } : undefined,
+  );
+}

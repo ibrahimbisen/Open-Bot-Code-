@@ -1,0 +1,23 @@
+export default function (pi) {
+  const slot = Symbol.for("codebot.pi.inceptionApiKey");
+  globalThis[slot] ??= process.env.CODEBOT_PI_INCEPTION_API_KEY;
+  delete process.env.CODEBOT_PI_INCEPTION_API_KEY;
+  const key = globalThis[slot];
+  if (!key) return;
+  const literal = key.replaceAll("$", "$$$$");
+  const apiKey = literal.replace(/^!/, "$$!");
+  const levels = { off: "instant", minimal: null, low: "low", medium: "medium", high: "high", xhigh: null, max: null };
+  const model = (id, name, contextWindow, maxTokens, cost) => ({
+    id, name, reasoning: true, input: ["text"], contextWindow, maxTokens, cost, thinkingLevelMap: levels,
+  });
+  pi.registerProvider("inception", {
+    baseUrl: "https://api.inceptionlabs.ai/v1",
+    api: "openai-completions",
+    apiKey,
+    models: [
+      model("mercury-3", "Mercury 3", 1000000, 131072, { input: 0.1, output: 0.35, cacheRead: 0.01, cacheWrite: 0 }),
+      model("mercury-2.5", "Mercury 2.5", 260000, 65536, { input: 0.2, output: 0.75, cacheRead: 0.02, cacheWrite: 0 }),
+      model("mercury-2", "Mercury 2", 128000, 50000, { input: 0.25, output: 0.75, cacheRead: 0.025, cacheWrite: 0 }),
+    ],
+  });
+}

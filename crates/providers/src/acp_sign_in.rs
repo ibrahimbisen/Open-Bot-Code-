@@ -250,7 +250,11 @@ impl SignInFlow {
             return self.browser_failed();
         };
         self.opened = true;
-        vec![Action::OpenPage(page_link(site, &url))]
+        let page = page_link(site, &url);
+        // `registerSecretValue(url.toString())`, `registerSecretValue(page)`: the sign-in links carry one-time codes.
+        codebot_runtime::redaction::register_secret_value(url.as_str(), false);
+        codebot_runtime::redaction::register_secret_value(&page, false);
+        vec![Action::OpenPage(page)]
     }
 
     /// One line the agent wrote to stdout.
@@ -355,6 +359,8 @@ impl SignInFlow {
         let attempt_id = attempt.and_then(|a| a.get("attemptId")).and_then(Value::as_str);
         match (page, attempt_id) {
             (Some(page), Some(attempt_id)) if page.scheme() == "https" && page.username().is_empty() && page.password().is_none() => {
+                codebot_runtime::redaction::register_secret_value(page.as_str(), false);
+                codebot_runtime::redaction::register_secret_value(attempt_id, false);
                 vec![
                     Action::SignInUrl(page.to_string()),
                     Action::Send(json!({

@@ -1,0 +1,88 @@
+{
+  "name": "profile",
+  "setup": {
+    "profileGeneration": true
+  },
+  "script": {
+    "rules": [
+      {
+        "method": "initialize",
+        "result": {
+          "schema": {
+            "version": 1,
+            "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+          },
+          "sessionDurability": "durable",
+          "grantedCapabilities": ["sessionMcp"],
+          "serverInfo": {
+            "name": "fake-muse",
+            "version": "0.0.0"
+          }
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "request": "initialize",
+      "params": {}
+    },
+    {
+      "request": "account/read",
+      "params": {}
+    },
+    {
+      "request": "model/list",
+      "params": {}
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "stop": true
+    }
+  ],
+  "recorded": {
+    "procs": [],
+    "events": [
+      {
+        "diagnostic": "Muse authentication is not verified. The first model request will check the configured credentials."
+      }
+    ],
+    "results": [
+      {
+        "step": 0,
+        "error": "Muse cannot generate a profile without access to external tools. Use another provider to generate the profile, then select Muse for the agent."
+      },
+      {
+        "step": 1,
+        "ok": {
+          "account": {
+            "type": "muse-unverified",
+            "email": null,
+            "planType": null
+          },
+          "requiresOpenaiAuth": false
+        }
+      },
+      {
+        "step": 2,
+        "error": "Muse cannot generate a profile without access to external tools. Use another provider to generate the profile, then select Muse for the agent."
+      },
+      {
+        "step": 3,
+        "error": "Muse cannot generate a profile without access to external tools. Use another provider to generate the profile, then select Muse for the agent."
+      },
+      {
+        "step": 4,
+        "ok": null
+      }
+    ]
+  }
+}

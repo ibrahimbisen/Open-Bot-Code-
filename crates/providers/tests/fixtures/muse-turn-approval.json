@@ -1,0 +1,960 @@
+{
+  "name": "turn-approval",
+  "setup": {},
+  "script": {
+    "rules": [
+      {
+        "method": "initialize",
+        "result": {
+          "schema": {
+            "version": 1,
+            "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+          },
+          "sessionDurability": "durable",
+          "grantedCapabilities": ["sessionMcp"],
+          "serverInfo": {
+            "name": "fake-muse",
+            "version": "0.0.0"
+          }
+        }
+      },
+      {
+        "method": "session/start",
+        "result": {
+          "session": {
+            "sessionId": "$p.sessionId"
+          }
+        }
+      },
+      {
+        "method": "turn/start",
+        "save": {
+          "turn": "$p.commandId",
+          "session": "$p.sessionId"
+        },
+        "result": {
+          "turnId": "$p.commandId"
+        },
+        "then": [
+          {
+            "notify": "approval/requested",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "approvalId": "ap1",
+              "currentRequirementId": {
+                "approvalId": "ap1",
+                "sourceIndex": 0
+              },
+              "availableChoices": [
+                {
+                  "choiceId": "c-ok",
+                  "decision": "approved",
+                  "scope": "once"
+                },
+                {
+                  "choiceId": "c-always",
+                  "decision": "approved",
+                  "scope": "session"
+                },
+                {
+                  "choiceId": "c-no",
+                  "decision": "denied",
+                  "scope": "once"
+                }
+              ],
+              "subject": {
+                "kind": "shell",
+                "command": "rm -rf x"
+              }
+            }
+          },
+          {
+            "notify": "approval/requested",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "approvalId": "ap1",
+              "currentRequirementId": {
+                "approvalId": "ap1",
+                "sourceIndex": 0
+              },
+              "availableChoices": [],
+              "subject": {
+                "kind": "shell"
+              }
+            }
+          },
+          {
+            "notify": "userInput/requested",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "userInputId": "u1",
+              "questions": [
+                {
+                  "id": "q1",
+                  "header": "Pick",
+                  "question": "Which one?",
+                  "options": [
+                    {
+                      "label": "A",
+                      "description": "first"
+                    },
+                    {
+                      "label": "B"
+                    }
+                  ],
+                  "selection": {
+                    "mode": "single"
+                  },
+                  "extra": true
+                },
+                {
+                  "id": "api_key",
+                  "header": "Key",
+                  "question": "Your API key?",
+                  "options": [],
+                  "selection": {
+                    "mode": "multiple"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "request": "approval/request",
+            "params": {
+              "x": 1
+            }
+          },
+          {
+            "request": "fake/unknown",
+            "params": {}
+          }
+        ]
+      },
+      {
+        "method": "approval/decide",
+        "when": {
+          "choiceId": "c-ok"
+        },
+        "result": {
+          "commandId": "$p.commandId"
+        },
+        "then": [
+          {
+            "notify": "approval/resolved",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "approvalId": "ap1"
+            }
+          },
+          {
+            "notify": "approval/requested",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "approvalId": "ap2",
+              "currentRequirementId": {
+                "approvalId": "ap2",
+                "sourceIndex": 0
+              },
+              "availableChoices": [
+                {
+                  "choiceId": "x",
+                  "decision": "abort",
+                  "scope": "once"
+                }
+              ],
+              "subject": {
+                "kind": "write",
+                "path": "/tmp/f"
+              }
+            }
+          },
+          {
+            "notify": "approval/updated",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "approvalId": "ap2",
+              "currentRequirementId": {
+                "approvalId": "ap2",
+                "sourceIndex": 1
+              },
+              "availableChoices": [
+                {
+                  "choiceId": "y",
+                  "decision": "approved",
+                  "scope": "session"
+                },
+                {
+                  "choiceId": "x",
+                  "decision": "abort",
+                  "scope": "once"
+                }
+              ],
+              "subject": {
+                "kind": "write",
+                "path": "/tmp/f"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "method": "userInput/answer",
+        "result": {
+          "commandId": "$p.commandId"
+        },
+        "then": [
+          {
+            "notify": "userInput/settled",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "userInputId": "u1"
+            }
+          }
+        ]
+      },
+      {
+        "method": "approval/decide",
+        "when": {
+          "choiceId": "x"
+        },
+        "result": {
+          "commandId": "$p.commandId"
+        },
+        "then": [
+          {
+            "delayMs": 20,
+            "notify": "turn/completed",
+            "params": {
+              "sessionId": "$p.sessionId",
+              "turnId": "$v.turn",
+              "terminal": "completed"
+            }
+          }
+        ]
+      },
+      {
+        "method": "session/read",
+        "result": {
+          "session": {
+            "sessionId": "$p.sessionId"
+          },
+          "history": {
+            "mode": "items",
+            "items": [],
+            "snapshot": null
+          }
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "request": "initialize",
+      "params": {}
+    },
+    {
+      "request": "thread/start",
+      "params": {
+        "cwd": "$ws",
+        "developerInstructions": "Be brief.",
+        "dynamicTools": [],
+        "runtimeWorkspaceRoots": ["$ws"]
+      }
+    },
+    {
+      "request": "turn/start",
+      "params": {
+        "threadId": "$s1.thread.id",
+        "input": [
+          {
+            "type": "text",
+            "text": "go"
+          }
+        ]
+      }
+    },
+    {
+      "wait": "request:item/commandExecution/requestApproval"
+    },
+    {
+      "wait": "request:item/tool/requestUserInput"
+    },
+    {
+      "sleep": 100
+    },
+    {
+      "respond": 0,
+      "result": {
+        "decision": "accept"
+      }
+    },
+    {
+      "respond": 1,
+      "result": {
+        "answers": {
+          "q1": {
+            "answers": ["A", "free words", 3]
+          },
+          "api_key": {
+            "answers": ["sk-1234"]
+          }
+        }
+      }
+    },
+    {
+      "wait": "request:item/commandExecution/requestApproval",
+      "count": 3
+    },
+    {
+      "sleep": 100
+    },
+    {
+      "respond": 3,
+      "result": {
+        "decision": "decline"
+      }
+    },
+    {
+      "wait": "turn/completed"
+    },
+    {
+      "canRelease": true
+    },
+    {
+      "stop": true
+    }
+  ],
+  "recorded": {
+    "procs": [
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "eof": true
+        }
+      ],
+      [
+        {
+          "start": {
+            "args": ["serve", "--trust-workspace", "--disable-sandbox"],
+            "env": {
+              "MUSE_NO_AUTO_UPDATE": "1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+              "clientInfo": {
+                "name": "codebot",
+                "version": "1"
+              },
+              "capabilities": {
+                "requestedCapabilities": ["sessionMcp"]
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "schema": {
+                "version": 1,
+                "fingerprint": "sha256:cfdb6d2525601b9bac76584ccb0610ab3a5539b5e4f51141f079b99b39fcb4e0"
+              },
+              "sessionDurability": "durable",
+              "grantedCapabilities": ["sessionMcp"],
+              "serverInfo": {
+                "name": "fake-muse",
+                "version": "0.0.0"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "method": "initialized"
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "config": {
+                "mcpServers": {}
+              },
+              "workspaceRoot": "<ws>",
+              "providerId": "meta",
+              "approvalMode": "promptUnmatched",
+              "commandId": "<uuid-2>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "turn/start",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "input": [
+                {
+                  "type": "text",
+                  "text": "Be brief."
+                },
+                {
+                  "type": "text",
+                  "text": "go"
+                }
+              ],
+              "workspaceRoots": ["<ws>"],
+              "ifBusy": "queue",
+              "commandId": "<uuid-3>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": {
+              "turnId": "<uuid-3>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "approval/requested",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "approvalId": "ap1",
+              "currentRequirementId": {
+                "approvalId": "ap1",
+                "sourceIndex": 0
+              },
+              "availableChoices": [
+                {
+                  "choiceId": "c-ok",
+                  "decision": "approved",
+                  "scope": "once"
+                },
+                {
+                  "choiceId": "c-always",
+                  "decision": "approved",
+                  "scope": "session"
+                },
+                {
+                  "choiceId": "c-no",
+                  "decision": "denied",
+                  "scope": "once"
+                }
+              ],
+              "subject": {
+                "kind": "shell",
+                "command": "rm -rf x"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "approval/requested",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "approvalId": "ap1",
+              "currentRequirementId": {
+                "approvalId": "ap1",
+                "sourceIndex": 0
+              },
+              "availableChoices": [],
+              "subject": {
+                "kind": "shell"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "userInput/requested",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "userInputId": "u1",
+              "questions": [
+                {
+                  "id": "q1",
+                  "header": "Pick",
+                  "question": "Which one?",
+                  "options": [
+                    {
+                      "label": "A",
+                      "description": "first"
+                    },
+                    {
+                      "label": "B"
+                    }
+                  ],
+                  "selection": {
+                    "mode": "single"
+                  },
+                  "extra": true
+                },
+                {
+                  "id": "api_key",
+                  "header": "Key",
+                  "question": "Your API key?",
+                  "options": [],
+                  "selection": {
+                    "mode": "multiple"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "approval/request",
+            "params": {
+              "x": 1
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "fake/unknown",
+            "params": {}
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {}
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "error": {
+              "code": -32603,
+              "message": "Unsupported Muse server request.",
+              "data": {
+                "kind": "internal"
+              }
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "approval/decide",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "approvalId": "ap1",
+              "requirementId": {
+                "approvalId": "ap1",
+                "sourceIndex": 0
+              },
+              "choiceId": "c-ok",
+              "commandId": "<uuid-4>"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "userInput/answer",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "userInputId": "u1",
+              "answers": [
+                {
+                  "questionId": "q1",
+                  "selectedLabel": "A",
+                  "note": "free words"
+                },
+                {
+                  "questionId": "api_key",
+                  "freeText": "sk-1234"
+                }
+              ],
+              "commandId": "<uuid-5>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "result": {
+              "commandId": "<uuid-4>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "approval/resolved",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "approvalId": "ap1"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "approval/requested",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "approvalId": "ap2",
+              "currentRequirementId": {
+                "approvalId": "ap2",
+                "sourceIndex": 0
+              },
+              "availableChoices": [
+                {
+                  "choiceId": "x",
+                  "decision": "abort",
+                  "scope": "once"
+                }
+              ],
+              "subject": {
+                "kind": "write",
+                "path": "/tmp/f"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "approval/updated",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "approvalId": "ap2",
+              "currentRequirementId": {
+                "approvalId": "ap2",
+                "sourceIndex": 1
+              },
+              "availableChoices": [
+                {
+                  "choiceId": "y",
+                  "decision": "approved",
+                  "scope": "session"
+                },
+                {
+                  "choiceId": "x",
+                  "decision": "abort",
+                  "scope": "once"
+                }
+              ],
+              "subject": {
+                "kind": "write",
+                "path": "/tmp/f"
+              }
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "result": {
+              "commandId": "<uuid-5>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "userInput/settled",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "userInputId": "u1"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "approval/decide",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "approvalId": "ap2",
+              "requirementId": {
+                "approvalId": "ap2",
+                "sourceIndex": 1
+              },
+              "choiceId": "x",
+              "commandId": "<uuid-6>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "result": {
+              "commandId": "<uuid-6>"
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "method": "turn/completed",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "turnId": "<uuid-3>",
+              "terminal": "completed"
+            }
+          }
+        },
+        {
+          "in": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "session/read",
+            "params": {
+              "sessionId": "<uuid-1>",
+              "excludeItems": false
+            }
+          }
+        },
+        {
+          "out": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "result": {
+              "session": {
+                "sessionId": "<uuid-1>"
+              },
+              "history": {
+                "mode": "items",
+                "items": [],
+                "snapshot": null
+              }
+            }
+          }
+        },
+        {
+          "eof": true
+        }
+      ]
+    ],
+    "events": [
+      {
+        "notification": "turn/started",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "request": "item/commandExecution/requestApproval",
+        "id": "<uuid-7>",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-3>",
+          "command": "rm -rf x",
+          "reason": "shell"
+        }
+      },
+      {
+        "request": "item/tool/requestUserInput",
+        "id": "<uuid-8>",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-3>",
+          "questions": [
+            {
+              "id": "q1",
+              "header": "Pick",
+              "question": "Which one?",
+              "options": [
+                {
+                  "label": "A",
+                  "description": "first"
+                },
+                {
+                  "label": "B"
+                }
+              ],
+              "selection": {
+                "mode": "single"
+              },
+              "isOther": true,
+              "isSecret": false
+            },
+            {
+              "id": "api_key",
+              "header": "Key",
+              "question": "Your API key?",
+              "options": [],
+              "selection": {
+                "mode": "multiple"
+              },
+              "isOther": true,
+              "isSecret": true
+            }
+          ]
+        }
+      },
+      {
+        "cancelled": "<uuid-7>"
+      },
+      {
+        "request": "item/commandExecution/requestApproval",
+        "id": "<uuid-9>",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-3>",
+          "command": null,
+          "reason": "/tmp/f"
+        }
+      },
+      {
+        "cancelled": "<uuid-9>"
+      },
+      {
+        "request": "item/commandExecution/requestApproval",
+        "id": "<uuid-10>",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turnId": "<uuid-3>",
+          "command": null,
+          "reason": "/tmp/f"
+        }
+      },
+      {
+        "cancelled": "<uuid-8>"
+      },
+      {
+        "cancelled": "<uuid-10>"
+      },
+      {
+        "notification": "turn/completed",
+        "params": {
+          "threadId": "<uuid-1>",
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "completed"
+          }
+        }
+      }
+    ],
+    "results": [
+      {
+        "step": 0,
+        "ok": {}
+      },
+      {
+        "step": 1,
+        "ok": {
+          "thread": {
+            "id": "<uuid-1>"
+          }
+        }
+      },
+      {
+        "step": 2,
+        "ok": {
+          "turn": {
+            "id": "<uuid-3>",
+            "status": "inProgress"
+          }
+        }
+      },
+      {
+        "step": 12,
+        "ok": true
+      },
+      {
+        "step": 13,
+        "ok": null
+      }
+    ]
+  }
+}

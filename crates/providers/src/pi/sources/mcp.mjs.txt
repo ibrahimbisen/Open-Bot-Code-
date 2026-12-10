@@ -1,0 +1,32 @@
+export default function (pi) {
+  pi.on("tool_result", (event) => {
+    if (event.toolName !== "tool_search" || event.isError) return undefined;
+    return { content: [...event.content, { type: "text", text: "This search loads only the tools of the servers in <mcp_servers>. It never finds CodeBot or browser tools: find them with mcp__codebot_21d9160c__tool_search, and run them with mcp__codebot_21d9160c__tool_call." }] };
+  });
+  pi.on("tool_call", (event) => {
+    const path = event.toolName === "read" && typeof event.input?.path === "string" ? event.input.path : "";
+    if (!/^@?skill:\/\//iu.test(path)) return undefined;
+    return { block: true, reason: path.replace(/^@/u, "") + " is an MCP resource, not a file, so read cannot open it. Load read_mcp_resource with tool_search, then call it with this uri and the server that lists it. The Computer Use guide skill://cua-driver/SKILL.md is on server codebot_5b90cc48." };
+  });
+  const slot = Symbol.for("codebot.pi.mcpServers");
+  globalThis[slot] ??= JSON.parse(process.env.CODEBOT_PI_MCP_SERVERS || "[]");
+  delete process.env.CODEBOT_PI_MCP_SERVERS;
+  for (const server of globalThis[slot]) pi.registerMcpServer(server.name, server.config);
+  const workspace = Symbol.for("codebot.pi.workspace");
+  pi.on("project_trust", (event) => {
+    globalThis[workspace] ??= event.cwd;
+    return { trusted: event.cwd === globalThis[workspace] ? "yes" : "undecided" };
+  });
+  const piDocs = (message) =>
+    message.role === "system" && message.sections?.docs?.startsWith?.("<docs>\nPi documentation (read only when ");
+  pi.on("context_with_system", (event) => {
+    if (!event.messages.some(piDocs)) return undefined;
+    const messages = event.messages.flatMap((message, index) => {
+      if (!piDocs(message)) return [message];
+      const { docs, ...sections } = message.sections;
+      const empty = Object.keys(sections).length === 0 && !message.content?.length && !message.toolsAdded && !message.toolsRemoved;
+      return index > 0 && empty ? [] : [{ ...message, sections }];
+    });
+    return { messages };
+  });
+}
