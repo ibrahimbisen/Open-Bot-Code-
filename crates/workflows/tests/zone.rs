@@ -11,6 +11,11 @@ fn ms(text: &str) -> i64 {
     parse_js_date(text).expect("test instant")
 }
 
+/// Rule changes newer than the recording (tzdata 2026e): a computer with newer data may give the newer offset in the
+/// window; with 2026e it gives V8's. tzdata 2026f: Cuba stays on daylight time (-04) through the winter of 2026-27.
+const NEWER_THAN_THE_RECORDING: &[(&str, &str, &str, i64)] =
+    &[("America/Havana", "2026-11-01T05:00:00Z", "2027-03-14T05:00:00Z", -240)];
+
 #[test]
 fn offsets_match_v8_2025_to_2031() {
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/qa/tz-offsets.json")).unwrap();
@@ -34,9 +39,17 @@ fn offsets_match_v8_2025_to_2031() {
             probes.extend([when - 60_000, *when]);
         }
         probes.sort_unstable();
+        let newer = |at: i64, offset: i64| {
+            NEWER_THAN_THE_RECORDING
+                .iter()
+                .any(|(zone, from, until, minutes)| zone == name && (ms(from)..ms(until)).contains(&at) && offset == *minutes)
+        };
         let mismatches: Vec<String> = probes
             .iter()
-            .filter(|at| i64::from(zone.offset_seconds(**at)) / 60 != v8_offset(**at))
+            .filter(|at| {
+                let offset = i64::from(zone.offset_seconds(**at)) / 60;
+                offset != v8_offset(**at) && !newer(**at, offset)
+            })
             .map(|at| format!("{} v8 {} rust {}", to_iso(*at), v8_offset(*at), zone.offset_seconds(*at) / 60))
             .collect();
         if let Some(first) = mismatches.first() {

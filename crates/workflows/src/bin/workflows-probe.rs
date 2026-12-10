@@ -12,9 +12,12 @@ fn main() {
         let id = request.get("id").cloned().unwrap_or(Value::Null);
         let method = request.get("method").and_then(Value::as_str).unwrap_or("");
         let params = request.get("params").cloned().unwrap_or(Value::Null);
-        let reply = match dispatch::call(method, &params) {
-            Ok(result) => json!({"id": id, "result": result}),
-            Err(e) => json!({"id": id, "error": {"code": e.code, "message": e.message}}),
+        // A panic answers this request (as codebot-core does) instead of ending the helper for every later request.
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| dispatch::call(method, &params)));
+        let reply = match outcome {
+            Ok(Ok(result)) => json!({"id": id, "result": result}),
+            Ok(Err(e)) => json!({"id": id, "error": {"code": e.code, "message": e.message}}),
+            Err(_) => json!({"id": id, "error": {"code": -32603, "message": "The endpoint panicked."}}),
         };
         // U+2028 and U+2029 are valid raw in JSON, but line readers such as node:readline end a line at them.
         let text = reply.to_string().replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");

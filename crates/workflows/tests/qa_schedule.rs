@@ -72,7 +72,6 @@ fn chrono_tz_offsets_match_v8_2025_to_2031() {
 /// 2026-09-20 in tzdata 2026e). Rust: 08:00Z, one hour early. Vancouver (stays on -07 in tzdata 2026e): TS 16:00Z,
 /// Rust 17:00Z.
 #[test]
-#[ignore = "QA bug #1"]
 fn casablanca_daily_routine_runs_at_the_local_time_of_current_tz_data() {
     let daily = json!({"kind": "daily", "time": "09:00"});
     assert_eq!(next(&daily, "America/Vancouver", "2026-12-09T00:00:00.000Z"), Ok("2026-12-09T16:00:00.000Z".into()));
@@ -98,7 +97,6 @@ fn casablanca_before_the_2026_change_matches() {
 /// `str::parse::<Tz>` (the crate enables chrono-tz `case-insensitive` but does not call `from_str_insensitive`) and
 /// has no offset zones, so these routines are refused with "The routine timezone is invalid."
 #[test]
-#[ignore = "QA bug #2"]
 fn time_zone_names_that_v8_accepts() {
     let daily = json!({"kind": "daily", "time": "09:00"});
     let after = "2026-12-09T10:07:00.000Z";
@@ -140,7 +138,6 @@ fn time_zone_names_both_refuse() {
 /// RFC 2822 dates, `MM/DD/YYYY`, expanded years, and refuses leading white space. `parse_js_date` accepts only ISO
 /// shapes, checks the calendar day and trims. The schedule is valid in one and "invalid" in the other.
 #[test]
-#[ignore = "QA bug #3"]
 fn interval_anchors_read_like_date_parse() {
     let after = "2026-12-09T10:07:00.000Z";
     let interval = |anchor: &str| json!({"kind": "interval", "amount": 5, "unit": "minutes", "anchorAt": anchor});

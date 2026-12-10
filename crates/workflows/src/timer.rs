@@ -191,13 +191,17 @@ impl Runner {
         }
         let sources = (self.sources)();
         let earliest = earliest_due(&sources.iter().map(|source| source.next_due_at()).collect::<Vec<_>>())?;
-        let due_at_ms = parse_js_date(&earliest)?;
         let now = (self.clock)();
         let refire_gap_ms = last_fired.map_or(i64::MIN, |at| {
             let since = i64::try_from(at.elapsed().as_millis()).unwrap_or(i64::MAX);
             MIN_REFIRE_GAP_MS - since
         });
-        let delay_ms = timer_delay_ms(due_at_ms, now, refire_gap_ms).clamp(0, MAX_DELAY_MS.max(MIN_REFIRE_GAP_MS));
+        // A text that does not parse is `NaN` in TS: its timer fires at once (and then again every millisecond, since
+        // `Math.max` with `NaN` drops the re-fire gap). Here it fires too, so the other sources still run, but the
+        // 2 s gap holds. Waiting for it instead would stop every source until something re-arms the timer.
+        let due_at_ms = parse_js_date(&earliest).unwrap_or(i64::MIN);
+        let delay_ms = timer_delay_ms(due_at_ms.max(now - MAX_DELAY_MS), now, refire_gap_ms)
+            .clamp(0, MAX_DELAY_MS.max(MIN_REFIRE_GAP_MS));
         Some(Plan { due_at_ms, delay: Duration::from_millis(u64::try_from(delay_ms).unwrap_or(0)) })
     }
 
@@ -278,7 +282,12 @@ mod tests {
     }
 
     fn timer_for(source: &Arc<Source>, errors: &Arc<Mutex<Vec<(String, String)>>>) -> RoutineTimer {
-        let list: Vec<Arc<dyn DueSource>> = vec![source.clone() as Arc<dyn DueSource>];
+        timer_for_all(&[source], errors)
+    }
+
+    fn timer_for_all(sources: &[&Arc<Source>], errors: &Arc<Mutex<Vec<(String, String)>>>) -> RoutineTimer {
+        let list: Vec<Arc<dyn DueSource>> =
+            sources.iter().map(|source| Arc::clone(source) as Arc<dyn DueSource>).collect();
         let errors = Arc::clone(errors);
         RoutineTimer::start_with_clock(
             move || list.clone(),
@@ -410,6 +419,49 @@ mod tests {
         timer.arm();
         advance(1).await;
         assert_eq!(source.passes.load(Ordering::SeqCst), 1);
+        timer.stop().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_due_text_that_does_not_parse_fires_with_the_gap_and_the_others_still_run() {
+        // TS: `new Date("!bad")` is NaN, its timer fires at once. Waiting forever here would stop the other source.
+        let broken = Source::new(None, false);
+        *broken.due.lock().unwrap() = Some("!bad".into());
+        let other = Source::new(Some(BASE + 60_000), true);
+        let timer = timer_for_all(&[&broken, &other], &Arc::default());
+        advance(1).await;
+        assert_eq!(broken.passes.load(Ordering::SeqCst), 1);
+        assert_eq!(other.passes.load(Ordering::SeqCst), 1, "every source gets the pass");
+        advance(1_000).await;
+        assert_eq!(broken.passes.load(Ordering::SeqCst), 1, "the 2 s gap holds, no tight loop");
+        advance(1_100).await;
+        assert_eq!(broken.passes.load(Ordering::SeqCst), 2);
+        timer.stop().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_empty_due_text_counts_as_nothing_due() {
+        let empty = Source::new(None, false);
+        *empty.due.lock().unwrap() = Some(String::new());
+        let due = Source::new(Some(BASE + 5_000), true);
+        let timer = timer_for_all(&[&empty, &due], &Arc::default());
+        assert_eq!(timer.next_due_at(), Some(crate::schedule::to_iso(BASE + 5_000)));
+        advance(4_000).await;
+        assert_eq!(due.passes.load(Ordering::SeqCst), 0);
+        advance(1_100).await;
+        assert_eq!(due.passes.load(Ordering::SeqCst), 1);
+        timer.stop().await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_due_time_past_year_9999_does_not_starve_an_earlier_one() {
+        // `+010000-…` sorts before `2027-…` as text; by time it is the later one.
+        let far = Source::new(Some(253_402_300_800_001), false);
+        let soon = Source::new(Some(BASE + 5_000), true);
+        let timer = timer_for_all(&[&far, &soon], &Arc::default());
+        assert_eq!(timer.next_due_at(), Some(crate::schedule::to_iso(BASE + 5_000)));
+        advance(5_100).await;
+        assert_eq!(soon.passes.load(Ordering::SeqCst), 1);
         timer.stop().await;
     }
 

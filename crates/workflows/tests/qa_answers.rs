@@ -18,7 +18,6 @@ fn checks_with_ascii_values() {
 }
 
 #[test]
-#[ignore = "QA bug #10"]
 fn checks_whose_values_start_or_end_with_a_non_ascii_character() {
     for text in ["title = café", "title is ſtraße", "title contains 😀", "title = é", "title = 'x' or pick = ü"] {
         assert!(parses_without_panic(text), "{text:?}");

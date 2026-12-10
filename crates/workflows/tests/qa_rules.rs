@@ -11,7 +11,6 @@ fn names_trim_like_javascript() {
 }
 
 #[test]
-#[ignore = "QA bug #6"]
 fn a_next_line_character_is_part_of_the_name() {
     assert_eq!(validate_name("\u{85}"), Ok("\u{85}".to_owned()));
     assert_eq!(validate_name("Launch\u{85}"), Ok("Launch\u{85}".to_owned()));

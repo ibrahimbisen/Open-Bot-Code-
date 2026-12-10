@@ -16,7 +16,7 @@
 //! A store failure ends the pass and is reported as `routine_scheduler_failed`; an enqueue failure is reported as
 //! `routine_delivery_failed` and the pass goes on. Agents whose routines changed get `state_changed` at the end,
 //! also after a failure.
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
@@ -135,7 +135,8 @@ pub async fn process_due(
     now_ms: i64,
     active: &(dyn Fn() -> bool + Sync),
 ) {
-    let mut changed: BTreeSet<String> = BTreeSet::new();
+    // In the order the agents changed (a JS `Set`).
+    let mut changed: Vec<String> = Vec::new();
     let outcome = pass(backend, hooks, now_ms, active, &mut changed).await;
     if let Err(cause) = outcome {
         hooks.emit_error("routine_scheduler_failed", &cause, None);
@@ -150,7 +151,7 @@ async fn pass(
     hooks: &dyn SchedulerHooks,
     now_ms: i64,
     active: &(dyn Fn() -> bool + Sync),
-    changed: &mut BTreeSet<String>,
+    changed: &mut Vec<String>,
 ) -> Result<(), Cause> {
     let due_routines = backend.due(now_ms, &hooks.excluded_agents())?;
     for due in due_routines {
@@ -171,12 +172,18 @@ async fn pass(
     Ok(())
 }
 
+fn add_changed(changed: &mut Vec<String>, agent_id: &str) {
+    if !changed.iter().any(|known| known == agent_id) {
+        changed.push(agent_id.to_string());
+    }
+}
+
 fn store_step(
     backend: &dyn RoutineBackend,
     hooks: &dyn SchedulerHooks,
     now_ms: i64,
     due: &Due,
-    changed: &mut BTreeSet<String>,
+    changed: &mut Vec<String>,
 ) -> Result<Step, Cause> {
     let Some(current) = backend.get(&due.routine.owner_id, &due.routine.id)? else { return Ok(Step::Nothing) };
     if !current.active || current.trigger.id != due.trigger_id || current.trigger.next_run_at != due.next_run_at {
@@ -186,7 +193,7 @@ fn store_step(
     if is_once {
         let queued = backend.create_run(&current, &current.trigger.id, &current.trigger.next_run_at)?;
         backend.complete_trigger(&current.id, &current.trigger.id, now_ms)?;
-        changed.insert(current.owner_id.clone());
+        add_changed(changed, &current.owner_id);
         return Ok(Step::Queued(queued));
     }
     let from =
@@ -200,7 +207,7 @@ fn store_step(
     } else {
         None
     };
-    changed.insert(current.owner_id.clone());
+    add_changed(changed, &current.owner_id);
     if let Some(reason) = skip_reason {
         backend.skip_occurrences(
             &current,
@@ -591,9 +598,8 @@ mod tests {
         assert_eq!(errors.len(), 2);
         assert_eq!(errors[0], ("routine_delivery_failed".into(), "mailbox closed".into(), Some("agent-1".into())));
         assert_eq!(errors[1].2.as_deref(), Some("agent-2"));
-        let mut changed = hooks.changed.lock().unwrap().clone();
-        changed.sort();
-        assert_eq!(changed, vec!["agent-1".to_string(), "agent-2".to_string()]);
+        // `state_changed` in the order the agents changed, once each.
+        assert_eq!(*hooks.changed.lock().unwrap(), vec!["agent-1".to_string(), "agent-2".to_string()]);
     }
 
     #[tokio::test]

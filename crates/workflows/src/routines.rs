@@ -77,15 +77,24 @@ pub fn timer_delay_ms(due_at_ms: i64, now_ms: i64, refire_gap_ms: i64) -> i64 {
     0.max((due_at_ms - now_ms).min(MAX_DELAY_MS)).max(refire_gap_ms)
 }
 
-/// `RoutineTimer.nextDueAt`: earliest ISO text across sources (plain string comparison, like the TS).
+/// `RoutineTimer.nextDueAt`: the earliest due text across sources. An empty text counts as none (TS `dueAt &&`).
+///
+/// TS compares the texts. That is the time order for `toISOString` texts of years 0 to 9999, which is what the
+/// sources give; outside that range (`+010000-…`, `-000001-…`) the sign sorts first, and TS then waits for a far year
+/// and starves the other sources. So two texts that both parse are compared by time here; otherwise by text, as TS.
 pub fn earliest_due(sources: &[Option<String>]) -> Option<String> {
-    let mut earliest: Option<&String> = None;
-    for due in sources.iter().flatten() {
-        if earliest.is_none_or(|e| due < e) {
-            earliest = Some(due);
+    let mut earliest: Option<(&String, Option<i64>)> = None;
+    for due in sources.iter().flatten().filter(|due| !due.is_empty()) {
+        let at = crate::schedule::parse_js_date(due);
+        let sooner = earliest.is_none_or(|(current, current_at)| match (at, current_at) {
+            (Some(at), Some(current_at)) => at < current_at,
+            _ => due < current,
+        });
+        if sooner {
+            earliest = Some((due, at));
         }
     }
-    earliest.cloned()
+    earliest.map(|(due, _)| due.clone())
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -304,6 +313,12 @@ mod tests {
         assert_eq!(timer_delay_ms(1_000_000, 0, -5), 60_000);
         assert_eq!(timer_delay_ms(0, 5_000, 1_500), 1_500);
         assert_eq!(earliest_due(&[None, Some("b".into()), Some("a".into())]), Some("a".into()));
+        assert_eq!(earliest_due(&[Some(String::new()), Some("b".into())]), Some("b".into()), "TS `dueAt &&`");
+        assert_eq!(earliest_due(&[Some(String::new())]), None);
+        let late = "2027-01-01T00:00:00.000Z".to_string();
+        let far = "+010000-01-01T00:00:00.000Z".to_string();
+        assert_eq!(earliest_due(&[Some(far.clone()), Some(late.clone())]), Some(late.clone()), "by time");
+        assert_eq!(earliest_due(&[Some(late), Some("2026-12-31T23:59:59.999Z".into())]).unwrap(), "2026-12-31T23:59:59.999Z");
     }
 
     #[test]
