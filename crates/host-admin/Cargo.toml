@@ -1,0 +1,33 @@
+[package]
+name = "codebot-host-admin"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The hostAdmin channels for the app without a TypeScript main process: the host preference files, the local and remote branches of host-admin-handlers.ts"
+
+[lints]
+workspace = true
+
+[dependencies]
+codebot-bridge = { path = "../bridge" }
+# The shared services: the host, the remote servers and the agent service (`AppServices`).
+codebot-app-services = { path = "../app-services" }
+# `fsutil::is_held_target_error` (the Windows retries of `writeFileAtomically`).
+codebot-services = { path = "../services" }
+# The time zone names that `Intl.DateTimeFormat` accepts and gives (`validTimezone`, `localTimezone`).
+codebot-workflows = { path = "../workflows" }
+jiff = "1.1"
+async-trait = "0.1"
+base64 = "0.22"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "test-util"] }
+
+[lib]
+name = "codebot_host_admin"
+path = "src/lib.rs"
