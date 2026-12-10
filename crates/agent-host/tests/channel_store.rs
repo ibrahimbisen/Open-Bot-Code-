@@ -443,6 +443,7 @@ async fn the_channel_store_matches_electron() {
         let host = open(folder.path());
         let hooks: Arc<Mutex<Hooks>> = Arc::default();
         codebot_agent_host::channels::set_hooks(&host, Arc::new(LoggedHooks(Arc::clone(&hooks))));
+        codebot_agent_host::channels::dispatch::set_hooks(&host, Arc::new(codebot_agent_host::channels::dispatch_hooks::BusyDispatchHooks));
         let sink = Arc::clone(&hooks);
         host.channels()
             .writes

@@ -140,3 +140,32 @@ impl DispatchHooks for ServiceDispatchHooks {
         Err(AgentError::new("The text model of the channels is not ported yet."))
     }
 }
+
+/// Hooks for a replay that must not dispatch: every agent is busy, so a pump changes nothing (the TypeScript recorder's
+/// pump has not run when a step ends; the Rust pump is a job that does).
+pub struct BusyDispatchHooks;
+
+#[async_trait(?Send)]
+impl DispatchHooks for BusyDispatchHooks {
+    fn busy(&self, _agent_id: &str, _channel_id: &str) -> bool {
+        true
+    }
+    fn usage_limited(&self, _agent_id: &str) -> bool {
+        false
+    }
+    fn failed_over(&self, _agent_id: &str) -> bool {
+        false
+    }
+    fn usage_limit_backup(&self, _agent_id: &str) -> bool {
+        false
+    }
+    async fn interrupt(&self, _agent_id: &str, _turn_id: &str, _thread_id: &str) -> AgentResult<()> {
+        Ok(())
+    }
+    async fn await_drain(&self, _agent_id: &str) -> AgentResult<()> {
+        Ok(())
+    }
+    async fn generate(&self, _lead: &Value, _prompt: &str, _fallbacks: &[Value]) -> AgentResult<String> {
+        Err(AgentError::new("no model in a replay"))
+    }
+}
