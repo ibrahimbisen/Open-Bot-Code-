@@ -60,6 +60,36 @@ describe("renderer permissions", () => {
     ).toBe(false);
   });
 
+  it("lets only the trusted window itself go full screen, as a Velm presentation does", () => {
+    expect(
+      canRequestRendererPermission("fullscreen", { requestingUrl: developmentUrl, isMainFrame: true }, developmentUrl),
+    ).toBe(true);
+    expect(
+      canRequestRendererPermission(
+        "fullscreen",
+        { requestingUrl: "codebot-app://app/index.html", isMainFrame: true },
+        developmentUrl,
+      ),
+    ).toBe(true);
+    expect(
+      canRequestRendererPermission(
+        "fullscreen",
+        { requestingUrl: `${developmentUrl}/velm/boards.html`, isMainFrame: false },
+        developmentUrl,
+      ),
+    ).toBe(false);
+    expect(
+      canRequestRendererPermission(
+        "fullscreen",
+        { requestingUrl: "codebot-visual://file/attachment-1", isMainFrame: false },
+        developmentUrl,
+      ),
+    ).toBe(false);
+    expect(
+      canRequestRendererPermission("fullscreen", { requestingUrl: "https://example.com", isMainFrame: true }, developmentUrl),
+    ).toBe(false);
+  });
+
   it("refuses a frame inside the trusted window, such as a visual reply", () => {
     const visualFrame = { requestingUrl: "codebot-visual://file/attachment-1", isMainFrame: false };
     expect(canRequestRendererPermission("clipboard-sanitized-write", visualFrame, developmentUrl)).toBe(false);

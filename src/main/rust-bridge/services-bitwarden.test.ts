@@ -9,8 +9,9 @@
 //     same.
 //   - The record file is sealed with the fake safeStorage (test password); Rust gets the same test keys, so each
 //     twin also reads the file of the other.
+//   - One case runs the Rust twin in the real codebot-core sidecar (the app's connection) with the app's key file.
 // Build the probe: `cargo build -p codebot-services --bin services-probe` (CARGO_TARGET_DIR or
-// CODEBOT_SERVICES_PROBE_BIN).
+// CODEBOT_SERVICES_PROBE_BIN), and the core: `cargo build -p codebot-core` (CARGO_TARGET_DIR).
 import {
   chmodSync,
   cpSync,
@@ -32,7 +33,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BitwardenConnectorService } from "../bitwarden-connector-service";
 import { BitwardenConnectorStore } from "../bitwarden-connector-store";
 import { createSecretStorage, SECRET_STORAGE_KEY_FILE, type SecretStorageCipher } from "../secret-storage-cipher";
-import type { RustBridgeStatus, RustEventListener } from "./client";
+import { type RequestOptions, RustBridgeClient, type RustBridgeStatus, type RustEventListener } from "./client";
 import type { ServicesEventRpc, ServicesSource } from "./services";
 import { fakeElectron } from "./test-support/fake-safe-storage";
 import { ServicesProbe, servicesProbeBinary } from "./test-support/services-probe";
@@ -164,13 +165,15 @@ const typescriptOnly: ServicesSource = () => Promise.resolve(undefined);
 
 const scratch = (prefix: string) => realpathSync(mkdtempSync(join(tmpdir(), prefix)));
 
+/** `keyAvailable: false`: Electron has no key (no Keychain item), so the app's own key file seals the record. */
 function twinService(
   name: Twin["name"],
   bin: string,
   rust: ServicesSource | null,
   userData = scratch("svc-bw-"),
+  keyAvailable = true,
 ): Twin {
-  const electron = fakeElectron({ platform: "darwin", password: PASSWORD, userData });
+  const electron = fakeElectron({ platform: "darwin", password: PASSWORD, userData, keyAvailable });
   const storage = createSecretStorage({
     keyPath: join(userData, SECRET_STORAGE_KEY_FILE),
     platform: "darwin",
@@ -215,17 +218,27 @@ function takeRuns(t: Twin): string[] {
   return lines.map((line) => line.replaceAll(t.userData, "<userData>"));
 }
 
-/** The record file opened with the twin's own cipher (the time of the connect differs), and the CLI data. */
+/**
+ * The record file opened with the twin's own cipher (the time of the connect differs), the format of its sealed bytes
+ * (`v10`: Electron's key, `obk1`: the app's key file), whether the key file is there, and the CLI data.
+ */
 function filesOf(t: Twin): unknown {
   const path = join(t.userData, STORE_FILE);
   let record: unknown = null;
   if (existsSync(path)) {
     const envelope = JSON.parse(readFileSync(path, "utf8")) as { version: number; record: string };
-    const opened = JSON.parse(t.cipher.decrypt(Buffer.from(envelope.record, "base64"))) as Record<string, unknown>;
-    record = { version: envelope.version, ...opened, connectedAt: typeof opened.connectedAt };
+    const sealed = Buffer.from(envelope.record, "base64");
+    const opened = JSON.parse(t.cipher.decrypt(sealed)) as Record<string, unknown>;
+    const keyFileFormat = sealed.subarray(0, 4).toString("latin1") === "obk1";
+    const format = keyFileFormat ? "obk1" : sealed.subarray(0, 3).toString("latin1");
+    record = { version: envelope.version, ...opened, connectedAt: typeof opened.connectedAt, format };
   }
   const data = join(t.userData, DATA);
-  return { record, data: existsSync(data) ? readdirSync(data).sort() : null };
+  return {
+    record,
+    keyFile: existsSync(join(t.userData, SECRET_STORAGE_KEY_FILE)),
+    data: existsSync(data) ? readdirSync(data).sort() : null,
+  };
 }
 
 /** A log line without its time, and without the stack of its cause (the stacks differ). */
@@ -253,14 +266,22 @@ const ran = (t: Twin, command: string) => {
 
 type Step = (t: Twin) => Effect.Effect<unknown, unknown> | Promise<unknown> | unknown;
 
-/** Runs each step on both twins; after each one everything a person or the app can see must be the same. */
-async function same(label: string, pair: [Twin, Twin], steps: [string, Step][]) {
+/**
+ * Runs each step on both twins; after each one everything a person or the app can see must be the same. `scopes`: the
+ * loggers whose lines are compared.
+ */
+async function same(
+  label: string,
+  pair: [Twin, Twin],
+  steps: [string, Step][],
+  scopes: readonly string[] = ["bitwarden-connector"],
+) {
   for (const [name, step] of steps) {
     const views = [];
     for (const t of pair) {
       t.events.length = 0;
       const logs: string[] = [];
-      const stopLogs = teeLogLines(["bitwarden-connector"], (line) => logs.push(logLine(t, line)));
+      const stopLogs = teeLogLines([...scopes], (line) => logs.push(logLine(t, line)));
       let outcome: unknown;
       try {
         const value = step(t);
@@ -752,6 +773,94 @@ describe.skipIf(!servicesProbeBinary || process.platform === "win32")("the Rust 
         await Effect.runPromise(t.service.dispose());
       } finally {
         probe.stop();
+      }
+    },
+    SLOW_TEST_MS,
+  );
+});
+
+// The app's own connection: `getRustBridge()` starts the codebot-core sidecar, which serves `services:bw.host.*` and
+// sends their events (`register_bitwarden` in `crates/core/src/domain_endpoints.rs`). Build it with
+// `cargo build -p codebot-core` (found in CARGO_TARGET_DIR). Electron has no key in this case (`keyAvailable: false`),
+// so both twins seal the record with the app's key file, and the core never reads a Keychain item.
+const coreTarget = process.env.CARGO_TARGET_DIR ?? "";
+const coreBinary = join(coreTarget, "debug", "codebot-core");
+const coreBuilt = coreTarget !== "" && existsSync(coreBinary);
+
+describe.skipIf(!coreBuilt || process.platform === "win32")("the Bitwarden host in the codebot-core sidecar", () => {
+  it(
+    "works like the TypeScript service through the app's core connection",
+    async () => {
+      const binaries = scratch("svc-bw-core-");
+      const typescriptBin = join(binaries, "typescript");
+      const coreBin = join(binaries, "core");
+      writeCli(typescriptBin);
+      writeCli(coreBin);
+      const path = process.env.PATH;
+      process.env.PATH = `${typescriptBin}:/usr/bin:/bin`;
+      const client = new RustBridgeClient({
+        command: coreBinary,
+        env: { ...process.env, PATH: `${coreBin}:/usr/bin:/bin` },
+      });
+      const requests: string[] = [];
+      const noted: ServicesEventRpc = {
+        request: <T>(method: string, params?: unknown, options?: RequestOptions) => {
+          requests.push(method);
+          return client.request<T>(method, params, options);
+        },
+        onEvent: (listener) => client.onEvent(listener),
+        onStatus: (listener) => client.onStatus(listener),
+      };
+      try {
+        await client.start();
+        const twins: [Twin, Twin] = [
+          twinService("typescript", typescriptBin, null, undefined, false),
+          twinService("rust", coreBin, () => Promise.resolve(noted), undefined, false),
+        ];
+        await same(
+          "core",
+          twins,
+          [
+            ["load", (t) => t.service.load()],
+            ["connect with an API key (the key file is made)", (t) => connectWithApiKey(t)],
+            ["logins", (t) => t.service.loginsFor(ORIGIN)],
+            ["password", (t) => t.service.secretFor(ITEM, ORIGIN, "password")],
+            ["one-time code", (t) => t.service.secretFor(ITEM, ORIGIN, "totp")],
+            [
+              "a failed read ends the session",
+              (t) => {
+                switchOn(t, "fail-get-item");
+                return t.service.secretFor(ITEM, ORIGIN, "password");
+              },
+            ],
+            [
+              "the next read unlocks again",
+              (t) => {
+                switchOff(t, "fail-get-item");
+                return t.service.loginsFor(ORIGIN);
+              },
+            ],
+            ["disconnect", (t) => t.service.disconnect()],
+            ["dispose", (t) => t.service.dispose()],
+          ],
+          ["bitwarden-connector", "secret-storage"],
+        );
+        // Both twins made the key file (the record was `obk1` on both, see `filesOf`); the Rust twin ran in the core.
+        for (const t of twins) expect(existsSync(join(t.userData, SECRET_STORAGE_KEY_FILE)), t.name).toBe(true);
+        expect(requests).toEqual(
+          expect.arrayContaining([
+            "services:secretStorage.prepare",
+            "services:bw.host.load",
+            "services:bw.host.connectWithApiKey",
+            "services:bw.host.loginsFor",
+            "services:bw.host.secretFor",
+            "services:bw.host.disconnect",
+            "services:bw.host.dispose",
+          ]),
+        );
+      } finally {
+        process.env.PATH = path;
+        await client.stop();
       }
     },
     SLOW_TEST_MS,

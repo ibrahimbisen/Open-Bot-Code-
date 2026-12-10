@@ -42,7 +42,9 @@ export function canRequestRendererPermission(
 ): boolean {
   if (!request.isMainFrame) return isVelmLoopback(permission, request.requestingUrl, developmentUrl);
   if (!isTrustedRendererUrl(request.requestingUrl, developmentUrl)) return false;
-  if (permission === "clipboard-sanitized-write" || permission === "geolocation") return true;
+  if (permission === "clipboard-sanitized-write" || permission === "geolocation" || permission === "fullscreen") {
+    return true;
+  }
   const mediaTypes = request.mediaTypes ?? [];
   return permission === "media" && mediaTypes.length > 0 && mediaTypes.every((mediaType) => mediaType === "audio");
 }
