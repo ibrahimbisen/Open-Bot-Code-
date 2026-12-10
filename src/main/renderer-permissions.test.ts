@@ -86,7 +86,11 @@ describe("renderer permissions", () => {
       ),
     ).toBe(false);
     expect(
-      canRequestRendererPermission("fullscreen", { requestingUrl: "https://example.com", isMainFrame: true }, developmentUrl),
+      canRequestRendererPermission(
+        "fullscreen",
+        { requestingUrl: "https://example.com", isMainFrame: true },
+        developmentUrl,
+      ),
     ).toBe(false);
   });
 

@@ -42,6 +42,12 @@ export interface RustBrowserSignalsOptions {
   host?: RustTabHostPort;
 }
 
+/** `CODEBOT_BROWSER_COOKIE_IMPORT=0` (or `false`, `off`): the agents' browser does not take the in-app browser's cookies. */
+function electronCookieImportAllowed(env: NodeJS.ProcessEnv): boolean {
+  const value = env.CODEBOT_BROWSER_COOKIE_IMPORT?.trim().toLowerCase();
+  return !(value === "0" || value === "false" || value === "off");
+}
+
 /** `CODEBOT_CHROME_DOWNLOAD=0` (or `false`, `off`): never offer the download of Chrome Headless Shell. */
 function downloadOfferAllowed(env: NodeJS.ProcessEnv): boolean {
   const value = env.CODEBOT_CHROME_DOWNLOAD?.trim().toLowerCase();
@@ -86,6 +92,8 @@ export function rustBrowserLaunchParams(
     browserOrder: env.CODEBOT_BROWSER_ORDER?.trim() || DEFAULT_BROWSER_ORDER,
     download: false,
     ...(idle === undefined ? {} : { browserIdleCloseMs: idle }),
+    // The sign-ins of the in-app browser (`<userData>/Partitions`), once per profile; the profile is `<userData>/...`.
+    ...(electronCookieImportAllowed(env) ? { importElectronCookies: dirname(options.profile) } : {}),
     // The HTTP sign-in of sites is answered by the app only where pages are shown by this browser (it costs a round trip per document).
     ...(rustBrowserPagesEnabled(env) ? { siteSignIn: true } : {}),
     ...(options.languages === undefined ? {} : { languages: [...options.languages] }),

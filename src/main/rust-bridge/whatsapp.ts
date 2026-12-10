@@ -8,8 +8,8 @@ const TRUE_VALUES = new Set(["1", "true", "on", "yes"]);
  * `src/backend/messaging/whatsapp/`. When it is off, or the core is off, the TypeScript connector runs as before.
  *
  * `rustWhatsAppForApp` (whatsapp-driver.ts) reads it: the messaging service then gets the runtime and driver whose
- * stores, sessions, adapters and transports run in the Rust core (`whatsapp:*` methods). The core must register those
- * methods; see docs/rust-migration/status/whatsapp.md.
+ * stores, sessions, adapters and transports run in the Rust core (`whatsapp:*` methods, registered by
+ * `crates/core`); see docs/rust-migration/status/whatsapp.md.
  */
 export function rustWhatsAppEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   const value = (env.CODEBOT_RUST_WHATSAPP ?? "").trim().toLowerCase();

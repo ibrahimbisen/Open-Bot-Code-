@@ -118,6 +118,12 @@ export interface BrowserLaunchParams {
   /** Close the whole browser after this long without tabs, downloads or tab openings; it starts again with the next tab. */
   browserIdleCloseMs?: number;
   /**
+   * The Electron app's data folder: when the browser first starts for a profile, it gets the cookies (sign-ins) of the
+   * matching in-app browser partition (`Partitions/codebot-browser` for `profile`, the session's own partition for
+   * `session`), once; a marker in the profile records it. Cookies the profile already has are kept.
+   */
+  importElectronCookies?: string;
+  /**
    * Answer the HTTP sign-in (Basic, Digest) of sites for the app: a tab whose main document asks for one gets the site's own
    * page and a `tab.httpSignIn` event; `httpSignInAnswer` plus a reload signs in. Costs one round trip per document request.
    */

@@ -215,6 +215,7 @@ describe("flag off", () => {
       browserOrder: DEFAULT_BROWSER_ORDER,
       download: false,
       browserIdleCloseMs: 5 * 60_000,
+      importElectronCookies: "/",
       languages: ["de"],
       systemVersion: "14.1",
     });
@@ -248,6 +249,14 @@ describe("which browser the host starts", () => {
     expect(
       "browserIdleCloseMs" in rustBrowserLaunchParams({ env: { CODEBOT_BROWSER_IDLE_MINUTES: "0" }, profile }),
     ).toBe(false);
+  });
+
+  it("gives the browser the in-app browser's cookies once (data folder of the profile), unless switched off", () => {
+    expect(rustBrowserLaunchParams({ env: {}, profile }).importElectronCookies).toBe(join("/data", "CodeBot"));
+    for (const off of ["0", "false", " OFF "])
+      expect(
+        "importElectronCookies" in rustBrowserLaunchParams({ env: { CODEBOT_BROWSER_COOKIE_IMPORT: off }, profile }),
+      ).toBe(false);
   });
 
   it("takes the folder from the option, and the environment wins over both", () => {
@@ -301,6 +310,7 @@ describe("which browser the host starts", () => {
           browserOrder: DEFAULT_BROWSER_ORDER,
           download: false,
           browserIdleCloseMs: 300_000,
+          importElectronCookies: join("/data", "CodeBot"),
         },
       ]);
       await startRustBrowserSignals({ env: {}, profile });

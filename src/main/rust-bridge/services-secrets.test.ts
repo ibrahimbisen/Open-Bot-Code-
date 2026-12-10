@@ -1,5 +1,6 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: files and records are read back as untyped JSON.
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the test feeds JSON fixture values to typed functions; the compared outcome is the check.
+// biome-ignore-all lint/plugin: the twins compare untyped outcomes, files and records; the equal views are the check.
 // The app's secret cipher, the custom agent store and the connector stores in TypeScript and in Rust, side by side.
 //   - The fake safeStorage (test-support/fake-safe-storage.ts) gives the bytes and texts of real Electron 45 on macOS
 //     (crates/os/tests/fixtures/safe_storage/electron-macos.json, recorded with a throwaway app name). The Rust
@@ -100,13 +101,22 @@ describe("the fake safeStorage gives what Electron 45 gives on macOS", () => {
   it("opens and fails with the same texts", () => {
     for (const [name, item] of Object.entries(electronMac.decrypt)) {
       const blob = Buffer.from(item.blob, "base64");
-      if (item.error !== undefined) expect(thrown(() => fake.safeStorage.decryptString(blob)), name).toBe(item.error);
+      if (item.error !== undefined)
+        expect(
+          thrown(() => fake.safeStorage.decryptString(blob)),
+          name,
+        ).toBe(item.error);
       else expect(fake.safeStorage.decryptString(blob), name).toBe(item.value);
     }
   });
 
   it("is not ready before the app is", () => {
-    const early = fakeElectron({ platform: "darwin", password: electronMac.password, userData: scratch(), ready: false });
+    const early = fakeElectron({
+      platform: "darwin",
+      password: electronMac.password,
+      userData: scratch(),
+      ready: false,
+    });
     expect(early.safeStorage.isEncryptionAvailable()).toBe(electronMac.beforeReady.available);
     expect(thrown(() => early.safeStorage.encryptString("x"))).toBe(electronMac.beforeReady.encrypt.error);
     expect(thrown(() => early.safeStorage.decryptString(Buffer.from("djEw", "base64")))).toBe(
@@ -205,7 +215,9 @@ type AgentStep = (store: CustomAgentStore, t: Twin) => Effect.Effect<unknown, un
 async function outcomeOf(run: () => unknown): Promise<unknown> {
   try {
     const value = run();
-    return Effect.isEffect(value) ? await settle(value as Effect.Effect<unknown, unknown>) : { ok: (await value) ?? null };
+    return Effect.isEffect(value)
+      ? await settle(value as Effect.Effect<unknown, unknown>)
+      : { ok: (await value) ?? null };
   } catch (error) {
     return { thrown: messageOf(error) };
   }
@@ -424,12 +436,39 @@ describe.skipIf(!servicesProbeBinary)("secret stores in Rust (services-probe)", 
       const pair = pairOf(platform);
       const steps: [string, AgentStep][] = [
         ["load without a file", (s) => s.load()],
-        ["save with values", (s) => s.save(agentInput("custom-a", [["API_KEY", "sk-test-1"], ["B", "two"]]))],
-        ["save keeping the sealed values", (s) => s.save(agentInput("custom-a", [["API_KEY", null], ["B", null]]))],
+        [
+          "save with values",
+          (s) =>
+            s.save(
+              agentInput("custom-a", [
+                ["API_KEY", "sk-test-1"],
+                ["B", "two"],
+              ]),
+            ),
+        ],
+        [
+          "save keeping the sealed values",
+          (s) =>
+            s.save(
+              agentInput("custom-a", [
+                ["API_KEY", null],
+                ["B", null],
+              ]),
+            ),
+        ],
         [
           "save with one new value",
           (s) =>
-            s.save(agentInput("custom-a", [["API_KEY", null], ["C", "three"]], { usagePrompt: "Use it for tests." })),
+            s.save(
+              agentInput(
+                "custom-a",
+                [
+                  ["API_KEY", null],
+                  ["C", "three"],
+                ],
+                { usagePrompt: "Use it for tests." },
+              ),
+            ),
         ],
         ["save without values", (s) => s.save(agentInput("custom-b", []))],
         ["save with a missing value", (s) => s.save(agentInput("custom-c", [["MISSING", null]]))],
@@ -599,7 +638,7 @@ describe.skipIf(!servicesProbeBinary)("secret stores in Rust (services-probe)", 
           join(t.userData, FILES[kind]),
           JSON.stringify({ version: 1, record: t.cipher.encrypt(plain).toString("base64") }),
         );
-      const steps: [string, ConnectorStep][] = [
+      const plain: [string, ConnectorStep][] = [
         ["not JSON", put("{")],
         ["load not JSON", (s) => s.load()],
         ["version 2", put('{"version":2,"record":"x"}')],
@@ -608,19 +647,36 @@ describe.skipIf(!servicesProbeBinary)("secret stores in Rust (services-probe)", 
         ["load not sealed", (s) => s.load()],
         ["too large", put(`{"version":1,"record":"${"A".repeat(70_000)}"}`)],
         ["load too large", (s) => s.load()],
+      ];
+      const sealedSteps: [string, ConnectorStep][] = [
         ["a record of another kind", sealedWith('{"token":"t","accountId":"a","connectedAt":1,"x":[]}')],
         ["load another kind", (s) => s.load()],
         ["a record without a nullable key", sealedWith('{"accessToken":"t","login":"l","userId":1}')],
         ["load without a nullable key", (s) => s.load()],
         ["a record with extra keys", sealedWith(JSON.stringify({ zz: 1, ...(record(kind) as object), aa: 2 }))],
         ["load extra keys", (s) => s.load()],
-        ["version 1.0 with spaces", (_s, t) => {
-          const sealed = t.cipher.encrypt(JSON.stringify(record(kind))).toString("base64");
-          writeFileSync(join(t.userData, FILES[kind]), `{ "version": 1.0, "record": "${sealed}" }`);
-        }],
+        [
+          "version 1.0 with spaces",
+          (_s, t) => {
+            const sealed = t.cipher.encrypt(JSON.stringify(record(kind))).toString("base64");
+            writeFileSync(join(t.userData, FILES[kind]), `{ "version": 1.0, "record": "${sealed}" }`);
+          },
+        ],
         ["load version 1.0", (s) => s.load()],
       ];
-      await sameConnector(`${platform} ${kind} bad files`, kind, pair, steps, () => true);
+      // The files written above with fixed text must be the same byte for byte on each platform. A record that the
+      // test seals itself has the same bytes in both twins only with a deterministic cipher: macOS "v10". Windows
+      // seals with AES-GCM (a random nonce), and on Linux the unsealed record above made the key file ("obk1", also a
+      // random nonce), so there the file is compared with its record opened by the twin's own cipher.
+      const random = new Set(platform === "darwin" ? [] : sealedSteps.map(([name]) => name));
+      await sameConnector(
+        `${platform} ${kind} bad files`,
+        kind,
+        pair,
+        [...plain, ...sealedSteps],
+        (step) => !random.has(step),
+      );
+      if (platform === "linux") expect(keyFileOf(pair[0])).not.toBeNull();
     });
   });
 
