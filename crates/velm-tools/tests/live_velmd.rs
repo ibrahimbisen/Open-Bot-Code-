@@ -703,7 +703,8 @@ fn a_board_exports_as_png_svg_and_pdf() {
     let large = run_unchecked(tools::EXPORT_BOARD, &json!({ "board": id, "scale": 4, "save_to": big.display().to_string() }));
     let info: Value = serde_json::from_str(answer_text(&large)).unwrap();
     assert!(info["width"].as_u64().unwrap() > 2000, "{info}");
-    assert_eq!(info["saved_to"], big.display().to_string());
+    let real = std::fs::canonicalize(dir.path()).unwrap().join("big.png");
+    assert_eq!(info["saved_to"], real.display().to_string(), "the file's real path");
     let saved = image::open(&big).unwrap();
     assert_eq!(u64::from(saved.width()), info["width"].as_u64().unwrap());
     let shown = shown_png(&large);
@@ -723,7 +724,10 @@ fn a_board_exports_as_png_svg_and_pdf() {
     let svg = ok(tools::EXPORT_BOARD, json!({ "board": id, "format": "svg" }));
     let text = svg["svg"].as_str().unwrap();
     assert!(text.starts_with("<?xml") || text.starts_with("<svg"), "{}", &text[..80.min(text.len())]);
-    assert!(text.contains("In the frame") && text.contains("data:image/png;base64,"), "words and picture");
+    // One `<text>` per line, as Velm draws the words: the sticky's words wrap.
+    for words in [">In the<", ">frame<", ">Çalışma<", "🌍", ">Page<", "href=\"data:image/png;base64,"] {
+        assert!(text.contains(words), "{words} in the SVG:\n{text}");
+    }
     let file = dir.path().join("board.svg");
     let saved = ok(tools::EXPORT_BOARD, json!({ "board": id, "format": "svg", "save_to": file.display().to_string() }));
     assert!(saved.get("svg").is_none(), "{saved}");
