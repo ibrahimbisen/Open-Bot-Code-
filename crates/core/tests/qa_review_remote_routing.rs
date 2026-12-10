@@ -41,7 +41,6 @@ const TAURI_ROWS_WITH_A_REMOTE_BRANCH: &[&str] = &[
 /// of every agent on a joined server do not open. ("Limits of the TAURI rows" in `tauri-ipc.md` says that the shell
 /// has no server client yet. That is no longer true.)
 #[test]
-#[ignore = "RP-013"]
 fn rp013_flipped_channels_with_a_remote_branch_route_other_servers() {
     let refused: Vec<&str> = TAURI_ROWS_WITH_A_REMOTE_BRANCH.iter().copied().filter(|channel| !routes_remote(channel)).collect();
     assert!(refused.is_empty(), "the shell refuses another server for {} TAURI rows: {refused:?}", refused.len());
