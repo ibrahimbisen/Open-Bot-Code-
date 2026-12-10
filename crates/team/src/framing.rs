@@ -666,6 +666,8 @@ pub fn decode_file_chunk(frame: &[u8]) -> Result<FileChunk> {
     }
     let transfer_id = std::str::from_utf8(&frame[2..2 + id_length])
         .map_err(|_| ProtocolError::new("The encoded data was not valid for encoding utf-8"))?;
+    // `new TextDecoder("utf-8", { fatal: true })` (ignoreBOM false) drops one leading byte order mark.
+    let transfer_id = transfer_id.strip_prefix('\u{feff}').unwrap_or(transfer_id);
     let mut raw = [0u8; 8];
     raw.copy_from_slice(&frame[2 + id_length..10 + id_length]);
     let offset = u64::from_be_bytes(raw);

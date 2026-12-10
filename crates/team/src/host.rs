@@ -652,7 +652,9 @@ impl TeamHost {
             return Err(HttpError::new(413, MSG_REQUEST_TOO_LARGE));
         }
         let invalid = || HttpError::new(400, MSG_JSON_REQUIRED);
-        let value: Value = serde_json::from_slice(bytes).map_err(|_| invalid())?;
+        // `JSON.parse(body.toString("utf8"))`: bytes that are not UTF-8 read as U+FFFD, and a lone surrogate escape
+        // (what `JSON.stringify` writes for text cut inside an emoji) parses, as U+FFFD (the nearest Rust string).
+        let value: Value = codebot_line_json::parse_value(bytes).map_err(|_| invalid())?;
         let capabilities = support::request_capabilities(header_lookup(&request.headers));
         let has = |name: &str| capabilities.iter().any(|capability| capability == name);
         let decoded = if let Some(side) = crate::side::team_side_route_codec(&request.target) {
