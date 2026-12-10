@@ -26,6 +26,7 @@ pub mod background_processes;
 pub mod channels;
 pub mod channel_compact;
 pub mod queue_steer;
+pub mod notification_text;
 pub mod reply_notifications;
 pub mod client_ports;
 pub mod client_reader;
@@ -173,7 +174,6 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
     attention::register_ports(host, "turns");
     // The stages of `#emit` (`channels.event`, `messaging.event`, `tasks.event`), the task hook of the turn route and
     // the task, channel, lane and wait ports of the turn engine (AGENT-TASKS).
-    channels::events::install(host);
     channels::events::install(host);
     threads::install(host);
     threads::register_ports(host, "turns");
