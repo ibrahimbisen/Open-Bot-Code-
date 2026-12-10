@@ -8,7 +8,7 @@ use codebot_workspace::desktop::RecordingDesktop;
 use serde_json::{Map, Value, json};
 
 use super::Prefs;
-use super::agents::memory::{MemoryAgents, MemorySkills};
+use super::agents::memory::{MemoryAgents, MemoryServers, MemorySkills};
 use crate::app_prefs::AppPreferences;
 
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/prefs.json");
@@ -126,6 +126,9 @@ fn replay(name: &str, case: &Value) -> Vec<String> {
     let services = AppServices::not_ready();
     services.install_agents(service.clone());
     services.install_skills(Arc::new(MemorySkills { calls: Arc::clone(&service.calls) }));
+    if !case["remote"].is_null() {
+        services.install_servers(Arc::new(MemoryServers { remote: case["remote"].clone(), calls: Arc::clone(&service.calls) }));
+    }
     let desktop = Arc::new(RecordingDesktop::default());
     let prefs = Prefs::with_desktop(&data, Arc::new(AppPreferences::new(data.clone())), services, desktop.clone());
     let mut ids = Vec::new();
@@ -204,6 +207,74 @@ fn the_channels_do_what_the_typescript_handlers_do() {
     assert!(cases.len() >= 21, "the fixture has its cases");
     let differences: Vec<String> = cases.iter().flat_map(|(name, case)| replay(name, case)).collect();
     assert!(differences.is_empty(), "{} differences:\n{}", differences.len(), differences.join("\n"));
+}
+
+/// The Team API side of the remote branches: every request that the recorded TypeScript handlers send for a joined
+/// server (and so the Rust side, which the replay checks against it) is one that the host's route codec
+/// (`codebot_team::wire`) accepts, and every answer of a current host in the cases is one that the codec lets out.
+#[test]
+fn remote_requests_and_answers_pass_the_team_api_route_codecs() {
+    let fixture: Value = serde_json::from_str(&std::fs::read_to_string(FIXTURE).unwrap()).unwrap();
+    let mut paths = std::collections::BTreeSet::new();
+    for (name, case) in fixture.as_object().unwrap() {
+        for step in case["steps"].as_array().unwrap() {
+            for call in step["calls"].as_array().unwrap() {
+                let Some(request) = call.get("request") else { continue };
+                let path = request[1].as_str().unwrap();
+                // The store ids are `<idN>` in the fixture: any 32 hex digits stand for them here.
+                let init = with_ids(&request[2], &(1..=9).map(|n| format!("{n:032x}")).collect::<Vec<_>>());
+                assert_eq!(init["method"], "POST", "{name}: {path}");
+                let codec = codebot_team::wire::route_codec(path).unwrap_or_else(|| panic!("{path} is a Team API route"));
+                codec.decode_request(&init["body"]).unwrap_or_else(|error| panic!("{name}: {path} {init}: {error:?}"));
+                paths.insert(path.to_owned());
+            }
+        }
+    }
+    assert_eq!(paths.len(), 49, "every route of the remote branches is called: {paths:?}");
+    let refused: Vec<String> = fixture["joined servers"]["remote"]["answers"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .filter_map(|(path, answer)| {
+            let answer = with_ids(answer, &(1..=9).map(|n| format!("{n:032x}")).collect::<Vec<_>>());
+            let error = codebot_team::wire::route_codec(path).unwrap().decode_response(200, &answer).err()?;
+            Some(format!("{path} {answer}: {error:?}"))
+        })
+        .collect();
+    assert!(refused.is_empty(), "answers that no host sends:\n{}", refused.join("\n"));
+}
+
+/// The shell lets a call for another server reach the core for exactly the channels with a remote branch.
+#[test]
+fn the_groups_route_other_servers_for_their_remote_branches() {
+    use super::remote::{AGENT_ADMIN, AGENT_INSTRUCTIONS, REPLIES};
+    use crate::channels::{agent_admin, agent_instructions, replies, routes_remote};
+    for (group, remote) in
+        [(agent_admin::GROUP, AGENT_ADMIN), (agent_instructions::GROUP, AGENT_INSTRUCTIONS), (replies::GROUP, REPLIES)]
+    {
+        assert_eq!(group.remote, remote, "{}", group.name);
+        for channel in remote {
+            assert!(group.requests.contains(channel), "{channel} is a request of {}", group.name);
+            assert!(routes_remote(channel), "{channel}");
+        }
+    }
+    assert_eq!(AGENT_ADMIN.len() + AGENT_INSTRUCTIONS.len() + REPLIES.len(), 48);
+    // `reveal` opens a folder on this computer (`payloadHandler`): no remote branch.
+    assert!(!routes_remote("agent:instructions:reveal"));
+    let folder = tempfile::tempdir().unwrap();
+    let services = AppServices::not_ready();
+    let prefs = Prefs::with_desktop(
+        folder.path(),
+        Arc::new(AppPreferences::new(folder.path().to_path_buf())),
+        services,
+        Arc::new(RecordingDesktop::default()),
+    );
+    let call = |channel: &str, params: Value| prefs.answer(channel, &params, &|_, _| {}).unwrap();
+    // No server client installed: no capability, the refusal texts.
+    let refused = call("agent:admin:preview-template", json!({ "serverId": "team", "payload": "a1" })).unwrap_err();
+    assert_eq!(refused.message, super::texts::AGENT_PUBLISH_UNSUPPORTED);
+    let unsupported = call("agent:admin:get-plan-card", json!({ "serverId": "team", "payload": "a1" })).unwrap_err();
+    assert_eq!(unsupported.message, super::texts::AGENT_SETTINGS_UNSUPPORTED);
 }
 
 #[test]

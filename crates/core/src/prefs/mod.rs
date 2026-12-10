@@ -5,8 +5,10 @@
 //! service does, sends the same events, and fails with Electron's message and reference (`fail.rs`). The group modules
 //! (`channels::agent_admin`, `channels::replies`, `channels::agent_instructions`) register the channels.
 //!
-//! Only the local server is served (the Tauri shell refuses other servers before the core too). The agent service is
-//! the shared one of `codebot_app_services`, read at each call.
+//! A call for another server goes to that server's Team API (`remote.rs`, the `remote` branches of the handlers) for
+//! the channels in the groups' `remote` lists; the others refuse it ("Remote server not found.", as the Tauri shell
+//! does before the core). The agent service and the server client are the shared ones of `codebot_app_services`, read
+//! at each call.
 //!
 //! One instance serves the three groups: [`Prefs::shared`] (`channels::Context::shared`).
 //!
@@ -34,6 +36,7 @@ pub mod fail;
 pub mod files;
 pub mod inputs;
 mod instructions;
+pub mod remote;
 mod settings;
 pub mod store;
 pub mod texts;
@@ -187,6 +190,9 @@ impl Prefs {
     pub fn answer(&self, method: &str, params: &Value, emit: Emit<'_>) -> Option<Outcome<Value>> {
         use browser_profiles::parse as browser;
         use inputs::{scoped, scoped_query};
+        if let Some(outcome) = self.answer_remote(method, params) {
+            return Some(outcome);
+        }
         let host = |kind: &str| scoped(params, inputs::agent_id).and_then(|id| self.read_host(kind, &id));
         let update_host = |kind: &str, decode: fn(&Value) -> Outcome<Value>| {
             scoped(params, decode).and_then(|input| self.update_host(kind, &input))

@@ -205,6 +205,82 @@ pub mod memory {
         }
     }
 
+    /// The joined servers of a parity case (`recordingServers` of prefs-parity.test.ts, from the case's `remote`): the
+    /// capabilities and browser computer sharing of each server and the answer or refusal of each route; requests and
+    /// sharing changes join the agent calls.
+    pub struct MemoryServers {
+        pub remote: Value,
+        pub calls: Arc<Mutex<Vec<Value>>>,
+    }
+
+    impl MemoryServers {
+        fn server(&self, server_id: &str) -> Option<&Value> {
+            self.remote["servers"].as_array()?.iter().find(|server| server["id"] == server_id)
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl codebot_app_services::RemoteServers for MemoryServers {
+        async fn list(&self) -> Vec<Value> {
+            let servers = self.remote["servers"].as_array().cloned().unwrap_or_default();
+            servers
+                .iter()
+                .map(|server| {
+                    let compatibility = match &server["capabilities"] {
+                        Value::Null => Value::Null,
+                        capabilities => json!({ "capabilities": capabilities }),
+                    };
+                    json!({ "id": server["id"], "compatibility": compatibility })
+                })
+                .collect()
+        }
+
+        async fn supports_capability(&self, server_id: &str, capability: &str) -> bool {
+            self.server(server_id)
+                .and_then(|server| server["capabilities"].as_array())
+                .is_some_and(|capabilities| capabilities.iter().any(|known| known == capability))
+        }
+
+        async fn request(
+            &self,
+            server_id: &str,
+            path: &str,
+            init: codebot_app_services::RemoteRequestInit,
+        ) -> Result<Value, ServiceError> {
+            let mut sent = serde_json::Map::new();
+            if let Some(method) = init.method {
+                sent.insert("method".into(), json!(method));
+            }
+            if let Some(body) = init.body {
+                sent.insert("body".into(), body);
+            }
+            self.calls.lock().unwrap().push(json!({ "request": [server_id, path, sent] }));
+            if let Some(refusal) = self.remote["failures"].get(path) {
+                let message = refusal["message"].as_str().unwrap_or_default();
+                // `errorReference(RemoteRequestError)`: the host's reference, else `http/<status>/<code>`.
+                let reference = refusal["reference"].as_str().map(str::to_owned).or_else(|| {
+                    refusal["code"].as_str().map(|code| format!("http/{}/{code}", refusal["status"]))
+                });
+                return Err(match reference {
+                    Some(reference) => ServiceError::with_reference(message, reference),
+                    None => ServiceError::new(message),
+                });
+            }
+            // A route without an answer gives `undefined`, which no decoder accepts (as `null`).
+            Ok(self.remote["answers"].get(path).cloned().unwrap_or(Value::Null))
+        }
+
+        async fn browser_computer_sharing(&self, server_id: &str) -> Option<Value> {
+            let sharing = self.server(server_id)?.get("sharing")?.as_bool()?;
+            Some(json!({ "sharing": sharing }))
+        }
+
+        async fn set_browser_computer_sharing(&self, server_id: &str, sharing: bool) -> Result<(), ServiceError> {
+            self.calls.lock().unwrap().push(json!({ "setBrowserComputerSharing": [server_id, sharing] }));
+            Ok(())
+        }
+    }
+
     /// The skills of the parity cases (`recordingSkills` of prefs-parity.test.ts): each call joins the agent calls.
     pub struct MemorySkills {
         pub calls: Arc<Mutex<Vec<Value>>>,

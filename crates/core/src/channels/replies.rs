@@ -14,7 +14,8 @@ pub const GROUP: Group = Group {
         "replies:set-working-style",
         "replies:read-turn-steps",
     ],
-    remote: &[],
+    // The channels whose Electron handler routes another server (`remote` branch, `crate::prefs::remote`).
+    remote: crate::prefs::remote::REPLIES,
     events: &[],
     register,
 };

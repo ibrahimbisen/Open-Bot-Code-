@@ -50,7 +50,8 @@ pub const GROUP: Group = Group {
         "agent:admin:publish-template",
         "agent:admin:unpublish-template",
     ],
-    remote: &[],
+    // The channels whose Electron handler routes another server (`remote` branch, `crate::prefs::remote`).
+    remote: crate::prefs::remote::AGENT_ADMIN,
     // The approval listener of src/main/index.ts (`app:approval-automation`) after `update-settings` changed a grant.
     events: &["app:approval-automation"],
     register,

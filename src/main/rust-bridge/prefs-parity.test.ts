@@ -20,6 +20,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
@@ -57,6 +58,8 @@ import { agentAdminIpcHandlers } from "../ipc/agent-admin-handlers";
 import { agentInstructionsIpcHandlers } from "../ipc/agent-instructions-handlers";
 import { registerIpcGroup } from "../ipc/define-ipc-group";
 import { replyIpcHandlers } from "../ipc/reply-handlers";
+import { RemoteProtocolError, RemoteRequestError } from "../remote-server-errors";
+import { RemoteWorkflowError } from "../remote-service-effects";
 import { ReplyRulePreferenceStore } from "../reply-rule-preference-store";
 import { createWorkingStylePreferenceStore } from "../working-style-preference-store";
 
@@ -75,11 +78,20 @@ interface Step {
   mode?: Record<string, number>;
 }
 
+/// The joined servers of a case: their capabilities (`null`: no compatibility yet) and browser computer sharing, and
+/// the Team API answer of each route (a `failure` is the host's refusal, `RemoteRequestError`).
+interface Remote {
+  servers: { id: string; capabilities: string[] | null; sharing?: boolean }[];
+  answers: Record<string, unknown>;
+  failures?: Record<string, { status: number; message: string; code: string | null; reference: string | null }>;
+}
+
 interface Case {
   name: string;
   agents: Agent[];
   files?: Record<string, string>;
   workspaces?: Record<string, Record<string, string>>;
+  remote?: Remote;
   steps: Step[];
 }
 
@@ -159,6 +171,49 @@ function recordingSkills(calls: unknown[]) {
   };
 }
 
+/// The remote server manager of a case (`RemoteServerManager`): the requests and sharing changes join the agent
+/// service's calls; an answer is decoded as `RemoteServerClient.request` decodes it (a refused answer is
+/// `RemoteProtocolError("protocol_error", error.remote.unsafeData)`).
+function recordingServers(calls: unknown[], remote: Remote | undefined) {
+  const servers = remote?.servers ?? [];
+  const find = (serverId: string) => servers.find((server) => server.id === serverId);
+  return {
+    list: () =>
+      servers.map((server) => ({
+        id: server.id,
+        compatibility: server.capabilities === null ? null : { capabilities: server.capabilities },
+      })),
+    supportsCapability: (serverId: string, capability: string) =>
+      find(serverId)?.capabilities?.includes(capability) ?? false,
+    browserComputerSharing: (serverId: string) => {
+      const sharing = find(serverId)?.sharing;
+      return sharing === undefined ? null : { sharing };
+    },
+    setBrowserComputerSharing: (serverId: string, sharing: boolean) =>
+      Effect.sync(() => {
+        calls.push({ setBrowserComputerSharing: [serverId, sharing] });
+      }),
+    request: <T>(serverId: string, path: string, decoder: (value: unknown) => T, init?: unknown) =>
+      Effect.suspend(() => {
+        calls.push({ request: [serverId, path, init ?? null] });
+        const refusal = remote?.failures?.[path];
+        if (refusal)
+          return Effect.fail(
+            new RemoteWorkflowError({
+              cause: new RemoteRequestError(refusal.status, refusal.message, refusal.code, refusal.reference),
+            }),
+          );
+        return Effect.try({
+          try: () => decoder(remote?.answers[path]),
+          catch: () =>
+            new RemoteWorkflowError({
+              cause: new RemoteProtocolError("protocol_error", sourceText("error.remote.unsafeData")),
+            }),
+        });
+      }),
+  };
+}
+
 function snapshot(root: string): Record<string, unknown> {
   const files: Record<string, unknown> = {};
   const walk = (folder: string, prefix: string) => {
@@ -219,13 +274,7 @@ async function runCase(spec: Case): Promise<unknown[]> {
   approvalAutomation.subscribe(() => agents.notifyAgentsChanged());
   approvalAutomation.subscribe((preference) => events.push(["app:approval-automation", preference]));
   const service = agents as never;
-  const remoteServers = {
-    supportsCapability: () => false,
-    browserComputerSharing: () => null,
-    setBrowserComputerSharing: () => Effect.void,
-    request: () => Effect.die("no remote server"),
-    list: () => [],
-  } as never;
+  const remoteServers = recordingServers(agents.calls, spec.remote) as never;
   const unused = new Proxy({}, { get: () => () => Effect.die("not part of these cases") }) as never;
   const database = new CodeBotDatabase(data);
   await Effect.runPromise(database.initialize());
@@ -308,7 +357,12 @@ async function runCase(spec: Case): Promise<unknown[]> {
       revealed: revealed.map((path) => path.replace(root, "<root>")),
       files: snapshot(root),
     };
-    steps.push({ ...step, ...placeholders(JSON.parse(JSON.stringify(seen).replaceAll(root, "<root>")), ids) });
+    // A `Uint8Array` reaches the window as the Rust core sends it (`codebot_app_catalog::bytes::encode`).
+    const plain = JSON.stringify(seen, (_key, value: unknown) =>
+      value instanceof Uint8Array ? { $bytes: Buffer.from(value).toString("base64") } : value,
+    );
+    const recorded = placeholders(JSON.parse(plain.replaceAll(root, "<root>")), ids);
+    steps.push({ ...step, ...(recorded as Record<string, unknown>) });
   }
   database.close();
   rmSync(root, { recursive: true, force: true });
@@ -348,6 +402,357 @@ const SET: Agent = {
   fastMode: true,
   access: "workspace",
 };
+
+/// A scoped payload for the server `serverId`.
+const on = (serverId: string, payload?: unknown) => (payload === undefined ? { serverId } : { serverId, payload });
+
+const ALL_CAPABILITIES = [
+  "agent-admin-v1",
+  "agent-host-settings-v1",
+  "agent-backup-models-v1",
+  "agent-new-chat-v1",
+  "agent-plan-card-v1",
+  "agent-builtin-memory-v1",
+  "agent-speed-v1",
+  "agent-fast-mode-v1",
+  "agent-defaults-v1",
+  "agent-instructions-v1",
+  "reply-rule-v1",
+  "working-style-v1",
+  "turn-step-details-v1",
+  "browser-profiles-v1",
+  "browser-proxies-v1",
+  "skills-admin-v1",
+  "github-skills-v1",
+  "agent-install-v1",
+  "agent-update-v1",
+  "agent-publish-v1",
+];
+
+/// The ids of a remote browser profile and proxy (one new id per step, so that the placeholders keep their order).
+const PROFILE = "a".repeat(32);
+const PROXY = "b".repeat(32);
+const COMMIT = "c".repeat(40);
+const TEMPLATE = "T".repeat(22);
+const SKILL = { skillId: "s1", slug: "one", name: "One", installedVersion: 2, availableVersion: 2, state: "installed" };
+
+const DEFAULTS_OVERVIEW = {
+  defaults: {
+    allowAutomation: true,
+    allowNewChat: false,
+    quickAcknowledgement: true,
+    planStartAfterMs: null,
+    automationRunsPerHour: 30,
+    commitCoAuthor: false,
+    extra: 1,
+  },
+  busyMessageMode: "queue",
+  agents: [
+    {
+      agentId: "r1",
+      allowAutomation: null,
+      allowNewChat: true,
+      quickAcknowledgement: false,
+      busyMessageMode: "steer",
+      name: "Remote",
+    },
+  ],
+  extra: true,
+};
+
+/// Answers of a current host, by Team API route (some with fields that the decoders drop or keep).
+const GOOD_ANSWERS: Record<string, unknown> = {
+  "/v1/admin/agents/host-settings": {
+    computerUse: true,
+    allowAutomation: false,
+    busyMessageMode: null,
+    defaultBusyMessageMode: "steer",
+  },
+  "/v1/admin/agents/host-settings/update": {
+    computerUse: false,
+    allowAutomation: true,
+    busyMessageMode: "queue",
+    defaultBusyMessageMode: "steer",
+    extra: "kept",
+  },
+  "/v1/admin/agents/backup-models": {
+    backupModels: {
+      automatic: true,
+      order: [{ provider: "codex", model: "gpt-5", providerAccountId: "default", x: 1 }],
+    },
+    usageLimitReturn: { provider: "claude", model: "opus", reasoningEffort: "high", cause: "limit", fastMode: true },
+    extra: "dropped",
+  },
+  "/v1/admin/agents/backup-models/update": { backupModels: null, usageLimitReturn: null },
+  "/v1/admin/agents/new-chat": { allowNewChat: true, extra: 1 },
+  "/v1/admin/agents/new-chat/update": { allowNewChat: false },
+  "/v1/admin/agents/plan-card": { quickAcknowledgement: false, extra: 1 },
+  "/v1/admin/agents/plan-card/update": { quickAcknowledgement: true },
+  "/v1/admin/agents/builtin-memory": { memory: true, extra: 1 },
+  "/v1/admin/agents/builtin-memory/update": { memory: false },
+  "/v1/agent-speed": { speed: "fast", extra: 1 },
+  "/v1/agent-speed/update": { speed: "ultrafast" },
+  "/v1/agent-fast-mode": { fastMode: true, ultrafast: true },
+  "/v1/agent-fast-mode/update": { fastMode: null },
+  "/v1/admin/agents/defaults": DEFAULTS_OVERVIEW,
+  "/v1/admin/agents/defaults/update": { ...DEFAULTS_OVERVIEW, agents: [] },
+  "/v1/admin/agents/defaults/choice": DEFAULTS_OVERVIEW,
+  "/v1/admin/agents/settings": { access: "workspace", autoApprove: false, autoApproveLocked: true, extra: 1 },
+  "/v1/admin/agents/settings/update": { access: "full", autoApprove: true, autoApproveLocked: false },
+  "/v1/admin/agents/instructions": { fileName: "AGENTS.md", exists: true, text: "# Remote\n", extra: 1 },
+  "/v1/admin/agents/instructions/save": { fileName: "CLAUDE.md", exists: true, text: "Saved." },
+  "/v1/host/reply-rule": { rule: "Be brief.", extra: 1 },
+  "/v1/admin/host/reply-rule/update": { rule: null },
+  "/v1/host/working-style": { style: null },
+  "/v1/admin/host/working-style/update": { style: "Calm." },
+  "/v1/agents/turn-step-details": {
+    turnId: "t1",
+    steps: [{ stepId: "s1", output: "done", outputTruncated: true, diffs: [{ path: "a.txt", diff: "+a" }] }],
+  },
+  "/v1/admin/browser-profiles": {
+    profiles: [{ id: PROFILE, name: " Work ", hue: 215, agentIds: ["r1"], tabCount: 2, extra: 1 }],
+    sharedAgentIds: ["r2"],
+    extra: 1,
+  },
+  "/v1/admin/browser-profiles/create": { id: PROFILE, name: "Work", hue: 30, agentIds: [], tabCount: 0 },
+  "/v1/admin/browser-profiles/update": { id: PROFILE, name: "Home", hue: 100, agentIds: ["r1"], tabCount: 1 },
+  "/v1/admin/browser-profiles/clear": {},
+  "/v1/admin/browser-profiles/delete": {},
+  "/v1/admin/agents/browser-profile": { kind: "profile", profileId: PROFILE },
+  "/v1/admin/agents/browser-profile/update": { kind: "shared" },
+  "/v1/admin/browser-proxies": {
+    proxies: [
+      {
+        id: PROXY,
+        scheme: "socks5",
+        host: "proxy.example.com",
+        port: 1080,
+        username: null,
+        hasPassword: false,
+        profileIds: [PROFILE],
+        failure: null,
+        extra: 1,
+      },
+    ],
+    computers: [
+      { id: PROXY, memberId: "m1", name: null, online: true, mine: false, profileIds: [], failure: "unreachable" },
+    ],
+  },
+  "/v1/admin/browser-proxies/save": {
+    id: PROXY,
+    scheme: "http",
+    host: "10.0.0.1",
+    port: 8080,
+    username: "bob",
+    hasPassword: true,
+    profileIds: [],
+    failure: "signIn",
+  },
+  "/v1/admin/browser-proxies/delete": {},
+  "/v1/admin/browser-profiles/proxy": {},
+  "/v1/browser/tab-profiles": {
+    tabs: [
+      { tabId: "t1", name: null, hue: null },
+      { tabId: "t2", name: " Home ", hue: 100, extra: 1 },
+    ],
+  },
+  "/v1/admin/skills/list": [
+    {
+      ...SKILL,
+      availableVersion: 3,
+      state: "update-available",
+      enabled: true,
+      origin: "marketplace",
+      description: "  Does one thing.  ",
+      location: "",
+      problem: "Broken.",
+      extra: 1,
+    },
+    { ...SKILL, skillId: "s2", slug: "two", name: "Two", enabled: false, origin: "local", description: " " },
+  ],
+  "/v1/admin/skills/install": SKILL,
+  "/v1/admin/skills/uninstall": {},
+  "/v1/admin/skills/set-enabled": { ...SKILL, state: "modified", enabled: false },
+  "/v1/admin/skills/github/read": {
+    owner: "acme",
+    repo: "tools",
+    commit: COMMIT,
+    committedAt: "2026-01-01T00:00:00Z",
+    path: "",
+    skills: [
+      {
+        id: `github:acme/tools@${COMMIT}:skills/one`,
+        path: "skills/one",
+        slug: "one",
+        name: "One",
+        description: "d",
+        instructions: "# One",
+        files: ["SKILL.md"],
+        extra: 1,
+      },
+    ],
+    extra: 1,
+  },
+  "/v1/admin/agents/install-marketplace": { agentId: "r9", name: "Nine", extra: 1 },
+  "/v1/admin/agents/update-marketplace": { agentId: "r1", name: "One" },
+  "/v1/admin/agents/install-template": { agentId: "r8", name: "Eight" },
+  "/v1/admin/agents/template-publish": {
+    templateId: TEMPLATE,
+    shareUrl: "https://codebot.example/agents/other?x=1",
+    publishedAt: "2026-01-01T00:00:00Z",
+  },
+  "/v1/admin/agents/template-unpublish": {},
+  "/v1/admin/agents/template-preview": {
+    agentId: "r1",
+    name: "  Ada  ",
+    title: " Helper ",
+    description: " Helps. ",
+    avatarSeed: "seed",
+    avatarHue: null,
+    // A PNG start; `atob` takes the line break and the missing padding.
+    avatarImage: { mimeType: "image/png", data: "iVBORw0K\nGgoAAAANSQ" },
+    skills: [
+      { kind: "marketplace", skillId: "s1", versionId: "v1", slug: "one", name: "One", version: 2 },
+      { kind: "embedded", slug: "notes", name: " Notes ", markdown: "# Notes" },
+    ],
+    routines: [{ name: "Check", instruction: "Look.", active: true, schedule: { kind: "hourly", minute: 15 } }],
+    updatedAt: "2026-01-01T00:00:00Z",
+    publication: {
+      templateId: TEMPLATE,
+      shareUrl: "https://codebot.example/agents/other?x=1",
+      publishedAt: "2026-01-01T00:00:00Z",
+    },
+    skillsError: null,
+  },
+};
+
+/// Answers that the decoders refuse, by route.
+const BAD_ANSWERS: Record<string, unknown> = {
+  "/v1/admin/agents/host-settings": { computerUse: true, allowAutomation: false, defaultBusyMessageMode: "steer" },
+  "/v1/admin/agents/host-settings/update": [],
+  "/v1/admin/agents/backup-models": { backupModels: null },
+  "/v1/admin/agents/backup-models/update": {
+    backupModels: { automatic: true, order: [{ provider: "nobody", model: "m" }] },
+    usageLimitReturn: null,
+  },
+  "/v1/admin/agents/new-chat": { allowNewChat: "yes" },
+  "/v1/admin/agents/new-chat/update": null,
+  "/v1/admin/agents/plan-card": {},
+  "/v1/admin/agents/builtin-memory": { memory: 1 },
+  "/v1/agent-speed": { speed: "slow" },
+  "/v1/agent-speed/update": {},
+  "/v1/admin/agents/defaults/update": { ...DEFAULTS_OVERVIEW, agents: [{ agentId: "r1", busyMessageMode: null }] },
+  "/v1/admin/agents/defaults/choice": { ...DEFAULTS_OVERVIEW, busyMessageMode: null },
+  "/v1/admin/agents/settings": { access: "everything", autoApprove: false, autoApproveLocked: false },
+  "/v1/admin/agents/settings/update": { access: "full", autoApprove: true },
+  "/v1/admin/agents/instructions": { fileName: "README.md", exists: true, text: "" },
+  "/v1/admin/agents/instructions/save": { fileName: "AGENTS.md", exists: "yes", text: "" },
+  "/v1/host/reply-rule": { rule: "x".repeat(2001) },
+  "/v1/admin/host/reply-rule/update": { rule: 3 },
+  "/v1/admin/host/working-style/update": "Calm.",
+  "/v1/agents/turn-step-details": { turnId: "t1", steps: [{ stepId: "s1", inputTruncated: false }] },
+  "/v1/admin/browser-profiles": {
+    profiles: [{ id: "x", name: "Work", hue: 215, agentIds: [], tabCount: 0 }],
+    sharedAgentIds: [],
+  },
+  "/v1/admin/browser-profiles/create": { id: PROFILE, name: " ", hue: 30, agentIds: [], tabCount: 0 },
+  "/v1/admin/browser-profiles/update": { id: PROFILE, name: "Home", hue: 101, agentIds: [], tabCount: 0 },
+  "/v1/admin/agents/browser-profile": { kind: "agent", profileId: PROFILE },
+  "/v1/admin/agents/browser-profile/update": { kind: "other" },
+  "/v1/admin/browser-proxies": {
+    proxies: [],
+    computers: [{ id: PROXY, memberId: "", name: null, online: true, mine: false, profileIds: [], failure: null }],
+  },
+  "/v1/admin/browser-proxies/save": {
+    id: PROXY,
+    scheme: "ftp",
+    host: "h",
+    port: 21,
+    username: null,
+    hasPassword: false,
+    profileIds: [],
+    failure: null,
+  },
+  "/v1/browser/tab-profiles": { tabs: [{ tabId: "t1", name: "Home", hue: null }] },
+  "/v1/admin/skills/list": [{ ...SKILL, installedVersion: "2" }],
+  "/v1/admin/skills/install": { ...SKILL, state: "gone" },
+  "/v1/admin/skills/set-enabled": [],
+  "/v1/admin/skills/github/read": {
+    owner: "acme",
+    repo: "tools",
+    commit: COMMIT,
+    committedAt: "2026-01-01T00:00:00Z",
+    path: "",
+    skills: [{ ...SKILL, id: "github:acme/tools@main:x", path: "x", description: "", instructions: "", files: [] }],
+  },
+  "/v1/admin/agents/install-marketplace": { agentId: "", name: "Nine" },
+  "/v1/admin/agents/update-marketplace": { agentId: "r1" },
+  "/v1/admin/agents/install-template": { id: "r8", name: "Eight" },
+  "/v1/admin/agents/template-publish": {
+    templateId: TEMPLATE,
+    shareUrl: "https://elsewhere.example/agents/x",
+    publishedAt: "2026-01-01T00:00:00Z",
+  },
+  // A JPEG sent as a PNG.
+  "/v1/admin/agents/template-preview": {
+    ...(GOOD_ANSWERS["/v1/admin/agents/template-preview"] as Record<string, unknown>),
+    avatarImage: { mimeType: "image/png", data: "/9j/4AAQ" },
+  },
+};
+
+/// One call of each channel with a remote branch, for the server `serverId`.
+const REMOTE_STEPS = (serverId: string): Step[] =>
+  [
+    ["agent:admin:get-host-settings", "r1"],
+    ["agent:admin:update-host-settings", { agentId: "r1", computerUse: false, busyMessageMode: null }],
+    ["agent:admin:get-backup-models", "r1"],
+    ["agent:admin:update-backup-models", { agentId: "r1", backupModels: null }],
+    ["agent:admin:get-new-chat", "r1"],
+    ["agent:admin:update-new-chat", { agentId: "r1", allowNewChat: false }],
+    ["agent:admin:get-plan-card", "r1"],
+    ["agent:admin:update-plan-card", { agentId: "r1", quickAcknowledgement: true }],
+    ["agent:admin:get-builtin-memory", "r1"],
+    ["agent:admin:update-builtin-memory", { agentId: "r1", memory: false }],
+    ["agent:admin:get-fast-mode", "r1"],
+    ["agent:admin:update-fast-mode", { agentId: "r1", fastMode: true, ultrafast: true }],
+    ["agent:admin:get-agent-defaults", undefined],
+    ["agent:admin:update-agent-defaults", { allowNewChat: true, busyMessageMode: "queue" }],
+    ["agent:admin:set-agent-default-choice", { agentIds: ["r1"], setting: "busyMessageMode", choice: "on" }],
+    ["agent:admin:get-browser-computer-sharing", undefined],
+    ["agent:admin:set-browser-computer-sharing", { sharing: true }],
+    ["agent:admin:get-settings", "r1"],
+    ["agent:admin:update-settings", { agentId: "r1", access: "full", autoApprove: true }],
+    ["agent:instructions:read", "r1"],
+    ["agent:instructions:save", { agentId: "r1", text: "# New\n", expected: "# Remote\n" }],
+    ["replies:get-rule", undefined],
+    ["replies:set-rule", { rule: "  Short.  " }],
+    ["replies:get-working-style", undefined],
+    ["replies:set-working-style", { style: " Calm. " }],
+    ["replies:read-turn-steps", { agentId: "r1", turnId: "t1" }],
+    ["agent:admin:list-browser-profiles", undefined],
+    ["agent:admin:create-browser-profile", "  Work  "],
+    ["agent:admin:edit-browser-profile", { profileId: PROFILE, name: "Home", hue: 100 }],
+    ["agent:admin:clear-browser-data", { agentId: "r1" }],
+    ["agent:admin:delete-browser-profile", PROFILE],
+    ["agent:admin:get-browser-profile", "r1"],
+    ["agent:admin:update-browser-profile", { agentId: "r1", profile: { kind: "profile", profileId: PROFILE } }],
+    ["agent:admin:list-browser-proxies", undefined],
+    ["agent:admin:save-browser-proxy", { address: "socks5://proxy.example.com:1080" }],
+    ["agent:admin:delete-browser-proxy", { proxyId: PROXY, profileIds: [PROFILE] }],
+    ["agent:admin:set-browser-profile-proxy", { profileId: PROFILE, proxyId: null }],
+    ["agent:admin:list-browser-tab-profiles", undefined],
+    ["agent:admin:list-skills", "r1"],
+    ["agent:admin:install-skill", { agentId: "r1", skillId: "s1", versionId: "v2", replaceModified: true }],
+    ["agent:admin:uninstall-skill", { agentId: "r1", skillId: "s1" }],
+    ["agent:admin:set-skill-enabled", { agentId: "r1", skillId: "s1", enabled: false }],
+    ["agent:admin:read-github-skills", "https://github.com/acme/tools"],
+    ["agent:admin:add-marketplace-agent", { listingId: "l1", timezone: "UTC", receiptId: "rc1" }],
+    ["agent:admin:add-marketplace-agent", { listingId: "l1", agentId: "r1", timezone: "UTC", receiptId: "rc1" }],
+    ["agent:admin:add-template-agent", { templateId: "tpl1", timezone: "UTC", expectedUpdatedAt: "2026-01-01" }],
+    ["agent:admin:preview-template", "r1"],
+    ["agent:admin:publish-template", { agentId: "r1", card: null }],
+    ["agent:admin:unpublish-template", "r1"],
+  ].map(([channel, payload]) => ({ channel: channel as string, params: on(serverId, payload) }));
 
 const cases: Case[] = [
   {
@@ -689,7 +1094,10 @@ const cases: Case[] = [
         channel: "agent:admin:install-skill",
         params: scoped({ agentId: "a1", skillId: "s2", versionId: "v3", replaceModified: true, extra: 1 }),
       },
-      { channel: "agent:admin:install-skill", params: scoped({ agentId: "a1", skillId: "s1", replaceModified: "yes" }) },
+      {
+        channel: "agent:admin:install-skill",
+        params: scoped({ agentId: "a1", skillId: "s1", replaceModified: "yes" }),
+      },
       { channel: "agent:admin:install-skill", params: scoped({ agentId: "a1", skillId: "refused" }) },
       { channel: "agent:admin:install-skill", params: scoped({ agentId: "a1", skillId: "s", versionId: null }) },
       { channel: "agent:admin:install-skill", params: scoped({ agentId: "a1", skillId: "x".repeat(257) }) },
@@ -697,7 +1105,10 @@ const cases: Case[] = [
       { channel: "agent:admin:install-skill", params: scoped({ agentId: "a".repeat(129), skillId: "s" }) },
       { channel: "agent:admin:install-skill", params: scoped(["a1"]) },
       { channel: "agent:admin:uninstall-skill", params: scoped({ agentId: "a1", skillId: "s1" }) },
-      { channel: "agent:admin:uninstall-skill", params: scoped({ agentId: "a1", skillId: "s1", removeModified: true }) },
+      {
+        channel: "agent:admin:uninstall-skill",
+        params: scoped({ agentId: "a1", skillId: "s1", removeModified: true }),
+      },
       { channel: "agent:admin:uninstall-skill", params: scoped({ agentId: "a1" }) },
       { channel: "agent:admin:uninstall-skill", params: scoped(null) },
       { channel: "agent:admin:set-skill-enabled", params: scoped({ agentId: "a1", skillId: "s1", enabled: false }) },
@@ -842,6 +1253,63 @@ const cases: Case[] = [
       { channel: "agent:admin:list-browser-proxies", params: scoped() },
     ],
   },
+  {
+    name: "joined servers",
+    agents: [PLAIN],
+    remote: {
+      servers: [
+        { id: "team", capabilities: ALL_CAPABILITIES, sharing: true },
+        { id: "old", capabilities: ["agent-fast-mode-v1", "turn-step-details-v1"] },
+        { id: "new", capabilities: null, sharing: false },
+      ],
+      answers: GOOD_ANSWERS,
+    },
+    steps: [
+      ...REMOTE_STEPS("team"),
+      { channel: "agent:admin:update-fast-mode", params: on("team", { agentId: "r1", fastMode: false }) },
+      { channel: "agent:admin:update-fast-mode", params: on("team", { agentId: "r1", fastMode: true }) },
+      ...REMOTE_STEPS("old"),
+      { channel: "agent:admin:update-fast-mode", params: on("old", { agentId: "r1", fastMode: false }) },
+      { channel: "agent:admin:get-browser-computer-sharing", params: on("new") },
+      { channel: "agent:admin:get-agent-defaults", params: on("gone") },
+      { channel: "replies:get-working-style", params: on("gone") },
+      { channel: "agent:admin:set-browser-computer-sharing", params: on("gone", { sharing: false }) },
+      // The payload decoder comes before the server.
+      { channel: "agent:admin:update-host-settings", params: on("team", { agentId: "r1" }) },
+      { channel: "agent:admin:get-settings", params: on("team", " ") },
+      { channel: "agent:admin:update-fast-mode", params: on("team", { agentId: "r1", fastMode: "yes" }) },
+      { channel: "agent:instructions:save", params: on("team", { agentId: "r1", text: 1, expected: "" }) },
+      { channel: "replies:set-rule", params: on("team", { rule: 7 }) },
+      { channel: "replies:read-turn-steps", params: on("team", { agentId: "r1" }) },
+      { channel: "agent:admin:set-browser-computer-sharing", params: on("team", { sharing: "on" }) },
+      { channel: "agent:admin:get-host-settings", params: { serverId: " ", payload: "r1" } },
+      // `reveal` has no remote branch.
+      { channel: "agent:instructions:reveal", params: "r1" },
+    ],
+  },
+  {
+    name: "joined server answers that are refused",
+    agents: [PLAIN],
+    remote: {
+      servers: [{ id: "team", capabilities: ALL_CAPABILITIES }],
+      answers: BAD_ANSWERS,
+      failures: {
+        "/v1/admin/agents/defaults": {
+          status: 403,
+          message: "Only the owner can change this.",
+          code: "forbidden",
+          reference: null,
+        },
+        "/v1/host/working-style": {
+          status: 500,
+          message: "The host failed.",
+          code: null,
+          reference: "host/failed",
+        },
+      },
+    },
+    steps: REMOTE_STEPS("team"),
+  },
 ];
 
 describe("prefs parity fixture", () => {
@@ -852,6 +1320,7 @@ describe("prefs parity fixture", () => {
         agents: structuredClone(spec.agents),
         files: spec.files ?? {},
         workspaces: spec.workspaces ?? {},
+        remote: spec.remote ?? null,
         steps: await runCase(spec),
       };
     const text = `${JSON.stringify(recorded, null, 1)}\n`;

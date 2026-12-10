@@ -4,8 +4,9 @@
 //! `ipc-agent-instructions.ts`, `ipc-replies.ts`, `ipc-working-style.ts`).
 //!
 //! Electron decodes the payload before it routes the call (`agentRequest(decode)`), so a decoder error comes first.
-//! Then only the local server is answered here: the Tauri shell refuses every other server before the core
-//! (`require_local_server`), and the core does the same for a caller that skips the shell.
+//! Then [`scoped`] answers only the local server: a call for another server takes the remote branch (`remote.rs`, the
+//! same decoders) when the channel has one here, and is refused otherwise (as the Tauri shell refuses it before the
+//! core, `require_local_server`).
 use codebot_runtime::js_text::{js_trim, utf16_len};
 use serde_json::{Map, Value, json};
 
@@ -167,7 +168,7 @@ fn is_agent_backup_models(value: &Value) -> bool {
 }
 
 /// `decodeBackupModels`.
-fn decode_backup_models(value: Option<&Value>) -> Outcome<Value> {
+pub fn decode_backup_models(value: Option<&Value>) -> Outcome<Value> {
     let Some(value) = value else { return invalid("Invalid backup models.") };
     if value.is_null() {
         return Ok(Value::Null);

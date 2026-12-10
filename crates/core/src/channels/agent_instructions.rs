@@ -8,7 +8,8 @@ use codebot_bridge::server::Registry;
 pub const GROUP: Group = Group {
     name: "agentInstructions",
     requests: &["agent:instructions:read", "agent:instructions:save", "agent:instructions:reveal"],
-    remote: &[],
+    // The channels whose Electron handler routes another server (`remote` branch, `crate::prefs::remote`).
+    remote: crate::prefs::remote::AGENT_INSTRUCTIONS,
     events: &[],
     register,
 };

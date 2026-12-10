@@ -365,7 +365,7 @@ pub mod address {
     }
 
     /// `PROXY_HOST`: dotted labels of `[A-Za-z0-9-]` (1 to 63, no dash at an edge) or a bracketed IPv6 literal.
-    fn proxy_host(host: &str) -> bool {
+    pub fn proxy_host(host: &str) -> bool {
         if let Some(inner) = host.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')) {
             return !inner.is_empty()
                 && inner.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b':' || byte == b'.');

@@ -4,6 +4,13 @@ pub const AGENT_NOT_FOUND: &str = "Agent not found.";
 pub const NOT_READY: &str = "OpenBot Code is not ready.";
 pub const WORKING_STYLE_INVALID: &str = "The working style must be a text of at most 8,000 characters.";
 pub const AGENT_SETTINGS_UNSUPPORTED: &str = "Agent settings are not supported by this connection.";
+pub const AGENT_SETTINGS_LOCAL_ONLY: &str = "Agent settings can only be changed on the computer that runs the agent.";
+pub const SKILLS_LOCAL_ONLY: &str = "Skills can only be changed on the computer that runs the agent.";
+pub const GITHUB_HOST_TOO_OLD: &str = "Update this server to add skills from GitHub.";
+pub const ADD_LOCAL_ONLY: &str = "Agents can only be added on the computer that runs them.";
+pub const JOINED_SERVER_UPDATE: &str = "An agent on a joined server cannot be updated from here.";
+pub const AGENT_PUBLISH_UNSUPPORTED: &str = "Publishing agents is not supported by this connection.";
+pub const AGENT_INSTRUCTIONS_UNSUPPORTED: &str = "Editing agent instructions is not supported by this connection.";
 pub const AGENT_GONE: &str = "This agent no longer exists.";
 pub const INSTRUCTIONS_TOO_LARGE: &str =
     "The instructions file is too large to open here. Shorten it in a text editor.";
@@ -76,6 +83,13 @@ pub(crate) mod tests {
         assert_eq!(text("error.project.workingStyleInvalid"), WORKING_STYLE_INVALID);
         assert_eq!(text("error.team.agentSettingsUnsupported"), AGENT_SETTINGS_UNSUPPORTED);
         assert_eq!(text("error.agent.gone"), AGENT_GONE);
+        assert_eq!(text("error.agent.settingsLocalOnly"), AGENT_SETTINGS_LOCAL_ONLY);
+        assert_eq!(text("error.team.agentInstructionsUnsupported"), AGENT_INSTRUCTIONS_UNSUPPORTED);
+        assert_eq!(text("error.agent.skillsLocalOnly"), SKILLS_LOCAL_ONLY);
+        assert_eq!(text("error.agent.addLocalOnly"), ADD_LOCAL_ONLY);
+        assert_eq!(text("error.agent.joinedServerUpdate"), JOINED_SERVER_UPDATE);
+        assert_eq!(text("error.team.agentPublishUnsupported"), AGENT_PUBLISH_UNSUPPORTED);
+        assert_eq!(text("error.skill.githubHostTooOld"), GITHUB_HOST_TOO_OLD);
         assert_eq!(text("error.agent.instructionsTooLarge"), INSTRUCTIONS_TOO_LARGE);
         assert_eq!(text("error.agent.instructionsOutside"), INSTRUCTIONS_OUTSIDE);
         assert_eq!(text("error.agent.instructionsChanged"), INSTRUCTIONS_CHANGED);
