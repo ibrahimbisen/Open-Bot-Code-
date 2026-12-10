@@ -30,9 +30,10 @@ Requests to other streams: `status/integration-health.md`, heading "TEAM-RTC".
     message carries an `ArrayBuffer` (header key `"$binary": true`). Text `data` stays in the header.
   - Page -> Rust frames carry a sequence number (separate `invoke` calls may arrive out of order; a `MessagePort` is
     ordered). Rust delivers them in sequence order.
-  - Both commands accept only the hidden web view's label (`team-webrtc`); `ipc_invoke` refuses that label (sender
-    validation, as Electron's IPC checks). The page's window has a capability with no permissions, no navigation and no
-    new windows.
+  - `team_webrtc::guard` wraps the app's invoke handler: the hidden web view (`team-webrtc`) may call only the two
+    commands, and no other web view may call them (sender validation, as Electron's IPC checks). The window has no
+    capability (no plugin API; Tauri lets a local page call app commands only when the app has no ACL manifest, so the
+    guard does the check), no navigation away from its page, no new windows, no background throttling (macOS 14+).
 - The main side is in Rust and does not know Tauri: a trait `PageHost` opens the page and gives a `PagePort`. The
   shell implements it (hidden web view); tests implement it with a fake page; the native peer implements it for the
   headless server. So the bridge, gateway, peers and file transfer are the same code on every path.
@@ -73,7 +74,22 @@ Requests to other streams: `status/integration-health.md`, heading "TEAM-RTC".
 
 ## Status
 
-Done: plan.
+Done (block 2, part 1):
+- `crates/team-webrtc` (untracked until its first green check; CORE3-INT commits the lock entry right after):
+  `page` (frames, reorder), `messages` (bridge messages as zod parses them), `bridge` (the main side of
+  `team-webrtc-bridge.ts`), `files` (file transfer), `codec` (UI block extensions), `caps`, `texts`, `js`.
+- Behind the off-by-default cargo feature `host-wip` until a lane check passes (green tree): `hooks` (`HostHooks`,
+  the TS gateway callbacks), `host_peer` (`team-webrtc-host-peer.ts`: sign-in, RPC through a loopback hyper client,
+  response cache, events, desktop streams, uploads and file answers), `host_gateway`
+  (`team-webrtc-host-gateway.ts`: Signal connect, recovery, Signal home follow and return, lost report).
+- Shell: `crates/tauri-shell/src/team_webrtc.rs` (page host, the two commands, `guard`, `install`, `shutdown`),
+  `web/team-webrtc.html`, `web/src/team-webrtc-page.ts` (MessageChannel shim), `web/src/team-webrtc-frames.ts`.
+  CORE3-INT puts the `main.rs` and `Cargo.toml` lines (integration-health, TEAM-RTC); the vite input is mine.
+- Tests: TS recordings replayed in Rust: `tests/page_frames.rs` (shim frames, byte for byte),
+  `tests/signal_home.rs` (`ticketSignalHome`, 21 cases); `tests/host_peer.rs` (sign-in, RPC, headers, events against
+  a local fake Team API); vitest `team-webrtc-frames.dom.test.ts`.
+Known differences (small): the parse error text of a broken local answer is not V8's; a `start` that `stop` cuts
+returns "The host Signal connection was stopped."; the account crate's ticket error loses its JOSE code (AUTH).
 Not verified: a hidden WKWebView runs WebRTC like Chromium (timers while hidden, mDNS candidates,
 `sctp.maxMessageSize`, `getStats`, `onicecandidateerror`); WebKitGTK WebRTC on Linux is probably off by default.
-Next: crate skeleton (page frame format, bridge messages, bridge).
+Next: lane check with `host-wip`, commit, SRV2 hook lines; then the client transport (block 3).
