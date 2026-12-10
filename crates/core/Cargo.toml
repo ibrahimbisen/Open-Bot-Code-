@@ -35,6 +35,8 @@ codebot-remote = { path = "../remote" }
 # The account (`channels::auth`, the shared `CentralAuth`; owner AUTH).
 codebot-account = { path = "../account" }
 codebot-cloud-sync = { path = "../cloud-sync" }
+# The instance transfer channels (TRANSFER).
+codebot-instance-transfer = { path = "../instance-transfer" }
 # The host settings of every server (`channels::host_admin`; owner HOSTADMIN).
 codebot-host-admin = { path = "../host-admin" }
 codebot-provider-admin = { path = "../provider-admin" }
