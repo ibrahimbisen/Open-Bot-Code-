@@ -718,6 +718,9 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:49 AGENT-TOOLS `65902e42e` `HostService` defaults before the team store is ready
+  (`app-services/src/host.rs`): `agent_visible_to_members` false, `channel_person_is_remote` true for every person but
+  `local`, `person_can_administer` only for a local person. All fail closed (a remote person gets no admin right).
 - 2026-12-10 04:47 REV-BD `283ec07c6`: MCP remote helpers (`agent_groups/mcp_servers.rs:450`-`:488`: capability order
   and texts `error.mcp.unsupported`, `error.mcp.signInAppUnsupported`, as `mcp-server-handlers.ts:130`-`:177`);
   remote routines `error.team.routinesOnceUnsupported` (`remote_routines.rs:483`-`:491`, as team-client
