@@ -629,6 +629,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:26 provider sign-in links (working tree, `core/src/channels/providers.rs:96`-`:130`): `connect`
+  and `connectProviderAccount` open only an `https:` link (`error.provider.httpsSignInLinkOnly`, `Invalid URL`
+  before), `signInPages.opened` only for `connect`, after `ensureKeyProviderCli` and `forget`, as
+  `provider-handlers.ts:62`-`:77`, `:145`-`:151`.
 - 2026-12-10 04:24 WS explorer remote branch (working tree, uncommitted: `workspace-app/src/explorer_remote.rs`,
   `workspace/src/handlers.rs` `SCOPED_EXPLORER`): the 15 scoped channels as `explorer-handlers.ts:124`-`:177`;
   `reveal` refuses with `clientUnsupported` (`unsupportedRemote`), `watch`/`unwatch` answer nothing, the rest need
