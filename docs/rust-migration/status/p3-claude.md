@@ -18,7 +18,11 @@ Branch `rust-rewrite`. Everything is behind `CODEBOT_RUST_CLAUDE` (off). Nothing
 10. Wiring (flag in `provider-drivers.ts`, `hostSpawnable`, `rustClaudeQuery` in `rust-bridge/index.ts`) was applied by p4-core (commit 5776b18cde).
 
 ## Not done / next (in order)
-1. **Transcript scan** (`claudeHistoryReader`, `scanClaudeHistory`, `emitTurnFragments`, `selectConversation`, `populateTurnMetadata`, `resume` points): the SQLite-indexed incremental reader of `<config>/projects/*/<id>.jsonl` (about 800 lines of claude-history.ts, needs `rusqlite`/db crate access and the tool-call item shapes). Only the pure message->fragment conversion is ported. The TS keeps working; port it when the DB crate exposes a plain SQLite handle for temp index files.
+1. **Transcript scan**: ported (CLIENT, 957eb1d2e), `src/history_scan.rs` (`scan_claude_history`, same index file and
+   schema as `claude-history.ts`). Test `tests/history_scan.rs`: 14 scenarios recorded from the real
+   `claudeHistoryReader` (`tests/ts/record-history-scan.ts`). Not yet called by the host or the facade: the caller
+   gives the bridged tool names (`codebot_runtime::tool_catalog::claude_bridged_tool_name`) and runs it on a blocking
+   thread. Differences: byte offsets after a non-UTF-8 line; `dev`/`ino` are 0 on Windows.
 2. `claudeAccountEnvironment` (account stores), `claudeFlagSettings`, `writeClaudeFlagSettings`, MCP config file writing stay in TS on purpose: they read app state (account stores, settings files) and feed the options that the adapter sends to the host. The host gets the result in `options.env`/`settings` and treats it like the SDK (checked, see the eighth run). The folder-lock PreToolUse hooks (`claudeLockHooks`) stay in TS on purpose (forwarded as `hook_callback`).
 3. Not ported (small, app state): `ClaudeSessionAliases` (aliases file), `claude-command-plugins.ts` (plugin symlink dirs), `claude-command-probe.ts` (probe options), `claude-stored-sign-in.ts`, `claude-session-resume.ts` (needs the thread DB).
 4. SDK `listSessions` parts that are not ported (see the eighth run): the ancestor walk for network shares reached through symbolic links, `Date.parse` of a date-time with no zone (local time; gives no `createdAt` here), lone UTF-16 surrogates in JSON strings (U+FFFD here).

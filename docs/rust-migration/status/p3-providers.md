@@ -325,3 +325,28 @@ dce4d386e (recorders), 99b131007.
 Shared files: `crates/core/Cargo.toml` (one line `codebot-providers`) and the `AgentService` methods in
 `crates/app-services/src/agents.rs` are not in my commits where other streams have uncommitted lines in the same file;
 see integration-health.md "CLIENT (2026-12-10, providers channels)".
+
+## Thirteenth run: Claude transcript scan, OpenCode usage readers, coverage table (HANDOFF)
+Flags stay off. Done:
+- Claude transcript scan (`crates/claude/src/history_scan.rs`, 957eb1d2e), see p3-claude.md item 1.
+- OpenCode usage readers (`crates/providers/src/opencode_usage.rs`, 468850ff5): `readOpenCodeGoUsage` (HTTP behind
+  the `GoUsageHttp` trait; `FetchGoUsage` for the network), `hasOpenCodeProviderKey`, `readOpenCodeRefusalStatus`,
+  `readOpenCodeStoredKey`, `openCodeGoRateLimits`. Test `tests/opencode_usage.rs` (2 tests, 20 usage cases and 22
+  key setups recorded by `tests/ts/record-opencode-usage.ts`; scripted `fetch`, temp folders, no network).
+- Coverage table rewritten (053cba0e0): `providers` 27, `slashCommands` 4, `customProviders` 4,
+  `providerRuntimes` 7 are TAURI; 938 of 995 overall.
+
+Not done / next:
+1. OpenCode on the facade from TS stays closed (`createRustAcpFacadeClient` returns null for it). Still missing in
+   Rust: the stdio MCP relay (`mcp-stdio-relay.ts`, an HTTP MCP server per stdio server), `childSessionUpdates`,
+   `unsentBackgroundTurns` for OpenCode, and the facade options `modelName`, `customEndpoint`, `savedKey`,
+   `providerKeyStored`, `providerRefusalStatus`, `savedKeyShadowed`, `readRateLimits` (the readers now exist; the
+   facade does not call them yet).
+2. `Cargo.lock` lines for `rusqlite` (codebot-claude, codebot-providers) and `codebot-runtime` (codebot-claude dev):
+   CORE3-INT commits them (integration-health.md).
+3. Clippy `-D warnings --no-deps` on codebot-providers, codebot-claude, codebot-app-services: clean (before this
+   run's two modules; their test builds had no warnings). codebot-core was not linted: `codebot-agent-host` does
+   not compile (`lifecycle/duplicate.rs`, not mine).
+
+Tests: `cargo test -p codebot-claude --lib --test history_scan` 23 passed; `cargo test -p codebot-providers --test
+opencode_usage` 2 passed.
