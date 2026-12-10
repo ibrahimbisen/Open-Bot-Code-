@@ -21,6 +21,8 @@ regex = "1"
 fancy-regex = "0.14"
 url = "2"
 codebot-runtime = { path = "../runtime" }
+# REV-RT: lines from Node or Python CLIs with a lone UTF-16 surrogate escape (`JSON.parse` reads them; serde_json does not).
+codebot-line-json = { path = "../line-json" }
 
 [[bin]]
 name = "provider-probe"

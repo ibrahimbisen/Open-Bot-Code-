@@ -398,7 +398,7 @@ fn continued_in(tail: &str) -> Option<String> {
         let marked = line.contains(CONTINUED);
         let turn = line.contains("\"type\":\"user\"") || line.contains("\"type\":\"assistant\"");
         if (marked || turn)
-            && let Ok(value) = serde_json::from_str::<Value>(line)
+            && let Ok(value) = json_line(line)
         {
             if marked
                 && let Some(object) = value.as_object()
@@ -490,7 +490,7 @@ fn has_parent_mark(path: &Path, edges: &Edges) -> bool {
 fn title_file(file: &Path, id: &str) -> Option<String> {
     let path = file.parent()?.join(id).join("custom-title.json");
     let bytes = fs::read(path).ok()?;
-    let value: Value = serde_json::from_str(&String::from_utf8_lossy(&bytes)).ok()?;
+    let value: Value = codebot_bridge::line_json::parse_value(&bytes).ok()?;
     let title = clean_title(value.as_object()?.get("customTitle")?.as_str()?);
     (!title.is_empty()).then_some(title)
 }
@@ -643,6 +643,12 @@ fn decode_json_string(raw: &str) -> Option<String> {
     Some(String::from_utf16_lossy(&units))
 }
 
+/// One transcript line as `JSON.parse` reads it: Claude Code writes a lone surrogate escape for text cut inside an
+/// emoji, which is read as U+FFFD (serde_json alone refuses the whole line).
+pub(crate) fn json_line(line: &str) -> Result<Value, serde_json::Error> {
+    codebot_bridge::line_json::parse_value(line.as_bytes())
+}
+
 fn relocated_cwd(tail: &str) -> Option<String> {
     let mut end = tail.len();
     while end > 0 {
@@ -650,7 +656,7 @@ fn relocated_cwd(tail: &str) -> Option<String> {
         let line = &tail[start.map_or(0, |at| at + 1)..end];
         if line.contains("\"relocatedCwd\":")
             && line.contains("\"type\":\"relocated\"")
-            && let Ok(Value::Object(object)) = serde_json::from_str::<Value>(line)
+            && let Ok(Value::Object(object)) = json_line(line)
             && object.get("type").and_then(Value::as_str) == Some("relocated")
             && let Some(cwd) = object.get("relocatedCwd").and_then(Value::as_str)
         {
@@ -666,7 +672,7 @@ fn relocated_cwd(tail: &str) -> Option<String> {
 
 fn first_json_field(head: &str, key: &str) -> Option<String> {
     let pattern = format!("\"{key}\":");
-    head.split('\n').filter(|line| line.contains(&pattern)).find_map(|line| match serde_json::from_str::<Value>(line) {
+    head.split('\n').filter(|line| line.contains(&pattern)).find_map(|line| match json_line(line) {
         Ok(Value::Object(object)) => object.get(key).and_then(Value::as_str).map(str::to_string),
         _ => None,
     })
@@ -685,7 +691,7 @@ fn first_prompt(head: &str) -> String {
         if !user_line(line) || line.contains("\"isCompactSummary\":true") || line.contains("\"isCompactSummary\": true") {
             continue;
         }
-        let Ok(value) = serde_json::from_str::<Value>(line) else { continue };
+        let Ok(value) = json_line(line) else { continue };
         if let Some(prompt) = user_prompt(&value, &mut fallback) {
             return prompt;
         }
@@ -1081,6 +1087,18 @@ mod tests {
         for (text, want) in cases {
             assert_eq!(parse_iso_ms(text), want, "{text}");
         }
+    }
+
+    /// Claude Code writes a prompt cut inside an emoji as a lone surrogate escape (`JSON.stringify`); `JSON.parse` reads
+    /// the line, so the summary reads it too (with U+FFFD) instead of skipping it.
+    #[test]
+    fn transcript_lines_with_a_lone_surrogate_are_read() {
+        let head = "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Plan \\ud83c\"}}\n";
+        assert_eq!(first_prompt(head), "Plan \u{FFFD}");
+        let head = "{\"type\":\"summary\",\"cwd\":\"/x/\\udc00y\"}\n";
+        assert_eq!(first_json_field(head, "cwd").as_deref(), Some("/x/\u{FFFD}y"));
+        let tail = "{\"type\":\"relocated\",\"relocatedCwd\":\"/new \\ud83d\"}";
+        assert_eq!(relocated_cwd(tail).as_deref(), Some("/new \u{FFFD}"));
     }
 
     #[test]

@@ -522,7 +522,7 @@ async fn read_loop(stdout: tokio::process::ChildStdout, ctx: ReaderCtx) {
         match protocol::parse_line(&line) {
             Err(e) => {
                 // Answer unknown control requests so the CLI does not wait forever.
-                if let Ok(v) = serde_json::from_str::<Value>(&line)
+                if let Ok(v) = codebot_bridge::line_json::parse_value(line.as_bytes())
                     && v.get("type").and_then(Value::as_str) == Some("control_request")
                         && let Some(id) = v.get("request_id").and_then(Value::as_str) {
                             respond(&ctx.tx, id, Err(format!("unsupported control request: {e}")));

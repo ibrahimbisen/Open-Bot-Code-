@@ -39,7 +39,8 @@ pub enum Inbound {
 }
 
 pub fn parse_line(line: &str) -> Result<Inbound, ProtocolError> {
-    let v: Value = serde_json::from_str(line).map_err(|_| ProtocolError::BadJson(line.chars().take(200).collect()))?;
+    // Read like `JSON.parse`: the CLI (Node) writes a lone surrogate escape for text cut inside an emoji.
+    let v: Value = codebot_bridge::line_json::parse_value(line.as_bytes()).map_err(|_| ProtocolError::BadJson(line.chars().take(200).collect()))?;
     let ty = v.get("type").and_then(Value::as_str).unwrap_or("");
     match ty {
         "control_request" => {
@@ -78,4 +79,22 @@ pub fn parse_line(line: &str) -> Result<Inbound, ProtocolError> {
 /// True when `version` (e.g. "2.1.336") is one the golden traces were recorded with.
 pub fn is_verified_version(version: &str) -> bool {
     VERIFIED_CLI_VERSIONS.contains(&version)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The CLI (Node) writes text cut inside an emoji as a lone surrogate escape; the TS client reads the line with
+    /// `JSON.parse`, so it is read here too (U+FFFD), not dropped as bad JSON. A control request keeps its id.
+    #[test]
+    fn lines_with_a_lone_surrogate_are_read() {
+        let line = r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Plan \ud83c"}]}}"#;
+        let Ok(Inbound::Message(message)) = parse_line(line) else { panic!("{line}") };
+        assert_eq!(message["message"]["content"][0]["text"], "Plan \u{FFFD}");
+        let line = r#"{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"echo \udc00"}}}"#;
+        let Ok(Inbound::ControlRequest { request_id, request, .. }) = parse_line(line) else { panic!("{line}") };
+        assert_eq!((request_id.as_str(), &request["input"]["command"]), ("r1", &Value::from("echo \u{FFFD}")));
+        assert!(matches!(parse_line("{\"type\":"), Err(ProtocolError::BadJson(_))));
+    }
 }

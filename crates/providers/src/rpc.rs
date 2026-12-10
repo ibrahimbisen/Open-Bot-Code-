@@ -124,7 +124,8 @@ impl RpcPeer {
                         if line.iter().all(u8::is_ascii_whitespace) {
                             continue;
                         }
-                        match serde_json::from_slice::<Value>(&line) {
+                        // Read like `JSON.parse`: a Node or Python ACP agent can write a lone surrogate escape.
+                        match codebot_line_json::parse_value(&line) {
                             Ok(message) => dispatch(&reader_shared, &in_tx, message),
                             Err(error) => break format!("{provider_name} protocol error: {error}"),
                         }
@@ -282,4 +283,26 @@ async fn read_line<R: AsyncRead + Unpin>(reader: &mut BufReader<R>, limit: usize
 
 fn too_large(limit: usize) -> String {
     format!("A provider message was larger than {} MiB.", limit / (1024 * 1024))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A Node or Python agent writes text cut inside an emoji as a lone surrogate escape (`JSON.stringify`,
+    /// `json.dumps`). `JSON.parse` reads it; serde_json alone refused the line and closed the whole session.
+    #[tokio::test]
+    async fn a_line_with_a_lone_surrogate_keeps_the_session() {
+        let (agent, ours) = tokio::io::duplex(1 << 16);
+        let (read, write) = tokio::io::split(ours);
+        let (peer, mut incoming) = RpcPeer::new("acp", read, write);
+        let (_, mut agent_write) = tokio::io::split(agent);
+        agent_write.write_all(b"{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"text\":\"Plan \\ud83c\"}}\n").await.unwrap();
+        agent_write.write_all(b"{\"jsonrpc\":\"2.0\",\"method\":\"next\",\"params\":{}}\n").await.unwrap();
+        let first = incoming.recv().await.unwrap();
+        assert_eq!(first, Incoming::Notification { method: "session/update".into(), params: json!({"text": "Plan \u{FFFD}"}) });
+        let second = incoming.recv().await.unwrap();
+        assert_eq!(second, Incoming::Notification { method: "next".into(), params: json!({}) });
+        assert!(!peer.is_closed());
+    }
 }

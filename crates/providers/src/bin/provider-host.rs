@@ -393,7 +393,8 @@ async fn main() {
     let clients: Clients = Arc::default();
     let mut lines = BufReader::new(tokio::io::stdin()).lines();
     while let Ok(Some(line)) = lines.next_line().await {
-        let Ok(mut message) = serde_json::from_str::<Value>(&line) else { continue };
+        // `JSON.stringify` can write a lone surrogate escape (text cut inside an emoji); it is read as U+FFFD.
+        let Ok(mut message) = codebot_line_json::parse_value(line.as_bytes()) else { continue };
         let id = message["id"].clone();
         let op = message["op"].as_str().unwrap_or_default().to_owned();
         if op == "shutdown" {

@@ -754,7 +754,7 @@ fn read_session_file(folder: &Path, name: &str) -> Option<ClaudeSessionSummary> 
     let (mut title, mut first_prompt, mut created_at, mut git_branch): (Option<String>, Option<String>, Option<i64>, Option<String>) =
         (None, None, None, None);
     for line in read_edges(&path, meta.len())? {
-        let Ok(Value::Object(record)) = serde_json::from_str::<Value>(&line) else { continue };
+        let Ok(Value::Object(record)) = crate::sessions::json_line(&line) else { continue };
         if record.get("isSidechain") == Some(&Value::Bool(true)) {
             return None;
         }

@@ -55,11 +55,15 @@ impl PipeClient {
 
         let out = events.clone();
         let reader = tokio::spawn(async move {
-            let mut lines = BufReader::new(spawned.stdout).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                if out.send(PipeEvent::Line(line)).is_err() {
+            // Bytes that are not UTF-8 become U+FFFD, as the app's `utf8` stream decoding does; `Lines` would stop at
+            // them and drop the rest of the CLI's output.
+            let mut stdout = BufReader::new(spawned.stdout);
+            let mut line = Vec::new();
+            while stdout.read_until(b'\n', &mut line).await.is_ok_and(|read| read > 0) {
+                if out.send(PipeEvent::Line(codebot_line_json::line_text(&line).into_owned())).is_err() {
                     break;
                 }
+                line.clear();
             }
         });
 
