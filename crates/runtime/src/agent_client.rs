@@ -94,9 +94,43 @@ pub struct Capabilities {
     pub structured_output: bool,
 }
 
+/// The optional members of a client that callers test by presence (`typeof client.x === "function"`), where a
+/// defaulted method cannot tell an absent member from its "absent" answer.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct ClientMembers {
+    /// `contextWindow`.
+    pub context_window: bool,
+    /// `wakesAfterBackgroundWork`.
+    pub wakes_after_background_work: bool,
+    /// `wakeAfterLostWork`.
+    pub wake_after_lost_work: bool,
+    /// `readHistory`.
+    pub read_history: bool,
+    /// `releaseThread`.
+    pub release_thread: bool,
+    /// `nameThread`.
+    pub name_thread: bool,
+    /// `holdsBackgroundWork`.
+    pub holds_background_work: bool,
+    /// `mcpToolsFixedAtStart`.
+    pub mcp_tools_fixed_at_start: bool,
+    /// `archiveThread`.
+    pub archive_thread: bool,
+    /// `newestTurnId`.
+    pub newest_turn_id: bool,
+    /// `catalogAsMcpTools`.
+    pub catalog_as_mcp_tools: bool,
+    /// `sessionMcpServerName`.
+    pub session_mcp_server_name: bool,
+}
+
 /// `AgentClient`. All methods are blocking from the runtime's point of view; an adapter may run them on its own executor.
 pub trait AgentClient {
     fn capabilities(&self) -> &Capabilities;
+    /// Which optional members the client has.
+    fn members(&self) -> ClientMembers {
+        ClientMembers::default()
+    }
     /// `running`.
     fn running(&self) -> bool;
     fn start(&mut self);

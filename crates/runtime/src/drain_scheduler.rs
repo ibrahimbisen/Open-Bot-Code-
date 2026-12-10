@@ -113,7 +113,7 @@ pub struct SettingsHold {
     id: u64,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct DrainState {
     draining: HashSet<String>,
     requeued_at_limit: HashSet<String>,
@@ -147,7 +147,7 @@ struct DrainState {
     retry_attempts: HashMap<String, usize>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct DrainScheduler {
     slots: TurnSlots,
     state: DrainState,
@@ -478,12 +478,14 @@ impl Ctx<'_> {
         Ok(ga(&json!({ "s": snapshots }), "s").iter().any(|s| s.get("threadId") == Some(&thread) && truthy(&s["activeTurnId"])))
     }
 
-    /// `#ownThreadTurn(agentId, messaging)`.
+    /// `#ownThreadTurn(agentId, messaging)`. `activeSnapshots()` is the list of `[agentId, snapshot]` pairs (an agent
+    /// can have several: its own and its execution snapshots).
     fn own_thread_turn(&mut self, agent_id: &str, messaging: bool) -> Res<Option<Value>> {
         let active = self.call("conversation.activeSnapshots", &[])?;
-        let Some(entries) = active.as_object() else { return Ok(None) };
-        for (id, snapshot) in entries {
-            if id != agent_id || !truthy(&snapshot["activeTurnId"]) {
+        let Some(entries) = active.as_array() else { return Ok(None) };
+        for pair in entries {
+            let (Some(id), Some(snapshot)) = (pair.get(0), pair.get(1)) else { continue };
+            if id.as_str() != Some(agent_id) || !truthy(&snapshot["activeTurnId"]) {
                 continue;
             }
             let thread = snapshot.get("threadId").cloned().unwrap_or(Value::Null);

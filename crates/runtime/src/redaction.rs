@@ -2,6 +2,9 @@
 //! `redactPostText` and the value converters (`redactValue` / `toLogValue`, `toSecretSafeValue`) on JSON values, with the registry of
 //! registered secrets and public values (`registerSecretValue(s)`, `registerPublicValues`).
 //! The logger itself (levels, tees, line format) is not ported: only the redaction.
+//! The free functions ([`redact_text`], [`register_secret_values`], ...) share one registry for the whole process, as
+//! the module state of the TypeScript package (`registeredSecrets`, `publicValues`). A [`Redactor`] of its own (the turn
+//! engine's, a test's) does not see that registry.
 //! Differences from JS (not seen in the recorded cases): number text of re-serialized embedded JSON (`1e21`), integer-like object
 //! keys come first in JS, and `\uD800`-style lone surrogates in JSON escapes become U+FFFD.
 //! Replayed against cases recorded from the real functions (`tests/redaction.rs`).
@@ -9,7 +12,7 @@ use crate::js_text::{js_regex, utf16_len};
 use fancy_regex::{Captures, Regex};
 use serde_json::{Map, Value};
 use std::collections::HashSet;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, PoisonError, RwLock, RwLockReadGuard};
 
 const SECRET_LABEL: &str = r"[A-Za-z0-9_.-]{0,64}(?:password|passwd|passphrase|secret|token|credential|authorization|cookie|api[_-]?key|private[_-]?key|signing[_-]?key)[A-Za-z0-9_.-]{0,64}";
 const MIN_REGISTERED_SECRET_LENGTH: usize = 8;
@@ -100,7 +103,7 @@ pub enum Unscanned {
     Keep,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Redactor {
     secrets: Vec<String>,
     pattern: Option<Regex>,
@@ -615,9 +618,63 @@ fn written_key_count(text: &str) -> usize {
     count
 }
 
-/// `redactText` with nothing registered (the default of a process that registered no secrets).
+/// The registry of the process. The redactions hold its read lock and run no code of a caller; the registrations
+/// read the caller's values before they take the write lock.
+fn process_registry() -> &'static RwLock<Redactor> {
+    static REGISTRY: OnceLock<RwLock<Redactor>> = OnceLock::new();
+    REGISTRY.get_or_init(|| RwLock::new(Redactor::new()))
+}
+
+fn read_process_registry() -> RwLockReadGuard<'static, Redactor> {
+    process_registry().read().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `registerPublicValues(values)` for the whole process: a public value that contains a registered secret is kept.
+pub fn register_public_values<'a>(values: impl IntoIterator<Item = &'a str>) {
+    let values: Vec<&str> = values.into_iter().collect();
+    process_registry().write().unwrap_or_else(PoisonError::into_inner).register_public_values(values);
+}
+
+/// `registerSecretValues(values, { allowShort })` for the whole process. Without `allow_short`, a value shorter than
+/// 8 UTF-16 units is not registered.
+pub fn register_secret_values<'a>(values: impl IntoIterator<Item = &'a str>, allow_short: bool) {
+    let values: Vec<&str> = values.into_iter().collect();
+    process_registry().write().unwrap_or_else(PoisonError::into_inner).register_secret_values(values, allow_short);
+}
+
+/// `registerSecretValue(value, { allowShort })` for the whole process.
+pub fn register_secret_value(value: &str, allow_short: bool) {
+    register_secret_values([value], allow_short);
+}
+
+/// `redactText` with the secrets and public values of the process.
 pub fn redact_text(value: &str) -> String {
-    Redactor::new().redact_text(value)
+    read_process_registry().redact_text(value)
+}
+
+/// `redactSecrets` with the secrets and public values of the process.
+pub fn redact_secrets(value: &str) -> String {
+    read_process_registry().redact_secrets(value)
+}
+
+/// `containsSecret` with the secrets and public values of the process.
+pub fn contains_secret(value: &str) -> bool {
+    read_process_registry().contains_secret(value)
+}
+
+/// `redactPostText` with the secrets of the process.
+pub fn redact_post_text(value: &str) -> String {
+    read_process_registry().redact_post_text(value)
+}
+
+/// `redactValue` / `toLogValue` with the secrets and public values of the process.
+pub fn redact_value(value: &Value) -> Value {
+    read_process_registry().redact_value(value)
+}
+
+/// `toSecretSafeValue` with the secrets and public values of the process.
+pub fn to_secret_safe_value(value: &Value) -> Value {
+    read_process_registry().to_secret_safe_value(value)
 }
 
 pub fn call(redactor: &mut Redactor, name: &str, p: &Value) -> Option<Result<Value, crate::service::ServiceError>> {

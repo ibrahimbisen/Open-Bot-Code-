@@ -117,7 +117,8 @@ function build(s: Scenario) {
       const [kind] = TABLE[name];
       target[method] = (...args: any[]) => {
         const ret = answer(name, args);
-        log.push({ k: name, a: args.map(plain), r: plain(kind === "x" ? !!ret : ret) });
+        // A Map answer is logged as its entries (`[key, value]` pairs), as the host port answers it.
+        log.push({ k: name, a: args.map(plain), r: plain(kind === "x" ? !!ret : kind === "m" ? Object.entries(ret ?? {}) : ret) });
         if (kind === "e") return Effect.succeed(ret);
         if (kind === "m") return new Map(Object.entries(ret ?? {}));
         if (kind === "x") return ret ? Effect.void : null;

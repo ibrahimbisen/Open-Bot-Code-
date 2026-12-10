@@ -73,7 +73,7 @@ struct Target {
     streaming: Vec<Value>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct BootRecovery {
     orphaned: Vec<String>,
     lost: Vec<String>,

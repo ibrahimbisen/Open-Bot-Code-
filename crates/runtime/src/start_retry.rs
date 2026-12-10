@@ -28,7 +28,7 @@ struct Wait {
     timer: Option<(f64, u64)>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct RoutineStartRetry {
     now: f64,
     seq: u64,

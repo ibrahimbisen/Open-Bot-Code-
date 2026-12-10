@@ -18,7 +18,7 @@ pub trait TurnSlotPorts {
     fn head(&mut self, lane: &str) -> Option<Head>;
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct RoundReads {
     lanes: Option<Vec<String>>,
     running: HashMap<String, bool>,
@@ -26,7 +26,7 @@ struct RoundReads {
     heads: HashMap<String, Option<Head>>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct TurnSlots {
     round: Option<RoundReads>,
 }

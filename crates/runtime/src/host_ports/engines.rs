@@ -346,6 +346,9 @@ struct DrainParts {
     timers: Arc<TurnTimers>,
     /// The plan ports are answered by the service (default; `init` with `nativePlan: false` sends them to the app).
     native_plan: Arc<std::sync::atomic::AtomicBool>,
+    /// A copy of the scheduler at the end of the last drain request (also a failed one): the state that
+    /// [`Engines::drain_read`] reads while a request holds the agent lock.
+    last: Arc<std::sync::Mutex<DrainScheduler>>,
 }
 
 /// The parts a turn request needs; shared by the request handlers and the timer pump.
@@ -376,6 +379,10 @@ pub struct Engines {
     turn: TurnParts,
     /// Boot recovery and the drain scheduler (one lock; the drain timer pump shares it).
     agent: Arc<Mutex<AgentEngine>>,
+    /// A copy of boot recovery at the end of the last boot request (also a failed one): what [`Engines::boot_read`]
+    /// reads while a request holds the agent lock. Only boot requests change it, so the copy is exact while a drain
+    /// request holds the lock.
+    last_boot: Arc<std::sync::Mutex<BootRecovery>>,
     /// The thread lifecycle (its own lock).
     threads: Arc<Mutex<ThreadsEngine>>,
     drain: DrainParts,
@@ -458,6 +465,7 @@ impl Engines {
             data: Arc::clone(&data),
             timers: drain_timers,
             native_plan: Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            last: Arc::default(),
         };
         let pump_drain = drain.clone();
         let drain_pump = tokio::spawn(async move {
@@ -477,6 +485,7 @@ impl Engines {
             data,
             turn,
             agent,
+            last_boot: Arc::default(),
             threads,
             drain,
             pump,
@@ -497,6 +506,42 @@ impl Engines {
     /// (see the module docs), so this never waits for an engine lock.
     pub fn register_redaction(&self, name: &str, params: &Value) {
         self.turn.redaction.lock().unwrap_or_else(|e| e.into_inner()).push((name.to_string(), params.clone()));
+    }
+
+    /// A synchronous read of the drain scheduler (`ownChatHold`, `taskHold`, `modelForTurn`, ... of the TypeScript
+    /// `DrainScheduler`, which its callers read at once), with the caller's ports, on the caller's thread, at `now` (ms;
+    /// `None`: the clock). It never waits: when no drain request holds the agent lock, `read` runs on the live
+    /// scheduler; while one does (its port calls may be the callers), `read` runs on a copy of the state at the end of
+    /// the last request, and what it changes is dropped. Known difference: TypeScript reads the live state also while
+    /// a drain waits for a port.
+    pub fn drain_read<R>(
+        &self,
+        now: Option<i64>,
+        ports: &mut dyn TurnPorts,
+        read: impl FnOnce(&mut DrainScheduler, &mut dyn TurnPorts) -> R,
+    ) -> R {
+        let now = now.unwrap_or_else(now_ms);
+        if let Ok(mut agent) = self.agent.try_lock() {
+            let scheduler = &mut agent.drain.scheduler;
+            scheduler.set_now(now);
+            return read(scheduler, ports);
+        }
+        let mut copy = self.drain.last.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        copy.set_now(now);
+        read(&mut copy, ports)
+    }
+
+    /// A synchronous read of boot recovery (`hasOrphanedOwnChatDelivery` of the TypeScript `BootRecovery`, which a
+    /// drain port reads at once), with the caller's ports, on the caller's thread. It never waits: when no request
+    /// holds the agent lock, `read` runs on the live state; while one does, on a copy of the state at the end of the
+    /// last boot request (exact while a drain request holds the lock; while a boot request holds it, the state before
+    /// that request).
+    pub fn boot_read<R>(&self, ports: &mut dyn TurnPorts, read: impl FnOnce(&BootRecovery, &mut dyn TurnPorts) -> R) -> R {
+        if let Ok(agent) = self.agent.try_lock() {
+            return read(&agent.boot, ports);
+        }
+        let copy = self.last_boot.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        read(&copy, ports)
     }
 
     /// One engine request. `method` has the `runtime:` prefix.
@@ -561,50 +606,59 @@ impl Engines {
     async fn boot_call(&self, name: String, p: Value) -> Result<Value, EngineError> {
         let mut agent = locked(&self.agent, "agent").await?;
         let parts = self.ports("boot", ctx_of(&p));
+        let last = Arc::clone(&self.last_boot);
         blocking(move || {
             let boot = &mut agent.boot;
-            let mut ports = parts.make();
-            let outcome: Outcome = match name.as_str() {
-                "setProviderName" => {
-                    boot.set_provider_name(s(&p, "provider")?, s(&p, "name")?);
-                    Outcome::Ok(Value::Null)
-                }
-                "setProjectWorkspace" => {
-                    boot.set_project_workspace(s(&p, "agentId")?, opt_s(&p, "workspace"));
-                    Outcome::Ok(Value::Null)
-                }
-                "recoverPersistedTurns" => {
-                    boot.recover_persisted_turns(&mut ports, i(&p, "now")?).map(|()| Value::Null).into()
-                }
-                "orphanDeliveriesOf" => {
-                    // The TS `runsOnOwnProcess(agentId)` predicate, answered up front for every agent it is true for.
-                    let own = strings(&p, "ownProcessAgents");
-                    boot.orphan_deliveries_of(&mut ports, s(&p, "provider")?, &|agent: &str| {
-                        own.iter().any(|a| a == agent)
-                    })
-                    .map(|()| Value::Null)
-                    .into()
-                }
-                "orphanDeliveriesOfAgent" => {
-                    boot.orphan_deliveries_of_agent(&mut ports, s(&p, "agentId")?).map(|()| Value::Null).into()
-                }
-                "hasOrphanedOwnChatDelivery" => {
-                    boot.has_orphaned_own_chat_delivery(&mut ports, s(&p, "agentId")?).map(Value::Bool).into()
-                }
-                "reconcileUnresolvedDeliveries" => boot
-                    .reconcile_unresolved_deliveries(&mut ports, opt_s(&p, "ownChatAgent"), i(&p, "now")?)
-                    .map(|()| Value::Null)
-                    .into(),
-                other => {
-                    return Err(EngineError {
-                        code: METHOD_NOT_FOUND,
-                        message: format!("No such method: runtime:boot.{other}"),
-                    });
-                }
-            };
-            Ok(Value::Object(reply_of(outcome, std::mem::take(&mut ports.quiet_failures))))
+            let result = Self::boot_operation(boot, parts, name, p);
+            // Also after a failure: the state may have changed before it.
+            *last.lock().unwrap_or_else(|e| e.into_inner()) = boot.clone();
+            result
         })
         .await?
+    }
+
+    /// The body of [`Engines::boot_call`], under the agent lock.
+    fn boot_operation(boot: &mut BootRecovery, parts: PortsParts, name: String, p: Value) -> Result<Value, EngineError> {
+        let mut ports = parts.make();
+        let outcome: Outcome = match name.as_str() {
+            "setProviderName" => {
+                boot.set_provider_name(s(&p, "provider")?, s(&p, "name")?);
+                Outcome::Ok(Value::Null)
+            }
+            "setProjectWorkspace" => {
+                boot.set_project_workspace(s(&p, "agentId")?, opt_s(&p, "workspace"));
+                Outcome::Ok(Value::Null)
+            }
+            "recoverPersistedTurns" => {
+                boot.recover_persisted_turns(&mut ports, i(&p, "now")?).map(|()| Value::Null).into()
+            }
+            "orphanDeliveriesOf" => {
+                // The TS `runsOnOwnProcess(agentId)` predicate, answered up front for every agent it is true for.
+                let own = strings(&p, "ownProcessAgents");
+                boot.orphan_deliveries_of(&mut ports, s(&p, "provider")?, &|agent: &str| {
+                    own.iter().any(|a| a == agent)
+                })
+                .map(|()| Value::Null)
+                .into()
+            }
+            "orphanDeliveriesOfAgent" => {
+                boot.orphan_deliveries_of_agent(&mut ports, s(&p, "agentId")?).map(|()| Value::Null).into()
+            }
+            "hasOrphanedOwnChatDelivery" => {
+                boot.has_orphaned_own_chat_delivery(&mut ports, s(&p, "agentId")?).map(Value::Bool).into()
+            }
+            "reconcileUnresolvedDeliveries" => boot
+                .reconcile_unresolved_deliveries(&mut ports, opt_s(&p, "ownChatAgent"), i(&p, "now")?)
+                .map(|()| Value::Null)
+                .into(),
+            other => {
+                return Err(EngineError {
+                    code: METHOD_NOT_FOUND,
+                    message: format!("No such method: runtime:boot.{other}"),
+                });
+            }
+        };
+        Ok(Value::Object(reply_of(outcome, std::mem::take(&mut ports.quiet_failures))))
     }
 
     /// `runtime:threads.<method>`: the `threads.*` contract of RT-C3 ([`ThreadLifecycle::call`] with the TS parameter
@@ -710,165 +764,180 @@ async fn drain_request(parts: DrainParts, name: String, p: Value) -> Result<Valu
     let mut agent = locked(&parts.engine, "agent").await?;
     let rt = tokio::runtime::Handle::current();
     blocking(move || {
-        use std::sync::atomic::Ordering::Relaxed;
         let AgentEngine { drain: engine, .. } = &mut *agent;
-        engine.requests += 1;
-        if name == "init" {
-            parts.native_plan.store(p.get("nativePlan") != Some(&json!(false)), Relaxed);
-            engine.native_threads = p.get("nativeThreads") == Some(&json!(true));
-        }
-        let native = NativePorts::new(Arc::clone(&parts.service))
-            .with_plan(parts.native_plan.load(Relaxed))
-            .with_data(Arc::clone(&parts.data));
-        let mut host = HostTurnPorts::new(Arc::clone(&parts.link), rt.clone(), "drain", ctx_of(&p), native)
-            .with_timers(Arc::clone(&parts.timers));
-        let mut thread_host = engine.native_threads.then(|| {
-            let native = NativePorts::new(Arc::clone(&parts.service)).with_data(Arc::clone(&parts.data));
-            HostTurnPorts::new(Arc::clone(&parts.link), rt.clone(), "threads", ctx_of(&p), native)
-        });
-        let mut native_thread_calls = 0;
-        let mut ports = DrainPorts {
-            host: &mut host,
-            threads: thread_host.as_mut().map(|ports| NativeThreads {
-                engine: &parts.threads,
-                redaction: &parts.redaction,
-                handle: &rt,
-                ports,
-                calls: &mut native_thread_calls,
-            }),
-        };
-        engine.scheduler.set_now(i(&p, "now").unwrap_or_else(|_| now_ms()));
-        let d = &mut engine.scheduler;
-        let hold = |h: Option<&'static str>| h.map_or(Value::Null, |h| json!(h));
-        let outcome: Outcome = match name.as_str() {
-            "init" => {
-                parts.timers.clear_all();
-                engine.scheduler = DrainScheduler::new();
-                engine.holds.clear();
-                Outcome::Ok(json!({
-                    "nativePlan": parts.native_plan.load(Relaxed),
-                    "nativeThreads": engine.native_threads,
-                }))
-            }
-            "mayDrain" => d.may_drain(&mut ports, s(&p, "agentId")?).map(Value::Bool).into(),
-            "ownChatHold" => d.own_chat_hold(&mut ports, s(&p, "agentId")?).map(hold).into(),
-            "taskHold" => d.task_hold(&mut ports, s(&p, "agentId")?, s(&p, "taskId")?).map(hold).into(),
-            "channelTurnLimit" => d.channel_turn_limit(&mut ports, s(&p, "agentId")?).map(|n| json!(n)).into(),
-            "channelTurnFull" => {
-                d.channel_turn_full(&mut ports, s(&p, "agentId")?, s(&p, "channelId")?).map(Value::Bool).into()
-            }
-            "messagingTurnActive" => d.messaging_turn_active(&mut ports, s(&p, "agentId")?).map(Value::Bool).into(),
-            "awaitsEndpointReload" => d.awaits_endpoint_reload(&mut ports, s(&p, "agentId")?).map(Value::Bool).into(),
-            "scheduleDrain" => d
-                .schedule_drain(&mut ports, s(&p, "agentId")?, p.get("followUsageLimit") == Some(&json!(true)))
-                .map(|()| Value::Null)
-                .into(),
-            "scheduleDrains" => {
-                let ids = strings(&p, "agentIds");
-                d.schedule_drains(&mut ports, &ids.iter().map(String::as_str).collect::<Vec<_>>())
-                    .map(|()| Value::Null)
-                    .into()
-            }
-            "retrySlotWaiters" => d.retry_slot_waiters(&mut ports).map(|()| Value::Null).into(),
-            "holdSessionSettings" => {
-                let h = d.hold_session_settings(s(&p, "agentId")?);
-                engine.next_hold += 1;
-                engine.holds.insert(engine.next_hold, h);
-                Outcome::Ok(json!(engine.next_hold))
-            }
-            "holdsSessionSettings" => Outcome::Ok(Value::Bool(d.holds_session_settings(s(&p, "agentId")?))),
-            "releaseSessionSettings" => {
-                let id = p
-                    .get("hold")
-                    .and_then(Value::as_u64)
-                    .ok_or_else(|| EngineError::invalid("Missing number parameter hold."))?;
-                match engine.holds.remove(&id) {
-                    Some(h) => engine.scheduler.release_session_settings(&mut ports, &h).map(|()| Value::Null).into(),
-                    None => Outcome::Ok(Value::Null),
-                }
-            }
-            "forgetAgent" => d.forget_agent(&mut ports, s(&p, "agentId")?).map(|()| Value::Null).into(),
-            "drainAgent" => d.drain_agent(&mut ports, s(&p, "agentId")?).map(|()| Value::Null).into(),
-            "runScheduled" => Outcome::Ok(Value::Null),
-            "finishSettlingTurn" => {
-                d.finish_settling_turn(s(&p, "turnId")?);
-                Outcome::Ok(Value::Null)
-            }
-            "finishRecovery" => {
-                d.finish_recovery(s(&p, "agentId")?);
-                Outcome::Ok(Value::Null)
-            }
-            "markRequeuedAtLimit" => {
-                d.mark_requeued_at_limit(s(&p, "agentId")?);
-                Outcome::Ok(Value::Null)
-            }
-            "drainCalls" => Outcome::Ok(json!(d.drain_calls(s(&p, "agentId")?))),
-            "startDelivery" => {
-                let context = p.get("context").cloned().ok_or_else(|| EngineError::invalid("Missing context."))?;
-                d.start_delivery(&mut ports, context, opt_s(&p, "planNote").map(str::to_string)).map(|()| Value::Null).into()
-            }
-            "endPlanContinuation" => {
-                d.end_plan_continuation(&mut ports, s(&p, "agentId")?, opt_s(&p, "taskId")).map(|()| Value::Null).into()
-            }
-            "fireTimer" => {
-                let timer = p.get("handle").cloned().ok_or_else(|| EngineError::invalid("Missing handle."))?;
-                // Fired by the app (tests, a clock jump): the armed sleep must not fire it a second time.
-                let _ = parts.timers.port(&rt, "clear", std::slice::from_ref(&timer));
-                engine.timers_fired += 1;
-                engine.scheduler.fire_timer(&mut ports, &timer).map(|()| Value::Null).into()
-            }
-            "settleUnconfirmedStart" => {
-                d.settle_unconfirmed_start(&mut ports, s(&p, "deliveryId")?).map(|()| Value::Null).into()
-            }
-            "providerResumed" => d.provider_resumed(&mut ports, s(&p, "provider")?).map(|()| Value::Null).into(),
-            "modelForTurn" => Outcome::Ok(
-                d.model_for_turn(s(&p, "agentId")?, s(&p, "turnId")?).map_or(Value::Null, Value::String),
-            ),
-            "hasStartingDeliveries" => Outcome::Ok(Value::Bool(d.has_starting_deliveries(s(&p, "provider")?))),
-            "stats" => Outcome::Ok(json!({
-                "requests": engine.requests,
-                "timersFired": engine.timers_fired,
-                "timers": parts.timers.len(),
-                "holds": engine.holds.len(),
-                "nativeThreads": engine.native_threads,
-                "nativeThreadCalls": engine.native_thread_calls,
-            })),
-            other => {
-                return Err(EngineError {
-                    code: METHOD_NOT_FOUND,
-                    message: format!("No such method: runtime:drain.{other}"),
-                });
-            }
-        };
-        // The lanes that the operation scheduled run now, as the microtasks of the TS scheduler would.
-        let outcome = match outcome {
-            Outcome::Ok(result) => match engine.scheduler.run_scheduled(&mut ports) {
-                Ok(()) => Outcome::Ok(result),
-                Err(error) => Outcome::from(Err::<Value, _>(error)),
-            },
-            other => other,
-        };
-        let actions: Vec<Value> = engine
-            .scheduler
-            .take_actions()
-            .into_iter()
-            .map(|a| match a {
-                Action::SettleStaleTurn { agent_id, thread_id, turn_id, channel_lane } => {
-                    json!({ "kind": "settleStaleTurn", "agentId": agent_id, "threadId": thread_id, "turnId": turn_id, "channelLane": channel_lane })
-                }
-                Action::RecoverOrphans { agent_id } => json!({ "kind": "recoverOrphans", "agentId": agent_id }),
-            })
-            .collect();
-        engine.native_thread_calls += native_thread_calls;
-        let mut quiet = std::mem::take(&mut host.quiet_failures);
-        if let Some(thread_host) = thread_host.as_mut() {
-            quiet.append(&mut thread_host.quiet_failures);
-        }
-        let mut reply = reply_of(outcome, quiet);
-        reply.insert("actions".into(), Value::Array(actions));
-        Ok(Value::Object(reply))
+        let last = Arc::clone(&parts.last);
+        let result = drain_operation(engine, parts, rt, name, p);
+        // Also after a failure: the scheduler may have changed before it.
+        *last.lock().unwrap_or_else(|e| e.into_inner()) = engine.scheduler.clone();
+        result
     })
     .await?
+}
+
+/// The body of [`drain_request`], under the agent lock.
+fn drain_operation(
+    engine: &mut DrainEngine,
+    parts: DrainParts,
+    rt: tokio::runtime::Handle,
+    name: String,
+    p: Value,
+) -> Result<Value, EngineError> {
+    use std::sync::atomic::Ordering::Relaxed;
+    engine.requests += 1;
+    if name == "init" {
+        parts.native_plan.store(p.get("nativePlan") != Some(&json!(false)), Relaxed);
+        engine.native_threads = p.get("nativeThreads") == Some(&json!(true));
+    }
+    let native = NativePorts::new(Arc::clone(&parts.service))
+        .with_plan(parts.native_plan.load(Relaxed))
+        .with_data(Arc::clone(&parts.data));
+    let mut host = HostTurnPorts::new(Arc::clone(&parts.link), rt.clone(), "drain", ctx_of(&p), native)
+        .with_timers(Arc::clone(&parts.timers));
+    let mut thread_host = engine.native_threads.then(|| {
+        let native = NativePorts::new(Arc::clone(&parts.service)).with_data(Arc::clone(&parts.data));
+        HostTurnPorts::new(Arc::clone(&parts.link), rt.clone(), "threads", ctx_of(&p), native)
+    });
+    let mut native_thread_calls = 0;
+    let mut ports = DrainPorts {
+        host: &mut host,
+        threads: thread_host.as_mut().map(|ports| NativeThreads {
+            engine: &parts.threads,
+            redaction: &parts.redaction,
+            handle: &rt,
+            ports,
+            calls: &mut native_thread_calls,
+        }),
+    };
+    engine.scheduler.set_now(i(&p, "now").unwrap_or_else(|_| now_ms()));
+    let d = &mut engine.scheduler;
+    let hold = |h: Option<&'static str>| h.map_or(Value::Null, |h| json!(h));
+    let outcome: Outcome = match name.as_str() {
+        "init" => {
+            parts.timers.clear_all();
+            engine.scheduler = DrainScheduler::new();
+            engine.holds.clear();
+            Outcome::Ok(json!({
+                "nativePlan": parts.native_plan.load(Relaxed),
+                "nativeThreads": engine.native_threads,
+            }))
+        }
+        "mayDrain" => d.may_drain(&mut ports, s(&p, "agentId")?).map(Value::Bool).into(),
+        "ownChatHold" => d.own_chat_hold(&mut ports, s(&p, "agentId")?).map(hold).into(),
+        "taskHold" => d.task_hold(&mut ports, s(&p, "agentId")?, s(&p, "taskId")?).map(hold).into(),
+        "channelTurnLimit" => d.channel_turn_limit(&mut ports, s(&p, "agentId")?).map(|n| json!(n)).into(),
+        "channelTurnFull" => {
+            d.channel_turn_full(&mut ports, s(&p, "agentId")?, s(&p, "channelId")?).map(Value::Bool).into()
+        }
+        "messagingTurnActive" => d.messaging_turn_active(&mut ports, s(&p, "agentId")?).map(Value::Bool).into(),
+        "awaitsEndpointReload" => d.awaits_endpoint_reload(&mut ports, s(&p, "agentId")?).map(Value::Bool).into(),
+        "scheduleDrain" => d
+            .schedule_drain(&mut ports, s(&p, "agentId")?, p.get("followUsageLimit") == Some(&json!(true)))
+            .map(|()| Value::Null)
+            .into(),
+        "scheduleDrains" => {
+            let ids = strings(&p, "agentIds");
+            d.schedule_drains(&mut ports, &ids.iter().map(String::as_str).collect::<Vec<_>>())
+                .map(|()| Value::Null)
+                .into()
+        }
+        "retrySlotWaiters" => d.retry_slot_waiters(&mut ports).map(|()| Value::Null).into(),
+        "holdSessionSettings" => {
+            let h = d.hold_session_settings(s(&p, "agentId")?);
+            engine.next_hold += 1;
+            engine.holds.insert(engine.next_hold, h);
+            Outcome::Ok(json!(engine.next_hold))
+        }
+        "holdsSessionSettings" => Outcome::Ok(Value::Bool(d.holds_session_settings(s(&p, "agentId")?))),
+        "releaseSessionSettings" => {
+            let id = p
+                .get("hold")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| EngineError::invalid("Missing number parameter hold."))?;
+            match engine.holds.remove(&id) {
+                Some(h) => engine.scheduler.release_session_settings(&mut ports, &h).map(|()| Value::Null).into(),
+                None => Outcome::Ok(Value::Null),
+            }
+        }
+        "forgetAgent" => d.forget_agent(&mut ports, s(&p, "agentId")?).map(|()| Value::Null).into(),
+        "drainAgent" => d.drain_agent(&mut ports, s(&p, "agentId")?).map(|()| Value::Null).into(),
+        "runScheduled" => Outcome::Ok(Value::Null),
+        "finishSettlingTurn" => {
+            d.finish_settling_turn(s(&p, "turnId")?);
+            Outcome::Ok(Value::Null)
+        }
+        "finishRecovery" => {
+            d.finish_recovery(s(&p, "agentId")?);
+            Outcome::Ok(Value::Null)
+        }
+        "markRequeuedAtLimit" => {
+            d.mark_requeued_at_limit(s(&p, "agentId")?);
+            Outcome::Ok(Value::Null)
+        }
+        "drainCalls" => Outcome::Ok(json!(d.drain_calls(s(&p, "agentId")?))),
+        "startDelivery" => {
+            let context = p.get("context").cloned().ok_or_else(|| EngineError::invalid("Missing context."))?;
+            d.start_delivery(&mut ports, context, opt_s(&p, "planNote").map(str::to_string)).map(|()| Value::Null).into()
+        }
+        "endPlanContinuation" => {
+            d.end_plan_continuation(&mut ports, s(&p, "agentId")?, opt_s(&p, "taskId")).map(|()| Value::Null).into()
+        }
+        "fireTimer" => {
+            let timer = p.get("handle").cloned().ok_or_else(|| EngineError::invalid("Missing handle."))?;
+            // Fired by the app (tests, a clock jump): the armed sleep must not fire it a second time.
+            let _ = parts.timers.port(&rt, "clear", std::slice::from_ref(&timer));
+            engine.timers_fired += 1;
+            engine.scheduler.fire_timer(&mut ports, &timer).map(|()| Value::Null).into()
+        }
+        "settleUnconfirmedStart" => {
+            d.settle_unconfirmed_start(&mut ports, s(&p, "deliveryId")?).map(|()| Value::Null).into()
+        }
+        "providerResumed" => d.provider_resumed(&mut ports, s(&p, "provider")?).map(|()| Value::Null).into(),
+        "modelForTurn" => Outcome::Ok(
+            d.model_for_turn(s(&p, "agentId")?, s(&p, "turnId")?).map_or(Value::Null, Value::String),
+        ),
+        "hasStartingDeliveries" => Outcome::Ok(Value::Bool(d.has_starting_deliveries(s(&p, "provider")?))),
+        "stats" => Outcome::Ok(json!({
+            "requests": engine.requests,
+            "timersFired": engine.timers_fired,
+            "timers": parts.timers.len(),
+            "holds": engine.holds.len(),
+            "nativeThreads": engine.native_threads,
+            "nativeThreadCalls": engine.native_thread_calls,
+        })),
+        other => {
+            return Err(EngineError {
+                code: METHOD_NOT_FOUND,
+                message: format!("No such method: runtime:drain.{other}"),
+            });
+        }
+    };
+    // The lanes that the operation scheduled run now, as the microtasks of the TS scheduler would.
+    let outcome = match outcome {
+        Outcome::Ok(result) => match engine.scheduler.run_scheduled(&mut ports) {
+            Ok(()) => Outcome::Ok(result),
+            Err(error) => Outcome::from(Err::<Value, _>(error)),
+        },
+        other => other,
+    };
+    let actions: Vec<Value> = engine
+        .scheduler
+        .take_actions()
+        .into_iter()
+        .map(|a| match a {
+            Action::SettleStaleTurn { agent_id, thread_id, turn_id, channel_lane } => {
+                json!({ "kind": "settleStaleTurn", "agentId": agent_id, "threadId": thread_id, "turnId": turn_id, "channelLane": channel_lane })
+            }
+            Action::RecoverOrphans { agent_id } => json!({ "kind": "recoverOrphans", "agentId": agent_id }),
+        })
+        .collect();
+    engine.native_thread_calls += native_thread_calls;
+    let mut quiet = std::mem::take(&mut host.quiet_failures);
+    if let Some(thread_host) = thread_host.as_mut() {
+        quiet.append(&mut thread_host.quiet_failures);
+    }
+    let mut reply = reply_of(outcome, quiet);
+    reply.insert("actions".into(), Value::Array(actions));
+    Ok(Value::Object(reply))
 }
 
 /// What one ported operation ended with.
@@ -1736,6 +1805,81 @@ mod tests {
                 "drain threads.notAContractMethod",
             ]
         );
+    }
+
+    /// Ports that refuse every call (the reads below need none).
+    struct NoPorts;
+
+    impl TurnPorts for NoPorts {
+        fn call(&mut self, name: &str, _args: &[Value]) -> PortResult {
+            Err(PortError(format!("unexpected port {name}")))
+        }
+
+        fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn drain_reads_never_wait_for_a_running_drain_request() {
+        let engines = Engines::new(Arc::new(RuntimeService::new()), Arc::new(HostLink::default()));
+        let holds = |engines: &Engines, agent: &str| {
+            engines.drain_read(Some(0), &mut NoPorts, |drain, _| drain.holds_session_settings(agent))
+        };
+        assert!(!holds(&engines, "a1"));
+        let reply = engines.call("runtime:drain.holdSessionSettings", json!({ "agentId": "a1" })).await.unwrap();
+        assert_eq!(reply["result"], json!(1), "{reply}");
+        // Free: the live scheduler.
+        assert!(holds(&engines, "a1"));
+        // A request holds the agent lock: the state at the end of the last request, and a change of the running
+        // request is not seen yet.
+        let mut agent = engines.agent.lock().await;
+        agent.drain.scheduler.hold_session_settings("a2");
+        assert!(holds(&engines, "a1"));
+        assert!(!holds(&engines, "a2"));
+        drop(agent);
+        assert!(holds(&engines, "a2"));
+        // A failed request keeps its state too.
+        engines.agent.lock().await.drain.scheduler.hold_session_settings("a3");
+        let failed = engines.call("runtime:drain.ownChatHold", json!({})).await;
+        assert!(failed.is_err(), "{failed:?}");
+        let _agent = engines.agent.lock().await;
+        assert!(holds(&engines, "a3"));
+    }
+
+    /// The mailbox of one running delivery `d1` to `a1` in its own chat.
+    struct OneDelivery;
+
+    impl TurnPorts for OneDelivery {
+        fn call(&mut self, name: &str, _args: &[Value]) -> PortResult {
+            let context = json!({ "delivery": { "id": "d1", "recipientAgentId": "a1", "status": "running" } });
+            match name {
+                "mailbox.unresolvedDeliveries" => Ok(json!([context])),
+                "mailbox.getDelivery" => Ok(context),
+                "mailbox.laneIdForDelivery" => Ok(Value::Null),
+                _ => Err(PortError(format!("unexpected port {name}"))),
+            }
+        }
+
+        fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn boot_reads_never_wait_for_a_running_request() {
+        let engines = Engines::new(Arc::new(RuntimeService::new()), Arc::new(HostLink::default()));
+        let orphaned =
+            |engines: &Engines| engines.boot_read(&mut OneDelivery, |boot, ports| boot.has_orphaned_own_chat_delivery(ports, "a1"));
+        assert_eq!(orphaned(&engines), Ok(false));
+        engines.agent.lock().await.boot.orphan_deliveries_of_agent(&mut OneDelivery, "a1").unwrap();
+        // Free: the live state.
+        assert_eq!(orphaned(&engines), Ok(true));
+        // A request holds the agent lock: the state at the end of the last boot request (none yet).
+        let agent = engines.agent.lock().await;
+        assert_eq!(orphaned(&engines), Ok(false));
+        drop(agent);
+        // A failed boot request keeps its state too.
+        let failed = engines.call("runtime:boot.hasOrphanedOwnChatDelivery", json!({})).await;
+        assert!(failed.is_err(), "{failed:?}");
+        let _agent = engines.agent.lock().await;
+        assert_eq!(orphaned(&engines), Ok(true));
     }
 
     #[test]
