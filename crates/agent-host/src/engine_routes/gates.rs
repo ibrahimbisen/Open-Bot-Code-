@@ -3,7 +3,7 @@
 //! in the host, the answers of an app without them, so that the drain runs:
 //! - `memory.*`: `MemoryHold` with no host memory monitor (`memory-hold.ts` with `memory: null`): every agent may
 //!   drain, a reservation is nothing, the turn limit is the chosen one (option source `turnLimit`) or none.
-//! - `profileSave.mayDrain` (`ProfileSave`, AGENT-STORE): no profile save runs.
+//! - `profileSave.mayDrain` (`ProfileSave` of `agent:save-profile`, RT-WIRE3 `profile.rs`): no profile save runs.
 //! - `routines.mayDrain` (`RoutineScheduler`, REV-BD): no routine deletion runs.
 //!
 //! A stand-in is set only for a port with no answer yet, at the end of `engine_routes::install`; the owner's answer

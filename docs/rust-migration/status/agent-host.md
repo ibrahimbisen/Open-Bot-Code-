@@ -484,7 +484,8 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
 
 State 2026-12-10, second session. Commits: `655ca2df7` (port list, clippy fix), `82e38bab1` (threads options,
 workspace, lock and catalog ports, idle release, mailbox holds, re-entry guard), `500e996c9` (TS recorder),
-`e4a1f7df2` (known gaps, drain gates, clear context, guard for boot, parity test).
+`e4a1f7df2` (known gaps, drain gates, clear context, guard for boot, parity test), `16c8aa756` and the
+next commit (this handoff).
 
 Files: `src/engine_routes/{mod,drain,boot,limits,gates,thread_calls,thread_ports,workspace,fs,user_errors}.rs`,
 `engine_ports.json` (every port the engines call, by scope, from the runtime sources; `turns` holds the 5 turn ports
@@ -519,10 +520,17 @@ Tests:
 - `heavy.sh cargo test -p codebot-agent-host --offline --lib --test engine_ports -- engine_routes the_engine_port_answers`:
   12 passed (11 lib, 1 replay of 111 TS cases).
 - clippy `-p codebot-agent-host --all-targets`: no warning in `engine_routes`.
+- Whole crate (`cargo test -p codebot-agent-host --no-fail-fast`, 10:00): 189 of 191 lib tests passed and every
+  integration test passed except 4 tests outside `engine_routes`, none of which builds the engine routes:
+  `ports::tests::an_answer_that_waits..` (plain `AgentPorts`), `service::tests::the_installed_host..` (`get_status`,
+  `service.rs` mid-edit), `tools_router` (fake env, no host) and `tools_engine_host` (new file of AGENT-TOOLS).
 - Re-record: `heavy.sh bun crates/agent-host/tools/record-engine-ports.ts`.
 
 Known differences:
-- Re-entry: TypeScript runs the drain call at once; here it runs after the running request.
+- Re-entry: TypeScript runs the drain call at once; here it runs after the running request. The guard also catches
+  a turns or threads port answer that calls a drain wrapper while an unrelated drain or boot request runs (no
+  deadlock there): today only `delivery.rs` `end_plan_continuation` (RT-WIRE3, from a send-message tool) and
+  `lifecycle/removal.rs` `task_for` can do that; the call is then sent after the running request (FIFO order kept).
 - Also re-entry: another part's drain port answer during a drain timer request (which the runtime runs itself) stalls
   up to `LOCK_WAIT` if it waits for the drain queue. RT-WIRE3 is asked for the scope of `ports::answering`.
 - The synchronous reads see the scheduler as the last request left it.
