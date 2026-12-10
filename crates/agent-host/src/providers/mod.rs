@@ -22,6 +22,7 @@ pub mod diagnostics;
 pub mod drivers;
 pub mod agent_update;
 pub mod failover;
+pub mod host_hooks;
 pub mod model_choice;
 pub mod ports;
 pub mod runtime;

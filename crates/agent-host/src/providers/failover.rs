@@ -392,37 +392,6 @@ pub fn may_continue_stopped_work(host: &AgentHost, agent_id: &str) -> bool {
     returns || usage_limit_backup(host, agent_id, true).is_some() || pool_backup(host, agent_id)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn haiku_models_are_found_as_words() {
-        assert!(is_haiku_model("claude-haiku-4-5"));
-        assert!(is_haiku_model("anthropic/Haiku"));
-        assert!(is_haiku_model("haiku"));
-        assert!(!is_haiku_model("haikus"));
-        assert!(!is_haiku_model("claude-sonnet"));
-        assert!(!is_haiku_model("haiku/sonnet"));
-    }
-
-    #[test]
-    fn model_choices_compare_with_the_default_account() {
-        let agent = json!({ "provider": "codex", "model": "m", "providerAccountId": "" });
-        assert_eq!(agent_model_choice(&agent), json!({ "provider": "codex", "model": "m" }));
-        assert!(same_model_choice(
-            &json!({ "provider": "codex", "model": "m" }),
-            &json!({ "provider": "codex", "model": "m", "providerAccountId": "default" })
-        ));
-        assert!(!same_model_choice(
-            &json!({ "provider": "codex", "model": "m" }),
-            &json!({ "provider": "codex", "model": "m", "providerAccountId": "a1" })
-        ));
-        let limit = usage_limit_of(&json!({ "provider": "codex", "model": "m", "providerAccountId": "default" }));
-        assert_eq!(limit, LimitKey::new("codex", None, "m"));
-    }
-}
 
 /// `store.list()` as JSON records.
 fn all_agents(host: &AgentHost) -> Vec<Value> {
@@ -542,5 +511,37 @@ pub fn forget_haiku_skipped(host: &AgentHost, provider: &str, model: &str) {
             let agent_id = text(&agent, "id").unwrap_or_default();
             state.haiku_skipped.remove(&haiku_key(agent_id, Some(provider), Some(model)));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn haiku_models_are_found_as_words() {
+        assert!(is_haiku_model("claude-haiku-4-5"));
+        assert!(is_haiku_model("anthropic/Haiku"));
+        assert!(is_haiku_model("haiku"));
+        assert!(!is_haiku_model("haikus"));
+        assert!(!is_haiku_model("claude-sonnet"));
+        assert!(!is_haiku_model("haiku/sonnet"));
+    }
+
+    #[test]
+    fn model_choices_compare_with_the_default_account() {
+        let agent = json!({ "provider": "codex", "model": "m", "providerAccountId": "" });
+        assert_eq!(agent_model_choice(&agent), json!({ "provider": "codex", "model": "m" }));
+        assert!(same_model_choice(
+            &json!({ "provider": "codex", "model": "m" }),
+            &json!({ "provider": "codex", "model": "m", "providerAccountId": "default" })
+        ));
+        assert!(!same_model_choice(
+            &json!({ "provider": "codex", "model": "m" }),
+            &json!({ "provider": "codex", "model": "m", "providerAccountId": "a1" })
+        ));
+        let limit = usage_limit_of(&json!({ "provider": "codex", "model": "m", "providerAccountId": "default" }));
+        assert_eq!(limit, LimitKey::new("codex", None, "m"));
     }
 }

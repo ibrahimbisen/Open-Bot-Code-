@@ -162,13 +162,28 @@ async fn channels_wake(_host: &Arc<AgentHost>) -> AgentResult<()> {
     Ok(())
 }
 
-/// `#threads.readWorkSteps(session)`: the thread lifecycle of the host does not read work steps yet (RT-WIRE3).
-async fn read_work_steps(_host: &Arc<AgentHost>, _session: &Value) -> AgentResult<Option<String>> {
-    Ok(None)
+/// `#threads.readWorkSteps(session)` (`runtime:threads.readWorkSteps`): the work steps of the session that the
+/// switch replaces, read from its provider while the provider has the thread loaded; `None` when it has not. The
+/// thread lifecycle logs a failed read and gives `None`; a failed engine call (the engines did not start, a port that
+/// is not answered yet: `handoffToolSteps.readCapturedSteps`, RT-WIRE3) is logged here too, and the switch goes on
+/// without the steps.
+async fn read_work_steps(host: &Arc<AgentHost>, session: &Value) -> AgentResult<Option<String>> {
+    match crate::engine_routes::thread_calls::request(host, "readWorkSteps", json!({ "session": session })).await {
+        Ok(Value::String(steps)) => Ok(Some(steps)),
+        Ok(_) => Ok(None),
+        Err(error) => {
+            tracing::warn!(error = %error.message, "The work steps of a replaced provider session were not read.");
+            Ok(None)
+        }
+    }
 }
 
-/// `#threads.saveWorkSteps(session, steps)`.
-async fn save_work_steps(_host: &Arc<AgentHost>, _session: &Value, _steps: &str) -> AgentResult<()> {
+/// `#threads.saveWorkSteps(session, steps)` (`runtime:threads.saveWorkSteps`): a failure is only logged.
+async fn save_work_steps(host: &Arc<AgentHost>, session: &Value, steps: &str) -> AgentResult<()> {
+    let params = json!({ "session": session, "captured": steps });
+    if let Err(error) = crate::engine_routes::thread_calls::request(host, "saveWorkSteps", params).await {
+        tracing::warn!(error = %error.message, "The work steps of a replaced provider session were not saved.");
+    }
     Ok(())
 }
 
@@ -873,7 +888,7 @@ pub async fn apply_agent_update(
             codebot_db::thread_misc::ProviderSessions::new(db).update_config(session_id, thread_id, model, effort, &now)
         })?;
     }
-    let had_pending = previous.as_ref().and_then(|previous| previous.get("pendingRuntime")).is_some_and(|pending| truthy_value(pending));
+    let had_pending = previous.as_ref().and_then(|previous| previous.get("pendingRuntime")).is_some_and(truthy_value);
     if had_pending && !agent.get("pendingRuntime").is_some_and(truthy_value) {
         crate::engine_routes::drain::schedule_drain(host, &new_id);
     }

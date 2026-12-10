@@ -479,6 +479,38 @@ struct StartOptions {
 /// `hooks.bindClient`: the engine side of a new client.
 pub type BindClient = Box<dyn Fn(&Arc<AgentHost>, &SharedClient) + Send + Sync>;
 
+/// How the runtime finds a provider CLI (`findCli` / `chooseInstalledFirst` of `src/backend/cli.ts`, which
+/// `#resolveProviderCli` calls): the real lookup ([`SystemCli`]), or fixed CLIs in a test that must not run a CLI of the
+/// computer.
+pub trait CliLookup: Send + Sync {
+    /// `chooseInstalledFirst(cliProvider, { bundled, preferInstalled, installedChosen })`.
+    fn choose(
+        &self,
+        cli_provider: &str,
+        bundled: Option<String>,
+        prefer_installed: bool,
+        installed_chosen: bool,
+    ) -> BoxFuture<Result<cli::InstalledFirstChoice, CliError>>;
+}
+
+/// The CLI lookup of the app: the login shell's `PATH`, the copy in the app, the usual install folders.
+pub struct SystemCli;
+
+impl CliLookup for SystemCli {
+    fn choose(
+        &self,
+        cli_provider: &str,
+        bundled: Option<String>,
+        prefer_installed: bool,
+        installed_chosen: bool,
+    ) -> BoxFuture<Result<cli::InstalledFirstChoice, CliError>> {
+        let cli_provider = cli_provider.to_string();
+        Box::pin(async move {
+            cli::choose_installed_first(&cli_provider, bundled.as_deref(), prefer_installed, installed_chosen).await
+        })
+    }
+}
+
 pub struct ProviderRuntime {
     me: Weak<ProviderRuntime>,
     state: Mutex<State>,
@@ -486,6 +518,7 @@ pub struct ProviderRuntime {
     context: RwLock<Arc<dyn ProviderContext>>,
     visibility: RwLock<Arc<dyn super::ModelVisibility>>,
     factory: RwLock<Arc<dyn ClientFactory>>,
+    cli_lookup: RwLock<Arc<dyn CliLookup>>,
     bind: RwLock<Option<Arc<BindClient>>>,
     host: RwLock<Weak<AgentHost>>,
     sink: Arc<dyn ProviderSink>,
@@ -566,6 +599,7 @@ impl ProviderRuntime {
             context: RwLock::new(Arc::new(EmptyContext)),
             visibility: RwLock::new(Arc::new(super::AllModelsVisible)),
             factory: RwLock::new(Arc::new(DriverFactory)),
+            cli_lookup: RwLock::new(Arc::new(SystemCli)),
             bind: RwLock::new(None),
             host: RwLock::new(Weak::new()),
             sink,
@@ -641,9 +675,16 @@ impl ProviderRuntime {
         *self.factory.write().unwrap_or_else(PoisonError::into_inner) = factory;
     }
 
-    /// The host whose agent thread runs the engine side of the clients ([`ProviderRuntime::set_bind_client`]).
+    /// The CLI lookup (default: [`SystemCli`]).
+    pub fn set_cli_lookup(&self, lookup: Arc<dyn CliLookup>) {
+        *self.cli_lookup.write().unwrap_or_else(PoisonError::into_inner) = lookup;
+    }
+
+    /// The host whose agent thread runs the engine side of the clients ([`ProviderRuntime::set_bind_client`]); its
+    /// agents, turns and queues answer the runtime's hooks ([`super::host_hooks::HostProviderHooks`]).
     pub fn attach_host(&self, host: &Arc<AgentHost>) {
         *self.host.write().unwrap_or_else(PoisonError::into_inner) = Arc::downgrade(host);
+        self.set_hooks(Arc::new(super::host_hooks::HostProviderHooks::new(Arc::downgrade(host))));
     }
 
     /// `hooks.bindClient(client)`: called for each new client before its first event can be read. Once a client is
@@ -1002,6 +1043,20 @@ impl ProviderRuntime {
     /// `runsOnOwnProcess(agentId)`.
     pub fn runs_on_own_process(&self, _agent_id: &str) -> bool {
         false
+    }
+
+    /// `stopAgentProcess(agentId)`: stops the agent's own (confined) provider process after its start. The runtime
+    /// starts no confined process yet ([`ProviderRuntime::runs_on_own_process`]), so there is none to stop.
+    pub async fn stop_agent_process(&self, _agent_id: &str) -> Result<(), ProviderError> {
+        Ok(())
+    }
+
+    /// `releaseFolderProcesses(provider, folder)`: whether the provider kept a process that holds `folder` (work
+    /// uses it), `None` when the client has no `releaseFolderProcesses` member, the service stops or the runtime is
+    /// not ready. No Rust client has the member yet, so the answer is `None` (the caller then releases the shared
+    /// process: [`ProviderRuntime::release_shared_process`]).
+    pub async fn release_folder_processes(&self, _provider: &str, _folder: &str) -> Result<Option<bool>, ProviderError> {
+        Ok(None)
     }
 
     /// `requireReadyClient(provider)`.
@@ -1705,7 +1760,8 @@ impl ProviderRuntime {
                 let state = self.state();
                 state.installed_chosen.contains(cli_provider) || state.installed_fallback.contains(cli_provider)
             };
-            let choice = cli::choose_installed_first(cli_provider, bundled.as_deref(), prefer_installed, chosen).await?;
+            let lookup = read(&self.cli_lookup);
+            let choice = lookup.choose(cli_provider, bundled, prefer_installed, chosen).await?;
             let mut state = self.state();
             state.cli_sources.insert(provider.to_string(), (choice.cli.source, choice.cli.incomplete));
             match choice.passed_over {
