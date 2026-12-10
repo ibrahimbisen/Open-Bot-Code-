@@ -624,7 +624,7 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
-- 2026-12-10 04:26 WS explorer remote branch (working tree, uncommitted: `workspace-app/src/explorer_remote.rs`,
+- 2026-12-10 04:24 WS explorer remote branch (working tree, uncommitted: `workspace-app/src/explorer_remote.rs`,
   `workspace/src/handlers.rs` `SCOPED_EXPLORER`): the 15 scoped channels as `explorer-handlers.ts:124`-`:177`;
   `reveal` refuses with `clientUnsupported` (`unsupportedRemote`), `watch`/`unwatch` answer nothing, the rest need
   `explorer-v1` and POST with the route's decoder; a recorded parity test comes with it
