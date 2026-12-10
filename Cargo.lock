@@ -850,6 +850,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
+ "codebot-app-services",
  "codebot-bridge",
  "codebot-os",
  "codebot-services",
@@ -883,12 +884,18 @@ dependencies = [
  "codebot-providers",
  "codebot-runtime",
  "codebot-workspace",
+ "futures-util",
+ "icu_collator",
+ "jiff 1.1.0",
  "libc",
+ "nix 0.30.1",
  "regex",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "tokio",
+ "tokio-util",
  "tracing",
  "uuid",
 ]
@@ -897,12 +904,15 @@ dependencies = [
 name = "codebot-app-catalog"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "base64 0.22.1",
+ "codebot-app-services",
  "codebot-bridge",
  "codebot-catalog",
  "codebot-db",
  "codebot-services",
  "codebot-workflows",
+ "getrandom 0.3.4",
  "regex",
  "rusqlite",
  "serde",
@@ -912,6 +922,7 @@ dependencies = [
  "tracing",
  "unicode-normalization",
  "ureq",
+ "url",
  "uuid",
 ]
 
@@ -1031,16 +1042,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "codebot-cloud-sync"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "codebot-services",
+ "futures-util",
+ "hex",
+ "regex",
+ "reqwest",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "url",
+ "uuid",
+ "webpki-roots",
+]
+
+[[package]]
 name = "codebot-connectors"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "codebot-app-services",
  "codebot-bridge",
  "codebot-catalog",
  "codebot-os",
  "codebot-services",
  "hmac 0.12.1",
  "nix 0.30.1",
+ "rand 0.8.8",
  "regex",
  "serde",
  "serde_json",
@@ -1048,7 +1086,9 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "tokio",
+ "tokio-util",
  "tracing",
+ "ureq",
  "url",
  "uuid",
 ]
@@ -1066,10 +1106,13 @@ name = "codebot-core"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "codebot-account",
+ "codebot-app-catalog",
  "codebot-app-services",
  "codebot-bridge",
  "codebot-catalog",
  "codebot-db",
+ "codebot-host",
  "codebot-messaging",
  "codebot-os",
  "codebot-runtime",
@@ -1077,6 +1120,7 @@ dependencies = [
  "codebot-team",
  "codebot-velm-host",
  "codebot-velm-tools",
+ "codebot-voice",
  "codebot-whatsapp",
  "codebot-workflows",
  "codebot-workspace",
@@ -1111,9 +1155,13 @@ dependencies = [
 name = "codebot-host"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "base64 0.22.1",
+ "codebot-app-services",
  "codebot-bridge",
+ "codebot-servers",
  "codebot-team",
+ "futures-util",
  "ring",
  "serde",
  "serde_json",
@@ -1136,9 +1184,13 @@ dependencies = [
  "codebot-services",
  "codebot-workflows",
  "jiff 1.1.0",
+ "regex",
  "serde_json",
  "tempfile",
  "tokio",
+ "tracing",
+ "ureq",
+ "url",
  "uuid",
 ]
 
@@ -1247,6 +1299,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "codebot-bridge",
+ "codebot-runtime",
  "codebot-services",
  "crc32fast",
  "filetime",
@@ -1276,6 +1329,7 @@ dependencies = [
  "base64 0.22.1",
  "codebot-line-json",
  "codebot-runtime",
+ "codebot-workflows",
  "fancy-regex",
  "regex",
  "serde",
@@ -1284,6 +1338,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "ureq",
  "url",
  "uuid",
 ]
@@ -1330,9 +1385,11 @@ dependencies = [
 name = "codebot-servers"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "base64 0.22.1",
  "chrono",
+ "codebot-app-services",
  "codebot-bridge",
  "codebot-services",
  "codebot-team",
@@ -1380,11 +1437,15 @@ dependencies = [
 name = "codebot-tauri-shell"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "base64 0.22.1",
  "block2",
+ "codebot-app-services",
  "codebot-bridge",
+ "codebot-browser",
  "codebot-catalog",
  "codebot-core",
+ "codebot-db",
  "codebot-messaging",
  "codebot-migrate",
  "codebot-os",
@@ -1395,12 +1456,14 @@ dependencies = [
  "futures-util",
  "gdkx11",
  "gtk",
+ "libc",
  "notify-rust",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "percent-encoding",
  "png",
+ "rusqlite",
  "serde",
  "serde_json",
  "tauri",
@@ -1502,6 +1565,7 @@ name = "codebot-voice"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "codebot-app-services",
  "codebot-bridge",
  "codebot-services",
  "futures-util",
@@ -1573,17 +1637,27 @@ dependencies = [
 name = "codebot-workflow-app"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "base64 0.22.1",
+ "bytes",
  "codebot-app-services",
  "codebot-bridge",
  "codebot-db",
  "codebot-workflows",
+ "getrandom 0.3.4",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "jiff 1.1.0",
+ "regex",
  "rusqlite",
  "serde",
  "serde_json",
+ "subtle",
  "tempfile",
  "tokio",
  "tracing",
+ "url",
  "uuid",
 ]
 
@@ -1628,8 +1702,9 @@ dependencies = [
 name = "codebot-workspace-app"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "codebot-app-services",
  "codebot-bridge",
- "dunce",
  "icu_collator",
  "icu_locale_core",
  "nix 0.30.1",
