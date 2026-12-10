@@ -18,8 +18,10 @@ use serde_json::{Map, Value};
 
 use crate::texts::{is_fixed_source_text, text};
 
+pub mod agent_view;
 pub mod host_settings;
 pub mod vault;
+pub mod workflows;
 
 /// What a route answers: JSON through the codecs of `#json`, an empty answer, or raw bytes.
 pub enum RouteAnswer {
@@ -111,6 +113,8 @@ impl<'a> RouteRequest<'a> {
 pub struct RouteServices {
     vault: OnceLock<Arc<dyn vault::TeamApiVault>>,
     host_settings: OnceLock<Arc<dyn host_settings::TeamApiHostSettings>>,
+    agents: OnceLock<Arc<dyn agent_view::TeamAgents>>,
+    workflows: OnceLock<Arc<dyn workflows::TeamWorkflows>>,
 }
 
 impl RouteServices {
@@ -124,6 +128,16 @@ impl RouteServices {
         let _ = self.host_settings.set(settings);
     }
 
+    /// `options.agents.listAgents` and `options.agentAccess` (SRV2): the agent view of the agent route groups.
+    pub fn set_agents(&self, agents: Arc<dyn agent_view::TeamAgents>) {
+        let _ = self.agents.set(agents);
+    }
+
+    /// `options.workflows` and `options.workflowFolders` (SRV2).
+    pub fn set_workflows(&self, workflows: Arc<dyn workflows::TeamWorkflows>) {
+        let _ = self.workflows.set(workflows);
+    }
+
     /// The capabilities of `#servedCapabilities` whose option is installed and whose routes answer here.
     pub fn served_capabilities(&self) -> HashSet<String> {
         let mut served = HashSet::new();
@@ -132,6 +146,9 @@ impl RouteServices {
         }
         if let Some(settings) = self.host_settings.get() {
             served.extend(host_settings::capabilities(settings.as_ref()).into_iter().map(str::to_string));
+        }
+        if let Some(workflows) = self.workflows.get() {
+            served.extend(workflows::capabilities(workflows.as_ref(), false).into_iter().map(str::to_string));
         }
         served
     }
@@ -154,6 +171,16 @@ impl RouteServices {
         }
         if let Some(answer) = host_settings::route_host_settings(&request, self.host_settings.get()).await? {
             return Ok(Some(answer));
+        }
+        if path.starts_with("/v1/workflow") {
+            let view = agent_view::AgentView::new(&request, self.agents.get()).await;
+            let workflows = self.workflows.get();
+            if let Some(answer) = workflows::route_workflows(&request, workflows, &view, false).await? {
+                return Ok(Some(answer));
+            }
+            if let Some(answer) = workflows::route_workflow_folders(&request, workflows, &view).await? {
+                return Ok(Some(answer));
+            }
         }
         Ok(None)
     }
