@@ -18,7 +18,8 @@ Severity: critical (trust boundary, data loss, secret leak), high (wrong data wr
   wanted), RP-016 (RT-WIRE3 fix in working tree), RP-017 (custom agents, vault, CRM, webhooks, cloud sync, prov-admin,
   voice key stores registered; messaging and the ingress queue key still private; Bitwarden saved record and unlock
   key not registered), RP-018 (project lock, AGENT-ENGINES + RT-WIRE3), RP-019 (workflow folders text, WF-PORT),
-  RP-020 (agent delete leaves API key files and browser session, AGENT-STORE; test
+  RP-021 (template publish checks secrets without the registry, CATALOG), RP-022 (turn engine redactor not fed,
+  RT-WIRE3), RP-020 (agent delete leaves API key files and browser session, AGENT-STORE; test
   `crates/agent-host/tests/qa_review_agent_delete.rs`, not committed until it compiles).
 - Test safety: W-14 (manual shell runs, Windows agent root, smoke.sh with the shell binary), W-15 (Electron Rust
   profiles open the real Keychain item; QA-E2E blocks them on this Mac since `1512f86f4`; CORE3 fix open), W-16
@@ -47,6 +48,8 @@ Severity: critical (trust boundary, data loss, secret leak), high (wrong data wr
 | RP-018 | high (security, once the agent channels run) | AGENT-ENGINES (read the source), RT-WIRE3 (pass it) | the agent host's sandbox and lock (`agent:*` turns, `background-processes`, failover) | `agent-host/src/engine_routes/workspace.rs:67` (`project_context` is always `None`, code); the stand-ins named in `providers/failover.rs:11` and `workspace_files.rs:11` (module text: the lock follows `access`); `engine_routes/boot.rs:64` `set_project_workspace` exists but nothing in `agent-host` calls it (grep) | by code read, no test yet; the fix adds a project source and its test |
 | RP-019 | low | WF-PORT (WF-B owns the group) | `workflows:folders`, `workflows:folder-action` on a joined server without `workflow-folders-v1` | `crates/workflow-app/src/workflows/remote.rs:112` (working tree, uncommitted): the folders capability goes through `need`, so the error is `error.workflow.serverTooOld` | by code read, no test (the file is not committed; a test now could break the build when its API moves). Electron: `remoteFolders` (`workflow-handlers.ts:179`) throws `error.team.workflowFoldersUnsupported` ("Workflow folders are not supported by this connection."); the text is already in `workflows/text.rs:123` and unused |
 | RP-020 | medium (privacy; live once RP-016's fix installs the host) | AGENT-STORE (`lifecycle/removal.rs`), with BROWSER-PORT (agent browser session), MSG3 (messaging lanes), the API key part's owner | `agent:delete` | `crates/agent-host/src/lifecycle/removal.rs:235`-`:247`, `:276` (committed `ab771dee0`): the steps are seams that assume the part has no data | `crates/agent-host/tests/qa_review_agent_delete.rs` `rp020_a_deleted_agent_leaves_no_api_key_files`. 04:26: the API key part is fixed in AGENT-STORE's working tree (`removal.rs:312` `remove_api_keys`, uncommitted) and the test passes on it (`agent-delete-1.log`, 1 passed); still seams: `browser.clearAgentSession` (`:276`), `messaging.deleteForAgent` (`:235`), channel contexts (`:242`) |
+| RP-021 | high (secret upload) | CATALOG (`templates`) | `marketplace` template publish (`publish`) | `crates/app-catalog/src/templates/contract.rs:259`: `assert_no_secrets` checks with `Redactor::new()` (built-in patterns only) | `crates/app-catalog/tests/qa_review_templates.rs` `rp021_a_template_with_a_registered_secret_is_refused` (run queued) |
+| RP-022 | medium (secrets in model sends and traces, once the agent channels run) | RT-WIRE3 (`agent-host/src/engines.rs`), runtime engines owner | the turn engine's finish-check texts, tool results, step facts, traces | `crates/agent-host/src/engines.rs:53` (no `register_redaction`), `crates/runtime/src/turn_lifecycle.rs:332` (private `Redactor`) | by code read, no test (see the detail) |
 
 ### RP-001: a page chooses the explorer's root folders (read, write, rename, trash of any file)
 
@@ -317,6 +320,35 @@ to a built-in model (Electron `CustomEndpoints.removeCustomAgent`), so they keep
 always answers `restart: "not-running"`; `leftover:start-job` fails; CRM and leftover events are lost (RP-009).
 Projects' `reconcile` is safe (it waits for `agents_loaded`). Fix: install the agent host in the core, or keep these
 rows PORT. Next session: run the test first (it was not built yet).
+
+### RP-021: a template with a saved secret goes to the marketplace (2026-12-10 04:29)
+
+Electron checks the template snapshot before the upload with `containsSecret` of `@codebot/logging`, the process
+registry that holds every secret the app registered (vault items, agent and provider API keys, custom agent values,
+CRM keys, ...): `assertNoSecrets` (`src/main/agent-template-service.ts:198`, `:432`) refuses with
+`error.marketplace.secretInName`/`Title`/`Instructions`/`Routine`/`Skill`. The Rust `assert_no_secrets`
+(`crates/app-catalog/src/templates/contract.rs:257`-`:264`, called by `templates/mod.rs:167` before the form is
+posted) makes a new `codebot_runtime::redaction::Redactor::new()`, which knows only the built-in patterns. So a
+saved password or key written into the instructions, a routine or an embedded skill passes and is uploaded. Fix:
+`codebot_runtime::redaction::contains_secret(field)` (the process registry). Test: the file above (a neutral value
+that the built-in patterns do not catch, registered in the process registry).
+
+### RP-022: the turn engine of the Tauri host redacts without the registered secrets (2026-12-10 04:29)
+
+The Rust turn engine redacts its texts with its own `Redactor` (`runtime/src/turn_lifecycle.rs:332`): tool results
+for the finish check (`turn_lifecycle/notify.rs:761`), tool failure texts (`:701`), step facts and details
+(`:752`, `:777`-`:787`), traces (`:764`, `turn_traces.rs:89`). That redactor gets secrets only from the
+`runtime:redaction.registerSecretValues`/`registerPublicValues` calls of a TypeScript side (`runtime/src/rpc.rs:80`-
+`:85` -> `host_ports/engines.rs:507`). The Tauri host makes the engines with no TypeScript side
+(`agent-host/src/engines.rs:53` `Engines::with_data(RuntimeService::new(), ...)`), and nothing in `agent-host`,
+`core` or `tauri-shell` calls `register_redaction` (grep). So only the built-in patterns apply. Electron's turn loop
+uses the process registry: `redactText(hooks.redactMcp(text))` for the finish-check request and tool results
+(`turn-lifecycle.ts:942`, `:2889`, `:3867`, `:3884`), `thread-items.ts:628`, `turn-traces.ts:74`. The finish-check
+texts go to a model, so a registered secret in a tool result is sent. (Electron's `RustTurnRoute` does not feed the
+engine either; the TS loop is the reference.) Fix: the host feeds its engines from the process registry (each
+`register_secret_value*` also reaches `Engines::register_redaction`, or the lifecycle redacts with
+`codebot_runtime::redaction` when there is no TypeScript side). Downstream re-redaction of the step details was not
+traced end to end; the mailbox text uses the process registry (`agent-host/src/mailbox/mod.rs:37`).
 
 ### RP-020: deleting an agent leaves its API key files and browser session on disk (2026-12-10 04:17)
 
