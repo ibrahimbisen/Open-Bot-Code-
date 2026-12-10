@@ -422,7 +422,12 @@ export class ConversationWriter {
   changedConversationMessages(threadId: string, written: readonly ConversationMessage[]): ConversationMessage[] {
     const rust = threadsGoToRust(this.#core);
     if (rust) {
-      return rust.call("db:threads.writer.changedMessages", { threadId, messages: written });
+      const changed = new Set(
+        rust
+          .call<ConversationMessage[]>("db:threads.writer.changedMessages", { threadId, messages: written })
+          .map((message) => message.id),
+      );
+      return written.filter((message) => changed.has(message.id));
     }
     const messages = withoutDeletedMessages(this.#core.connection, threadId, written);
     if (messages.length === 0) return [];

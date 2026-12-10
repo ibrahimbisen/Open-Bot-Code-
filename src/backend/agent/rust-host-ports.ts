@@ -36,9 +36,12 @@ export function isAgentClient(value: unknown): value is AgentClient {
   );
 }
 
-interface SnapshotLike {
+export interface SnapshotRef {
   agentId: string;
   threadId: string | null;
+}
+
+interface SnapshotLike extends SnapshotRef {
   revision: unknown;
   messages: unknown[];
 }
@@ -150,12 +153,13 @@ function mergeInto(
 
 const SNAPSHOT_BASE_LIMIT = 512;
 
-function snapshotKey(snapshot: SnapshotLike): string {
+function snapshotKey(snapshot: SnapshotRef): string {
   return `${snapshot.agentId}\u0000${typeof snapshot.threadId === "string" ? snapshot.threadId : ""}`;
 }
 
-interface RequestContext {
+export interface RequestContext {
   client: AgentClient | null;
+  readonly live: (snapshot: SnapshotRef) => Record<string, unknown> | undefined;
 }
 
 export interface HostPortServerOptions {
@@ -163,8 +167,9 @@ export interface HostPortServerOptions {
   clients: ClientIds;
   special?: Record<string, (args: unknown[], context: RequestContext) => unknown>;
   adapt?: Record<string, (args: unknown[]) => unknown[]>;
-  liveSnapshot?: (snapshot: SnapshotLike) => Record<string, unknown> | undefined;
+  liveSnapshot?: (snapshot: SnapshotRef) => Record<string, unknown> | undefined;
   snapshotCopies?: readonly string[];
+  serialRequests?: boolean;
 }
 
 const ENDED_CONTEXT_LIMIT = 4096;
@@ -179,6 +184,8 @@ export class HostPortServer {
   readonly #snapshotBases = new Map<string, Record<string, unknown>>();
   readonly #contexts = new Map<string, RequestContext>();
   readonly #ended = new Set<string>();
+  readonly #serial: boolean;
+  #implicit: string | null = null;
 
   constructor(options: HostPortServerOptions) {
     this.#deps = options.deps;
@@ -187,10 +194,11 @@ export class HostPortServer {
     this.#adapt = options.adapt ?? {};
     this.#liveSnapshot = options.liveSnapshot;
     this.#snapshotCopies = new Set(options.snapshotCopies ?? []);
+    this.#serial = options.serialRequests === true;
   }
 
   open(ctx: string, client: AgentClient | null): () => void {
-    this.#contexts.set(ctx, { client });
+    this.#contexts.set(ctx, this.#context(client));
     return () => {
       this.#contexts.delete(ctx);
       this.#ended.add(ctx);
@@ -204,9 +212,9 @@ export class HostPortServer {
   async handle(call: HostCall): Promise<unknown> {
     if (call.ctx !== null && this.#ended.has(call.ctx))
       throw new Error(`The engine request ${call.ctx} has ended, so the app refuses its late port call ${call.name}.`);
-    const context = (call.ctx !== null ? this.#contexts.get(call.ctx) : undefined) ?? { client: null };
+    const context = this.#requestContext(call.ctx);
     const copies = this.#snapshotCopies.has(call.name);
-    const decoded = call.args.map((arg) => this.#decode(arg, copies));
+    const decoded = call.args.map((arg) => this.#decode(arg, context, copies));
     const adapt = this.#adapt[call.name];
     const args = adapt ? adapt(decoded) : decoded;
     const special = this.#special[call.name];
@@ -235,9 +243,43 @@ export class HostPortServer {
     return this.encode(answer, context);
   }
 
-  #decode(arg: unknown, copies = false): unknown {
+  #requestContext(ctx: string | null): RequestContext {
+    if (this.#serial && this.#implicit !== null && this.#implicit !== ctx) {
+      this.#contexts.delete(this.#implicit);
+      this.#implicit = null;
+    }
+    const known = ctx === null ? undefined : this.#contexts.get(ctx);
+    if (known) return known;
+    const context = this.#context(null);
+    if (this.#serial && ctx !== null) {
+      this.#contexts.set(ctx, context);
+      this.#implicit = ctx;
+    }
+    return context;
+  }
+
+  #context(client: AgentClient | null): RequestContext {
+    const pinned = new Map<string, Record<string, unknown>>();
+    const resolve = this.#liveSnapshot;
+    return {
+      client,
+      live: (snapshot) => {
+        const kept = pinned.get(snapshotKey(snapshot));
+        if (kept || !resolve) return kept;
+        const found = resolve(snapshot);
+        if (!found) return undefined;
+        const foundKey = isSnapshotJson(found) ? snapshotKey(found) : null;
+        const live = (foundKey === null ? undefined : pinned.get(foundKey)) ?? found;
+        pinned.set(snapshotKey(snapshot), live);
+        if (foundKey !== null) pinned.set(foundKey, live);
+        return live;
+      },
+    };
+  }
+
+  #decode(arg: unknown, context: RequestContext, copies = false): unknown {
     if (typeof arg !== "object" || arg === null) return arg;
-    if (Array.isArray(arg)) return arg.map((item) => this.#decode(item, copies));
+    if (Array.isArray(arg)) return arg.map((item) => this.#decode(item, context, copies));
     const record = arg as Record<string, unknown>;
     if (typeof record.$error === "string" && Object.keys(record).length === 1) return new Error(record.$error);
     if (
@@ -250,7 +292,7 @@ export class HostPortServer {
       return client;
     }
     if (!copies && isSnapshotJson(arg) && this.#liveSnapshot) {
-      const live = this.#liveSnapshot(arg);
+      const live = context.live(arg);
       if (live) {
         this.#writeSnapshot(live, arg);
         return live;

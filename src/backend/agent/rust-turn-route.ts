@@ -16,28 +16,6 @@ import { codexSandboxMode } from "./workspace-sandbox";
 
 const logger = createCodeBotLogger("rust-turn-route");
 
-function rtw3Id(value: object | undefined | null): number {
-  const g = globalThis as unknown as { __rtw3?: { ids: WeakMap<object, number>; next: number } };
-  g.__rtw3 ??= { ids: new WeakMap(), next: 1 };
-  if (!value) return 0;
-  let id = g.__rtw3.ids.get(value);
-  if (id === undefined) {
-    id = g.__rtw3.next++;
-    g.__rtw3.ids.set(value, id);
-  }
-  return id;
-}
-function rtw3Shape(snapshot: { activeTurnId?: unknown; messages?: unknown } | undefined | null) {
-  const messages = Array.isArray(snapshot?.messages) ? (snapshot?.messages as { id?: string }[]) : [];
-  return {
-    id: rtw3Id(snapshot as object),
-    active: snapshot?.activeTurnId ?? null,
-    n: messages.length,
-    tail: messages.slice(-3).map((m) => m.id),
-    notice: messages.some((m) => typeof m.id === "string" && m.id.endsWith(":memory-changes")),
-  };
-}
-
 export type TurnLoop = Pick<
   TurnLifecycle,
   | "fileHistory"
@@ -220,6 +198,7 @@ export class RustTurnRoute implements TurnLoop {
       clients: this.#clients,
       liveSnapshot,
       snapshotCopies: ["conversation.emitConversation"],
+      serialRequests: true,
       adapt: {
         "hooks.attachAnswerFiles": ([agentId, snapshot, answer, paths]) => [
           agentId,
@@ -243,28 +222,18 @@ export class RustTurnRoute implements TurnLoop {
         "instructions.finishTurn": ([agentId, turnId, workspace]) => [agentId, turnId, workspace ?? undefined],
       },
       special: {
-        "conversation.$putSnapshot": ([agentId, threadId, snapshot]) => {
-          const live = conversation.ensureSnapshot(agentId as string, threadId as string);
-          logger.info("RTW3-DIAG put", {
-            live: rtw3Shape(live as never),
-            arg: rtw3Shape(snapshot as never),
-            same: snapshot === live,
-          });
-          if (snapshot !== live && isSnapshotJson(snapshot))
-            replaceInPlace(live as unknown as Record<string, unknown>, snapshot as unknown as Record<string, unknown>);
+        "conversation.$putSnapshot": ([agentId, threadId, snapshot], context) => {
+          const live = context.live({ agentId: agentId as string, threadId: threadId as string });
+          if (live && snapshot !== live && isSnapshotJson(snapshot))
+            replaceInPlace(live, snapshot as unknown as Record<string, unknown>);
           return null;
         },
-        "conversation.emitConversation": ([copy, eventType, detail]) => {
+        "conversation.emitConversation": ([copy, eventType, detail], context) => {
           if (!isSnapshotJson(copy))
             throw new Error("The engine sent conversation.emitConversation without a snapshot.");
           const queued = copy as unknown as Record<string, unknown>;
-          logger.info("RTW3-DIAG deferred emit", {
-            live: rtw3Shape(liveSnapshot(copy) as never),
-            queued: rtw3Shape(copy as never),
-            eventType,
-          });
           conversation.emitConversation(
-            liveSnapshot(copy) as unknown as Parameters<typeof conversation.emitConversation>[0],
+            context.live(copy) as unknown as Parameters<typeof conversation.emitConversation>[0],
             typeof eventType === "string" ? eventType : undefined,
             detail ?? { activeTurnId: queued.activeTurnId, messageCount: copy.messages.length },
           );
@@ -288,8 +257,8 @@ export class RustTurnRoute implements TurnLoop {
           mailboxSync.syncMailboxMessages(snapshot as Parameters<typeof mailboxSync.syncMailboxMessages>[0]);
           return snapshot;
         },
-        "conversation.$currentSnapshot": ([agentId, threadId]) =>
-          conversation.ensureSnapshot(agentId as string, threadId as string),
+        "conversation.$currentSnapshot": ([agentId, threadId], context) =>
+          context.live({ agentId: agentId as string, threadId: threadId as string }),
         "handoffToolSteps.readCapturedSteps": ([source, threadId, turnId]) =>
           readCapturedSteps(source as AgentClient, threadId as string, (turnId as string | null) ?? undefined).pipe(
             Effect.timeout("2 seconds"),
@@ -318,10 +287,7 @@ export class RustTurnRoute implements TurnLoop {
         },
       },
     });
-    this.#stopServing = this.#rust.serveHost("turns", (call) => {
-      logger.info("RTW3-DIAG host", { name: call.name, ctx: call.ctx });
-      return this.#ports.handle(call);
-    });
+    this.#stopServing = this.#rust.serveHost("turns", (call) => this.#ports.handle(call));
     this.#stopChanged = this.#rust.onTurnsChanged((payload) => {
       if (payload.reply) this.#take(payload.reply, payload.cause);
       if (payload.error)
@@ -593,14 +559,6 @@ export class RustTurnRoute implements TurnLoop {
       return runTs();
     }
     this.#take(reply, notification.method);
-    if (notification.method === "turn/completed" || notification.method === "turn/started")
-      logger.info("RTW3-DIAG reply", {
-        method: notification.method,
-        turnId,
-        running: Object.keys(this.#running),
-        ended: turnId ? this.#ended.has(turnId) : null,
-        completing: turnId ? this.#completing.has(turnId) : null,
-      });
     if (turnId && notification.method === "turn/started" && turnId in this.#running && !this.#rustTurns.has(turnId)) {
       bounded(this.#rustTurns, turnId);
       logger.info("A turn runs on the Rust turn engine.", { turnId });
@@ -883,15 +841,6 @@ export class RustTurnRoute implements TurnLoop {
 
   readonly settleOrphanedTurn: TurnLoop["settleOrphanedTurn"] = (agentId, threadId, turnId, terminal) =>
     Effect.promise(async () => {
-      logger.info("RTW3-DIAG settle", {
-        turnId,
-        terminal,
-        isRust: this.#isRust(turnId),
-        ended: this.#ended.has(turnId),
-        completing: this.#completing.has(turnId),
-        running: turnId in this.#running,
-        queuedStart: this.#queuedStarts.has(turnId),
-      });
       const settleTs = () => this.#runTs(this.#ts.settleOrphanedTurn(agentId, threadId, turnId, terminal));
       const clientOfTurn = () => this.#clients.get(this.#running[turnId]?.clientId ?? "") ?? null;
       const settleEngine = async (client: AgentClient | null) => {

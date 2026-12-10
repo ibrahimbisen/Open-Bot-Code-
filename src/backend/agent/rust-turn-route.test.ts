@@ -1,9 +1,16 @@
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the test doubles stand in for the Rust runtime and the TS loop.
 // biome-ignore-all lint/plugin: the test doubles answer engine requests by method name with plain records.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { ConversationMessage, ConversationSnapshot } from "@codebot/contracts/ipc";
 import { Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EngineReply, HostCall, HostScopeHandler, TurnProbe, TurnsChanged } from "../../main/rust-bridge/runtime";
 import type { AgentClient } from "../agent-client";
+import { CodeBotDatabase } from "../codebot-database";
+import { ConversationReader } from "./conversation-reader";
+import { ConversationRuntime } from "./conversation-runtime";
 import { RustTurnRoute, turnIdOf, typeScriptTurnLoop } from "./rust-turn-route";
 
 type Reply = EngineReply & { probe?: TurnProbe | null };
@@ -549,6 +556,95 @@ describe("RustTurnRoute", () => {
       [true, undefined, { activeTurnId: null, messageCount: 1 }, ["d1", "d2", "a1"]],
       [true, "turn.completed", { turnId: "t1" }, ["d1", "d2", "a1"]],
     ]);
+  });
+
+  it("stores the engine's turn end when the app reads the chat while the engine ends the turn", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "codebot-rust-turn-end-"));
+    const database = new CodeBotDatabase(dir);
+    try {
+      await Effect.runPromise(database.initialize());
+      const at = "2026-10-01T09:00:00.000Z";
+      const agent = { id: "ag", name: "Alpha", model: "gpt-5", threadId: "th1", updatedAt: at, provider: "codex" };
+      database.replaceAgents("roster:1", [agent] as never, "agents.synced");
+      const message = (id: string, author: string, status: string, text: string) =>
+        ({ id, turnId: "t1", author, status, text, createdAt: at }) as ConversationMessage;
+      database.persistConversation(
+        {
+          agentId: "ag",
+          threadId: "th1",
+          activeTurnId: "t1",
+          revision: 0,
+          messages: [message("u1", "user", "completed", "Use the tools."), message("a1", "agent", "streaming", "Wor")],
+        },
+        "conversation.updated",
+        {},
+      );
+      const store = { database, get: () => agent, existing: () => Effect.succeed(agent) };
+      const conversation = new ConversationRuntime(
+        store as never,
+        () => undefined,
+        () => [agent as never],
+      );
+      const mailboxSync = { syncMailboxMessages: () => undefined };
+      const reader = new ConversationReader({
+        store: store as never,
+        conversation,
+        mailboxSync: mailboxSync as never,
+        hooks: { emit: () => undefined, listAgents: () => [agent as never] },
+      });
+      const r = fakeRust();
+      const base = deps().deps as unknown as Record<string, Record<string, unknown>>;
+      const routeDeps = {
+        ...base,
+        conversation: {
+          ...base.conversation,
+          agentForThread: (threadId: string) => (threadId === "th1" ? "ag" : undefined),
+          ensureSnapshot: (agentId: string, threadId: string | null) => conversation.ensureSnapshot(agentId, threadId),
+          emitConversation: (snapshot: ConversationSnapshot, eventType?: string, detail?: unknown) =>
+            conversation.emitConversation(snapshot, eventType, detail),
+        },
+        mailboxSync,
+      };
+      const turns = new RustTurnRoute({ rust: r.rust, ts: fakeTs().ts, deps: routeDeps as never, home: "/home/u" });
+      await turns.ready;
+      const notice = message("t1:memory-changes", "system", "completed", "Memory: 1 saved, 0 updated, 0 forgotten.");
+      let readDuringTheEnd: string | null | undefined;
+      r.replies.handleNotification = async (params) => {
+        const port = async (name: string, args: unknown[]) => {
+          const sent = structuredClone(args);
+          const answer = await r.hostCall({ ctx: params.ctx as string, name, args: sent });
+          return JSON.parse(JSON.stringify(answer ?? null)) as unknown;
+        };
+        const copy = (await port("conversation.ensureSnapshot", ["ag", "th1"])) as ConversationSnapshot;
+        copy.activeTurnId = null;
+        Object.assign(copy.messages[1] as object, { status: "completed", text: "Work done." });
+        await port("conversation.$putSnapshot", ["ag", "th1", copy]);
+        await Effect.runPromise(reader.read("ag"));
+        readDuringTheEnd = conversation.snapshot("ag")?.activeTurnId;
+        copy.messages.push(notice);
+        await port("conversation.$putSnapshot", ["ag", "th1", copy]);
+        await port("conversation.emitConversation", [copy, "turn.completed", { turnId: "t1", status: "completed" }]);
+        return { status: "ok", result: null };
+      };
+      await Effect.runPromise(turns.handleNotification(started("th1", "t2"), client()));
+
+      expect(readDuringTheEnd).toBe("t1");
+      const stored = database.readConversation("ag", "th1");
+      expect(stored.activeTurnId).toBeNull();
+      expect(stored.messages.map((each) => [each.id, each.status, each.text])).toEqual([
+        ["u1", "completed", "Use the tools."],
+        ["a1", "completed", "Work done."],
+        ["t1:memory-changes", "completed", "Memory: 1 saved, 0 updated, 0 forgotten."],
+      ]);
+      const live = conversation.snapshot("ag");
+      expect(live?.activeTurnId).toBeNull();
+      expect(live?.messages.map((each) => each.id)).toEqual(["u1", "a1", "t1:memory-changes"]);
+      turns.close();
+      conversation.dispose();
+    } finally {
+      database.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("reports an engine error value to the app as an Error with its message", async () => {

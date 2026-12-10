@@ -275,6 +275,79 @@ describe("HostPortServer", () => {
     expect(live).toEqual({ agentId: "a", threadId: "t", revision: 1, messages: [{ id: "m" }] });
   });
 
+  it("keeps the live snapshot of a request when the app replaces its cached snapshot during the request", async () => {
+    const engineSnapshot = { agentId: "a", threadId: "t", revision: 1, activeTurnId: "t1", messages: [{ id: "a1" }] };
+    const first: Record<string, unknown> = structuredClone(engineSnapshot);
+    let cached = first;
+    const got: unknown[] = [];
+    const server = new HostPortServer({
+      deps: { conversation: { touch: (snapshot: unknown) => got.push(snapshot) } },
+      clients: new ClientIds(),
+      special: {
+        "conversation.$currentSnapshot": ([agentId, threadId], context) =>
+          context.live({ agentId: agentId as string, threadId: threadId as string }),
+      },
+      liveSnapshot: () => cached,
+    });
+    const close = server.open("n1", null);
+    const copy: Record<string, unknown> = { ...structuredClone(engineSnapshot), activeTurnId: null };
+    await server.handle(call("conversation.touch", [structuredClone(copy)], "n1"));
+    const persisted: Record<string, unknown> = structuredClone(engineSnapshot);
+    cached = persisted;
+    copy.messages = [{ id: "a1" }, { id: "t1:memory-changes" }];
+    await server.handle(call("conversation.touch", [structuredClone(copy)], "n1"));
+    expect(got[0]).toBe(first);
+    expect(got[1]).toBe(first);
+    expect(first).toMatchObject({ activeTurnId: null, messages: [{ id: "a1" }, { id: "t1:memory-changes" }] });
+    expect(persisted).toEqual(engineSnapshot);
+    expect(await server.handle(call("conversation.$currentSnapshot", ["a", "t"], "n1"))).toMatchObject({
+      activeTurnId: null,
+      messages: [{ id: "a1" }, { id: "t1:memory-changes" }],
+    });
+    close();
+    const next = server.open("n2", null);
+    await server.handle(call("conversation.touch", [structuredClone(copy)], "n2"));
+    expect(got[2]).toBe(persisted);
+    next();
+  });
+
+  it("keeps one live snapshot per engine-started request until a call of another request comes", async () => {
+    let cached: Record<string, unknown> = {};
+    const objects: Record<string, unknown>[] = [];
+    const replaceCached = () => {
+      cached = { agentId: "a", threadId: "t", revision: 1, messages: [] };
+      objects.push(cached);
+    };
+    const got: unknown[] = [];
+    const deps = { conversation: { touch: (snapshot: unknown) => got.push(snapshot) } };
+    const snapshot = { agentId: "a", threadId: "t", revision: 1, messages: [{ id: "m1" }] };
+    const serial = new HostPortServer({
+      deps,
+      clients: new ClientIds(),
+      liveSnapshot: () => cached,
+      serialRequests: true,
+    });
+    replaceCached();
+    await serial.handle(call("conversation.touch", [structuredClone(snapshot)], "timer-1"));
+    replaceCached();
+    await serial.handle(call("conversation.touch", [structuredClone(snapshot)], "timer-1"));
+    await serial.handle(call("conversation.touch", [structuredClone(snapshot)], "check-1-1"));
+    replaceCached();
+    await serial.handle(call("conversation.touch", [structuredClone(snapshot)], "timer-1"));
+    expect(got).toHaveLength(4);
+    expect(got[0]).toBe(objects[0]);
+    expect(got[1]).toBe(objects[0]);
+    expect(got[2]).toBe(objects[1]);
+    expect(got[3]).toBe(objects[2]);
+
+    const parallel = new HostPortServer({ deps, clients: new ClientIds(), liveSnapshot: () => cached });
+    await parallel.handle(call("conversation.touch", [structuredClone(snapshot)], "x1"));
+    replaceCached();
+    await parallel.handle(call("conversation.touch", [structuredClone(snapshot)], "x1"));
+    expect(got[4]).toBe(objects[2]);
+    expect(got[5]).toBe(objects[3]);
+  });
+
   it("answers special ports first", async () => {
     const server = new HostPortServer({
       deps: { usage: { collect: () => "table" } },
