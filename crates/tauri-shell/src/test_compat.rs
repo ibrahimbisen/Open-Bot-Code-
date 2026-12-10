@@ -505,8 +505,15 @@ mod macos {
         }
     }
 
-    /// The system appearance of that name. AppKit answers an appearance for any name, so its own name is compared.
+    /// The appearances that the shell may set: AppKit's light and dark ones.
+    const SYSTEM_APPEARANCES: [&str; 2] = ["NSAppearanceNameAqua", "NSAppearanceNameDarkAqua"];
+
+    /// The system appearance of that name. Only [`SYSTEM_APPEARANCES`] are asked: AppKit (macOS 27) answers an
+    /// appearance for any name, with that name, so neither nil nor the answer's own name shows a wrong one.
     fn named_appearance(name: &str) -> Result<Retained<AnyObject>, String> {
+        if !SYSTEM_APPEARANCES.contains(&name) {
+            return Err(format!("{name} is not a system appearance."));
+        }
         let class = AnyClass::get(c"NSAppearance").ok_or("This macOS has no NSAppearance.")?;
         let wanted = NSString::from_str(name);
         // SAFETY: `+[NSAppearance appearanceNamed:]` takes an NSString and returns an NSAppearance or nil.
@@ -582,10 +589,12 @@ mod macos {
 
         #[test]
         fn the_light_and_dark_appearances_are_found_by_name() {
-            for name in ["NSAppearanceNameDarkAqua", "NSAppearanceNameAqua"] {
+            for name in SYSTEM_APPEARANCES {
                 assert_eq!(appearance_name(&named_appearance(name).unwrap()), name);
             }
-            assert!(named_appearance("CodebotNoSuchAppearance").is_err());
+            for name in ["CodebotNoSuchAppearance", "NSAppearanceNameVibrantDark", ""] {
+                assert!(named_appearance(name).is_err(), "{name}");
+            }
         }
     }
 }
