@@ -165,7 +165,9 @@ Done:
 - Core: `crates/core/src/channels/messaging.rs` (`GROUP` 65 requests, 25 remote; test that `GROUP` equals
   `renderer_methods()` / `remote_methods()`), one shared `MessagingApp` (`channels::messaging::app(context)`),
   started at register, stop at 85, relay socket closed at 86, the GitHub relay stopped at 85.5. Dependency line in
-  `crates/core/Cargo.toml`.
+  `crates/core/Cargo.toml` (and `codebot-messaging-app` in the `codebot-core` deps of Cargo.lock): in the work tree,
+  NOT committed by me (both files carry other streams' uncommitted lines; CORE3 or the next committer of those files
+  takes it). Core `cargo test --lib channels::`: the messaging test passes (the one failure is `channels::app` fonts).
 - Relay account: the routes, unlinks and Telegram link call the `CentralAuth` methods
   `issue_{webhook,github,slack,discord,telegram}_route`, `unlink_{slack_workspace,discord_guild,telegram_chat}`,
   `create_telegram_link` (AUTH serves them since `0d9939403`).
