@@ -4,7 +4,32 @@ Crate `crates/migrate` (lib `codebot_migrate`, support tool `codebot-migrate`). 
 `CODEBOT_TAURI_MIGRATE=1` (`crates/tauri-shell/src/migration.rs`, see `integration-health.md`). Updated 2026-12-09;
 reviewed and changed by REV-MIG on 2026-12-10 (section "Review REV-MIG").
 
-## Decision for the user to confirm
+## Decision D6 (decided by the user, 2026-12-10)
+
+The user chose the recommended option: **the same identifier `app.codebot.desktop` and the same data folder, in
+place** (items 1 to 4 below). State of the work (CORE3, 2026-12-10):
+
+- Identifier: `crates/tauri-shell/tauri.release.conf.json` has `"identifier": "app.codebot.desktop"` (the release and
+  packaging builds, `.github/workflows/rust-shell-package.yml`). Development runs keep `dev.codebot.tauri-spike`
+  (`tauri.conf.json`), so a development run never opens the user's real folder or Keychain items. Test:
+  `migration::tests::the_release_has_the_identifier_of_the_electron_app_and_development_runs_do_not`.
+- Same folder and the migration: done behind `CODEBOT_TAURI_MIGRATE=1` (`crates/tauri-shell/src/migration.rs`). The
+  switch stays off by default until the Tauri app ships (the rule of this work: new behaviour is behind a switch that
+  is off by default); the release that replaces the Electron app turns it on.
+- REV-MIG's items (neutral `Blocked` message, "Open Anyway" for a lock of another computer, `hold_app_lock` held while
+  the app runs, no Chromium `SingletonLock`): done (see "REV-MIG" in the Served list of `integration-health.md`).
+- Window state: `features/window_state.rs` (SHELL-FEAT) reads and writes `codebot-main-window-state-v1.json` in the
+  data folder, so the window keeps its place.
+- Login item: macOS `SMAppService.mainAppService` is per bundle id (the same id keeps it); Linux rewrites the autostart
+  file with the new program at the start (`refreshLoginItem`). Open: on Windows a `Run` value named
+  `app.codebot.desktop` that starts the Electron executable is not written again (`refresh` only rewrites a value that
+  starts this program). Request to SHELL-FEAT in `integration-health.md`.
+- A lock that the last Electron release can see: the Tauri app holds `migration/app.lock` while it runs. On macOS the
+  same bundle id makes LaunchServices activate the running app in place of a second one. Open: the last Electron
+  release must check `migration/app.lock` at its start (TypeScript, the release that hands over to the Tauri app).
+- Windows installer: open (CORE3, packaging). The NSIS installer of the Tauri app must remove the Electron install
+  (another folder) and keep the data folder; it needs a Windows packaging run to check, so it comes with the first
+  Windows release build of the Tauri app.
 
 1. **Identifier `app.codebot.desktop`** for the Tauri app (the Electron `appId`, macOS bundle id and Windows AUMID today;
    `tauri.conf.json` has `dev.codebot.tauri-spike`).

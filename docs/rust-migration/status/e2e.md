@@ -18,9 +18,12 @@ e2e/run.sh --run-id R --profiles team --no-build-rust --no-build-app --no-baseli
 e2e/run.sh --run-id R --summarize            # rebuild R's summary from every result in its folder
 e2e/run.sh --shell-only [--run-id R]         # only the Tauri shell check (test mode), one heavy-lock call
 e2e/run.sh --no-shell                        # skip the Tauri shell check that ends every run
-e2e/run.sh --tauri-only [--run-id R]         # only the scenarios on the Tauri shell (compared with R's flags-off run)
-e2e/run.sh --tauri-scenarios explorer --tauri-mode app
-                                             # which scenarios run on Tauri, and the shell's page mode
+e2e/run.sh --tauri-only --tauri-mode app    # the scenarios on the Tauri shell with the real renderer, compared with
+                                             # an Electron run of the same scenarios (flags off); the loop command
+e2e/run.sh --tauri-only [--run-id R]         # the same in the shell's `explorer` page mode
+e2e/run.sh --tauri-scenarios port-prefs,port-projects --tauri-baseline off
+                                             # which scenarios run on Tauri; the Electron flag set to compare with
+                                             # (`none`: no Electron run, compare with R's `off` run if there is one)
 e2e/run.sh --no-tauri                        # skip the scenarios on the Tauri shell
 ```
 
@@ -38,6 +41,8 @@ hashes and build times, git head, dirty file count) and per flag set `profiles/<
 `acp.jsonl` (logs of the fakes) and `ipc.json` (the IPC channels of each scenario, below).
 Exit code: 0 when the flags-off run passes every scenario and every other flag set is `safe` or `partial`; 1
 otherwise; 2 when a heavy-lock call ended early (killed, or the run could not be prepared), so results are missing.
+The Tauri scenarios do not count there. `--tauri-only` exits 1 when a scenario on Tauri differs from Electron or fails
+where Electron passes (`not-ready` does not count), 2 when the run did not finish.
 Verdicts: `safe` = every scenario as flags off; `partial` = only blocked scenarios differ; `unproven` = a scenario
 fails with the flags off too, so it says nothing about the flags; `fails` = at least one FAIL or DIFF.
 
@@ -143,6 +148,23 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
   refused (the harness's own calls are included). Each run also writes `tauri-coverage.md`: every channel each
   scenario used in the Electron flags-off run with its status in `tauri-ipc.md` (TAURI, TAURI-FLAG, PORT,
   SHELL-FEAT), so CORE3 can see which scenario can move next.
+- Port scenarios (`e2e/scenarios/ports.ts`, ids `port-*`): one per area that the IPC port to Rust moves (projects,
+  account, servers, messaging, provider admin, voice, connectors, catalog, preferences). Each is a list of calls on
+  `window.codebot` that runs in the page in one step (later calls can use earlier answers, for example the new
+  project's id; calls that change a setting are followed by a restore). Every answer is normalized before it goes into
+  the outcome: the temp folders become `<user-data>`, `<workspace>`, `<home>`, `<bin>`, `<root>`; UUIDs, ISO times,
+  Unix times and loopback ports become placeholders; object keys are sorted; an error keeps its text without
+  "Error invoking remote method '<channel>': " and without the `[ref:...]` id. A call that the Tauri shell refuses
+  ("channel not implemented in the Rust shell") becomes `<not-ready:channel>`, and any other scenario that meets such a
+  channel through `call()` ends `blocked` with that channel. They run in every Electron flag set too (after
+  `explorer`), so the flag sets of these areas are compared with flags off as well.
+- Tauri comparison: with `--tauri` (and `--tauri-only`), `batch.ts` first runs the same scenario list in the Electron
+  app (`session.ts --exact`: no `boot` or `agent` before them, as on Tauri; flags off, the app as it ships, unless
+  `--tauri-baseline` names a flag set; output `tauri/electron-base/`), then the Tauri session. With flags off,
+  `--tauri-only` does not build the Rust sidecars (the Electron run needs none; the shell binary is CORE3's). Per scenario the summary gives `same`,
+  `differs` (each difference as a path in the normalized outcome with both values), `not-ready` (the channels the shell
+  does not answer yet; the answered steps still compared), `regression` (fails on Tauri, passes in Electron),
+  `skipped`, and how many steps Tauri answered.
 - Comparison: every scenario returns a small `outcome` of deterministic facts. Each flag set is compared with the
   flags-off run: `ok` = passes with the same outcome, `DIFF` = passes with another outcome, `FAIL` = fails where
   flags-off passes, `blocked` = cannot be tested without a product change.
@@ -166,6 +188,15 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
 | claude | launch A | a Claude agent (`claude-haiku-5-5`) on the fake Claude Code CLI: created with a first message, first reply completed; a second turn with a tool step (`[claude tool]`) completed; both turns in one Claude session (`--session-id`, the agent's own process: the one-shot queries such as model lists, usage and the finish check run with `--no-session-persistence` and are counted apart) |
 | acp | launch A | a custom ACP agent (`customAgents.save`: id `e2e-kimi`, command `<fakes>/custom-agent/kimi acp`, so the custom `kimi` flavor); its model `e2e-kimi/e2e-model` appears in `agent.listModels`; an agent on it gets a first reply and a second one, both prompts in one ACP session, and CodeBot's MCP servers are on the session at every prompt (`toolsAtEveryPrompt`) |
 | kimi | launch A | a Kimi agent (`kimi`, model `e2e-model`) on the fake Kimi Code CLI (ACP): first reply, second reply, one ACP session, CodeBot's MCP servers at every prompt |
+| port-prefs | launch A | `getAppInfo`, setup state, agent defaults, memory limit, busy mode, approval, appearance and behavior (read only); remote session reuse, language (`de`), logo color (`gold`), interface size (125 %) and external links (`codebot`): read, change (with the change event), read back, a bad value (`xx`, `plaid`, 33 %), restore |
+| port-projects | launch A | `projects.list`, `create` (folder `<workspace>/port-project`, with the `projects:changed` event), `get`, `update` (name, instructions), `list`, `listActivity`, `archive`, `restore`, `delete`, `list`, `get` of the deleted project (error text) |
+| port-auth | launch A | signed out: `auth.getState`, `getServiceSettings`, `getMobileConnectLink`, and the answers (errors) of `listOwnerTransfers`, `listAccountSessions`, `listMobileConnectedDevices` |
+| port-servers | launch A | `servers.list` (the local server entry), `getPresence`, `listDirectThreads`, `takePendingInvite`, `listMembers` and `listInvites` of `local`, `previewInvite` and `join` with a bad link (error text) |
+| port-messaging | launch A | `messaging.getDirectMode`, the Telegram, Discord, Slack and WhatsApp overviews, the WhatsApp link state, `probeDirect` against the Telegram mock |
+| port-provider-admin | launch A | `providerAdmin.getRuntimes`, `providerUse`, `hostDefaultProvider`, `listCustomProviders`, `getApiKeyState` (Codex, Claude), `customProviders.list`, `providerRuntimes.getStatus`, `providerDetection.getSettings` |
+| port-voice | launch A | `voice.getSettings`, model and speech model status, speech settings, voice server; `setSettings` with the same values and the settings read back (`saved`) |
+| port-connectors | launch A | GitHub, Bitwarden and 1Password connector status, `passwordManagers.list`, and the host variants for `local` |
+| port-catalog | launch A | `skills.localList`, `customAgents.list` and `usage`, ACP registry `installed` and `status`, `agentTemplates.takePendingLink`, `marketplaceAgents.list` and `skills.list` (offline: the proxy refuses the hosts) |
 | shutdown | quit A | graceful quit: exit code 0 without a signal within 60 s, no child or Rust process left (the app's own 10 s exit watchdog is waited out); every Rust sidecar ends on the `shutdown` request (the app log after the quit has no "did not exit after shutdown, sending SIGTERM" or "after SIGTERM, sending SIGKILL") |
 | restart | launch B | same profile: agent, conversation and memory kept, a new turn works |
 | providers-restart | launch B | the Claude, custom ACP and Kimi agents answer again after the relaunch (the ACP agents twice); the Claude agent resumes its session (`--resume`, same session id) and the ACP agents reopen theirs (`session/load` with the old id); every reload of that session carries CodeBot's MCP servers (`<agent>ReloadsKeepTools`) and every prompt has them (`<agent>ToolsAtEveryPrompt`) |

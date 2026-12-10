@@ -4,8 +4,20 @@ Plan item S11: "dynamic island/dock windows (re-do with Tauri windows)" and brow
 
 ## Summary
 
-- Off by default. `CODEBOT_TAURI_OVERLAYS=1` turns it on (values `1`, `true`, `on`, `yes`). While it is off, the shell
-  does not take the channels and the renderer keeps the preview mock, as before. The Electron app is not changed.
+- On by default, as in Electron (the `dynamicIsland`, `agentDock` and `browserDock` rows are TAURI).
+  `CODEBOT_TAURI_OVERLAYS=0` turns it off (also `false`, `off`, `no`): then the shell does not take the channels and
+  the renderer keeps the preview mock. The Electron app is not changed.
+- Agent actions: the island's critical actions and the dock's sends call the core's methods of the renderer's own
+  channels (`agent:send-message`, `agent:interrupt`, `agent:respond-to-prompt`, `agent:respond-to-approval`,
+  `agent:tasks:start`, `agent:channels:command`) with the renderer's payload `{serverId, payload}` (`agents.rs`). They
+  work as soon as the Rust agent service registers those methods (RT-WIRE3, REV-THREADS); until then they answer
+  `error.app.notReady`, as Electron does before its services start.
+- Browser dock (`browserDock`): the group is ported (`browser_dock.rs`): presentation, sender rules, frames (height
+  steps of 8, late shrink after 500 ms), layout maths, the `shown` event. The shell attaches no overlay view: its
+  browser is a pane of the main renderer (no native page), so the main renderer's inline dock shows, as Electron does
+  for the tabs the Rust browser hosts.
+- Input checks: every check of the overlay channels is the full `packages/contracts` check (`checks.rs`,
+  `browser_dock.rs`, `contract.rs`), compared with the TypeScript checks over about 106 000 recorded cases.
 - The pages are the existing SolidJS surfaces, unchanged: `src/renderer/src/helper.tsx` mounts
   `dynamic-island-window.tsx` and `agent-dock-window.tsx`; Picture in Picture mounts `browser-pip.tsx` and
   `browser-pip-controls.tsx`. The main window's own `DynamicIslandProvider`, `AgentDockHost` and settings tabs publish
@@ -24,8 +36,13 @@ Plan item S11: "dynamic island/dock windows (re-do with Tauri windows)" and brow
 
 | File | What |
 | --- | --- |
-| `src/overlays/mod.rs` | Flag, channel list, sender checks, job queue, setup, display watch, critical-action dedupe, test hooks |
+| `src/overlays/mod.rs` | Switch, channel list, sender checks, job queue, setup, display watch, critical-action dedupe, test hooks |
 | `src/overlays/contract.rs` | Input checks of every channel (the `packages/contracts` rules and limits), island preference file v1-v3 |
+| `src/overlays/checks.rs` | Shared contract checks; full island and dock presentation checks; the recorded-verdict test harness |
+| `src/overlays/agents.rs` | Island and dock agent actions -> core methods of the renderer channels; `leadingAddress` port |
+| `src/overlays/browser_dock.rs` | `BrowserDockOverlay`: presentation, frames, layout, shown event, the `browserDock` checks |
+| `src/overlays/fixtures/overlay-checks.json` | Verdicts of the TypeScript checks (`tools/record-overlay-checks.ts`) |
+| `tools/record-overlay-checks.ts` | Records them: each node of valid samples changed one way at a time (Node 24, `tsx`) |
 | `src/overlays/geometry.rs` | Placement maths: notch sizes, island bounds, dock bounds and drag, Picture in Picture bounds |
 | `src/overlays/host.rs` | `Host` trait, `OpenSpec`, `Timer`; `FakeHost` for the tests |
 | `src/overlays/island.rs` | `DynamicIslandWindowController` |
@@ -38,7 +55,7 @@ Plan item S11: "dynamic island/dock windows (re-do with Tauri windows)" and brow
 | `src/overlays/windows_os.rs` | Tool window, no-activate, topmost keeper, window regions, internal displays |
 | `src/overlays/linux.rs` | X11 type hints, input shape (XFixes), `_NET_ACTIVE_WINDOW`, sticky, XWayland markers |
 | `capabilities/overlays.json` | Windows `island-*`, `dock-*`, `pip-*`: `core:default`, `core:window:allow-start-dragging` |
-| `web/src/overlays/groups.ts` | The real preload groups for the three features (only when the shell has them on) |
+| `web/src/overlays/groups.ts` | The real preload groups for the overlays and `browserDock` (only when the shell has them on) |
 | `web/src/overlays/surface.ts` | Page of an overlay window (`?surface=`), island context menu, Picture in Picture document |
 | `web/src/overlays/pointer-forward.ts` | Synthetic pointer events for the Windows pointer gate |
 | `web/src/overlays/reclaim.ts` | The page's answer to "may this hidden window close?" (unsent text, live microphone) |
@@ -90,11 +107,11 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 | Electron behaviour | Tauri | Status |
 | --- | --- | --- |
 | `get-preference` (main or island), `set-preference` (main), `publish-presentation` (main), `get-built-in-display-geometry` (main), `get-presentation`/`perform-action`/`perform-haptic`/`set-interactive`/`set-input-region` (island), `open-browser-takeover` (chat windows), `set-xwayland` (main) | same channels, same sender rules and rejection texts | done (unit, run: island `get-presentation` from main is rejected) |
-| Input checks (`packages/contracts`: limits, modes, ids, rects) | `contract.rs` | done (unit) |
+| Input checks (`packages/contracts`: limits, modes, ids, rects; the full presentation with its board) | `contract.rs`, `checks.rs` | done (unit, recorded TypeScript verdicts) |
 | Preference file `codebot-dynamic-island-preference-v1.json` (v1, v2 migration, v3), atomic write, defaults (on in production, off in development) | same file name and format, `prefs::write_json_atomically` | done (unit) |
 | Preference and presentation pushed to every island window; presentation dedupe | same | done (unit) |
 | Haptic: `NSHapticFeedbackManager` alignment, two taps 40 ms apart, 300 ms throttle | same | done (macOS) |
-| Critical actions (answer prompt, respond approval, ...): one run per key, main window first | same dedupe; the agent service is not in the Tauri shell yet, so they fail with `error.app.notReady` (as Electron does before its services start) | gap (backend) |
+| Critical actions (answer prompt, respond approval, send message, stop agent): one run per key, main window first; `AgentService.respondToPrompt`, `respondToApproval`, `sendMessage`, `interrupt` | same dedupe; the core methods of `agent:respond-to-prompt`, `agent:respond-to-approval`, `agent:send-message`, `agent:interrupt` (`agents.rs`); `error.app.notReady` until the core has them; another server: "Remote server not found." | done (unit); live once RT-WIRE3 / REV-THREADS register the methods |
 | Other actions: open agent/settings/takeover in the main window, presented | `route_action` + `present_main_window` | done (unit) |
 
 ### Agent dock
@@ -106,11 +123,24 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 | Displays: window (follows the main window: moved, resized, full screen), primary, all (max 16), one display | `target_displays`, `follow_main_window` | done (unit) |
 | Edge left/right, offsets per display (renamed displays keep their offset), drag start/move/end and `agent-dock:moved` | `fitted_dock_bounds`, `dock_drag_offset`, `drag` | done (unit) |
 | `set-extent` (panel: window fitted to the content), `set-input-region` (X11 shape), `set-interactive` (keyboard, pointer through) | same | done (unit) |
-| Actions: send/start-thread (deduped per key), open agent/thread/channel/settings/browser takeover in the main window, chat owner and `close-chat` when the main page reloads | same; send/start-thread fail with `error.app.notReady` (no agent service) | done (unit), gap (backend) |
+| Actions: send/start-thread (deduped per key), open agent/thread/channel/settings/browser takeover in the main window, chat owner and `close-chat` when the main page reloads | same; send: `agent:channels:command` for a channel seat (recipient: the first agent addressed at the start, `leadingAddress`), `agent:send-message` for an agent or a task; start-thread: `agent:tasks:start`, then the new thread opens in the main window | done (unit); live once RT-WIRE3 / REV-THREADS register the methods |
+| Presentation check (`isAgentDockPresentation`: seats, chats, prompts, approvals, takeovers, usage limits, results) | `checks.rs` | done (unit, recorded TypeScript verdicts) |
 | Renderer crash: reopen at most 3 times a minute | `on_renderer_gone`, fed by Tauri's `on_web_content_process_terminate` (macOS) | done on macOS (logic unit-tested); gap on Windows and Linux (Tauri has no such event there) |
 | Voice (`agent-dock-voice.ts`) | same renderer code; WKWebView `getUserMedia` (wry grants media capture; `NSMicrophoneUsageDescription` and the audio-input entitlement are in the shell's plist) | done (renderer); transcription is the preview mock's |
 | `list-displays` | same (`AgentDockDisplayInfo`) | done (unit, run) |
 | Settings tabs (`SettingsDynamicIslandTab`, `SettingsAgentDockTab`), `agent-dock-preference.ts` (localStorage), `AgentDockHost.tsx` | unchanged renderer code in the main window, through the real groups | done |
+
+### Browser dock (`browserDock` group)
+
+| Electron behaviour | Tauri | Status |
+| --- | --- | --- |
+| `publish-presentation` (main renderer), `get-presentation`, `perform-action`, `set-frame` (the overlay view); rejection texts | same channels, same rules and texts (`browser_dock.rs`) | done (unit) |
+| Checks `isBrowserDockPresentation`, `isBrowserDockAction`, `isBrowserDockFrame` and their texts | same | done (unit, recorded TypeScript verdicts) |
+| Presentation stored; sent to the view when it changes | same | done (unit) |
+| Frames: newer `seq` only, height rounded up to 8, taller at once, shorter after 500 ms | same (`Timer::BrowserDockShrink`) | done (unit) |
+| `browserDockLayout`: bottom centre of the page, anchor width (688), page zoom, glass shapes clipped | `browser_dock::layout` | done (unit) |
+| Overlay `WebContentsView` over a native page, glass blur views, `browser-dock:shown` | no view: the Tauri browser is a pane of the main renderer, so the inline dock shows (`shown` stays false, as in Electron for the tabs the Rust browser hosts) | done (same result); the view and glass views are not built |
+| Actions to the main renderer (`browser-dock:action`) | same | done (unit) |
 
 ### Browser Picture in Picture
 
@@ -203,8 +233,11 @@ the wait is over (120 s in the app).
 
 ## Gaps
 
-- Agent service: the island's critical actions and the dock's send/start-thread fail with `error.app.notReady` until
-  the Tauri shell has the agent service (CORE3's main task now; hook: `Overlays::agent_action`).
+- Agent actions run once the core registers `agent:send-message`, `agent:interrupt`, `agent:respond-to-prompt`,
+  `agent:respond-to-approval`, `agent:tasks:start` and `agent:channels:command` (RT-WIRE3, REV-THREADS); until then
+  they answer `error.app.notReady`. Remote servers: not reachable from the shell yet ("Remote server not found.").
+- Browser dock: no overlay view or glass views (no native browser page in the Tauri shell); the controller keeps
+  Electron's logic for one (`BrowserDock::set_page`).
 - Notch placement is unit-tested only: this Mac mini has one external display without a notch. The run shows the
   fallback.
 - The context menu item "Hide Dynamic Island" is English: the shell has no locale catalog for native menus yet (the

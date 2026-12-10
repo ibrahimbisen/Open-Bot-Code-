@@ -15,7 +15,108 @@ The script reads `packages/contracts/src/ipc-endpoints.ts` (all channels), the E
 (`Pick<IpcGroupHandlers, ...>` in `src/main`), the event senders (`IPC_ENDPOINTS.<group>.<event>` in `src/main` and
 `src/backend`) and the Rust lists of the shell and the core (`ipc_invoke` in `crates/tauri-shell/src/main.rs`,
 `native.rs`, `routes.rs`, `overlays/mod.rs`, `RENDERER_METHODS` and `RENDERER_EVENTS` in
-`crates/core/src/domain_endpoints.rs`).
+`crates/core/src/domain_endpoints.rs`, and `GROUP.requests` and `GROUP.events` of the group modules in
+`crates/core/src/channels/`). The owner of each group is in the column "Owner" (the manager's split of 2026-12-10).
+
+## How to add a channel
+
+Each contract group that the core answers has one module: `crates/core/src/channels/<group>.rs` (the group name in
+snake case: `agentMemories` is `agent_memories.rs`). Only the owner of the group edits it. To add a channel, you do not
+edit `channels/mod.rs`, `domain_endpoints.rs`, `lib.rs`, the shell or this file by hand.
+
+1. Read the Electron handler (column "Electron handler"). Keep its input checks, texts, errors (with the reference:
+   `Error[ref:<reference>]`) and events. Put the logic in your crate or in your module, with tests from recorded
+   TypeScript cases.
+2. In your group module, register the handler in `register` and add the channel to `GROUP.requests`. Write the names
+   as literal strings: the tests and the coverage tool read them.
+
+   ```rust
+   pub const GROUP: Group = Group {
+       name: "projects",
+       requests: &["projects:list"],
+       remote: &[],
+       events: &["projects:event"],
+       register,
+   };
+
+   fn register(registry: &mut Registry, context: &Context) {
+       let context = context.clone();
+       registry.register("projects:list", move |call| {
+           let context = context.clone();
+           async move { list(&context, &call.params).await.map_err(RpcError::from) }
+       });
+   }
+   ```
+
+   `call.params` is the first argument of the renderer's call, as the preload sends it (a scoped channel:
+   `{ serverId, payload }`). An `Err(RpcError)` with `data.reference` becomes `Error[ref:<reference>]: <text>` in the
+   renderer; `codebot_app_services::ServiceError` converts to `RpcError` with its reference.
+3. Events: add the name to `GROUP.events`. Send it with `call.events.emit(name, value).await` in a handler, or with
+   `context.emit(name, value)` outside of a call (the main and chat windows: Electron's `sendToRenderer`). An event
+   that Electron sends to the main window only (`mainWindow.webContents.send`, for example `remote-desktop:event`)
+   goes with `context.emit_to_main_window(name, value)`. An event can be one of another group (`agent:event`).
+4. Work at the stop of the app: `context.on_shutdown(order, "name", || async { ... })`, with the group's number of
+   `TEARDOWN_ORDER` in `src/main/application-services.ts`.
+5. Other servers: the shell sends a scoped call to the core only for the local server, unless the channel is also in
+   `GROUP.remote`. Then your handler routes another server itself, through `context.services.servers()`.
+6. Run `~/Developer/heavy-lock.sh cargo test -p codebot-core --offline -- channels` (your names are channels of your
+   group, none is an internal method or in two groups, and `register` answers every request), and your own tests.
+7. Run `bun crates/tauri-shell/tools/ipc-coverage.ts --write`. Your rows become TAURI.
+8. A new crate for the core: add one line for it to `[dependencies]` in `crates/core/Cargo.toml`.
+
+What `register` gets (`channels::Context`, cheap to clone): `user_data` (the data folder), `app_version`, `services`
+(the shared services, see below), `db` (`codebot.db`, every area; `MainDb::call("db:...", ...)` in process),
+`preferences` (the app's preference files), `core` (workspace, routine scheduler, messaging, WhatsApp, egress links,
+Velm), `emit`, `emit_to_main_window`, `on_shutdown`, `cipher` and `shared`.
+
+- `db` is the one `MainDb` of the process. The core opens it at the start (`agent_groups`, with the app's version);
+  call `context.db.call("db:init", &json!({}))` before your work, as `agent_groups::with_db` does: it does nothing
+  when the database is open and reports the failure of an open that failed.
+- `shared`: one instance of your service for all your groups. `context.shared(|context| Connectors::new(...))` gives
+  the same `Arc<Connectors>` to every group that asks for the type `Connectors`, so a crate that answers five groups
+  makes one service. Do not add a field to `Background` for it.
+
+The app's secret cipher: `context.cipher(channels::SECRET_STORAGE_UNAVAILABLE)` (or
+`MAC_SECURE_STORAGE_UNAVAILABLE` for the account) is Electron's `safeStorageCipher(...)`: the system key store entry
+"OpenBot Code Safe Storage" and `<data>/secret-storage.key`, one key store for the whole process. Do not build your
+own `StorageParams`. In the shell's test mode (`CODEBOT_SHELL_TEST=1`) the shell calls `channels::use_test_keys` before
+the core starts (`CODEBOT_SAFE_STORAGE_TEST_PASSWORD`, else `codebot-shell-test`), so no test run opens the Keychain;
+the core's own unit tests do the same.
+
+Groups without a module: `dynamicIsland`, `agentDock` and `browserDock` are in `crates/tauri-shell/src/overlays/`
+(ISLAND-DOCK); the SHELL-FEAT rows are in `crates/tauri-shell/src/features/`; `explorer` and `velm` are done in
+`RENDERER_METHODS`. The modules that came before the group modules and are listed in `RENDERER_METHODS` (`app_prefs`,
+`agent_groups`, `prefs`) work as before; their owners can move them into the group modules.
+
+## Cross-service dependencies
+
+Many groups call services that other workers port. These services are in one crate, `crates/app-services`
+(`codebot-app-services`): one trait each, a not-ready default, and one handle (`AppServices`) in
+`channels::Context::services` (also `Background::services`, and `Core::app_services()` in the shell).
+
+| Service | Trait | TypeScript | Owner | Default (not ready) |
+| --- | --- | --- | --- | --- |
+| agent service | `AgentService` (`agents.rs`) | `src/backend/agent-service.ts` | RT-WIRE3 + REV-THREADS | lists are empty; other calls fail with `error.app.notReady` |
+| account | `CentralAuth` (`account.rs`) | `src/main/central-auth-manager.ts` | AUTH | signed out: `{ status: "signed_out" }`, `error.auth.signInFirst` (`http/401/unauthorized`) |
+| host | `HostService` (`host.rs`) | `src/main/host-service.ts` | SRV2 | calls fail with `error.app.notReady` |
+| remote servers | `RemoteServers` (`servers.rs`) | `src/main/remote-server-manager.ts` | SRV1 | no server: empty list, active `local`, `error.remote.serverNotFound` |
+| skills | `SkillService` (`skills.rs`) | `src/main/skill-marketplace-service.ts` | CATALOG | calls fail with `error.app.notReady` |
+| shell effects | `ShellEffects` (`shell.rs`) | Electron's `shell.openExternal`, `openLink`, `clipboard.writeText`, `dialog.showOpenDialog` / `showSaveDialog` (main window) | CORE3 | calls fail with `error.app.notReady` (no shell); the shell installs them at its start |
+
+Rules:
+- Never keep your own copy of one of these services. Read it at each call: `context.services.agents()`,
+  `.account()`, `.host()`, `.servers()`. The owner installs the real service later than you register.
+- The owner implements the trait on its service and installs it in its group's `register`
+  (`context.services.install_agents(Arc::new(...))`). It overrides the methods it has ported; the other methods keep
+  the default.
+- Every method has a default body: the answer of a not-ready or signed-out Electron app. Its doc gives the TypeScript
+  signature and the default.
+- You need a method that is not in the trait: add it with the TypeScript signature in its doc and a not-ready default,
+  then tell the owner in `integration-health.md`. Values are JSON in the shape of the TypeScript type; ids and flags
+  are plain Rust values.
+- Events: the owner publishes on the service's hub (`services.agent_events().publish("changed", &json!([state]))`);
+  you subscribe at your `register` (`services.account_events().subscribe(...)`). The hub stays the same when the
+  service is installed.
 
 ## How Tauri answers a channel today
 
@@ -27,13 +128,16 @@ The script reads `packages/contracts/src/ipc-endpoints.ts` (all channels), the E
 2. `ipc_invoke` tries these parts in this order (`dispatch` in `main.rs`): the shell's own channels
    (`app:open-chat-window`, `app:get-chat-windows`, `app:get-info` from `app_info.rs`, `shell:take-pending-deep-links`),
    SHELL-FEAT's `features::handles`, the overlay windows (only when `CODEBOT_TAURI_OVERLAYS` is on), `native.rs`,
-   `routes.rs`, and then the in-process core for the renderer allow-list (`RENDERER_METHODS`). The shell refuses all
+   `routes.rs`, and then the in-process core for the renderer allow-list (`RENDERER_METHODS` and the requests of the
+   group modules, `codebot_core::channels`). The shell refuses all
    other channels with the error "channel not implemented in the Rust shell: <channel>". It never guesses an answer.
    In the test mode (`CODEBOT_SHELL_TEST=1`) each call writes one line to stderr (`ipc_log.rs`):
    `[ipc-result] {"window","channel","outcome":"answered|not_implemented|failed","ms"}` (a failure also has
    `message`; arguments and answers are never written). QA-E2E reads these lines for each run.
-3. Events: the core sends only the `RENDERER_EVENTS`, and the shell sends its own events. Both go to the app windows as
-   the Tauri event `codebot://ipc` with `{ channel, value }`.
+3. Events: the core sends only the `RENDERER_EVENTS` and the events of the group modules, and the shell sends its own
+   events. Both go to the app windows as the Tauri event `codebot://ipc` with `{ channel, value }`. The preference events
+   of `shell::ALL_WINDOW_EVENTS` (language, logo color, appearance, interface size, approval automation, agent memory
+   limit) go to every window, the overlay windows too, as `BrowserWindow.getAllWindows()` in Electron.
 
 ## Status values
 
@@ -150,88 +254,88 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 53 |
-| TAURI-FLAG | 33 |
-| PORT | 886 |
+| TAURI | 209 |
+| TAURI-FLAG | 0 |
+| PORT | 763 |
 | SHELL-FEAT | 31 |
 
-Coverage: 53 of 972 channels in scope (5.5%) are TAURI. With TAURI-FLAG: 86 (8.8%).
+Coverage: 209 of 972 channels in scope (21.5%) are TAURI. With TAURI-FLAG: 209 (21.5%).
 
 ### By group
 
-| Group | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Note |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `app` | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 23 | 0 | 17 | 5 | done: `app:open-url`, chat windows; the preference stores are JSON files (`*-preference-store.ts`); `app:get-sent-message-stats` reads the main database |
-| `maintenance` | 2 | 0 | 0 | `main/ipc/app-handlers.ts` | core (export) + shell (save dialog) | none | 0 | 0 | 2 | 0 | zip of the data folder and the logs |
-| `providers` | 27 | 0 | 0 | `main/ipc/provider-handlers.ts` | providers, claude, services (`secretStorage`) | parts | 0 | 0 | 27 | 0 | Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS |
-| `providerRuntimes` | 6 | 1 | 0 | `main/ipc/provider-handlers.ts` | providers | none | 0 | 0 | 7 | 0 | `provider-runtime-manager.ts` (provider CLI downloads) |
-| `voice` | 29 | 5 | 1 | `main/ipc/voice-handlers.ts` | new crate or core | none | 0 | 0 | 34 | 0 | speech models, transcription, live voice |
-| `dynamicIsland` | 11 | 4 | 0 | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` + runtime | parts | 0 | 15 | 0 | 0 | the island window is Rust (`CODEBOT_TAURI_OVERLAYS`); ISLAND-DOCK (3) needs the agent actions |
-| `browserDock` | 4 | 3 | 0 | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` + browser | none | 0 | 0 | 7 | 0 | `browser-dock-overlay.ts` |
-| `agentDock` | 9 | 4 | 0 | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` + runtime | parts | 0 | 13 | 0 | 0 | the dock window is Rust (`CODEBOT_TAURI_OVERLAYS`); ISLAND-DOCK (3) needs the agent actions |
-| `hiddenReload` | 1 | 1 | 0 | `main/ipc/hidden-reload-handlers.ts` | shell | none | 0 | 0 | 2 | 0 | `memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` |
-| `computerUse` | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 0 | 0 | 7 | 0 | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
-| `macAutomation` | 1 | 0 | 0 | `main/ipc/mac-automation-handlers.ts` | os | none | 0 | 0 | 1 | 0 | Apple Events permission request |
-| `backgroundProcesses` | 2 | 0 | 2 | `main/ipc/background-process-handlers.ts` | runtime | none | 0 | 0 | 2 | 0 | `background-processes.ts` |
-| `leftover` | 5 | 0 | 5 | `main/ipc/leftover-handlers.ts` | core | none | 0 | 0 | 5 | 0 | `leftover-limits/leftover-service.ts` |
-| `slashCommands` | 3 | 1 | 3 | `main/ipc/slash-command-handlers.ts` | claude + providers | parts | 0 | 0 | 4 | 0 | the claude host lists Claude's commands and sessions |
-| `skills` | 15 | 0 | 0 | `main/ipc/skill-handlers.ts` | services (`skills.*`) + catalog (`skills.*`) | most | 0 | 0 | 15 | 0 | the marketplace calls (`skill-marketplace-service.ts`) are TS |
-| `customProviders` | 4 | 0 | 0 | `main/ipc/custom-provider-handlers.ts` | providers | none | 0 | 0 | 4 | 0 | `custom-provider-store.ts` |
-| `providerDetection` | 5 | 0 | 5 | `main/ipc/provider-detection-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 5 | 0 | scan and model lists are Rust; the settings store is TS |
-| `localModelServers` | 6 | 1 | 0 | `main/ipc/local-model-servers-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 7 | 0 | `measureServer` is Rust; `local-model-servers/monitor.ts` is TS |
-| `acpRegistry` | 6 | 0 | 6 | `main/ipc/acp-registry-handlers.ts` | providers | none | 0 | 0 | 6 | 0 | `acp-registry.ts` (search, install) |
-| `customAgents` | 5 | 0 | 3 | `main/ipc/custom-agent-handlers.ts` | services (`agents.*`, secret stores) | most | 0 | 0 | 5 | 0 |  |
-| `providerAdmin` | 45 | 0 | 45 | `main/ipc/provider-admin-handlers.ts` | providers, claude, services | parts | 0 | 0 | 45 | 0 | code login, credentials and provider instances are TS |
-| `messaging` | 65 | 0 | 25 | `main/ipc/messaging-handlers.ts` | messaging, whatsapp | most | 0 | 0 | 65 | 0 | the TS `MessagingService` composes the Rust parts; relayed installs are TS |
-| `hostAdmin` | 56 | 0 | 56 | `main/ipc/host-admin-handlers.ts` | team (`host.*`) + core (preference files) | parts | 0 | 0 | 56 | 0 | about 20 host preference stores are TS |
-| `cloudSync` | 4 | 1 | 0 | `main/ipc/cloud-sync-handlers.ts` | core | none | 0 | 0 | 5 | 0 | `cloud-sync-service.ts` |
-| `livePages` | 6 | 1 | 0 | `main/ipc/live-pages-handlers.ts` | shell (page windows) + core | none | 0 | 0 | 7 | 0 | `live-pages/*` |
-| `livePageShares` | 5 | 0 | 0 | `main/ipc/live-page-shares-handlers.ts` | core | none | 0 | 0 | 5 | 0 |  |
-| `githubConnector` | 14 | 1 | 7 | `main/ipc/github-connector-handlers.ts` | services (`connectors.*`) | parts | 0 | 0 | 15 | 0 | the connector store is Rust; the OAuth device flow is TS |
-| `bitwardenConnector` | 6 | 1 | 3 | `main/ipc/bitwarden-connector-handlers.ts` | services (`bw.*`) | most | 0 | 0 | 7 | 0 |  |
-| `passwordManagers` | 10 | 1 | 5 | `main/ipc/password-managers-handlers.ts` | catalog (`password.*`) | most | 0 | 0 | 11 | 0 | `password-managers-service.ts` composes them |
-| `vault` | 16 | 1 | 8 | `main/ipc/vault-handlers.ts` | services (`secretStorage.*`) + catalog | parts | 0 | 0 | 17 | 0 | the cipher is Rust; `vault-service.ts` and the CSV import are TS |
-| `onePasswordConnector` | 11 | 1 | 3 | `main/ipc/onepassword-connector-handlers.ts` | catalog (`password.op*`) | parts | 0 | 0 | 12 | 0 | `onepassword-connector-service.ts` |
-| `routineFeed` | 3 | 0 | 0 | `main/ipc/routine-feed-handlers.ts` | workflows | none | 0 | 0 | 3 | 0 | `routine-feed-server.ts` |
-| `localServers` | 3 | 0 | 0 | `main/ipc/local-server-handlers.ts` | workspace | most | 0 | 0 | 3 | 0 | Electron starts the processes through the core (`SERVICE_ROUTED_GROUPS`) |
-| `marketplaceAgents` | 7 | 0 | 0 | `main/ipc/marketplace-agent-handlers.ts` | catalog (`agents.*`) | parts | 0 | 0 | 7 | 0 | `agent-marketplace-service.ts` (HTTP) is TS |
-| `agentTemplates` | 6 | 1 | 0 | `main/ipc/agent-template-handlers.ts` | catalog (`agents.*`) | parts | 0 | 0 | 6 | 1 | `agent-template-service.ts` publishes |
-| `auth` | 29 | 2 | 0 | `main/ipc/account-handlers.ts` | core + team | none | 0 | 0 | 31 | 0 | account sign-in, central auth, mobile connect |
-| `update` | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 12 | SHELL-FEAT: updater |
-| `appUpdate` | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 2 | SHELL-FEAT: updater |
-| `notifications` | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 0 | 0 | 0 | 6 | SHELL-FEAT: notifications |
-| `agent` | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 0 | 0 | 92 | 0 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
-| `agentMemories` | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 0 | 0 | 7 | 0 |  |
-| `sharedTables` | 2 | 0 | 2 | `main/ipc/shared-table-handlers.ts` | db | none | 0 | 0 | 2 | 0 |  |
-| `agentRoutines` | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 0 | 0 | 8 | 0 |  |
-| `channelMemories` | 5 | 0 | 5 | `main/ipc/channel-memory-handlers.ts` | db (`memory.*`) | parts | 0 | 0 | 5 | 0 |  |
-| `channelFolders` | 5 | 0 | 4 | `main/ipc/channel-folder-handlers.ts` | workspace + db | parts | 0 | 0 | 5 | 0 |  |
-| `channelRoutines` | 6 | 0 | 6 | `main/ipc/channel-routine-handlers.ts` | db (`routines.*`) + workflows | parts | 0 | 0 | 6 | 0 |  |
-| `workflows` | 32 | 0 | 32 | `main/ipc/workflow-handlers.ts` | workflows + db (`workflows.*`) | parts | 0 | 0 | 32 | 0 | GitHub export and the workflow folders are TS |
-| `crm` | 10 | 0 | 10 | `main/ipc/crm-handlers.ts` | core | none | 0 | 0 | 10 | 0 | `backend/crm` |
-| `projects` | 24 | 3 | 23 | `main/ipc/project-handlers.ts` | workflows (`projectService.*`) + db (`projects.*`) | parts | 0 | 0 | 27 | 0 |  |
-| `routineResults` | 5 | 0 | 3 | `main/ipc/routine-result-handlers.ts` | workflows | none | 0 | 0 | 5 | 0 | `backend/routine-results` |
-| `agentAttachments` | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 0 | 0 | 14 | 0 | file previews and the remote attachment cache are TS |
-| `agentFolders` | 8 | 0 | 6 | `main/ipc/agent-folder-handlers.ts` | workspace | parts | 0 | 0 | 8 | 0 | the core reads the agent folders from `codebot.db` (`app_config.rs`); choose and add are TS |
-| `agentInstructions` | 3 | 0 | 2 | `main/ipc/agent-instructions-handlers.ts` | core | none | 0 | 0 | 3 | 0 |  |
-| `attachmentImports` | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 0 | 0 | 2 | 0 |  |
-| `browser` | 32 | 5 | 0 | `main/ipc/browser-handlers.ts` | browser | most | 0 | 5 | 32 | 0 | the TS browser host composes the Rust host (`CODEBOT_RUST_BROWSER`) |
-| `browserInput` | 2 | 0 | 0 | `main/ipc/browser-handlers.ts` | browser | most | 0 | 0 | 2 | 0 |  |
-| `servers` | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 0 | 0 | 35 | 1 | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
-| `agentAdmin` | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 0 | 0 | 41 | 0 |  |
-| `mcpServers` | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 0 | 0 | 19 | 0 | `mcp-probe.ts` and `mcp-access-store.ts` are TS |
-| `storage` | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 2 | 0 | 10 | 0 | `storage-usage.ts` and the machine alerts are TS |
-| `agentImport` | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 0 | 0 | 9 | 0 | `agent-import-service.ts`, Hermes import |
-| `instanceTransfer` | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 | `instance-transfer-service.ts` |
-| `plugins` | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 0 | 0 | 0 | 2 | SHELL-FEAT: deep links |
-| `marketplace` | 1 | 1 | 0 | `main/ipc/marketplace-link-handlers.ts` | shell (deep links) | - | 0 | 0 | 0 | 2 | SHELL-FEAT: deep links |
-| `host` | 21 | 1 | 0 | `main/ipc/team-handlers.ts` | team (`TeamHost`) | parts | 0 | 0 | 22 | 0 | `host-service.ts` |
-| `events` | 11 | 0 | 11 | `main/ipc/events-handlers.ts` | workflows (webhooks) | parts | 0 | 0 | 11 | 0 | `host-events-api.ts` |
-| `remoteDesktop` | 7 | 1 | 0 | `main/ipc/team-handlers.ts` | remote | most | 0 | 0 | 8 | 0 | `CODEBOT_RUST_REMOTE` stays off by decision |
-| `explorer` | 15 | 1 | 15 | `main/ipc/explorer-handlers.ts` | workspace | all | 16 | 0 | 0 | 0 |  |
-| `replies` | 5 | 0 | 5 | `main/ipc/reply-handlers.ts` | core (preference files) | none | 0 | 0 | 5 | 0 |  |
-| `velm` | 9 | 3 | 0 | `main/ipc/velm-handlers.ts` | velm-host | all | 12 | 0 | 0 | 0 |  |
-| `hostBorrow` | 6 | 0 | 6 | `main/ipc/host-borrow-handlers.ts` | core | none | 0 | 0 | 6 | 0 | `host-borrow-service.ts` |
+| Group | Owner | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `app` | CORE3 | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 31 | 0 | 9 | 5 | done: `app:open-url`, chat windows; the preference stores are JSON files (`*-preference-store.ts`); `app:get-sent-message-stats` reads the main database |
+| `maintenance` | CORE3 | 2 | 0 | 0 | `main/ipc/app-handlers.ts` | core (export) + shell (save dialog) | none | 0 | 0 | 2 | 0 | zip of the data folder and the logs |
+| `providers` | CLIENT | 27 | 0 | 0 | `main/ipc/provider-handlers.ts` | providers, claude, services (`secretStorage`) | parts | 0 | 0 | 27 | 0 | Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS |
+| `providerRuntimes` | CLIENT | 6 | 1 | 0 | `main/ipc/provider-handlers.ts` | providers | none | 0 | 0 | 7 | 0 | `provider-runtime-manager.ts` (provider CLI downloads) |
+| `voice` | VOICE | 29 | 5 | 1 | `main/ipc/voice-handlers.ts` | new crate or core | none | 0 | 0 | 34 | 0 | speech models, transcription, live voice |
+| `dynamicIsland` | ISLAND-DOCK | 11 | 4 | 0 | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` + runtime | parts | 15 | 0 | 0 | 0 | agent actions through the core's `agent:*` methods (`overlays/agents.rs`) |
+| `browserDock` | ISLAND-DOCK | 4 | 3 | 0 | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` + browser | all | 7 | 0 | 0 | 0 | inline dock in the page; no overlay view (the Rust browser is a pane) |
+| `agentDock` | ISLAND-DOCK | 9 | 4 | 0 | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` + runtime | parts | 13 | 0 | 0 | 0 | agent actions through the core's `agent:*` methods (`overlays/agents.rs`) |
+| `hiddenReload` | WS | 1 | 1 | 0 | `main/ipc/hidden-reload-handlers.ts` | shell | none | 0 | 0 | 2 | 0 | `memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` |
+| `computerUse` | WS | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 0 | 0 | 7 | 0 | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
+| `macAutomation` | WS | 1 | 0 | 0 | `main/ipc/mac-automation-handlers.ts` | os | none | 0 | 0 | 1 | 0 | Apple Events permission request |
+| `backgroundProcesses` | RT-WIRE3 | 2 | 0 | 2 | `main/ipc/background-process-handlers.ts` | runtime | none | 0 | 0 | 2 | 0 | `background-processes.ts` |
+| `leftover` | CATALOG | 5 | 0 | 5 | `main/ipc/leftover-handlers.ts` | core | none | 0 | 0 | 5 | 0 | `leftover-limits/leftover-service.ts` |
+| `slashCommands` | CLIENT | 3 | 1 | 3 | `main/ipc/slash-command-handlers.ts` | claude + providers | parts | 0 | 0 | 4 | 0 | the claude host lists Claude's commands and sessions |
+| `skills` | CATALOG | 15 | 0 | 0 | `main/ipc/skill-handlers.ts` | services (`skills.*`) + catalog (`skills.*`) | most | 0 | 0 | 15 | 0 | the marketplace calls (`skill-marketplace-service.ts`) are TS |
+| `customProviders` | CLIENT | 4 | 0 | 0 | `main/ipc/custom-provider-handlers.ts` | providers | none | 0 | 0 | 4 | 0 | `custom-provider-store.ts` |
+| `providerDetection` | CLIENT | 5 | 0 | 5 | `main/ipc/provider-detection-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 5 | 0 | scan and model lists are Rust; the settings store is TS |
+| `localModelServers` | CLIENT | 6 | 1 | 0 | `main/ipc/local-model-servers-handlers.ts` | services (`models.*`) | parts | 0 | 0 | 7 | 0 | `measureServer` is Rust; `local-model-servers/monitor.ts` is TS |
+| `acpRegistry` | CLIENT | 6 | 0 | 6 | `main/ipc/acp-registry-handlers.ts` | providers | none | 0 | 0 | 6 | 0 | `acp-registry.ts` (search, install) |
+| `customAgents` | CATALOG | 5 | 0 | 3 | `main/ipc/custom-agent-handlers.ts` | services (`agents.*`, secret stores) | most | 0 | 0 | 5 | 0 |  |
+| `providerAdmin` | CLIENT | 45 | 0 | 45 | `main/ipc/provider-admin-handlers.ts` | providers, claude, services | parts | 0 | 0 | 45 | 0 | code login, credentials and provider instances are TS |
+| `messaging` | MSG3 | 65 | 0 | 25 | `main/ipc/messaging-handlers.ts` | messaging, whatsapp | most | 0 | 0 | 65 | 0 | the TS `MessagingService` composes the Rust parts; relayed installs are TS |
+| `hostAdmin` | HOSTADMIN | 56 | 0 | 56 | `main/ipc/host-admin-handlers.ts` | team (`host.*`) + core (preference files) | parts | 0 | 0 | 56 | 0 | about 20 host preference stores are TS |
+| `cloudSync` | AUTH | 4 | 1 | 0 | `main/ipc/cloud-sync-handlers.ts` | core | none | 0 | 0 | 5 | 0 | `cloud-sync-service.ts` |
+| `livePages` | AUTH | 6 | 1 | 0 | `main/ipc/live-pages-handlers.ts` | shell (page windows) + core | none | 0 | 0 | 7 | 0 | `live-pages/*` |
+| `livePageShares` | AUTH | 5 | 0 | 0 | `main/ipc/live-page-shares-handlers.ts` | core | none | 0 | 0 | 5 | 0 |  |
+| `githubConnector` | CONN | 14 | 1 | 7 | `main/ipc/github-connector-handlers.ts` | services (`connectors.*`) | parts | 0 | 0 | 15 | 0 | the connector store is Rust; the OAuth device flow is TS |
+| `bitwardenConnector` | CONN | 6 | 1 | 3 | `main/ipc/bitwarden-connector-handlers.ts` | services (`bw.*`) | most | 0 | 0 | 7 | 0 |  |
+| `passwordManagers` | CONN | 10 | 1 | 5 | `main/ipc/password-managers-handlers.ts` | catalog (`password.*`) | most | 0 | 0 | 11 | 0 | `password-managers-service.ts` composes them |
+| `vault` | CONN | 16 | 1 | 8 | `main/ipc/vault-handlers.ts` | services (`secretStorage.*`) + catalog | parts | 0 | 0 | 17 | 0 | the cipher is Rust; `vault-service.ts` and the CSV import are TS |
+| `onePasswordConnector` | CONN | 11 | 1 | 3 | `main/ipc/onepassword-connector-handlers.ts` | catalog (`password.op*`) | parts | 0 | 0 | 12 | 0 | `onepassword-connector-service.ts` |
+| `routineFeed` | WF-PORT | 3 | 0 | 0 | `main/ipc/routine-feed-handlers.ts` | workflows | none | 0 | 0 | 3 | 0 | `routine-feed-server.ts` |
+| `localServers` | WS | 3 | 0 | 0 | `main/ipc/local-server-handlers.ts` | workspace | most | 0 | 0 | 3 | 0 | Electron starts the processes through the core (`SERVICE_ROUTED_GROUPS`) |
+| `marketplaceAgents` | CATALOG | 7 | 0 | 0 | `main/ipc/marketplace-agent-handlers.ts` | catalog (`agents.*`) | parts | 0 | 0 | 7 | 0 | `agent-marketplace-service.ts` (HTTP) is TS |
+| `agentTemplates` | CATALOG | 6 | 1 | 0 | `main/ipc/agent-template-handlers.ts` | catalog (`agents.*`) | parts | 0 | 0 | 6 | 1 | `agent-template-service.ts` publishes |
+| `auth` | AUTH | 29 | 2 | 0 | `main/ipc/account-handlers.ts` | core + team | none | 0 | 0 | 31 | 0 | account sign-in, central auth, mobile connect |
+| `update` | SHELL-FEAT | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 12 | SHELL-FEAT: updater |
+| `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 2 | SHELL-FEAT: updater |
+| `notifications` | SHELL-FEAT | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 0 | 0 | 0 | 6 | SHELL-FEAT: notifications |
+| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 1 | 0 | 91 | 0 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
+| `agentMemories` | REV-BD | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 7 | 0 | 0 | 0 |  |
+| `sharedTables` | REV-BD | 2 | 0 | 2 | `main/ipc/shared-table-handlers.ts` | db | none | 2 | 0 | 0 | 0 |  |
+| `agentRoutines` | REV-BD | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 0 | 0 | 8 | 0 |  |
+| `channelMemories` | REV-BD | 5 | 0 | 5 | `main/ipc/channel-memory-handlers.ts` | db (`memory.*`) | parts | 5 | 0 | 0 | 0 |  |
+| `channelFolders` | WS | 5 | 0 | 4 | `main/ipc/channel-folder-handlers.ts` | workspace + db | parts | 0 | 0 | 5 | 0 |  |
+| `channelRoutines` | REV-BD | 6 | 0 | 6 | `main/ipc/channel-routine-handlers.ts` | db (`routines.*`) + workflows | parts | 0 | 0 | 6 | 0 |  |
+| `workflows` | WF-PORT | 32 | 0 | 32 | `main/ipc/workflow-handlers.ts` | workflows + db (`workflows.*`) | parts | 0 | 0 | 32 | 0 | GitHub export and the workflow folders are TS |
+| `crm` | CATALOG | 10 | 0 | 10 | `main/ipc/crm-handlers.ts` | core | none | 10 | 0 | 0 | 0 | `backend/crm` |
+| `projects` | WF-PORT | 24 | 3 | 23 | `main/ipc/project-handlers.ts` | workflows (`projectService.*`) + db (`projects.*`) | parts | 0 | 0 | 27 | 0 |  |
+| `routineResults` | WF-PORT | 5 | 0 | 3 | `main/ipc/routine-result-handlers.ts` | workflows | none | 0 | 0 | 5 | 0 | `backend/routine-results` |
+| `agentAttachments` | REV-BD | 13 | 1 | 11 | `main/ipc/attachment-handlers.ts` | db (`mailbox.*`) + core | parts | 0 | 0 | 14 | 0 | file previews and the remote attachment cache are TS |
+| `agentFolders` | WS | 8 | 0 | 6 | `main/ipc/agent-folder-handlers.ts` | workspace | parts | 0 | 0 | 8 | 0 | the core reads the agent folders from `codebot.db` (`app_config.rs`); choose and add are TS |
+| `agentInstructions` | PREFS | 3 | 0 | 2 | `main/ipc/agent-instructions-handlers.ts` | core | none | 3 | 0 | 0 | 0 |  |
+| `attachmentImports` | REV-BD | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 0 | 0 | 2 | 0 |  |
+| `browser` | REV-BD | 32 | 5 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 37 | 0 | 0 | 0 | Electron: the TS browser host composes the Rust host (`CODEBOT_RUST_BROWSER`); Tauri: `crates/browser/src/app` in process |
+| `browserInput` | REV-BD | 2 | 0 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 2 | 0 | 0 | 0 |  |
+| `servers` | SRV1 | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 0 | 0 | 35 | 1 | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
+| `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 19 | 0 | 22 | 0 |  |
+| `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 0 | 0 | 19 | 0 | `mcp-probe.ts` and `mcp-access-store.ts` are TS |
+| `storage` | CORE3 | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 2 | 0 | 10 | 0 | `storage-usage.ts` and the machine alerts are TS |
+| `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 0 | 0 | 9 | 0 | `agent-import-service.ts`, Hermes import |
+| `instanceTransfer` | AUTH | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 | `instance-transfer-service.ts` |
+| `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 0 | 0 | 0 | 2 | SHELL-FEAT: deep links |
+| `marketplace` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/marketplace-link-handlers.ts` | shell (deep links) | - | 0 | 0 | 0 | 2 | SHELL-FEAT: deep links |
+| `host` | SRV2 | 21 | 1 | 0 | `main/ipc/team-handlers.ts` | team (`TeamHost`) | parts | 22 | 0 | 0 | 0 | `host-service.ts` |
+| `events` | SRV2 | 11 | 0 | 11 | `main/ipc/events-handlers.ts` | workflows (webhooks) | parts | 0 | 0 | 11 | 0 | `host-events-api.ts` |
+| `remoteDesktop` | SRV1 | 7 | 1 | 0 | `main/ipc/team-handlers.ts` | remote | most | 0 | 0 | 8 | 0 | `CODEBOT_RUST_REMOTE` stays off by decision |
+| `explorer` | WS | 15 | 1 | 15 | `main/ipc/explorer-handlers.ts` | workspace | all | 16 | 0 | 0 | 0 |  |
+| `replies` | PREFS | 5 | 0 | 5 | `main/ipc/reply-handlers.ts` | core (preference files) | none | 5 | 0 | 0 | 0 |  |
+| `velm` | VC | 9 | 3 | 0 | `main/ipc/velm-handlers.ts` | velm-host | all | 12 | 0 | 0 | 0 |  |
+| `hostBorrow` | SRV1 | 6 | 0 | 6 | `main/ipc/host-borrow-handlers.ts` | core | none | 0 | 0 | 6 | 0 | `host-borrow-service.ts` |
 
 ### Channels outside `IPC_ENDPOINTS`
 
@@ -256,11 +360,11 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `app:setup-state` | event | `app.setupState` |  | `main/application-services.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
 | `app:report-renderer-timing` | request | `app.reportRendererTiming` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:get-approval-automation` | request | `app.getApprovalAutomation` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
-| `app:approval-automation` | event | `app.approvalAutomation` |  | `main/index.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:approval-automation` | event | `app.approvalAutomation` |  | `main/index.ts` | core event | TAURI |
 | `app:get-busy-message-mode` | request | `app.getBusyMessageModePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:get-agent-defaults` | request | `app.getAgentDefaults` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:get-agent-memory-limit` | request | `app.getAgentMemoryLimitPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
-| `app:agent-memory-limit` | event | `app.agentMemoryLimitPreference` |  | `main/index.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:agent-memory-limit` | event | `app.agentMemoryLimitPreference` |  | `main/index.ts` | shell event | TAURI |
 | `app:get-remote-session-reuse` | request | `app.getRemoteSessionReusePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:set-remote-session-reuse` | request | `app.setRemoteSessionReusePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:get-remote-network-route` | request | `app.getRemoteNetworkRoute` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
@@ -273,9 +377,9 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `app:get-logo-color-preference` | request | `app.getAppLogoColorPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:set-logo-color-preference` | request | `app.setAppLogoColorPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:logo-color-preference` | event | `app.appLogoColorPreference` |  | `main/index.ts` | core event | TAURI |
-| `app:get-appearance-preference` | request | `app.getAppAppearancePreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
-| `app:set-appearance-preference` | request | `app.setAppAppearancePreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
-| `app:appearance-preference` | event | `app.appAppearancePreference` |  | `main/index.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:get-appearance-preference` | request | `app.getAppAppearancePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:set-appearance-preference` | request | `app.setAppAppearancePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
+| `app:appearance-preference` | event | `app.appAppearancePreference` |  | `main/index.ts` | core event | TAURI |
 | `app:list-installed-fonts` | request | `app.listInstalledFonts` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
 | `app:get-interface-size-preference` | request | `app.getAppInterfaceSizePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:set-interface-size-preference` | request | `app.setAppInterfaceSizePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
@@ -288,9 +392,9 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `app:open-html-in-browser` | request | `app.openHtmlInBrowser` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
 | `app:get-external-link-preference` | request | `app.getExternalLinkPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:set-external-link-preference` | request | `app.setExternalLinkPreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
-| `app:list-external-link-browsers` | request | `app.listExternalLinkBrowsers` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
-| `app:choose-external-link-app` | request | `app.chooseExternalLinkApp` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
-| `app:external-link-fallback` | event | `app.externalLinkFallback` |  | `main/application-services.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | PORT |
+| `app:list-external-link-browsers` | request | `app.listExternalLinkBrowsers` |  | `main/ipc/app-handlers.ts` | shell `native.rs` | TAURI |
+| `app:choose-external-link-app` | request | `app.chooseExternalLinkApp` |  | `main/ipc/app-handlers.ts` | shell `native.rs` | TAURI |
+| `app:external-link-fallback` | event | `app.externalLinkFallback` |  | `main/application-services.ts` | shell event | TAURI |
 | `app:open-chat-window` | request | `app.openChatWindow` |  | `main/ipc/app-handlers.ts` | shell `ipc_invoke` | TAURI |
 | `app:get-chat-windows` | request | `app.getChatWindows` |  | `main/ipc/app-handlers.ts` | shell `ipc_invoke` | TAURI |
 | `app:chat-windows` | event | `app.chatWindows` |  | `main/main-window.ts` | shell event | TAURI |
@@ -365,41 +469,41 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `voice:start-live` | request | `voice.startLive` | yes | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
 | `voice:stop-live` | request | `voice.stopLive` |  | `main/ipc/voice-handlers.ts` | - (target: new crate or core) | PORT |
 | `voice:live-event` | event | `voice.liveEvent` |  | `main/renderer-forwarders.ts` | - (target: new crate or core) | PORT |
-| `dynamic-island:get-preference` | request | `dynamicIsland.getPreference` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:set-preference` | request | `dynamicIsland.setPreference` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:publish-presentation` | request | `dynamicIsland.publishPresentation` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:get-presentation` | request | `dynamicIsland.getPresentation` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:presentation` | event | `dynamicIsland.presentation` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI-FLAG |
-| `dynamic-island:preference` | event | `dynamicIsland.preference` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI-FLAG |
-| `dynamic-island:geometry` | event | `dynamicIsland.geometry` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI-FLAG |
-| `dynamic-island:get-built-in-display-geometry` | request | `dynamicIsland.getBuiltInDisplayGeometry` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:perform-action` | request | `dynamicIsland.performAction` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:perform-haptic` | request | `dynamicIsland.performHaptic` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:action` | event | `dynamicIsland.action` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI-FLAG |
-| `dynamic-island:open-browser-takeover` | request | `dynamicIsland.openBrowserTakeover` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:set-interactive` | request | `dynamicIsland.setInteractive` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:set-input-region` | request | `dynamicIsland.setInputRegion` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `dynamic-island:set-xwayland` | request | `dynamicIsland.setXWayland` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `browser-dock:publish-presentation` | request | `browserDock.publishPresentation` |  | `main/ipc/browser-dock-handlers.ts` | - (target: shell `overlays/` + browser) | PORT |
-| `browser-dock:get-presentation` | request | `browserDock.getPresentation` |  | `main/ipc/browser-dock-handlers.ts` | - (target: shell `overlays/` + browser) | PORT |
-| `browser-dock:presentation` | event | `browserDock.presentation` |  | `main/browser-dock-overlay.ts` | - (target: shell `overlays/` + browser) | PORT |
-| `browser-dock:perform-action` | request | `browserDock.performAction` |  | `main/ipc/browser-dock-handlers.ts` | - (target: shell `overlays/` + browser) | PORT |
-| `browser-dock:action` | event | `browserDock.action` |  | `main/browser-dock-overlay.ts` | - (target: shell `overlays/` + browser) | PORT |
-| `browser-dock:set-frame` | request | `browserDock.setFrame` |  | `main/ipc/browser-dock-handlers.ts` | - (target: shell `overlays/` + browser) | PORT |
-| `browser-dock:shown` | event | `browserDock.shown` |  | `main/browser-dock-overlay.ts` | - (target: shell `overlays/` + browser) | PORT |
-| `agent-dock:publish-presentation` | request | `agentDock.publishPresentation` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `agent-dock:get-presentation` | request | `agentDock.getPresentation` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `agent-dock:presentation` | event | `agentDock.presentation` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI-FLAG |
-| `agent-dock:perform-action` | request | `agentDock.performAction` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `agent-dock:action` | event | `agentDock.action` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI-FLAG |
-| `agent-dock:set-interactive` | request | `agentDock.setInteractive` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `agent-dock:set-input-region` | request | `agentDock.setInputRegion` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `agent-dock:set-extent` | request | `agentDock.setExtent` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `agent-dock:set-xwayland` | request | `agentDock.setXWayland` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `agent-dock:close-chat` | event | `agentDock.closeChat` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI-FLAG |
-| `agent-dock:list-displays` | request | `agentDock.listDisplays` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `agent-dock:drag` | request | `agentDock.drag` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `agent-dock:moved` | event | `agentDock.moved` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI-FLAG |
+| `dynamic-island:get-preference` | request | `dynamicIsland.getPreference` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:set-preference` | request | `dynamicIsland.setPreference` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:publish-presentation` | request | `dynamicIsland.publishPresentation` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:get-presentation` | request | `dynamicIsland.getPresentation` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:presentation` | event | `dynamicIsland.presentation` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI |
+| `dynamic-island:preference` | event | `dynamicIsland.preference` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI |
+| `dynamic-island:geometry` | event | `dynamicIsland.geometry` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI |
+| `dynamic-island:get-built-in-display-geometry` | request | `dynamicIsland.getBuiltInDisplayGeometry` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:perform-action` | request | `dynamicIsland.performAction` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:perform-haptic` | request | `dynamicIsland.performHaptic` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:action` | event | `dynamicIsland.action` |  | `main/dynamic-island-window.ts` | shell `overlays/` event | TAURI |
+| `dynamic-island:open-browser-takeover` | request | `dynamicIsland.openBrowserTakeover` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:set-interactive` | request | `dynamicIsland.setInteractive` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:set-input-region` | request | `dynamicIsland.setInputRegion` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `dynamic-island:set-xwayland` | request | `dynamicIsland.setXWayland` |  | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` | TAURI |
+| `browser-dock:publish-presentation` | request | `browserDock.publishPresentation` |  | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `browser-dock:get-presentation` | request | `browserDock.getPresentation` |  | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `browser-dock:presentation` | event | `browserDock.presentation` |  | `main/browser-dock-overlay.ts` | shell `overlays/` event | TAURI |
+| `browser-dock:perform-action` | request | `browserDock.performAction` |  | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `browser-dock:action` | event | `browserDock.action` |  | `main/browser-dock-overlay.ts` | shell `overlays/` event | TAURI |
+| `browser-dock:set-frame` | request | `browserDock.setFrame` |  | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `browser-dock:shown` | event | `browserDock.shown` |  | `main/browser-dock-overlay.ts` | shell `overlays/` event | TAURI |
+| `agent-dock:publish-presentation` | request | `agentDock.publishPresentation` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `agent-dock:get-presentation` | request | `agentDock.getPresentation` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `agent-dock:presentation` | event | `agentDock.presentation` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI |
+| `agent-dock:perform-action` | request | `agentDock.performAction` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `agent-dock:action` | event | `agentDock.action` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI |
+| `agent-dock:set-interactive` | request | `agentDock.setInteractive` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `agent-dock:set-input-region` | request | `agentDock.setInputRegion` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `agent-dock:set-extent` | request | `agentDock.setExtent` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `agent-dock:set-xwayland` | request | `agentDock.setXWayland` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `agent-dock:close-chat` | event | `agentDock.closeChat` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI |
+| `agent-dock:list-displays` | request | `agentDock.listDisplays` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `agent-dock:drag` | request | `agentDock.drag` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
+| `agent-dock:moved` | event | `agentDock.moved` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI |
 | `hidden-reload:request` | event | `hiddenReload.request` |  | `main/main-window-hidden-reload.ts` | - (target: shell) | PORT |
 | `hidden-reload:answer` | request | `hiddenReload.answer` |  | `main/ipc/hidden-reload-handlers.ts` | - (target: shell) | PORT |
 | `computer-use:get-state` | request | `computerUse.getState` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
@@ -870,16 +974,16 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:list-pending-prompts` | request | `agent.listPendingPrompts` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:respond-to-browser-secret` | request | `agent.respondToBrowserSecret` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
 | `agent:respond-to-browser-takeover` | request | `agent.respondToBrowserTakeover` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:event` | event | `agent.scopedEvent` |  | `main/renderer-forwarders.ts` | - (target: runtime, db, providers, claude) | PORT |
-| `agent:get-memory-selection` | request | `agentMemories.getMemorySelection` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:set-memory-inclusion` | request | `agentMemories.setMemoryInclusion` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:list-memories` | request | `agentMemories.listMemories` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:create-memory` | request | `agentMemories.createMemory` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:update-memory` | request | `agentMemories.updateMemory` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:delete-memory` | request | `agentMemories.deleteMemory` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:clear-memories` | request | `agentMemories.clearMemories` | yes | `main/ipc/memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `shared:list-tables` | request | `sharedTables.listTables` | yes | `main/ipc/shared-table-handlers.ts` | - (target: db) | PORT |
-| `shared:delete-table` | request | `sharedTables.deleteTable` | yes | `main/ipc/shared-table-handlers.ts` | - (target: db) | PORT |
+| `agent:event` | event | `agent.scopedEvent` |  | `main/renderer-forwarders.ts` | core event | TAURI |
+| `agent:get-memory-selection` | request | `agentMemories.getMemorySelection` | yes | `main/ipc/memory-handlers.ts` | core renderer method | TAURI |
+| `agent:set-memory-inclusion` | request | `agentMemories.setMemoryInclusion` | yes | `main/ipc/memory-handlers.ts` | core renderer method | TAURI |
+| `agent:list-memories` | request | `agentMemories.listMemories` | yes | `main/ipc/memory-handlers.ts` | core renderer method | TAURI |
+| `agent:create-memory` | request | `agentMemories.createMemory` | yes | `main/ipc/memory-handlers.ts` | core renderer method | TAURI |
+| `agent:update-memory` | request | `agentMemories.updateMemory` | yes | `main/ipc/memory-handlers.ts` | core renderer method | TAURI |
+| `agent:delete-memory` | request | `agentMemories.deleteMemory` | yes | `main/ipc/memory-handlers.ts` | core renderer method | TAURI |
+| `agent:clear-memories` | request | `agentMemories.clearMemories` | yes | `main/ipc/memory-handlers.ts` | core renderer method | TAURI |
+| `shared:list-tables` | request | `sharedTables.listTables` | yes | `main/ipc/shared-table-handlers.ts` | core renderer method | TAURI |
+| `shared:delete-table` | request | `sharedTables.deleteTable` | yes | `main/ipc/shared-table-handlers.ts` | core renderer method | TAURI |
 | `agent:list-routines` | request | `agentRoutines.listRoutines` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
 | `agent:create-routine` | request | `agentRoutines.createRoutine` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
 | `agent:update-routine` | request | `agentRoutines.updateRoutine` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
@@ -888,11 +992,11 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:list-routine-runs` | request | `agentRoutines.listRoutineRuns` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
 | `agent:automation-run-command` | request | `agentRoutines.automationRunCommand` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
 | `agent:routine-calendar` | request | `agentRoutines.routineCalendar` | yes | `main/ipc/routine-handlers.ts` | - (target: db (`routines.*`) + workflows) | PORT |
-| `agent:channel-memories:list` | request | `channelMemories.listChannelMemories` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:channel-memories:create` | request | `channelMemories.createChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:channel-memories:update` | request | `channelMemories.updateChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:channel-memories:delete` | request | `channelMemories.deleteChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
-| `agent:channel-memories:clear` | request | `channelMemories.clearChannelMemories` | yes | `main/ipc/channel-memory-handlers.ts` | - (target: db (`memory.*`)) | PORT |
+| `agent:channel-memories:list` | request | `channelMemories.listChannelMemories` | yes | `main/ipc/channel-memory-handlers.ts` | core renderer method | TAURI |
+| `agent:channel-memories:create` | request | `channelMemories.createChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | core renderer method | TAURI |
+| `agent:channel-memories:update` | request | `channelMemories.updateChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | core renderer method | TAURI |
+| `agent:channel-memories:delete` | request | `channelMemories.deleteChannelMemory` | yes | `main/ipc/channel-memory-handlers.ts` | core renderer method | TAURI |
+| `agent:channel-memories:clear` | request | `channelMemories.clearChannelMemories` | yes | `main/ipc/channel-memory-handlers.ts` | core renderer method | TAURI |
 | `agent:channel-folders:list` | request | `channelFolders.listChannelFolders` | yes | `main/ipc/channel-folder-handlers.ts` | - (target: workspace + db) | PORT |
 | `agent:channel-folders:choose` | request | `channelFolders.chooseChannelFolder` |  | `main/ipc/channel-folder-handlers.ts` | - (target: workspace + db) | PORT |
 | `agent:channel-folders:add` | request | `channelFolders.addChannelFolder` | yes | `main/ipc/channel-folder-handlers.ts` | - (target: workspace + db) | PORT |
@@ -936,16 +1040,16 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `workflows:media-price` | request | `workflows.mediaPrice` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
 | `workflows:folders` | request | `workflows.folders` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
 | `workflows:folder-action` | request | `workflows.folderAction` | yes | `main/ipc/workflow-handlers.ts` | - (target: workflows + db (`workflows.*`)) | PORT |
-| `crm:overview` | request | `crm.overview` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
-| `crm:customers` | request | `crm.customers` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
-| `crm:payments` | request | `crm.payments` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
-| `crm:activity` | request | `crm.activity` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
-| `crm:apply` | request | `crm.apply` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
-| `crm:source-connect` | request | `crm.sourceConnect` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
-| `crm:source-disconnect` | request | `crm.sourceDisconnect` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
-| `crm:source-sync` | request | `crm.sourceSync` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
-| `crm:settings` | request | `crm.settings` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
-| `crm:set-settings` | request | `crm.setSettings` | yes | `main/ipc/crm-handlers.ts` | - (target: core) | PORT |
+| `crm:overview` | request | `crm.overview` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
+| `crm:customers` | request | `crm.customers` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
+| `crm:payments` | request | `crm.payments` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
+| `crm:activity` | request | `crm.activity` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
+| `crm:apply` | request | `crm.apply` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
+| `crm:source-connect` | request | `crm.sourceConnect` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
+| `crm:source-disconnect` | request | `crm.sourceDisconnect` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
+| `crm:source-sync` | request | `crm.sourceSync` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
+| `crm:settings` | request | `crm.settings` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
+| `crm:set-settings` | request | `crm.setSettings` | yes | `main/ipc/crm-handlers.ts` | core `channels/crm.rs` | TAURI |
 | `projects:list` | request | `projects.list` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
 | `projects:get` | request | `projects.get` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
 | `projects:create` | request | `projects.create` | yes | `main/ipc/project-handlers.ts` | - (target: workflows (`projectService.*`) + db (`projects.*`)) | PORT |
@@ -1000,50 +1104,50 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:folders:exclusions:add` | request | `agentFolders.addAgentExclusion` | yes | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
 | `agent:folders:exclusions:remove` | request | `agentFolders.removeAgentExclusion` | yes | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
 | `agent:folders:browse` | request | `agentFolders.browseAgentFolders` | yes | `main/ipc/agent-folder-handlers.ts` | - (target: workspace) | PORT |
-| `agent:instructions:read` | request | `agentInstructions.readAgentInstructions` | yes | `main/ipc/agent-instructions-handlers.ts` | - (target: core) | PORT |
-| `agent:instructions:save` | request | `agentInstructions.saveAgentInstructions` | yes | `main/ipc/agent-instructions-handlers.ts` | - (target: core) | PORT |
-| `agent:instructions:reveal` | request | `agentInstructions.revealAgentInstructions` |  | `main/ipc/agent-instructions-handlers.ts` | - (target: core) | PORT |
+| `agent:instructions:read` | request | `agentInstructions.readAgentInstructions` | yes | `main/ipc/agent-instructions-handlers.ts` | core `channels/agent_instructions.rs` | TAURI |
+| `agent:instructions:save` | request | `agentInstructions.saveAgentInstructions` | yes | `main/ipc/agent-instructions-handlers.ts` | core `channels/agent_instructions.rs` | TAURI |
+| `agent:instructions:reveal` | request | `agentInstructions.revealAgentInstructions` |  | `main/ipc/agent-instructions-handlers.ts` | core `channels/agent_instructions.rs` | TAURI |
 | `agent:import-attachments` | request | `attachmentImports.importAttachments` | yes | `main/ipc/attachment-handlers.ts` | - (target: core) | PORT |
 | `agent:attachment-import-progress` | event | `attachmentImports.importProgress` |  | `main/renderer-forwarders.ts` | - (target: core) | PORT |
-| `browser:open` | request | `browser.open` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:activate` | request | `browser.activate` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:navigate` | request | `browser.navigate` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:reload` | request | `browser.reload` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:stop` | request | `browser.stop` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:close` | request | `browser.close` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:take-control` | request | `browser.takeControl` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:release-control` | request | `browser.releaseControl` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:answer-permission` | request | `browser.answerPermission` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:teach-start` | request | `browser.startTeach` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:teach-stop` | request | `browser.stopTeach` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:list-tabs` | request | `browser.listTabs` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:get-display-state` | request | `browser.getDisplayState` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:get-control-state` | request | `browser.getControlState` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:capture-preview` | request | `browser.capturePreview` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:set-visible` | request | `browser.setVisible` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:start-live-view` | request | `browser.startLiveView` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:stop-live-view` | request | `browser.stopLiveView` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:live-view-event` | event | `browser.liveViewEvent` |  | `main/application-services.ts` | - (target: browser) | PORT |
-| `browser:display-state-event` | event | `browser.displayState` |  | `main/renderer-forwarders.ts` | - (target: browser) | PORT |
-| `browser:picture-in-picture-open` | request | `browser.openPictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `browser:picture-in-picture-close` | request | `browser.closePictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `browser:picture-in-picture-dock` | request | `browser.dockPictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `browser:picture-in-picture-hide` | request | `browser.hidePictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI-FLAG |
-| `browser:picture-in-picture-event` | event | `browser.pictureInPictureEvent` |  | `main/application-services.ts` | shell `overlays/` event | TAURI-FLAG |
-| `browser:window-open` | request | `browser.openWindow` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:window-close` | request | `browser.closeWindow` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:window-focus` | request | `browser.focusWindow` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:window-dock` | request | `browser.dockWindow` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:window-model-publish` | request | `browser.publishWindowModel` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:window-model-get` | request | `browser.getWindowModel` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:window-action` | request | `browser.sendWindowAction` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:window-model-event` | event | `browser.windowModel` |  | `main/application-services.ts` | - (target: browser) | PORT |
-| `browser:window-event` | event | `browser.windowEvent` |  | `main/application-services.ts` | - (target: browser) | PORT |
-| `browser:local-sign-in-open` | request | `browser.openLocalSignIn` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:local-sign-in-finish` | request | `browser.finishLocalSignIn` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:http-sign-in-answer` | request | `browser.answerHttpSignIn` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:send-live-view-input` | request | `browserInput.sendLiveViewInput` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
-| `browser:drop-live-view-files` | request | `browserInput.dropLiveViewFiles` |  | `main/ipc/browser-handlers.ts` | - (target: browser) | PORT |
+| `browser:open` | request | `browser.open` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:activate` | request | `browser.activate` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:navigate` | request | `browser.navigate` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:reload` | request | `browser.reload` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:stop` | request | `browser.stop` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:close` | request | `browser.close` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:take-control` | request | `browser.takeControl` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:release-control` | request | `browser.releaseControl` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:answer-permission` | request | `browser.answerPermission` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:teach-start` | request | `browser.startTeach` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:teach-stop` | request | `browser.stopTeach` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:list-tabs` | request | `browser.listTabs` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:get-display-state` | request | `browser.getDisplayState` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:get-control-state` | request | `browser.getControlState` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:capture-preview` | request | `browser.capturePreview` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:set-visible` | request | `browser.setVisible` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:start-live-view` | request | `browser.startLiveView` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:stop-live-view` | request | `browser.stopLiveView` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:live-view-event` | event | `browser.liveViewEvent` |  | `main/application-services.ts` | shell event | TAURI |
+| `browser:display-state-event` | event | `browser.displayState` |  | `main/renderer-forwarders.ts` | shell event | TAURI |
+| `browser:picture-in-picture-open` | request | `browser.openPictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI |
+| `browser:picture-in-picture-close` | request | `browser.closePictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI |
+| `browser:picture-in-picture-dock` | request | `browser.dockPictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI |
+| `browser:picture-in-picture-hide` | request | `browser.hidePictureInPicture` |  | `main/ipc/browser-handlers.ts` | shell `overlays/` | TAURI |
+| `browser:picture-in-picture-event` | event | `browser.pictureInPictureEvent` |  | `main/application-services.ts` | shell `overlays/` event | TAURI |
+| `browser:window-open` | request | `browser.openWindow` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:window-close` | request | `browser.closeWindow` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:window-focus` | request | `browser.focusWindow` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:window-dock` | request | `browser.dockWindow` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:window-model-publish` | request | `browser.publishWindowModel` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:window-model-get` | request | `browser.getWindowModel` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:window-action` | request | `browser.sendWindowAction` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:window-model-event` | event | `browser.windowModel` |  | `main/application-services.ts` | shell event | TAURI |
+| `browser:window-event` | event | `browser.windowEvent` |  | `main/application-services.ts` | shell event | TAURI |
+| `browser:local-sign-in-open` | request | `browser.openLocalSignIn` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:local-sign-in-finish` | request | `browser.finishLocalSignIn` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:http-sign-in-answer` | request | `browser.answerHttpSignIn` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:send-live-view-input` | request | `browserInput.sendLiveViewInput` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
+| `browser:drop-live-view-files` | request | `browserInput.dropLiveViewFiles` |  | `main/ipc/browser-handlers.ts` | shell `browser.rs` | TAURI |
 | `servers:list` | request | `servers.list` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
 | `servers:select` | request | `servers.select` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
 | `servers:reorder` | request | `servers.reorder` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
@@ -1080,21 +1184,21 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `servers:direct-typing` | event | `servers.scopedDirectTyping` |  | `main/renderer-forwarders.ts` | - (target: team (client side)) | PORT |
 | `servers:event` | event | `servers.event` |  | `main/main-window.ts`, `main/renderer-forwarders.ts` | - (target: team (client side)) | PORT |
 | `servers:invite` | event | `servers.invite` |  | `main/index.ts` | shell event | SHELL-FEAT (deep links) |
-| `agent:admin:get-host-settings` | request | `agentAdmin.getAgentHostSettings` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:update-host-settings` | request | `agentAdmin.updateAgentHostSettings` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:get-backup-models` | request | `agentAdmin.getAgentBackupModels` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:update-backup-models` | request | `agentAdmin.updateAgentBackupModels` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:get-new-chat` | request | `agentAdmin.getAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:update-new-chat` | request | `agentAdmin.updateAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-host-settings` | request | `agentAdmin.getAgentHostSettings` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:update-host-settings` | request | `agentAdmin.updateAgentHostSettings` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:get-backup-models` | request | `agentAdmin.getAgentBackupModels` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:update-backup-models` | request | `agentAdmin.updateAgentBackupModels` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:get-new-chat` | request | `agentAdmin.getAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:update-new-chat` | request | `agentAdmin.updateAgentNewChat` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:preview-template` | request | `agentAdmin.previewAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:publish-template` | request | `agentAdmin.publishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:unpublish-template` | request | `agentAdmin.unpublishAgentTemplate` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:get-plan-card` | request | `agentAdmin.getAgentPlanCard` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:update-plan-card` | request | `agentAdmin.updateAgentPlanCard` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:get-builtin-memory` | request | `agentAdmin.getAgentBuiltinMemory` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:update-builtin-memory` | request | `agentAdmin.updateAgentBuiltinMemory` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:get-fast-mode` | request | `agentAdmin.getAgentFastMode` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:update-fast-mode` | request | `agentAdmin.updateAgentFastMode` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-plan-card` | request | `agentAdmin.getAgentPlanCard` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:update-plan-card` | request | `agentAdmin.updateAgentPlanCard` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:get-builtin-memory` | request | `agentAdmin.getAgentBuiltinMemory` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:update-builtin-memory` | request | `agentAdmin.updateAgentBuiltinMemory` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:get-fast-mode` | request | `agentAdmin.getAgentFastMode` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:update-fast-mode` | request | `agentAdmin.updateAgentFastMode` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:list-browser-profiles` | request | `agentAdmin.listBrowserProfiles` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:create-browser-profile` | request | `agentAdmin.createBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:edit-browser-profile` | request | `agentAdmin.updateBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
@@ -1102,18 +1206,18 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:admin:delete-browser-profile` | request | `agentAdmin.deleteBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:get-browser-profile` | request | `agentAdmin.getAgentBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:update-browser-profile` | request | `agentAdmin.updateAgentBrowserProfile` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:get-agent-defaults` | request | `agentAdmin.getAgentDefaultsOverview` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:update-agent-defaults` | request | `agentAdmin.updateAgentDefaultsOverview` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:set-agent-default-choice` | request | `agentAdmin.setAgentDefaultChoice` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-agent-defaults` | request | `agentAdmin.getAgentDefaultsOverview` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:update-agent-defaults` | request | `agentAdmin.updateAgentDefaultsOverview` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:set-agent-default-choice` | request | `agentAdmin.setAgentDefaultChoice` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:list-browser-proxies` | request | `agentAdmin.listBrowserProxies` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:save-browser-proxy` | request | `agentAdmin.saveBrowserProxy` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:delete-browser-proxy` | request | `agentAdmin.deleteBrowserProxy` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:set-browser-profile-proxy` | request | `agentAdmin.setBrowserProfileProxy` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:get-browser-computer-sharing` | request | `agentAdmin.getBrowserComputerSharing` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:set-browser-computer-sharing` | request | `agentAdmin.setBrowserComputerSharing` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-browser-computer-sharing` | request | `agentAdmin.getBrowserComputerSharing` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:set-browser-computer-sharing` | request | `agentAdmin.setBrowserComputerSharing` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:list-browser-tab-profiles` | request | `agentAdmin.listBrowserTabProfiles` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:get-settings` | request | `agentAdmin.getAgentAdminSettings` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
-| `agent:admin:update-settings` | request | `agentAdmin.updateAgentAdminSettings` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
+| `agent:admin:get-settings` | request | `agentAdmin.getAgentAdminSettings` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
+| `agent:admin:update-settings` | request | `agentAdmin.updateAgentAdminSettings` | yes | `main/ipc/agent-admin-handlers.ts` | core `channels/agent_admin.rs` | TAURI |
 | `agent:admin:list-skills` | request | `agentAdmin.listAgentSkills` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:install-skill` | request | `agentAdmin.installAgentSkill` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
 | `agent:admin:uninstall-skill` | request | `agentAdmin.uninstallAgentSkill` | yes | `main/ipc/agent-admin-handlers.ts` | - (target: core (preference files)) | PORT |
@@ -1173,28 +1277,28 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `plugins:open-listing` | event | `plugins.openListing` |  | `main/index.ts` | shell event | SHELL-FEAT (deep links) |
 | `marketplace:take-pending-listing` | request | `marketplace.takePendingListing` |  | `main/ipc/marketplace-link-handlers.ts` | - (target: shell (deep links)) | SHELL-FEAT (deep links) |
 | `marketplace:open-listing` | event | `marketplace.openListing` |  | `main/index.ts` | shell event | SHELL-FEAT (deep links) |
-| `host:get-status` | request | `host.getStatus` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:configure` | request | `host.configure` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:update-identity` | request | `host.updateIdentity` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:rotate-identity-key` | request | `host.rotateIdentityKey` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:get-presence` | request | `host.getPresence` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:start` | request | `host.start` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:stop` | request | `host.stop` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:recheck-screen-recording` | request | `host.recheckScreenRecording` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:list-members` | request | `host.listMembers` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:create-invite` | request | `host.createInvite` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:list-invites` | request | `host.listInvites` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:revoke-invite` | request | `host.revokeInvite` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:update-member` | request | `host.updateMember` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:remove-member` | request | `host.removeMember` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:list-sessions` | request | `host.listSessions` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:revoke-session` | request | `host.revokeSession` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:get-remote-control-policy` | request | `host.getRemoteControlPolicy` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:set-remote-control-policy` | request | `host.setRemoteControlPolicy` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:stop-remote-control` | request | `host.stopRemoteControl` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:get-locked-screen-access` | request | `host.getLockedScreenAccess` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:set-locked-screen-access` | request | `host.setLockedScreenAccess` |  | `main/ipc/team-handlers.ts` | - (target: team (`TeamHost`)) | PORT |
-| `host:event` | event | `host.event` |  | `main/renderer-forwarders.ts` | - (target: team (`TeamHost`)) | PORT |
+| `host:get-status` | request | `host.getStatus` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:configure` | request | `host.configure` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:update-identity` | request | `host.updateIdentity` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:rotate-identity-key` | request | `host.rotateIdentityKey` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:get-presence` | request | `host.getPresence` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:start` | request | `host.start` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:stop` | request | `host.stop` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:recheck-screen-recording` | request | `host.recheckScreenRecording` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:list-members` | request | `host.listMembers` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:create-invite` | request | `host.createInvite` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:list-invites` | request | `host.listInvites` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:revoke-invite` | request | `host.revokeInvite` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:update-member` | request | `host.updateMember` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:remove-member` | request | `host.removeMember` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:list-sessions` | request | `host.listSessions` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:revoke-session` | request | `host.revokeSession` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:get-remote-control-policy` | request | `host.getRemoteControlPolicy` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:set-remote-control-policy` | request | `host.setRemoteControlPolicy` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:stop-remote-control` | request | `host.stopRemoteControl` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:get-locked-screen-access` | request | `host.getLockedScreenAccess` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:set-locked-screen-access` | request | `host.setLockedScreenAccess` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
+| `host:event` | event | `host.event` |  | `main/renderer-forwarders.ts` | core event | TAURI |
 | `events:get-status` | request | `events.getStatus` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
 | `events:list-routines` | request | `events.listRoutines` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
 | `events:save-routine` | request | `events.saveRoutine` | yes | `main/ipc/events-handlers.ts` | - (target: workflows (webhooks)) | PORT |
@@ -1230,11 +1334,11 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `explorer:git-log` | request | `explorer.gitLog` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
 | `explorer:git-commit-files` | request | `explorer.gitCommitFiles` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
 | `explorer:git-diff` | request | `explorer.gitDiff` | yes | `main/ipc/explorer-handlers.ts` | core renderer method | TAURI |
-| `replies:get-rule` | request | `replies.getRule` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
-| `replies:set-rule` | request | `replies.setRule` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
-| `replies:get-working-style` | request | `replies.getWorkingStyle` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
-| `replies:set-working-style` | request | `replies.setWorkingStyle` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
-| `replies:read-turn-steps` | request | `replies.readTurnSteps` | yes | `main/ipc/reply-handlers.ts` | - (target: core (preference files)) | PORT |
+| `replies:get-rule` | request | `replies.getRule` | yes | `main/ipc/reply-handlers.ts` | core `channels/replies.rs` | TAURI |
+| `replies:set-rule` | request | `replies.setRule` | yes | `main/ipc/reply-handlers.ts` | core `channels/replies.rs` | TAURI |
+| `replies:get-working-style` | request | `replies.getWorkingStyle` | yes | `main/ipc/reply-handlers.ts` | core `channels/replies.rs` | TAURI |
+| `replies:set-working-style` | request | `replies.setWorkingStyle` | yes | `main/ipc/reply-handlers.ts` | core `channels/replies.rs` | TAURI |
+| `replies:read-turn-steps` | request | `replies.readTurnSteps` | yes | `main/ipc/reply-handlers.ts` | core `channels/replies.rs` | TAURI |
 | `velm:status` | request | `velm.status` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
 | `velm:connect-info` | request | `velm.connectInfo` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |
 | `velm:restart` | request | `velm.restart` |  | `main/ipc/velm-handlers.ts` | core renderer method | TAURI |

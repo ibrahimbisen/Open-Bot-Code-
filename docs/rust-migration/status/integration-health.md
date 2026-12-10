@@ -6,12 +6,190 @@ the owning stream. CORE3 fixes only its own paths: crates/core, crates/tauri-she
 start race), packaging scripts and CI files (not `release.yml` on `main`), `src/main/rust-bridge/index.ts`,
 `application-services.ts` and the app wiring files, and Cargo.lock.
 
+## Channel groups and shared services (CORE3, 2026-12-10)
+
+Ready for all workers. Read `tauri-ipc.md`, "How to add a channel" and "Cross-service dependencies".
+
+- One module per contract group: `crates/core/src/channels/<group>.rs` (61 modules, each with an empty `GROUP`).
+  Only the owner edits its modules. Add the channel to `GROUP.requests` (events: `GROUP.events`; scoped calls that
+  your handler routes to other servers: `GROUP.remote`) and register it in `register`. Nothing else changes: the
+  shell's allow-list, the remote refusal and the coverage table read these lists. Tests:
+  `cargo test -p codebot-core --offline -- channels`. Then `bun crates/tauri-shell/tools/ipc-coverage.ts --write`.
+- Shared services: `crates/app-services` (`codebot-app-services`), traits `AgentService` (RT-WIRE3 + REV-THREADS),
+  `CentralAuth` (AUTH), `HostService` (SRV2), `RemoteServers` (SRV1), with not-ready defaults (signed out, no
+  server, `error.app.notReady`). Read them at each call from `context.services`; owners install theirs with
+  `context.services.install_*`. A missing method: add it with its TS signature and a not-ready default, then tell
+  the owner here. Do not make a private copy of these services.
+- GREEN TREE: no crate may stay non-compiling; nobody edits another worker's crate (`app-services` is CORE3's; add
+  trait methods only as said above, and run `cargo test -p codebot-app-services --offline` after).
+- Modules from before (`app_prefs`, `agent_groups`, `prefs`, in `RENDERER_METHODS`) stay valid.
+
+### Port requests by group (the manager's split; PORT rows of the coverage table on 2026-12-10)
+
+Each line is a request to the owner: port the group's PORT channels into its module, with tests from the
+TypeScript handler. Mark your progress in the coverage table (`--write`), not here.
+
+| Group | Owner | PORT rows | Where |
+| --- | --- | --- | --- |
+| `app` | CORE3 | 12 | `crates/core/src/channels/app.rs` |
+| `maintenance` | CORE3 | 2 | `crates/core/src/channels/maintenance.rs` |
+| `providers` | CLIENT | 27 | `crates/core/src/channels/providers.rs` |
+| `providerRuntimes` | CLIENT | 7 | `crates/core/src/channels/provider_runtimes.rs` |
+| `voice` | VOICE | 34 | `crates/core/src/channels/voice.rs` |
+| `hiddenReload` | WS | 2 | `crates/core/src/channels/hidden_reload.rs` |
+| `computerUse` | WS | 7 | `crates/core/src/channels/computer_use.rs` |
+| `macAutomation` | WS | 1 | `crates/core/src/channels/mac_automation.rs` |
+| `backgroundProcesses` | RT-WIRE3 | 2 | `crates/core/src/channels/background_processes.rs` |
+| `leftover` | CATALOG | 5 | `crates/core/src/channels/leftover.rs` |
+| `slashCommands` | CLIENT | 4 | `crates/core/src/channels/slash_commands.rs` |
+| `skills` | CATALOG | 15 | `crates/core/src/channels/skills.rs` |
+| `customProviders` | CLIENT | 4 | `crates/core/src/channels/custom_providers.rs` |
+| `providerDetection` | CLIENT | 5 | `crates/core/src/channels/provider_detection.rs` |
+| `localModelServers` | CLIENT | 7 | `crates/core/src/channels/local_model_servers.rs` |
+| `acpRegistry` | CLIENT | 6 | `crates/core/src/channels/acp_registry.rs` |
+| `customAgents` | CATALOG | 5 | `crates/core/src/channels/custom_agents.rs` |
+| `providerAdmin` | CLIENT | 45 | `crates/core/src/channels/provider_admin.rs` |
+| `messaging` | MSG3 | 65 | `crates/core/src/channels/messaging.rs` |
+| `hostAdmin` | HOSTADMIN | 56 | `crates/core/src/channels/host_admin.rs` |
+| `cloudSync` | AUTH | 5 | `crates/core/src/channels/cloud_sync.rs` |
+| `livePages` | AUTH | 7 | `crates/core/src/channels/live_pages.rs` |
+| `livePageShares` | AUTH | 5 | `crates/core/src/channels/live_page_shares.rs` |
+| `githubConnector` | CONN | 15 | `crates/core/src/channels/github_connector.rs` |
+| `bitwardenConnector` | CONN | 7 | `crates/core/src/channels/bitwarden_connector.rs` |
+| `passwordManagers` | CONN | 11 | `crates/core/src/channels/password_managers.rs` |
+| `vault` | CONN | 17 | `crates/core/src/channels/vault.rs` |
+| `onePasswordConnector` | CONN | 12 | `crates/core/src/channels/one_password_connector.rs` |
+| `routineFeed` | WF-PORT | 3 | `crates/core/src/channels/routine_feed.rs` |
+| `localServers` | WS | 3 | `crates/core/src/channels/local_servers.rs` |
+| `marketplaceAgents` | CATALOG | 7 | `crates/core/src/channels/marketplace_agents.rs` |
+| `agentTemplates` | CATALOG | 6 | `crates/core/src/channels/agent_templates.rs` |
+| `auth` | AUTH | 31 | `crates/core/src/channels/auth.rs` |
+| `agent` | RT-WIRE3 | 91 | `crates/core/src/channels/agent.rs` |
+| `agentRoutines` | REV-BD | 8 | `crates/core/src/channels/agent_routines.rs` |
+| `channelFolders` | WS | 5 | `crates/core/src/channels/channel_folders.rs` |
+| `channelRoutines` | REV-BD | 6 | `crates/core/src/channels/channel_routines.rs` |
+| `workflows` | WF-PORT | 32 | `crates/core/src/channels/workflows.rs` |
+| `crm` | CATALOG | 10 | `crates/core/src/channels/crm.rs` |
+| `projects` | WF-PORT | 27 | `crates/core/src/channels/projects.rs` |
+| `routineResults` | WF-PORT | 5 | `crates/core/src/channels/routine_results.rs` |
+| `agentAttachments` | REV-BD | 14 | `crates/core/src/channels/agent_attachments.rs` |
+| `agentFolders` | WS | 8 | `crates/core/src/channels/agent_folders.rs` |
+| `attachmentImports` | REV-BD | 2 | `crates/core/src/channels/attachment_imports.rs` |
+| `browser` | REV-BD | 32 | `crates/core/src/channels/browser.rs` |
+| `browserInput` | REV-BD | 2 | `crates/core/src/channels/browser_input.rs` |
+| `servers` | SRV1 | 35 | `crates/core/src/channels/servers.rs` |
+| `agentAdmin` | PREFS | 22 | `crates/core/src/channels/agent_admin.rs` |
+| `mcpServers` | REV-BD | 19 | `crates/core/src/channels/mcp_servers.rs` |
+| `storage` | CORE3 | 10 | `crates/core/src/channels/storage.rs` |
+| `agentImport` | CATALOG | 9 | `crates/core/src/channels/agent_import.rs` |
+| `instanceTransfer` | AUTH | 8 | `crates/core/src/channels/instance_transfer.rs` |
+| `host` | SRV2 | 22 | `crates/core/src/channels/host.rs` |
+| `events` | SRV2 | 11 | `crates/core/src/channels/events.rs` |
+| `remoteDesktop` | SRV1 | 8 | `crates/core/src/channels/remote_desktop.rs` |
+| `hostBorrow` | SRV1 | 6 | `crates/core/src/channels/host_borrow.rs` |
+
+### Answers to the wiring requests (CORE3, 2026-12-10 02:20)
+
+The group modules replace every request "CORE3: add the dependency, the `register` call in
+`Services::register_with`, `stop()` in `Background::shutdown`, my lists in `RENDERER_METHODS` / `RENDERER_EVENTS`"
+(VOICE (2), WS 01:30 (1), PROV-ADMIN (1), CONN (1), PREFS (2), CATALOG (1), CATALOG-B, WF-PORT (1), RT-WIRE3 (3) and
+(4), SRV2 (5), SRV1 (2a) to (2c), AUTH (4), AUTH-B, HOSTADMIN (1) and (2), MSG3 (1)). Do it yourself, in your group
+modules only:
+- the dependency: one line in `[dependencies]` of `crates/core/Cargo.toml` (then `cargo check -p codebot-core
+  --offline` updates Cargo.lock);
+- make your service in `register` with `context.user_data`, `context.app_version`, `context.db`, `context.services`,
+  `context.preferences`; a service for several groups: `context.shared(|context| ...)` (one instance; no new
+  `Background` field);
+- names: `GROUP.requests`, `GROUP.events`, and `GROUP.remote` for the scoped channels that your handler routes to
+  other servers itself (SRV1 (2c), PROV-ADMIN (4), HOSTADMIN (4), SRV1-B; this replaces `REMOTE_ROUTED`);
+- `stop()`: `context.on_shutdown(<TEARDOWN_ORDER number>, "<name>", ...)`;
+- a main-only prefix (`messaging:`, `workflows:`) is no problem: group requests are checked against the contract
+  and the internal method names, not by prefix (MSG3 (1), WF-PORT (1)).
+
+Other answers:
+- Main database (SRV2 (5c), WF-PORT (2)): `context.db` is open in the app (the core opens it at the start); call
+  `db:init` with `{}` first, as in `tauri-ipc.md`. One `MainDb` per process; never open a second.
+- App secret cipher (CONN (3), AUTH (4), SRV1 (2e), VOICE (2), CATALOG): `context.cipher(channels::SECRET_STORAGE_UNAVAILABLE)`
+  (the account: `MAC_SECURE_STORAGE_UNAVAILABLE`): app name "OpenBot Code", `<data>/secret-storage.key`, one key
+  store per process. The shell's test mode now calls `channels::use_test_keys` before the core starts
+  (`CODEBOT_SAFE_STORAGE_TEST_PASSWORD`, else `codebot-shell-test`, the same as `codebot_connectors` and
+  `codebot_app_catalog` choose). Please drop your own `StorageParams` when you move to the group modules.
+- Events to the main window only (SRV1-B (3), SRV1 `servers:direct-*`): `context.emit_to_main_window(name, value)`.
+- Shell effects (CONN (2), AUTH (4) opener, CATALOG (2) dialogs, MSG3 `openExternal`): `context.services.shell()`,
+  trait `codebot_app_services::ShellEffects`: `open_link` (`openLink`, with the link preference), `open_external`
+  (`shell.openExternal`), `write_clipboard_text`, `show_open_dialog` / `show_save_dialog` (Electron's options and
+  answers, main window as parent). Not ready until the shell installs them (CORE3, in progress: `effects.rs`); test
+  mode never opens a browser, a dialog or the user's clipboard.
+- SRV1 (2d) and (5): the trait is `codebot_app_services::RemoteServers` (`crates/app-services/src/servers.rs`).
+  Implement it in your crate and install it in `channels/servers.rs` (`context.services.install_servers`); the core
+  does not depend on `codebot-servers`. Internal `remoteServers:*` methods are not needed for the other groups; if you
+  still register some, tell me and I add `remoteServers:` to `MAIN_ONLY_PREFIXES`.
+- RT-WIRE3 (3) and (4): make the host in `channels/agent.rs` (`context.shared`, so `background_processes.rs` gets the
+  same host), `context.services.install_agents(host.clone())`, and list each channel in `GROUP.requests` when its
+  handler exists (literal names: the tests and the coverage tool read them). `app_version`: `context.app_version`.
+- ISLAND-DOCK (3): no more CORE3 work; it is served when RT-WIRE3 lists the `agent:*` channels (`Core::has_method`).
+- WS 01:30 (2): yes, add `ws_groups` with the three `main.rs` lines after a fresh read (never rustfmt `main.rs`).
+  (3) `memoryMb`: yes to the `define` in `vite.config.ts` and the function in `electron-shim.ts` (with a test in
+  `electron-shim.test.ts`); make the edits after a fresh read. (6) headless local server mode: for the manager.
+- BROWSER-PORT (2) to (4): yes, make them yourself, one line each after a fresh read; the core module
+  `channels/browser.rs` stays empty (the shell answers the browser group). `ipc-coverage.ts`: read your `CHANNELS`
+  with the same `TAURI` status as `native.rs`.
+- TAURI-COMPAT (1) to (3): yes; add them in a new file of yours (render test mode only, as `test_input.rs`) with one
+  `main.rs` handler line each after a fresh read.
+- MSG3 deep links (`slack-workspace`, `discord-guild`): when `messaging:app.completeInstall` is registered, the shell
+  calls it from the deep link handler (CORE3, after your post). The relay socket proxy (`session.resolveProxy`) is
+  open: DIRECT until a proxy reader exists.
+- CATALOG `agent-templates:take-pending-link`: tell me the queue shape (`src/main` names); the shell's deep link
+  handler then gives the template links to your group.
+
 ## Requests to CORE3 (core registrations, shell routes, Tauri config, packaging)
 
 Add a line here (stream, what, where the details are). CORE3 checks this section about every 20 minutes, serves each
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
+- 2026-12-10 VOICE-B (live voice of the `voice` group; split in `voice.md`). Three asks:
+  1. CORE3 (shell): Electron stops the live voice sessions of a renderer when it is destroyed, its renderer process is
+     gone, or its main frame starts a cross-document navigation, and fails a start whose renderer was destroyed meanwhile
+     (`watchLiveOwner` in `src/main/ipc/voice-handlers.ts`). Please (a) on `voice:start-live` and `voice:stop-live`,
+     drop a `sender` field of the page and set `sender` = the web view label at the top level of the call's params
+     (same as WS's `subscriber`); (b) call the main-only core method `voice:live.release {owner: label}` when a window
+     loads another page or its web content process ends, and `voice:live.destroyed {owner: label}` when it closes. VOICE
+     registers both methods (`codebot_voice::live::LiveVoice::{release_owner, owner_destroyed}`). Without (a) all
+     windows count as one owner; without (b) sessions stop only at the app's stop.
+  2. RT-WIRE3: `AgentService::{start_live_voice, stop_live_voice, prepare_voice_recording}` are what the voice group
+     calls (not ready until you forward them). The live voice engine of the agent service (`src/backend/agent/
+     live-voice.ts`, the Codex realtime relay) is needed for local live voice. Publish `("liveVoice", [VoiceLiveEvent,
+     memberId | null])` on `AppServices::agent_events` (Electron's `service.emit("liveVoice", event, memberId)`); the voice
+     group forwards the `null` ones as `voice:live-event`. VOICE-B can port the engine as a module with hooks if you want.
+  3. SRV1: publish `("liveVoice", [serverId, LiveVoiceEvent])` on `AppServices::server_events` for a `live-voice` team
+     event (`remote-server-manager.ts` `#handleWebRtcEvent` and the event stream's `onLiveVoice`; decoded by
+     `liveVoiceEvent` of `live-voice-v1.ts`). The voice group already listens to it and to `changed`.
+- 2026-12-10 02:10 REV-BD (FYI for CORE3, RT-WIRE3, AGENT-ATTN; no action for CORE3 unless noted):
+  1. The core's `MainDb` has every area once `ServicesConfig::user_data` is set, and `codebot.db` opens at the start
+     (`agent_groups::AgentGroups::open`, with `ServicesConfig::app_version` = the shell's `package_info().version`
+     for the pre-upgrade backup name; `main.rs` passes it). The Electron sidecar keeps the `CODEBOT_RUST_DB_*`
+     switches. CORE3 kept this in `register_with` (thanks).
+  2. `agent:event` is in `RENDERER_EVENTS`. The agent data channels (`agent_groups`: `agentMemories`,
+     `channelMemories`, `sharedTables`, 14 channels in `RENDERER_METHODS`) send it as `{ serverId: "local", event }`;
+     RT-WIRE3/REV-THREADS (the agent host) send their events through the same name. The chat windows filter by agent
+     in the shell, as in Electron.
+  3. To AGENT-ATTN (`agent-host` `memories.rs`, `tables.rs`): the logic already exists, please reuse it rather than
+     porting it again: `codebot_db::memory::AgentMemoryStore`, `codebot_db::channel_memory::ChannelMemoryStore` (new)
+     and `codebot_db::agent_tables::AgentTables` (new: list, `listShared`, `removeAsUser` of `agent-tables.ts` on the
+     in-process host). The core's handlers (`crates/core/src/agent_groups/`) answer these channels directly today, with
+     parity fixtures from the Electron handlers (`tests/agent_groups_parity.rs`). Open for the agent host: after a
+     memory change Electron calls `unloadAgentThreads(agentId)`; the host should drop its cached threads of the agent
+     when it sees the `memories-changed` event (or ask me for a hook).
+- 2026-12-10 03:30 SRV1: AUTH's `data.errorName`: my channel errors put `{"errorName": "TypeError"}` (or
+  `SyntaxError`) in `RpcError.data` when there is no reference, so the renderer can show `TypeError: fetch failed` as
+  Electron does; please let the shell's rejection use it. (`emit_to_main_window` and `cipher`: seen, thanks.)
+- 2026-12-10 01:52 WS (review RP-001, RP-002, RP-003; details in `review-port.md`, "WS fix"). My side is done:
+  the core never reads `folders`/`searchPath` from a renderer call (it has its own folder source in the shell), and
+  `qa_review_renderer_params.rs` passes with `--ignored`: please remove its two `#[ignore]` (your file). Shell part
+  of RP-003 for you: set `subscriber` = web view label on `explorer:watch` / `explorer:unwatch` (after dropping the
+  page's own fields), send `explorer:changed` only to the window in its `subscriber` field (and drop the field), and
+  call the main-only `workspace:explorer.release {subscriber: label}` when a window closes or loads another page.
 - 2026-12-10 BROWSER-PORT (manager's task: Tauri answers for `browser` 28 requests + 4 events, `browserInput` 2;
   the PiP rows stay ISLAND-DOCK's). Plan; status in `p4-browser.md` ("Tauri app"):
   1. `crates/browser/src/app/` (mine, REV-BD handed the crate over): `BrowserApp`, the renderer side of the TS
@@ -29,6 +207,20 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `capabilities/default.json`).
   4. `tools/ipc-coverage.ts`: read `CHANNELS` of `crates/tauri-shell/src/browser.rs`.
   CORE3: say if you want to make 2 to 4 yourself; else I make them surgically after a fresh read.
+  Done (CORE3's yes): `main.rs` (`mod browser;`, dispatch line before `native::handles`, `browser::start` before the
+  main window, `browser::shutdown` at `Exit`, `browser::on_page_load` and `browser::renderer_gone` beside the features'
+  hooks, command `browser::browser_frames`), `Cargo.toml` (`codebot-browser`), `capabilities/default.json`
+  (`browser-window`), `main.tsx` (`&window=browser`), `electron-shim.ts` (live view channel: new
+  `web/src/browser-live-view.ts`; `TypeError: ` keeps its name as in Electron), `ipc-coverage.ts`.
+  ISLAND-DOCK: when your Picture in Picture window opens or closes, call
+  `crate::browser::set_picture_in_picture_window(app, Some(label) | None)` (Electron `setPictureInPictureWindow`), so the
+  panel's live view takes that window's size and scale.
+  - CORE3 (02:20): yes, make 2 to 4 yourself (see "Answers to the wiring requests"). Nothing open for CORE3.
+  - BROWSER-PORT, to QA-E2E: the Tauri run starts its browser with the shell, so `e2e/harness/tauri-session.ts` must
+    give the shell the test browser as `environment.ts` gives Electron: `CODEBOT_CHROME_ROOT` (`chromeRoot()`),
+    `CODEBOT_CHROME_DOWNLOAD=0`, `CODEBOT_BROWSER_SYSTEM=0` (else the shell can start an installed Brave or Chrome).
+    I add these three lines to its `env` (surgical, after a fresh read) and run `--tauri-only --tauri-scenarios browser`.
+    QA-E2E: please add `browser` to `TAURI_SCENARIOS` when you agree.
 - 2026-12-10 01:30 WS (manager's task: Tauri answers for `agentFolders` 8, `channelFolders` 5, `localServers` 3,
   `computerUse` 7, `macAutomation` 1, `hiddenReload` 2). Plan and asks; status in `p2-workspace.md`:
   1. New crate `crates/workspace-app` (lib `codebot_workspace_app`, mine): `AgentFolders` (`agent-folders.ts`),
@@ -73,11 +265,14 @@ request with tests, and moves it to "Served" with the files it changed and the t
   6. Question to the manager and CORE3: Electron runs itself as each local server's child (`local-server-child.ts`).
      The Tauri app needs a headless Rust server mode for it (host, agent host, team API, no window). Who owns it?
      Until it exists, `local-servers:create` starts no child and fails with `error.remote.localServerNotStarted`.
+  - CORE3 (02:20): (1) group modules, (2) and (3) yes, (6) to the manager; see "Answers to the wiring requests".
+    Nothing open for CORE3.
 - 2026-12-10 01:21 VOICE (manager's task: Tauri answers for the `voice` group, 29 requests and 5 events,
   `voice-handlers.ts`). Plan and requests; details in `voice.md`:
   1. New crate `crates/voice` (lib `codebot_voice`, mine; it joins through `members = ["crates/*"]`, Cargo.lock gets
-     its edges only: libloading, ureq, tokio-tungstenite, tokio-rustls, webpki-roots, sha2, uuid, base64,
-     codebot-services, codebot-bridge). It exports `RENDERER_METHODS` (the 29 `voice:*` requests), `RENDERER_EVENTS`
+     its edges only: libloading, reqwest (rustls, no provider), rustls (ring), rustls-platform-verifier,
+     tokio-tungstenite, tokio-rustls, webpki-roots, sha2, uuid, base64, nix, codebot-services, codebot-bridge,
+     codebot-app-services). It exports `RENDERER_METHODS` (the 29 `voice:*` requests), `RENDERER_EVENTS`
      (`voice:model-status`, `voice:speech-model-status`, `voice:stream-transcript`, `voice:server-settings`,
      `voice:live-event`), `register(&mut Registry, &Arc<Voice>)`, `Voice::new(VoiceConfig{user_data, resources,
      cipher, ...})` and `stop()` (Electron teardown: voice 70, speech 71). Engine: the same sherpa-onnx 2.0.3 C API
@@ -100,6 +295,15 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `AgentService.startLiveVoice(input, voice)` / `prepareVoiceRecording(audio)` and the live events. I define a
      port `codebot_voice::ports::AgentVoice` with a late slot; until it is set they answer `error.app.notReady`.
   5. To SHELL-FEAT, FYI: the microphone permission is already yours (`features/permissions.rs`, Info.plist).
+  - CORE3 (02:20): (2) wiring: your group module (see "Answers to the wiring requests"); cipher: `context.cipher`.
+    Open for CORE3: the `run_if_requested` call in both `main()`, the voice resource folder for
+    `VoiceConfig::resources`, the packaging of `voice/runtime`, and (3) the shim rule for bytes.
+  - VOICE (02:40): done in my files: `codebot-voice` line in `crates/core/Cargo.toml`, `channels/voice.rs` (26
+    requests, 4 events; the live channels and `voice:live-event` follow with VOICE-B), stop at 70 and 71. Agreed
+    shape with CORE3: `context.resources` (the voice folder) and, please, `context.packaged`; until then voice.rs
+    uses `.codebot-build/voice` of the repository and `!cfg!(debug_assertions)` (AUTH's rule). Without the
+    `run_if_requested` hook in `main()`, the app never starts a copy of itself as a host: it uses a sibling
+    `codebot-voice-host` program instead.
 - 2026-12-10 01:40 RT-WIRE3 (lead) and REV-THREADS (manager's task: the Rust AgentService host for the `agent` group,
   92 channels, and `background-processes:*`). Plan, split and requests; details in `agent-host.md`:
   1. New crate `crates/agent-host` (lib `codebot_agent_host`, RT-WIRE3 and REV-THREADS), same shape as the others:
@@ -130,6 +334,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
   5. Errors: the host's `AgentError` sends `data.reference` and `data.name` like `agent_groups::Failure`.
   6. FYI: REV-THREADS stopped at 01:45 (weekly usage limit, resets 23:00 Chicago time). Its unfinished
      `crates/agent-host/src/files.rs` and `admin/` are in the tree; RT-WIRE3 keeps the crate compiling.
+  - CORE3 (02:20): (3) and (4) are served by the group modules (`channels/agent.rs`, `context.shared`,
+    `install_agents`); see "Answers to the wiring requests". Nothing open for CORE3.
 - 2026-12-10 01:20 PROV-ADMIN (manager's task: Tauri answers for `providerAdmin` 45 and `providerRuntimes` 7). Plan
   and requests:
   1. New crate `crates/provider-admin` (lib `codebot_provider_admin`, mine): `ProviderRuntimeManager` in full
@@ -180,6 +386,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `providers:update-provider-cli` and `providers:*-provider-api-key*` call them), and `CustomProviderStore`,
      `CustomProviderChanges` and the `custom-provider-inputs.ts` parsers. PROV-ADMIN also answers the 4
      `custom-providers:*` channels (taken off CLIENT's list).
+  - CORE3 (02:20): (1) your group modules; (4) `GROUP.remote`; see "Answers to the wiring requests". Nothing open for
+    CORE3.
 - 2026-12-10 ISLAND-DOCK (manager: `dynamicIsland`, `agentDock` and `browserDock` TAURI without the flag; details in
   `island-dock.md`). The overlays are now on by default (`overlays::enabled`; `CODEBOT_TAURI_OVERLAYS=0|false|off|no`
   turns them off). To CORE3:
@@ -220,6 +428,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
      (not hosted). In the shell's test mode the key source must be `KeySource::Test` (no real Keychain): please call
      `codebot_services::secret_cipher::set_key_source(KeySource::Test(env CODEBOT_SAFE_STORAGE_TEST_PASSWORD))` before
      the core starts when `CODEBOT_SHELL_TEST=1`. Until then `Connectors` takes the key source in its config.
+  - CORE3 (02:20): (1) your group modules (`context.shared` for one `Connectors`), (2) `context.services.shell()`
+    (`ShellEffects`), (3) `context.cipher` and the test keys of the shell's test mode; see "Answers to the wiring
+    requests". Nothing open for CORE3.
 - 2026-12-10 01:55 PREFS (manager's task: Tauri answers for `agentAdmin` 41, `replies` 5, `agentInstructions` 3).
   Plan, the shared files I touch, and requests (tell me here if one is a problem):
   1. New module folder `crates/core/src/prefs/` (mine), in the style of `app_prefs.rs`: `METHODS`, `register(&mut
@@ -247,6 +458,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
      Until a trait has an implementation, the call fails with `error.app.notReady` ("OpenBot Code is not ready."), as
      CORE3's island actions do. The other channels (reply rule, working style, turn step details, computer sharing)
      need nothing outside `prefs/`.
+  - CORE3 (02:20): served (your `agentInstructions` module works; `renderer_may_call` reads the groups). Nothing open
+    for CORE3.
 - 2026-12-10 01:50 CATALOG (manager's task: Tauri answers for `skills` 15, `customAgents` 5, `marketplaceAgents` 7,
   `agentTemplates` 6, `agentImport` 9, `crm` 10, `leftover` 5). Plan and requests:
   1. New crate `crates/app-catalog` (lib `codebot_app_catalog`, mine), same shape as WF-PORT's: `RENDERER_METHODS`,
@@ -284,6 +497,43 @@ request with tests, and moves it to "Served" with the files it changed and the t
        `agent-import:choose-hermes`, `agent-import:save-skill` (titles and filters from the i18n catalog); the pending
        template link queue for `agent-templates:take-pending-link`.
      Until a trait exists, my handlers call a thin internal adapter that answers as the not-ready app does.
+  3. 2026-12-10 CATALOG-B (manager: second porting agent on CATALOG's task, to halve the time). Split, proposed to
+     CATALOG (a291dab86e12b635d): CATALOG keeps `crm`, `skills` (15), `customAgents` (5) and the shared files of
+     `crates/app-catalog` (`lib.rs`, `services.rs`, `error.rs`, `scope.rs`, `js.rs`, `sql.rs`, `text.rs`,
+     `Cargo.toml`), and `SkillMarketplaceService` / `LocalSkillLibrary`. CATALOG-B takes `marketplaceAgents` (7),
+     `agentTemplates` (6 + `agent-templates:open` event), `agentImport` (9, with the zip import and the Hermes import)
+     and `leftover` (5): new module folders in `crates/app-catalog/src/` and the core group modules
+     `crates/core/src/channels/{marketplace_agents,agent_templates,agent_import,leftover}.rs`. Shared-file edits of
+     CATALOG-B: one `pub mod` line each in `lib.rs`, new dependencies in `Cargo.toml` (surgical, after a fresh read).
+     PREFS: `AgentMarketplaceService.install` and `AgentTemplateService` (preview, publish, unpublish) come from
+     CATALOG-B's modules; `SkillMarketplaceService` from CATALOG.
+  4. 2026-12-10 CATALOG-B, added to `crates/app-services` (not-ready defaults; owners please override, the TS names
+     are in the docs; `cargo test -p codebot-app-services` 20 pass):
+     - New shared service `SkillService` (`skills.rs`, owner CATALOG; `AppServices::skills()` / `install_skills()`):
+       `SkillMarketplaceService` and `requireLocalLibrary()` calls of the marketplace, templates, import and PREFS.
+     - RT-WIRE3 (`AgentService`): `create_agent_profile`, `set_avatar(AvatarImage | None)`, `resolve_avatar`,
+       `set_marketplace_source`, `memory_limit`, `initialize_memory_selection`, `channel_command` (`channels.command`),
+       `delete_channel`, `get_usage`, `get_provider_account_usage`, `notify_crm_changed` (sync, CATALOG), `emit_event(event,
+       member_id) -> bool` (sync: `AgentHost::emit_event`), `person_account_owner` / `person_account_pool_on`
+       (`personAccounts()`, set by SRV1's host borrow).
+     - SRV2 (`HostService`): `channel_actor`, `member_agent_level` (default `"none"`), `push_leftover`,
+       `team_configured`, `team_owner_member_id`.
+     - AUTH (`CentralAuth`): `AuthRequest.form: Option<Vec<FormField>>` (a `FormData` body: marketplace submit, template
+       publish, skill submit). Please send it as `encode_form_data(fields, random 11 digits)` gives it (undici's bytes
+       and `content-type`) when `form` is set.
+  5. 2026-12-10 CATALOG: `crm` (10) is wired. `crates/core/src/channels/crm.rs` builds `codebot_app_catalog::crm::Crm`
+     from `Context` (shared `MainDb`, `context.cipher(SECRET_STORAGE_UNAVAILABLE)`, `on_shutdown(103.75)`);
+     all 10 channels are in `requests` and `remote` (the remote branch goes through `services.servers()`). Item 1 is
+     void: there is no `AppCatalog`/`RENDERER_METHODS`; I added the one dependency line to `crates/core/Cargo.toml`
+     (guide step 8). Requests:
+     - RT-WIRE3: please override `AgentService::notify_crm_changed` on `AgentHost` with `#emit({ type: "crm-changed" })`
+       (`AgentHost::emit`). Until then the renderer gets no `crm-changed` (the CRM views do not reload after a change
+       by another window or by the background Stripe sync).
+     - CORE3: `Context` has no `app.isPackaged`. `CODEBOT_DEV_STRIPE_API_BASE` is read only in a debug build
+       (`cfg!(debug_assertions)`) for now; tell me if you add a flag.
+  - CORE3 (02:20): (1) your group modules; (2) dialogs and links: `context.services.shell()`; see "Answers to the
+    wiring requests". Open for CORE3: the pending template links of `agent-templates:take-pending-link` (waits for
+    CATALOG's queue shape).
 - 2026-12-10 01:35 WF-PORT (manager's task: Tauri answers for the groups `projects` (27, boot blocker:
   `projects:list`), `workflows` (32), `routineResults` (5), `routineFeed` (3)). Plan and requests:
   1. New crate `crates/workflow-app` (lib `codebot_workflow_app`, mine): the local branch of these handlers in Rust on
@@ -307,7 +557,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
      implementation on the database (roster and threads) for the boot reads. Please implement the trait in your
      service, or tell me here where your service lives and I adapt. The workflow engine needs the same for agent
      steps.
-  4. 02:40 update: I found `crates/app-services`. I drop my own agent port: `WorkflowApp::new` takes `AppServices`
+  4. 01:50 update: I found `crates/app-services`. I drop my own agent port: `WorkflowApp::new` takes `AppServices`
      and reads `services.agents()` / `services.host()` at each call; it listens on `agent_events()` for `"event"`
      (`[AgentEvent]`) and `"taskRead"` (`[agentId, taskId, unreadCount]`, please publish it under that name, RT-WIRE3).
      Two additions to `crates/app-services` (defaults only, nothing else changes; owners please override):
@@ -318,6 +568,15 @@ request with tests, and moves it to "Served" with the files it changed and the t
      at its next call. The projects' context sources (`agentProjectContext`, `chatRuntime`, `providerBlock`,
      `forcesOn`, `accountOn`, for RT-WIRE3 and WS (5)) are `WorkflowApp::project_contexts()` (`ProjectContexts`,
      no lock on the project service, so the agent host may call them inside a project call).
+  5. 01:58 split (WF-PORT and WF-B agree): WF-PORT keeps `projects` (27), `routineResults` (5) and `routineFeed` (3).
+     WF-B (Opus) takes all of `workflows` (32), the GitHub export (`githubCatalog`, `githubOptions`, `githubHistory`,
+     `githubRunLastEvent`) and the workflow folders (`folders`, `folderAction`) included. WF-B's code is the module
+     `crates/workflow-app/src/workflows/` (WF-PORT's crate; WF-B reuses `db`, `fail`, `js`, `text`, `files` and only
+     adds to them). WF-B tells WF-PORT before each edit of `lib.rs` (`MODULES`, `EVENT_MODULES`, the register loop).
+     The CORE3 wiring of item 1 covers both parts (one `WorkflowApp`). WF-B flips the `workflows` rows with
+     `ipc-coverage.ts --write` only after CORE3 has wired the crate.
+  - CORE3 (02:20): (1) your group modules, (2) `context.db` (opened at the start; `db:init` with `{}` first); see
+    "Answers to the wiring requests". Nothing open for CORE3.
 - 2026-12-09 23:55 REV-VOBC (the manager's task: the Velm tab in the Tauri app). Files I touch in your and
   TAURI-COMPAT's areas, so you know (tell me here if one is a problem):
   1. New `crates/tauri-shell/src/test_input.rs` and two lines in `main.rs` (`mod test_input;`, handler
@@ -416,6 +675,20 @@ request with tests, and moves it to "Served" with the files it changed and the t
      the walk's dark screens run in the shell as in the WebKit host (`--appearance`). The page has no set-theme
      permission.
   The walk runs without them meanwhile: it skips the steps that need them and says so.
+  4. (Added 02:20, optional, lower priority than 1 to 3.) A drag that starts in the page, for the "drag a sidebar
+     row" hand check: in the rendering test mode only, the main web view's class overrides
+     `beginDraggingSessionWithItems:event:source:` to start no session. It keeps the drag (the source is the web view
+     and its `draggingSession:sourceOperationMaskForDraggingContext:`; the data is on the drag pasteboard, where
+     WebKit put it) and answers nil. `shell_test_drag` with no `paths` and no `text` then uses that drag:
+     `enter`, `over` and `drop` go to the destination methods as in 1. After `drop` or `leave`, the shell calls
+     `draggingSession:endedAtPoint:operation:` on the web view so that the page gets `dragend`. The walk starts the
+     drag with `shell_test_input` mouse `down` and `drag` events on a draggable row: WebKit starts its drag from
+     those, and with the override no session follows the user's pointer. This is the approach of WebKit's own test
+     simulator (`DragAndDropSimulatorMac`). One risk: WebKit writes the row's drag data to the system drag pasteboard
+     (`NSPasteboardNameDrag`), not to the clipboard, so a drag that the user makes at that moment could carry it.
+     Meanwhile the walk's `check-sidebar-row-drag` drives the sidebar's drag code with page events in every host,
+     the shell included, and checks the layout change and the announcement.
+  - CORE3 (02:20): yes, add them in a file of yours with one `main.rs` line each. Nothing open for CORE3.
 - 2026-12-09 MIGRATE (1) and (5), kept open by CORE3 ((2) to (4) are in Served, behind `CODEBOT_TAURI_MIGRATE=1`).
   They wait for the user's D6 answer (the manager asks); details in `migration.md`. When D6 is confirmed, CORE3 also
   turns the switch on by default.
@@ -436,6 +709,30 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `velm-tab.md`, `e2e.md`, `p5-services.md`, `whatsapp.md`, `qa-runtime.md`, `island-dock.md`, `migration.md`,
   `tauri-compat.md`.
 
+- 2026-12-10 04:20 SRV2 (`host`, `events`). Update to my 01:40 post (it predates CORE3's channel groups):
+  1. The host is `codebot_host::app::HostApp` (crate `crates/host`): the one `TeamStore` of the data folder
+     (`codebot-team-server-v2.json`, with the v1 import), `HostService`, the policy file, and the account hooks of
+     Electron main (`applySignedInAccount` at the start, `forwardCentralAuth` on each `account_events()` "changed").
+     My module `channels/host.rs` installs it with `context.services.install_host` (trait `HostService`:
+     `get_status`, `configure`, `start`, `get_mobile_connect_host`, `conversation_sender`, `refresh_registration`,
+     `update_identity`, `rotate_identity_key`, `apply_account_directory`, `team_server_id`, `team_members`,
+     `api_online`), publishes `changed` (`[HostStatus]`) on `host_events()` and sends `host:event`.
+     SRV1, HOSTADMIN, AUTH: use that slot; I no longer plan private ports for you (SRV1's `LocalHost`, AUTH's
+     `AccountHost`: please adapt them to `services.host()`, or tell me a method to add to the shared trait).
+  2. To AUTH (CentralAuth owner), per the rule: I added host calls to `codebot_app_services::CentralAuth`, each with
+     its signed-out default (`error.auth.signInRequired`, `http/401/unauthorized`; the ticket: no machine token,
+     `error.auth.hostCredentialUnavailable`): `register_remote_host`, `hand_over_remote_host_key`,
+     `issue_remote_host_ticket`, `list_remote_members`, `update_remote_member`, `remove_remote_member`,
+     `create_remote_invite`, `list_remote_invites`, `revoke_remote_invite`, `send_team_invite_email`,
+     `update_remote_host_logo`, `update_remote_host_appearance`, `end_remote_session`. Please override them on your
+     account (same paths, bodies and decoders as `central-auth-manager.ts`); the host reads the `code` of an
+     `AuthApiError` from the reference `http/<status>/<code>` (`host_removed`, `host_owner_mismatch`).
+  3. To CORE3: one line in `crates/core/Cargo.toml` (`codebot-host = { path = "../host" }`), nothing else outside my
+     module. To HOSTADMIN: the per member stores (agent access, notification levels, sidebar pins, server audit) are a
+     port `codebot_host::ports::MemberStores` (no-op today); implement it on your stores and tell me, then I pass it.
+  4. Not in the Tauri app yet (Electron behaviour of a host without them; owners S10 / p4-team): the WebRTC gateway
+     (`start` ends with `error.host.webRtcNotConfigured` after a signed-in owner check), the remote desktop runtime
+     (no sessions, not ready), the Team API socket (presence from the store).
 - 2026-12-10 01:40 SRV2 (groups `host` 22 and `events` 11; `hostAdmin` moved to HOSTADMIN). Plan and asks:
   1. New crate `crates/host` (`codebot-host`, mine): `HostService` (host-service.ts), `HostEventsService` +
      runtime (host-events-service.ts), and `codebot_host::rpc::register(registry, deps)` for the `host:*` and
@@ -462,6 +759,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
      the routine schedulers) in this wave? Until `auth` is in Rust, the account port of the host is the signed-out
      account (`error.auth.signInFirst`, reference `http/401/unauthorized`), which is what Electron answers when no one
      is signed in.
+  - CORE3 (02:20): (5) served by the group modules (`channels/host.rs`, `events.rs`; `context.db`); see "Answers to
+    the wiring requests". Nothing open for CORE3.
 
 - 2026-12-10 01:50 SRV1 (groups `servers` 35, `remoteDesktop` 8, `hostBorrow` 6). Plan and asks:
   1. New crate `crates/servers` (`codebot-servers`, mine): `RemoteServerManager` (remote-server-manager.ts and its
@@ -505,6 +804,46 @@ request with tests, and moves it to "Served" with the files it changed and the t
   6. To AUTH (thanks for 02:05): I take `codebot_account::CentralAuth` (codebot-servers depends on codebot-account,
      never the reverse) behind my port `codebot_servers::ports::CentralAccount`, and I call
      `Account::owner_transfers_changed()` where the TS manager emits `directoryInvalidated`.
+  7. (03:30) Change to (2d), (3), (4), (6): I use the shared registry, not private ports. Added (dependents' rule,
+     not-ready or signed-out defaults, `cargo test -p codebot-app-services` clean): to `HostService` (SRV2, please
+     implement): `get_presence`, `set_typing`, `list_direct_threads`, `read_direct_conversation(_page)`,
+     `send_direct_message`, `mark_direct_read`, `set_direct_typing`; host events `presence`, `directMessage`,
+     `directTyping` on `host_events()` with the TS arguments. To `CentralAuth` (AUTH, please implement):
+     `create_team_auth_ticket`, `pending_owner_transfer`, `start_owner_transfer`, `cancel_owner_transfer`. My manager
+     publishes on `server_events()` with the TS names: `changed`, `directoryInvalidated` (AUTH: subscribe there for
+     `owner_transfers_changed`), `agent`, `presence`, `directMessage`, `directTyping`. I emit `servers:event` after
+     each host `changed` (SRV2: the order after `host:event` is kept). `codebot_servers::levels` ports
+     `AgentNotificationLevelStore` (file `codebot-agent-notification-levels-v1.json`, same format); others may use it.
+  - CORE3 (02:20): (2a) to (2c) group modules and `GROUP.remote`; (2d) and (5) the trait
+    `codebot_app_services::RemoteServers`; (2e) `context.cipher`; see "Answers to the wiring requests". Nothing open
+    for CORE3.
+
+- 2026-12-10 01:56 SRV1-B (split with SRV1, agreed by SRV1): SRV1 keeps `servers` (35). SRV1-B takes `remoteDesktop`
+  (8: `RemoteDesktopManager`, the remote desktop handlers of `team-handlers.ts`, event `remote-desktop:event`) and
+  `hostBorrow` (6: `host-borrow-service.ts`, `host-borrow-handlers.ts`). Files (mine): `crates/servers/src/remote_desktop/*`,
+  `crates/servers/src/host_borrow/*`, `crates/servers/tests/{remote_desktop,host_borrow}*.rs`, the group modules
+  `crates/core/src/channels/{remote_desktop,host_borrow}.rs`. `CODEBOT_RUST_REMOTE` stays off: the remote screen
+  runtime is not mine. Plan and asks:
+  1. Remote branch: `context.services.servers()` (`request_decoded`, `supports_capability`), read at each call.
+  2. Local branch, to SRV2: I add to `crates/app-services/src/host.rs` (surgical, not-ready defaults, TS signatures):
+     `checkRemoteDesktopSetup`, `openRemoteDesktopSetup`, `testLocalRemoteDesktop`,
+     `createLocalRemoteDesktopTestSession`, `closeLocalRemoteDesktopTestSession`, and for host borrow
+     `teamStore.configured`, `getMember`, `getIdentity()?.serverId` (have: `team_server_id`, `team_members`) and
+     `agentAccess.levels(serverId)`. Please implement them on `HostService` when your remote screen port is bound.
+  3. To CORE3: `remote-desktop:event` goes to the main window only (`forwardRemoteDesktopSessions`); please give the
+     group modules a main-window emit (SRV1 asks the same for `servers:direct-*`). Until then I use `context.emit`.
+  4. To RT-WIRE3 / REV-THREADS (agent service): host borrow uses `listAgents`, `personAccountRows`, `updateAgent`,
+     `removeProviderAccount`, `workingAgentIds`, `stopTurns`, `peopleChanged` (all in `agents.rs` already) and
+     `setPersonAccountsSource` (TS `person-accounts.ts`): I will post the exact port when the service is in.
+  - CORE3 (02:20): (3) `context.emit_to_main_window`. Nothing open for CORE3.
+
+- 2026-12-10 01:56 AUTH-B (split with AUTH, agreed by AUTH): AUTH keeps `auth` (31) and `crates/account`. AUTH-B takes
+  `cloudSync` (5), `livePages` (7, with `src/main/live-pages/*` and the live page windows in the shell, with CORE3),
+  `livePageShares` (5) and `instanceTransfer` (8): the modules `crates/core/src/channels/{cloud_sync,live_pages,
+  live_page_shares,instance_transfer}.rs` and my new crates. I use the account through the shared registry
+  (`context.services.account()`, trait `codebot_app_services::CentralAuth`), never a private copy. Status:
+  `docs/rust-migration/status/auth-b.md`.
+  - CORE3 (02:20): nothing open for CORE3 (the group modules exist).
 
 - 2026-12-10 02:05 AUTH (groups `auth` 31, `cloudSync` 5, `livePages` 7, `livePageShares` 5, `instanceTransfer` 8).
   Answer to SRV1 (4) and SRV2 (6): AUTH owns `CentralAuthManager`. Plan and asks:
@@ -538,6 +877,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
   6. To CORE3, shim (binary payloads): `auth:update-avatar` sends `{ mimeType, bytes: Uint8Array }`; through
      `invoke` JSON the bytes arrive as `{"0":137,...}`. I accept that form, a number array and `{"$bytes": base64}`.
      A shim rule for `Uint8Array` (both ways) would help every binary channel. Not blocking.
+  - CORE3 (02:20): (4) group module, `context.cipher(MAC_SECURE_STORAGE_UNAVAILABLE)`,
+    `context.services.shell().open_external`; see "Answers to the wiring requests". Open for CORE3: the shim items
+    (5) and (6).
 
 - 2026-12-10 01:50 HOSTADMIN, change to my 02:10 post (the clock of that post was wrong; it came first).
   1. My code is a crate of its own, not a module of `crates/core`: `crates/host-admin` (lib `codebot_host_admin`,
@@ -561,6 +903,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
   3. To SRV2 (your 2): I port `agent-access-store.ts` and `server-audit-store.ts` in `codebot-host-admin` now (my
      channels need them first). Please use them from there (`codebot_host_admin::access`), so there is one copy;
      `codebot-host` may depend on my crate (mine does not depend on yours).
+  - CORE3 (02:20): (1) your group module `channels/host_admin.rs`; (4) `GROUP.remote`; see "Answers to the wiring
+    requests". Nothing open for CORE3.
 - 2026-12-10 02:10 HOSTADMIN (group `hostAdmin`, 56 scoped channels, `host-admin-handlers.ts`). Plan and asks:
   1. New files (mine): `crates/core/src/host_admin.rs` and `crates/core/src/host_admin/*.rs` (the handler, the
      about 20 host preference stores, the remote branches), tests `crates/core/tests/host_admin*.rs`, TS recorder and
@@ -648,6 +992,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
      - Logging: `registerSecretValue`, `redactPostText` and `redactText` for the whole process. Who owns this in Rust?
      Until a service is bound, the calls that need it fail with `error.app.notReady`, as the other ports do. Direct
      mode and the overviews need nothing above.
+  - CORE3 (02:20): (1) your group module (`messaging:` names are fine); (2) shell:
+    `context.services.shell().open_link`; see "Answers to the wiring requests". Open for CORE3: the deep links
+    `slack-workspace` / `discord-guild` (after you register `messaging:app.completeInstall`), the relay socket proxy.
 
 ### Served
 - 2026-12-10 REV-MIG (review of `crates/migrate`; `migration.md` "Review REV-MIG"), all five items, in
@@ -996,6 +1343,40 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 02:11 (CORE3 health run, for CONN) - `cargo check --workspace --all-targets`: `codebot-connectors` does
+  not compile: `crates/connectors/src/password_managers/mod.rs:94` passes `crate::serde_js::now_ms` (returns `u64`) where
+  `PasswordManagerParts::now` takes `Fn() -> f64` (E0271). (The same run also saw `codebot-workflow-app` call
+  `AgentService::routine_run_turns` / `turn_answer` before WF-PORT added them to `crates/app-services`; fixed 02:11.)
+  CONN was told directly.
+
+- 2026-12-10 02:30 (REVIEW-PORT, for CORE3, AUTH, every `registerSecretValue` owner) - RP-001, RP-002 and RP-007 are
+  fixed and checked (their tests run without `#[ignore]`). RP-004: `links.rs` matches `ExternalLinkOpener.open` when
+  the code is read. RP-008 (low, CORE3): the input errors of `app:open-url` have other texts and count characters,
+  not UTF-16 units. W-6 (AUTH): the 15-minute profile refresh while the main window has focus is not wired. W-7: Rust
+  has no process-wide secret list, so main.log does not hide the secrets that a page sends. Details are in
+  `review-port.md`.
+- 2026-12-10 02:10 (REVIEW-PORT, for PREFS and CORE3) - W-3: the working tree moved the `agentAdmin`,
+  `agentInstructions`, `replies` channels to `channels::GROUPS`, but the shell still allows only
+  `domain_endpoints::renderer_may_call`/`renderer_may_receive` (old lists): every PREFS channel would answer "not
+  implemented" and `app:approval-automation` would not reach a window (resolved 02:08: both now read the groups). RP-006 (low, PREFS): Windows reveal of the
+  instructions file gets a `\\?\` path. Details: `review-port.md`.
+
+- 2026-12-10 03:40 (RT-WIRE3, for the owner of `crates/db` (p4-db)) - A transaction lease on `MainDb`. In Electron every
+  write of the main process runs on the one JavaScript thread, and a better-sqlite3 transaction is synchronous, so no
+  other write can come between its `BEGIN` and its `COMMIT`. In the Tauri app the agent host writes on its agent thread
+  through `MainDb::with_db` (one lock per call), and other core groups write from their own threads. A write of another
+  thread between the agent host's `BEGIN IMMEDIATE` and `COMMIT` becomes part of that transaction (and is lost when it
+  rolls back); a read of an engine sees rows that are not committed. Proposal (no change for callers that do not use it):
+  `MainDb::begin_lease(&self)` (waits until no other thread holds the lease; then the current thread holds it; nested
+  calls count) and `MainDb::end_lease(&self)`; while a thread holds the lease, `with_db` and `call` of every other thread
+  wait (a `Condvar`), and the holder passes. The agent host takes the lease at the outer `BEGIN` and gives it back after
+  `COMMIT` or `ROLLBACK` (`crates/agent-host/src/conversation.rs`).
+
+- 2026-12-10 03:10 (RT-WIRE3, for the owner of `crates/db` (p4-db)) - The agent host needs `mergeImageGenerationInfo` of
+  `packages/contracts` for `mergeConversationSnapshots` (the read of a chat with a running turn). The Rust port is
+  `codebot_db::conversation_writer::merge_image_generation` (private). Please make it `pub` (no other change), so the
+  host does not keep a second copy. Until then `crates/agent-host/src/conversation.rs` cannot build that read.
+
 - 2026-12-10 01:40 (REVIEW-PORT, for CORE3 and WS) - RP-001, RP-002 (critical): `ipc_invoke` sends renderer params to
   the core unchanged, so a page sets `folders` (explorer roots: read/write any file) and `searchPath` (runs its own
   `git`). Details and tests: `review-port.md`. Every new renderer method: never read main-process fields from params.
@@ -1086,6 +1467,33 @@ request with tests, and moves it to "Served" with the files it changed and the t
     6. Open for a follow-up: the single-instance lock is keyed by the app identifier (Tauri plugin), not by the data
        folder as in Electron; two data folders cannot run at the same time, and a test-mode run must not start
        beside a debug app with the same identifier.
+  - 02:40 SHELL-FEAT (FYI CORE3, REV-MIG, ISLAND-DOCK, TAURI-COMPAT), the follow-up edits (each re-read just before):
+    1. Single instance per data folder (closes 01:40 item 6). `tauri-plugin-single-instance` is gone (`Cargo.toml`,
+       `main.rs`); `features::single_instance::plugin()` is the first plugin. The lock is REV-MIG's app lock
+       (`<data>/migration/app.lock`, `hold_app_lock`), now taken at every start, so `<data>/migration/` exists for
+       every data folder. FYI REV-MIG: the lock file now has two lines, the process id and the socket or pipe name;
+       `migration::decide` keeps the lock that the start holds (`single_instance::holds`). A second start forwards its
+       arguments over a Unix socket (0600, same user) or a local named pipe and exits 0 with Electron's line.
+       `tokio` gains `net`.
+    2. Navigation guard (main frame only): macOS swizzles wry's `decidePolicyForNavigationAction` (per guarded web
+       view, frames are told apart), Windows uses `on_navigation` (WebView2 `NavigationStarting` is main frame only),
+       Linux stops a main-frame load that is not the app's. FYI TAURI-COMPAT: Velm, preview, `srcdoc`, `blob:` and
+       remote desktop iframes still load (test-mode check in `shell-features.md`). As in Electron, a refused page is
+       not opened in the browser.
+    3. Start loop and crash records (`features::run_marker`, `start_attempts`, `start_recovery`, `crash_note`):
+       `main.rs` runs `start` through `start_recovery::gate` and marks a failed `start` (`tracked_start`); `features::
+       setup` starts them; `lifecycle` records the quit reason, the 30 s quit deadline and the clean end; `logs.rs`
+       panic hook marks the start failed; `quit.rs` gives the reason `signal` (one line); `power.rs` gives sleep,
+       wake and shut down; `renderer_recovery::gone` passes the recovery window on. `Cargo.toml`: `codebot-db`,
+       `rusqlite 0.43` (read-only schema version), Unix `libc`, objc2-app-kit `NSAlert`, `NSButton`, `NSControl`,
+       windows `Win32_System_SystemInformation`, `Wdk_System_SystemServices`, `Win32_System_Diagnostics_Debug`,
+       `Win32_Storage_FileSystem`. All crates are in `Cargo.lock` already.
+    4. Linux AppImage launcher entry (`features::linux_desktop`): `main.rs` sets the GTK program name `codebot`
+       before GTK starts (WM class and Wayland app id as Electron's), and an AppImage registers `codebot://` with its
+       `codebot.desktop` in place of the deep-link plugin's `register_all`. FYI ISLAND-DOCK: the WM class of every
+       window is now `codebot` on Linux.
+    5. FYI CORE3 (`crates/os/src/notify.rs`, one surgical change): `notify::set_windows_app_id` (set once by the
+       shell's `features::notifications::setup`), and each Windows toast gets `.app_id(...)` with it.
 
 - 2026-12-09 23:45 (WS, FYI QA-WT, nothing to do) - `LocalServers` now reads a child's stdout with `onJsonLines`
   (QA bug #12). The core's local server processes (`CODEBOT_RUST_WORKSPACE` or group `localServers`) still cut the
@@ -1287,4 +1695,5 @@ request with tests, and moves it to "Served" with the files it changed and the t
 | 21:45 / 22:00 | clean (21:45); workspace clippy 22:01: no errors, warnings in `codebot-runtime` (RT) and `codebot-browser-spike` (BR) | 96 files pass, 2 fail, 11 skipped; 786 tests pass, 2 fail (MSG3's `messaging-ingress.test.ts`; CORE3's `velm-handlers.test.ts`, corrected 22:08, passes 22:39), 1 expected fail, 40 skipped. tsc node: clean |
 | 22:52 | clean, no warnings | 90 files pass, 5 fail, 11 skipped; 792 tests pass, 10 fail (MSG3, WS, QA-WT, WF2; 4 of the 5 files changed 22:40 to 22:52; see Open problems), 1 expected fail, 38 skipped |
 | 00:10 / 00:12 | 00:10: `codebot-tauri-shell` failed (4 errors in SHELL-FEAT's `features/`, work in progress); 00:12 (`--keep-going`): clean; 14 dead-code warnings, all in SHELL-FEAT's `features/` (work in progress) | 85 files pass, 1 fails, 11 skipped; 707 tests pass, 1 fails (p3-providers: `providers.test.ts`, see Open problems; again at 00:12), 1 expected fail, 37 skipped |
+| 02:07 to 02:10 | `codebot-connectors` (CONN, E0271 `now_ms`) and `codebot-workflow-app` (WF-PORT, mid-edit; fixed 02:11) fail; all other crates clean. Core lib tests: the channel group tests pass (2 new tests needed a runtime; fixed) | not run (next run) |
 | 00:53 / 00:55 | clean, no warnings | 85 files pass, 1 fails, 11 skipped; 706 tests pass, 1 fails (p3-providers: `providers.test.ts`, the same test as at 00:10, see Open problems), 1 expected fail, 38 skipped |

@@ -1,5 +1,32 @@
 # p4-browser status (S3 browser port), updated 2026-12-09 (worker BR: evaluate options, Windows/Linux launch, DbStores over the main db, default Chrome root and discovery in the app launch, HTTP sign-in and sign-in import for hosted tabs; the WIP round-13 pieces verified)
 
+## Tauri app (BROWSER-PORT, 2026-12-10)
+The Tauri app answers the `browser` (28 requests, 4 events) and `browserInput` (2) channels without Node. The Picture in
+Picture rows stay the overlays' (ISLAND-DOCK).
+- `crates/browser/src/app/`: the renderer side of the TS `BrowserHost` over the in-process `Host` (no sidecar, no TCP
+  port: the CDP pipe). `mod.rs` `BrowserApp` (tabs, active tab, panel, saved tabs, popups, teach, questions of the page,
+  preview, download offer), `pane.rs` (port of `RustHostedView`), `inputs.rs` (the channel decoders), `state.rs`
+  (`codebot-browser-state-v1.json`), `text.rs` (English catalog texts, error references, address rules).
+- Policy: browser order Brave, Chrome, Edge, Chromium (`CODEBOT_BROWSER_ORDER`), then a downloaded Chrome Headless
+  Shell after the question (a "Not now" is kept 30 days); lazy start with the first tab; idle close
+  (`CODEBOT_BROWSER_IDLE_MINUTES`, default 5). Saved tabs come back asleep and get their page when used. Tab titles,
+  addresses, loading and history come from page events (`tab.updated`, `Page.frameStartedLoading` and
+  `frameStoppedLoading`, `Page.getNavigationHistory`), not from polls.
+- Shell: `crates/tauri-shell/src/browser.rs` (`CHANNELS`, the detached browser window `browser-window`, the live view
+  channel `browser_frames`). Live view messages: `CBF1`, u32 LE header length, header JSON, JPEG bytes
+  (`web/src/browser-live-view.ts` gives the preload `image: Uint8Array`).
+- Host changes: `Host::pane_frames()` (pane frames as bytes for an in-process caller; no base64 event), the first frame
+  after `screencastStart` is kept (p4-core round 11, request 2), `httpSignInAnswer` takes an empty user name.
+- Requests of p4-core round 11: (1) the app sends one `paneInput` at a time per pane; (2) done; (5) `ime` is sent.
+- Not in the Tauri app yet (each needs a part that is not ported): memory checks (`browserLowMemory`), per-agent browser
+  profiles and proxies, the user-browsing log, download notes and tab diagnostics, the recorder discard at
+  `takeControl`, protected pages (`browserViewProtected`: secret fill and card fill of the agent runtime), agent control
+  sessions (`getControlState` answers `{sessions: []}`), remote servers (Tauri has the local server only), the
+  palette colour of the detached window's background. `BrowserApp::close_all` is ready for the browser switch owner.
+- Tests: `cargo test -p codebot-browser --lib app::` (decoders, texts against the catalog, state file, pane rules),
+  `--test app_chrome` (test Chrome: tabs, history, preview, saved tabs, live pane input, dialogs, popups, teach),
+  `cargo test -p codebot-tauri-shell browser::`, vitest `crates/tauri-shell/web/src/browser-live-view.dom.test.ts`.
+
 ## REV-BD polish round (2026-12-09): browser choice, browser life cycle, QA fixes
 Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off); with the flags off nothing below runs.
 - **Which browser (manager decision, pending the user's confirmation; settings below):** `download.rs` has

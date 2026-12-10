@@ -149,3 +149,21 @@ The five bugs of `qa-messaging.md`; each QA test runs again (no `#[ignore]`), pl
 
 ## Direct mode decision
 - Decided by the user: direct mode is a product feature (done in wave 2, see above).
+
+## Messaging IPC in Rust (Tauri, M4: the 65 `messaging:*` channels)
+Crate `crates/messaging-app` (`codebot-messaging-app`). Two workers; split agreed 2026-12-10 between MSG3 and MSG-B.
+- MSG3 (33 channels): Slack, Discord, Telegram and direct mode (the 24 local channels), the 9 `messaging:host-*`
+  channels that are not WhatsApp, the service core (`app.rs` `MessagingApp`), credentials, grants, installs, relayed
+  installs, overviews, bindings, inputs, errors, texts. Files: every file of `crates/messaging-app` except the ones of
+  MSG-B, and `crates/messaging`.
+- MSG-B (32 channels): WhatsApp. The 16 local `messaging:*-whatsapp-*` channels (`get-whatsapp-overview`,
+  `start-whatsapp-link`, `get-whatsapp-link-state`, `cancel-whatsapp-link`, `disconnect-whatsapp-number`,
+  `reconnect-whatsapp-number`, `set-whatsapp-enabled`, `add-whatsapp-orchestrator`, `list-whatsapp-groups`,
+  `add-whatsapp-sender`, `remove-whatsapp-sender`, `answer-whatsapp-request`, `set-whatsapp-own-number`,
+  `set-whatsapp-working-message`, `set-whatsapp-status-reactions`, `set-whatsapp-sender-read-only`) and the 16
+  `messaging:host-*-whatsapp-*` channels (local and remote halves). Files: `crates/messaging-app/src/whatsapp/**`,
+  `crates/messaging-app/tests/whatsapp*.rs`, `tests/fixtures/whatsapp*`, `tools/record-whatsapp*.ts`.
+- Seam: MSG-B's `whatsapp::WhatsAppPart` (made by `MessagingApp::new` when the config has a WhatsApp runtime:
+  `WhatsAppConnect` with the app's prepare and finish, the `WhatsAppDriver` and its hooks), `whatsapp::METHODS` and
+  `whatsapp::register(registry, &Arc<MessagingApp>)`, which MSG3 calls from `lib.rs`. MSG-B calls the core's
+  `pub(crate)` methods of `MessagingApp` directly (no trait).
