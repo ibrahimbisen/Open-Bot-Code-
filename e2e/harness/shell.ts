@@ -96,8 +96,11 @@ export function shellMarkdown(result: ShellResult): string[] {
 export const LOOPBACK_ONLY_PROFILE =
   '(version 1)(allow default)(deny network-outbound (remote ip))(allow network-outbound (remote ip "localhost:*"))';
 
-export function shellCommand(binary: string): { file: string; args: string[]; sandboxed: boolean } {
-  if (process.platform === "darwin" && process.env.CODEBOT_E2E_NO_SANDBOX !== "1")
+export function shellCommand(
+  binary: string,
+  options: { sandbox: boolean } = { sandbox: true },
+): { file: string; args: string[]; sandboxed: boolean } {
+  if (options.sandbox && process.platform === "darwin" && process.env.CODEBOT_E2E_NO_SANDBOX !== "1")
     return { file: "/usr/bin/sandbox-exec", args: ["-p", LOOPBACK_ONLY_PROFILE, binary], sandboxed: true };
   return { file: binary, args: [], sandboxed: false };
 }

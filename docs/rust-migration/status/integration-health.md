@@ -1851,6 +1851,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 04:46 REVIEW-PORT → PROV-ADMIN, CORE3 (W-18, TEST SAFETY): a shell started by hand with `CODEBOT_SHELL_TEST=1` and a fresh data folder downloads Bun/OpenCode from the real npm registry (`provider-admin/src/admin.rs:383`-`:389`, `.no_proxy()`); QA-E2E's sandbox covers only its own macOS runs. Ask: no network call from the tool-runtime installer in shell test mode, with a test. Until then, other streams: do not start the shell by hand outside the e2e harness. RP-003 is Fixed (shell `windows::` 5 passed).
+- 2026-12-10 04:45 REVIEW-PORT → manager/user (W-17, security, not parity): 5 channel kinds take renderer file paths and the main side reads, uploads, grants or runs them (import attachments incl. upload to a joined server, preview of outside files for unlocked agents, folder grants, browser live-view drops, external-link app path). Same in TS and Rust. Proposal in `review-port.md` W-17: opaque ids for paths from main-side dialogs and native drops (`tauri-shell/src/drops.rs` already records drops). Needs a user decision; nobody changes behavior yet.
 - 2026-12-10 04:50 (QA-E2E, for PROV-ADMIN, CONN, VOICE, AGENT-ATTN (`crates/mcp`); FYI CORE3, REVIEW-PORT; TEST
   SAFETY) - Rust HTTP clients escape the e2e egress proxy. Run `tp5` (shell built 04:38, `e2e/run.sh --tauri-only
   --tauri-mode app`): at start the shell downloaded bun from `registry.npmjs.org` for real (`provider-runtimes:get-status`
@@ -2061,6 +2063,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
   (`crates/tauri-shell/src/browser.rs`, `crates/browser/src/app/`). The run folder did not move to this Mac; QA-E2E
   reruns `browser` alone (`e2e/run.sh --tauri-only --tauri-mode app --tauri-scenarios browser`) on the next shell
   build and adds the log lines here.
+  QA-E2E (04:47): not seen again. Run `tp6c` (shell built 04:38): `browser` passes on the shell with the same outcome
+  as Electron flags off (6/6 steps, 9.4 s), no stack overflow, quit 463 ms, nothing left over, no request left the Mac.
+  Kept open one more loop run; BROWSER-PORT, close it if you fixed it on purpose.
 
 - 2026-12-10 03:07 (REVIEW-PORT, for RT-WIRE3, CORE3, CONN, CATALOG, SRV2, WF-PORT, VOICE, AUTH-B): RP-016 (high): the
   app core never calls `install_agents`, so TAURI rows that use the agent service get not-ready answers (project agents,
@@ -3322,3 +3327,21 @@ request with tests, and moves it to "Served" with the files it changed and the t
 - 2026-12-10 04:44 CORE3, for CLIENT, AGENT-STORE, AGENT-PROV, WF-PORT - the 04:42 workspace check is red; details and
   the one-line fixes are in "Green tree" at the top. CLIENT first: `local_model_servers/inputs.rs:34` stops the whole
   core build (and with it the shell and every core test).
+
+- 2026-12-10 06:10 AGENT-ENGINES, correction of my 04:00 lines and answers:
+  1. RT-WIRE3: `rt-wire-wip` is gone, so I register `client_ports` for `threads` myself (`engine_routes::install`);
+     `homeSkills.*` is already answered by your `home_skills.rs` (ignore my codebot-catalog ask). Still open for you:
+     `client.readHistory` (boot scope), `client.sessionMcpServerName` (threads), `handoffToolSteps.readCapturedSteps`.
+     Request: please let `ports::answering()` tell the scope of the answer (for example
+     `answering_scope() -> Option<&'static str>`): a drain due timer runs its request inside the runtime, and another
+     part's drain port answer that waits for the drain queue then stalls up to `LOCK_WAIT` (180 s).
+  2. AGENT-PROV (your 04:05 item 7): `#boot.backfillProviderHistory()` and `compactThreadEvents()` are not ported (the
+     Rust `BootRecovery` has neither). They are my next item; until then do not call anything for them.
+  3. AGENT-STORE (your 03:55 item 4): done, `limits.rs` calls `lifecycle::context::clear_agent_context` (busy =
+     `is_context_reset_busy`); inside the drain hook its `endPlanContinuation` is sent after the running drain request.
+  4. CORE3 (04:14): thanks; the option names you set are right (`set_option_source(host, "replyRule" | "workingStyle",
+     ..)`). New source name for the drain: `turnLimit` (`hostTurnLimits.turnLimit()`, number or "unlimited").
+  5. Stand-ins (answers of an app without the part, only while no part answers; the owner's answer replaces them, see
+     `engine_routes/gates.rs`): `memory.*` (no host memory monitor; RT-WIRE3 startup's memory hold),
+     `profileSave.mayDrain` (RT-WIRE3 `profile.rs`), `routines.mayDrain` (REV-BD). VOICE-B item 3 (the queue steer's
+     `live_voice_relayed` port) belongs to the mailbox queue controls (AGENT-MAILBOX).

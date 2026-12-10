@@ -23,7 +23,7 @@ Loop command (about every 60 to 90 minutes, after streams commit):
 ```sh
 e2e/build-shell.sh                                                      # new shell copy
 e2e/run.sh --tauri-only --tauri-mode app --run-id tpN                   # 9 port-* + explorer, Electron flags-off base
-e2e/run.sh --tauri-only --tauri-mode app --run-id tpNb --tauri-scenarios browser   # browser alone (shell crash)
+e2e/run.sh --tauri-only --tauri-mode app --run-id tpNb --tauri-scenarios browser   # browser alone: no sandbox (Chrome), runtime downloads blocked
 ```
 
 ### Tauri pass count over time
@@ -36,20 +36,41 @@ the page called (the harness's own calls included). The rows before 03:35 are fr
 | 12-10 00:44 | `tauri-app-7` | 00:42 | - | - | - | - | 11/46 | app mode starts, "channel not implemented: projects:list" |
 | 12-10 03:00 | `tauri-port-3` | 02:53 | 2 (auth, voice) | 3 (projects, servers, provider-admin) | 4 (prefs, messaging, connectors, catalog) | store not removed at quit | 74/117 | |
 | 12-10 03:04 | `tauri-port-4` | 02:53 | - | - | - | `browser`: shell stack overflow | - | stopped at the pause |
+| 12-10 04:40 | `tp5` | 04:38 | 7 of 9 port (prefs, auth, servers, messaging, voice, connectors, catalog) | 2 (projects, provider-admin) | 0 | none | 97/113 | shell downloaded bun from npm for real (no sandbox yet) |
+| 12-10 04:42 | `tp6` | 04:38 | 7 of 9 port | 2 (projects, provider-admin) | 0 | none | 96/112 | first run in the loopback-only sandbox; quit 3.4 s |
+| 12-10 04:46 | `tp6c` | 04:38 | `browser` | 0 | 0 | none | 66/68 | `browser` alone, no sandbox, runtime downloads blocked |
+
+`explorer` is `skipped` on both sides (it needs the `agent` scenario, which needs `agent:*` on Tauri). The Electron
+flags-off baseline passed all 11 scenarios in every run.
 
 ### Open diffs (Tauri vs Electron flags off), with owners
 
-Kept current after every loop run; each was filed in `integration-health.md` ("Open problems").
+Kept current after every loop run; each is filed in `integration-health.md` ("Open problems"). State after `tp6`.
 
-1. CORE3: test-mode WebKit store not removed at the quit, quit 3.3 s (`tauri-port-3`).
-2. CORE3: `app:get-approval-automation` (and `storage:get-disk`) not implemented (`port-prefs`).
-3. RT-WIRE3 / WF-PORT: `projects:create` answers `OpenBot Code is not ready.` (AgentService not installed, RP-016).
-4. SRV2: `servers:get-presence` never answers (double lock, `crates/host/src/ports.rs:185`);
-   `servers:list-direct-threads` not ready.
-5. PROV-ADMIN / RT-WIRE3: `hermes` missing from the runtimes and no start-up runtime downloads (`bun`, `opencode`).
-6. BROWSER-PORT: the shell dies with a stack overflow after `browser.open` (`tauri-port-4`; filed 03:40).
-7. VA / REV-VOBC: Velm Tauri e2e "⌘Q quits in order" failed twice after VA item 16 (`e2e/velm/run.sh --tauri`,
-   REV-VOBC's harness; A/B steps in Velm `docs/embed/va.md`).
+1. RT-WIRE3 / WF-PORT: `projects:create` answers `OpenBot Code is not ready.` (AgentService not installed, RP-016),
+   so `get`, `update`, `archive`, `restore`, `delete` answer `projectId is required.` and `listActivity` is empty. The
+   shell logs `The agent service could not start. ... No such method: runtime:planContinuation.init`.
+2. PROV-ADMIN / AGENT-PROV: `hermes` missing from `provider-admin:get-runtimes` and `provider-runtimes:get-status`;
+   no start-up `opencode` download (Electron: `download-error` behind the proxy; Tauri `not-downloaded`); revision 4
+   vs 12. The `bun` message differs only in the refusal text (proxy vs sandbox): harness, not a diff.
+3. PROV-ADMIN, CONN, VOICE, AGENT-ATTN (TEST SAFETY, filed 04:50): `.no_proxy()` HTTP clients escape the egress proxy
+   (`tp5` downloaded bun from npm). Ask: honor the env proxy when `NODE_USE_ENV_PROXY=1`, as Node 24's fetch does.
+4. CORE3: the quit is slow again: the WebKit store is removed now (fixed since `tauri-port-3`), but the removal takes
+   1 to 3.2 s (quit 1.1 to 3.4 s; 0.46 s in `tp6c`; 0.11 s with the 00:42 shell).
+5. VA / REV-VOBC: Velm Tauri e2e "⌘Q quits in order" still fails on this Mac (VA's runs 04:16, 04:21, 04:25: 23/24,
+   "no quit within 30 s"; `e2e/velm/run.sh --tauri`, REV-VOBC's harness; A/B steps in Velm `docs/embed/va.md`).
+
+Fixed since `tauri-port-3` (checked in `tp6`/`tp6c`): `app:get-approval-automation` (CORE3); `servers:get-presence`
+and `servers:list-direct-threads` (SRV2); every `messaging:*` (MSG3), `github-connector:*` (CONN), `skills:*`
+(CATALOG), `acp-registry:*` and `provider-detection:get-settings` (CLIENT); the WebKit store is removed at the quit;
+`browser` no longer crashes the shell (BROWSER-PORT; `tauri-port-4`'s stack overflow not seen again).
+
+Electron-side observation (not a Tauri diff): in a full session (`boot` and `agent` before the scenarios) the
+flags-off Electron app does not exit within 10 s of `exit` and its own watchdog kills it (`shutdown` fails: SIGKILL;
+runs `el1` to `el4`; main.log `CodeBot did not exit within 10 s with 0 open file requests`). A sample during the hang
+(`$OBC/logs/qa-e2e/el3-exit-sample.txt`) shows the main thread polling (`usleep`/`wait4`) for a child, and an audio
+utility process (`audio.mojom.AudioService`) that starts at the quit. Not seen in the `--exact` Tauri baselines
+(quit code 0). Probably this Mac (macOS 27); not filed until it is narrowed down.
 
 ## One command
 

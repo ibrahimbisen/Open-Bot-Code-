@@ -220,7 +220,14 @@ function storeThere(profile: string | null): boolean | null {
 
 const frontBefore = asnOf(await lsappinfo(["front"]));
 const logFd = openSync(shellLog, "w");
-const command = shellCommand(SHELL_BINARY);
+// Chrome cannot start its own sandbox inside `sandbox-exec` ("sandbox initialization failed"), so a run with
+// `browser` goes without it. Then the provider runtime downloads (bun at start; `.no_proxy()`, not kept in by the
+// egress proxy) are stopped before any request: their folder `<user data>/provider-runtimes/.downloads` is a file.
+const command = shellCommand(SHELL_BINARY, { sandbox: !wantedIds.includes("browser") });
+if (!command.sandboxed) {
+  mkdirSync(join(userData, "provider-runtimes"), { recursive: true });
+  writeFileSync(join(userData, "provider-runtimes", ".downloads"), "e2e: no runtime downloads in this run\n");
+}
 const child = spawn(command.file, command.args, {
   env,
   cwd: folders.workspace,
