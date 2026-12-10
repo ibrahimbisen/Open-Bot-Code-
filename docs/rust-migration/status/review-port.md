@@ -760,7 +760,7 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 - 04:00 `f41601c4b` (HEADLESS, `crates/local-server/tools/smoke.sh`): runs in `<root>/run-<pid>` with a fake-services
   probe; the probe reads no `HOME` and no key store. Watch: the script passes the real `HOME` and `env -i` drops
   `CODEBOT_SHELL_TEST`; when it runs the Tauri shell binary (its comment plans that), set `HOME=$RUN/home` and
-  `CODEBOT_SHELL_TEST=1` first (W-14). 04:39: done in `f09f37167`: with `SMOKE_REAL=1` (the shell binary) it sets
+  `CODEBOT_SHELL_TEST=1` first (W-14). 04:39: done in HEADLESS's working tree (`smoke.sh` uncommitted; I first wrote `f09f37167`, wrong): with `SMOKE_REAL=1` (the shell binary) it sets
   `HOME=$RUN/home`, `CODEBOT_SHELL_TEST=1` and a test key password; the probe run keeps the real `HOME` but reads none.
 - 2026-12-10 03:48 `671bc315b` (CORE3, shim bytes, `tauri-shell/web/src/ipc-bytes.ts`): `encodeBytes` follows
   `JSON.stringify` (`toJSON`, boxed values, non-finite numbers to `null`, dropped `undefined`/functions, `BigInt` and
