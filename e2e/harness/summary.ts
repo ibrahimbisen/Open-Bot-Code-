@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { PROFILES, profileByName } from "./flags";
 import type { Outcome, ScenarioResult, ScenarioStatus } from "./scenario";
 import type { SessionResult } from "./session";
+import { readShellResult, type ShellResult, shellMarkdown } from "./shell";
 
 export type Comparison = "baseline" | "same" | "differs" | "regression" | "both-fail" | "blocked" | "skipped" | "fixed";
 
@@ -27,6 +28,7 @@ export interface ProfileSummary {
 export interface RunSummary {
   scenarios: string[];
   profiles: ProfileSummary[];
+  shell?: ShellResult | null;
 }
 
 const ORDER = [
@@ -175,6 +177,10 @@ function cellText(cell: Cell | undefined): string {
 export function summaryMarkdown(runId: string, builtAt: string | null, summary: RunSummary): string {
   const lines: string[] = [];
   lines.push(`# E2E run ${runId}`, "");
+  if (summary.profiles.length === 0) {
+    if (summary.shell) lines.push(...shellMarkdown(summary.shell));
+    return lines.join("\n");
+  }
   lines.push(
     `Electron dev build of this tree (main and preload built at ${builtAt ?? "unknown"}), temp profile per flag set, fake Codex, local mocks, egress contained.`,
     "",
@@ -204,14 +210,18 @@ export function summaryMarkdown(runId: string, builtAt: string | null, summary: 
     lines.push(`- ${profile.name}: ${profile.sidecarsSeen.join(", ") || "none"} (${profile.minutes} min)`);
   }
   lines.push("");
+  if (summary.shell) lines.push(...shellMarkdown(summary.shell));
   return lines.join("\n");
 }
 
 export function runPassed(summary: RunSummary): boolean {
-  return summary.profiles.every((profile) =>
-    profile.verdict === "baseline"
-      ? profile.failures.length === 0
-      : profile.verdict === "safe" || profile.verdict === "partial",
+  return (
+    summary.shell?.status !== "fail" &&
+    summary.profiles.every((profile) =>
+      profile.verdict === "baseline"
+        ? profile.failures.length === 0
+        : profile.verdict === "safe" || profile.verdict === "partial",
+    )
   );
 }
 
@@ -267,6 +277,7 @@ export function writeSummary(runDir: string, runId: string, names: string[], bui
     results.set(name, existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : missingResult(name));
   }
   const summary = compareRun(results);
+  summary.shell = readShellResult(runDir);
   writeFileSync(join(runDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   const markdown = summaryMarkdown(runId, builtAt, summary);
   writeFileSync(join(runDir, "summary.md"), markdown);

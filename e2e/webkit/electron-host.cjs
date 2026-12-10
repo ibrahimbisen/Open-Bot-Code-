@@ -170,6 +170,9 @@ app.whenReady().then(async () => {
         }
         return true;
       }
+      case "leave":
+        contents.sendInputEvent({ type: "mouseMove", x: 1, y: options.height - 1 });
+        return true;
       case "type": {
         for (const character of String(message.text ?? "")) {
           if (character === "\n" || character === "\t") {

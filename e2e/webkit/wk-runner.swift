@@ -167,6 +167,10 @@ final class Runner: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
     case "type":
       type(text: body["text"] as? String ?? "")
       replyHandler(true, nil)
+    case "leave":
+      let corner = NSPoint(x: 1, y: 1)
+      if let up = mouse(.leftMouseUp, at: corner, count: 1) { webView.mouseUp(with: up) }
+      replyHandler(true, nil)
     case "resize":
       let width = body["width"] as? Double ?? options.width
       let height = body["height"] as? Double ?? options.height

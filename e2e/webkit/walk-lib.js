@@ -104,6 +104,7 @@
     await frame();
     const { x, y } = centre(element);
     await runner.call({ cmd: "click", x, y, count: options.count ?? 1 });
+    if (options.leave !== false) await runner.call({ cmd: "leave" });
     await settle(options.wait ?? 300);
   };
   const nativeType = async (text, options = {}) => {

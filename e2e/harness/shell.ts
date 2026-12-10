@@ -1,0 +1,87 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { CARGO_TARGET, REPO } from "./paths";
+import type { Json } from "./scenario";
+
+export const SHELL_BINARY = join(
+  CARGO_TARGET,
+  "debug",
+  process.platform === "win32" ? "codebot-tauri-shell.exe" : "codebot-tauri-shell",
+);
+export const SHELL_PAGE_DIST = join(REPO, "crates", "tauri-shell", "web", "dist", "index.html");
+export const SHELL_OWNER = "CORE3 (Tauri shell)";
+
+export interface ShellCheck {
+  id: string;
+  title: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface ShellSamples {
+  count: number;
+  types: string[];
+  shellAsnAfterMs: number | null;
+  shellWasFront: number;
+  frontChanged: boolean;
+  windowsSeen: number;
+  windowsOnScreen: number;
+}
+
+export interface ShellQuit {
+  exitedOnTerm: boolean;
+  ms: number | null;
+  exit: string | null;
+  leftovers: string[];
+  webkitStarted: number;
+  webkitLeft: number;
+}
+
+export interface ShellResult {
+  status: "pass" | "fail" | "blocked" | "missing";
+  owner: string;
+  startedAt: string;
+  ms: number;
+  binary: {
+    path: string;
+    builtAt: string | null;
+    bytes: number | null;
+    sha256: string | null;
+    pageBuiltAt: string | null;
+  };
+  mode: string;
+  checks: ShellCheck[];
+  page: Json;
+  hello: Json;
+  samples: ShellSamples | null;
+  quit: ShellQuit | null;
+  egressBlocked: string[];
+  error: string | null;
+}
+
+export function shellFolder(runDir: string): string {
+  return join(runDir, "shell");
+}
+
+export function readShellResult(runDir: string): ShellResult | null {
+  const path = join(shellFolder(runDir), "result.json");
+  return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+}
+
+export function shellMarkdown(result: ShellResult): string[] {
+  const lines = ["## Tauri shell (test mode)", ""];
+  lines.push(
+    `\`codebot-tauri-shell\` (debug, built ${result.binary.builtAt ?? "unknown"}; page bundle ${result.binary.pageBuiltAt ?? "unknown"}), \`CODEBOT_SHELL_TEST=1\`, \`SPIKE_MODE=${result.mode}\`, temp HOME and \`CODEBOT_USER_DATA\`, egress contained. Status: **${result.status}** (owner ${result.owner}).`,
+    "",
+  );
+  if (result.error) lines.push(`Error: ${result.error}`, "");
+  if (result.status === "pass" || result.status === "fail")
+    lines.push(`Hosts the egress proxy refused: ${result.egressBlocked.join(", ") || "none"}.`, "");
+  if (result.checks.length > 0) {
+    lines.push("| check | result | detail |", "|---|---|---|");
+    for (const check of result.checks)
+      lines.push(`| ${check.title} | ${check.ok ? "ok" : "FAIL"} | ${check.detail.replaceAll("|", "/")} |`);
+    lines.push("");
+  }
+  return lines;
+}

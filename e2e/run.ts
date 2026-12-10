@@ -23,6 +23,8 @@ const { values } = parseArgs({
     batch: { type: "string", default: "0" },
     summarize: { type: "boolean", default: false },
     "no-baseline": { type: "boolean", default: false },
+    "no-shell": { type: "boolean", default: false },
+    "shell-only": { type: "boolean", default: false },
   },
 });
 
@@ -39,6 +41,18 @@ if (values.summarize) {
   const summary = writeSummary(dir, id, profileNamesIn(dir), builtAtOf(dir));
   process.stdout.write(`[e2e] summary: ${join(dir, "summary.md")}\n`);
   process.exit(runPassed(summary) ? 0 : 1);
+}
+
+if (values["shell-only"]) {
+  const runId = values["run-id"] ?? new Date().toISOString().replace(/[:.]/gu, "-");
+  const runDir = runFolder(runId);
+  mkdirSync(runDir, { recursive: true });
+  process.stdout.write(`[e2e] run ${runId} -> ${runDir}\n[e2e] Tauri shell check only (one heavy-lock call) ...\n`);
+  const args = [NODE_BIN, TSX_CLI, join(REPO, "e2e", "harness", "batch.ts"), "--run-dir", runDir, "--shell"];
+  if (values.keep) args.push("--keep");
+  const call = spawnSync(HEAVY_LOCK, args, { cwd: REPO, stdio: "inherit" });
+  const summary = writeSummary(runDir, runId, profileNamesIn(runDir), builtAtOf(runDir));
+  process.exit(call.status !== 0 ? 2 : runPassed(summary) ? 0 : 1);
 }
 
 const names = values.profiles ? values.profiles.split(",").map((name) => name.trim()) : DEFAULT_PROFILES;
@@ -86,6 +100,7 @@ for (const [index, batch] of batches.entries()) {
     values["session-timeout-min"],
   ];
   if (first) args.push("--prepare");
+  if (index === batches.length - 1 && !values["no-shell"]) args.push("--shell");
   if (values.only) args.push("--only", values.only);
   if (values.keep) args.push("--keep");
   const call = spawnSync(HEAVY_LOCK, args, { cwd: REPO, stdio: "inherit" });

@@ -14,14 +14,15 @@ const { values } = parseArgs({
     only: { type: "string" },
     keep: { type: "boolean", default: false },
     "session-timeout-min": { type: "string", default: "25" },
+    shell: { type: "boolean", default: false },
   },
 });
 
 const say = (message: string) => process.stdout.write(`[e2e] ${message}\n`);
 const runDir = values["run-dir"];
 const profiles = values.profiles?.split(",").filter(Boolean) ?? [];
-if (!runDir || profiles.length === 0)
-  throw new Error("Usage: batch.ts --run-dir <dir> --profiles a,b [--prepare] [--only x] [--keep]");
+if (!runDir || (profiles.length === 0 && !values.shell))
+  throw new Error("Usage: batch.ts --run-dir <dir> --profiles a,b [--prepare] [--only x] [--keep] [--shell]");
 
 if (values.prepare) {
   const plan: RunPlan = JSON.parse(readFileSync(planPath(runDir), "utf8"));
@@ -32,7 +33,7 @@ if (values.prepare) {
     process.exit(3);
   }
 }
-if (!existsSync(manifestPath(runDir))) {
+if (profiles.length > 0 && !existsSync(manifestPath(runDir))) {
   say("no manifest.json in the run folder: nothing to run");
   process.exit(3);
 }
@@ -47,5 +48,11 @@ for (const profile of profiles) {
     timeout: Number(values["session-timeout-min"]) * 60_000,
   });
   if (session.status !== 0) say(`session ${profile} ended with ${session.status ?? session.signal}`);
+}
+if (values.shell) {
+  const args = [TSX_CLI, join(REPO, "e2e", "harness", "shell-session.ts"), "--run-dir", runDir];
+  if (values.keep) args.push("--keep");
+  const check = spawnSync(NODE_BIN, args, { cwd: REPO, stdio: "inherit", timeout: 4 * 60_000 });
+  if (check.status !== 0) say(`shell check ended with ${check.status ?? check.signal}`);
 }
 process.exit(0);
