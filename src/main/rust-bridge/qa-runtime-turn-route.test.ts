@@ -97,6 +97,7 @@ function deps() {
     hooks: { inMessagingLane: () => false, taskForThread: () => null, emitError: () => undefined },
     store: { database: { usage: {} }, get: (agentId: string) => ({ id: agentId, threadId: "thr-a" }) },
     mailbox: { findDeliveriesByTurn: () => [] },
+    compaction: { requested: () => false },
   } as never;
 }
 

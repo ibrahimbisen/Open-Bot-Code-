@@ -18,7 +18,9 @@ import {
   type IngressState,
   type LinkedRoutePlatform,
   MessagingAdapterError,
-  type MessagingIngress,
+  type RelayGitHubDelivery,
+  type RelayWebhookDelivery,
+  type SharedRelayIngress,
   TelegramCallError,
   type TelegramGateway,
 } from "../../backend/messaging/messaging-types";
@@ -36,6 +38,8 @@ interface Snapshot {
   slackRoutes: readonly string[] | null;
   telegramRoutes: readonly string[] | null;
   discordRoutes: readonly string[] | null;
+  webhookReady: boolean;
+  githubReady: boolean;
 }
 
 const CLOSED: Snapshot = {
@@ -44,6 +48,8 @@ const CLOSED: Snapshot = {
   slackRoutes: null,
   telegramRoutes: null,
   discordRoutes: null,
+  webhookReady: false,
+  githubReady: false,
 };
 
 const STATES: readonly IngressState[] = ["online", "connecting", "signed_out", "no_host", "unavailable"];
@@ -61,6 +67,8 @@ function snapshotOf(value: unknown): Snapshot {
     slackRoutes: list(fields.slackRoutes),
     telegramRoutes: list(fields.telegramRoutes),
     discordRoutes: list(fields.discordRoutes),
+    webhookReady: fields.webhookReady === true,
+    githubReady: fields.githubReady === true,
   };
 }
 
@@ -127,6 +135,33 @@ export function deliveryForCore(delivery: IngressDelivery): Json {
   }
 }
 
+function bytes(value: unknown): Uint8Array {
+  return new Uint8Array(Buffer.from(typeof value === "string" ? value : "", "base64"));
+}
+
+function textOf(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+/** A webhook delivery from the core (`webhook_json` of `service::bridge`): the body comes in base64. */
+export function webhookFromCore(value: unknown): RelayWebhookDelivery {
+  const fields = record(value);
+  return {
+    routeId: textOf(fields.routeId),
+    deliveryId: textOf(fields.deliveryId),
+    timestamp: textOf(fields.timestamp),
+    signature: textOf(fields.signature),
+    body: bytes(fields.bodyBase64),
+    ...(typeof fields.format === "string" ? { format: fields.format } : {}),
+  };
+}
+
+/** A GitHub delivery from the core (`github_json` of `service::bridge`). */
+export function githubFromCore(value: unknown): RelayGitHubDelivery {
+  const fields = record(value);
+  return { event: textOf(fields.event), deliveryId: textOf(fields.deliveryId), body: bytes(fields.bodyBase64) };
+}
+
 /** The answer of a delivery from the core (`IngressAnswer`). */
 export function answerFromCore(value: unknown): IngressAnswer {
   const fields = record(value);
@@ -140,7 +175,7 @@ export function answerFromCore(value: unknown): IngressAnswer {
   };
 }
 
-export interface RustRelayIngress extends MessagingIngress {
+export interface RustRelayIngress extends SharedRelayIngress {
   /** A `{type: "ingress"}` event of the core. */
   apply(event: Json): void;
   /** The loop opened with the relay: its state is read, and the holds are taken again (a new ingress has none). */
@@ -151,24 +186,31 @@ export interface RustRelayIngress extends MessagingIngress {
   deliver(workspaceId: string, delivery: IngressDelivery): Promise<IngressAnswer>;
 }
 
+/** What a hold holds: a messaging platform's route, or this host's webhook or GitHub routes. */
+type HoldKind = MessagingPlatform | "webhooks" | "github";
+
 interface Hold {
-  platform: MessagingPlatform;
+  kind: HoldKind;
   id: number | null;
   released: boolean;
 }
 
 /**
  * The relay ingress of the Rust core (`crates/messaging/src/relay`, CODEBOT_RUST_MESSAGING) as the app's
- * `MessagingIngress`. When the service loop runs the relay connections, that ingress has the socket for their
- * deliveries; the TypeScript service still uses an ingress for its own flows (linking a Telegram chat, the reconnects
- * after a Slack or Discord install, the deliveries it routes). Its state comes with the numbered `ingress` events of
- * the core (`{change, version, snapshot}`); holds, Telegram and Discord calls are `messaging:service.ingress*` requests.
+ * `MessagingIngress`. When the service loop runs the relay connections, that ingress has this host's one socket: the
+ * deliveries of the relay connections, and the app's webhook and GitHub routes (`SignalIngress` attaches to it). The
+ * TypeScript service still uses an ingress for its own flows (linking a Telegram chat, the reconnects after a Slack
+ * or Discord install, the deliveries it routes). Its state comes with the numbered `ingress` events of the core
+ * (`{change, version, snapshot}`); holds, reconnects, Telegram and Discord calls are `messaging:service.ingress*`
+ * requests.
  *
- * The TypeScript ingress takes a hold at once (a new platform closes the socket and opens it again, so the state
- * leaves `online` before `acquire` returns), and its calls go to the socket that hold opens. Here a hold is a request:
- * until the core answers it (with the state after the hold), an `online` state shows as `connecting` and Telegram is
- * not available, and the calls, the Discord ones and the reconnects wait for the answers of the holds sent before
- * them (the core runs requests in parallel).
+ * The TypeScript ingress takes a hold at once (a new route closes the socket and opens it again, so the state leaves
+ * `online`, and the webhook and GitHub routes are not ready, before `acquire` returns), and its calls go to the socket
+ * that hold opens. Here a hold is a request: until the core answers it (with the state after the hold), an `online`
+ * state shows as `connecting`, Telegram is not available and the webhook and GitHub routes are not ready, and the
+ * calls, the Discord ones and the reconnects wait for the answers of the holds sent before them (the core runs
+ * requests in parallel). A reconnect also closes the socket at once there: until the core answered it (with the
+ * state after it), the webhook and GitHub routes are not ready.
  */
 export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
   let snapshot = CLOSED;
@@ -187,6 +229,8 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
   const holds = new Set<Hold>();
   /** Holds sent to the core and not answered yet. */
   let pending = 0;
+  /** Reconnects sent to the core and not answered yet. */
+  let reconnecting = 0;
   /** Settles once the core answered every hold sent so far (each answer settles, a failed one too). */
   let acquired: Promise<void> = Promise.resolve();
   /** The state the listeners heard last. */
@@ -235,7 +279,8 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
     hold.id = null;
     pending += 1;
     report();
-    const answered = request<unknown>("messaging:service.ingressAcquire", { platform: hold.platform }).then(
+    const what = hold.kind === "webhooks" || hold.kind === "github" ? { route: hold.kind } : { platform: hold.kind };
+    const answered = request<unknown>("messaging:service.ingressAcquire", what).then(
       (answer) => {
         if (at !== generation) return;
         pending -= 1;
@@ -287,18 +332,27 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
     upload: (uploadToken, path) => telegramOp<number>("messaging:service.ingressTelegramUpload", { uploadToken, path }),
   };
 
+  const acquire = (kind: HoldKind) => {
+    const hold: Hold = { kind, id: null, released: false };
+    holds.add(hold);
+    if (open) takeHold(hold);
+    return () => {
+      if (hold.released) return;
+      hold.released = true;
+      holds.delete(hold);
+      if (hold.id !== null) release(hold.id);
+    };
+  };
+
+  /** The webhook and GitHub routes are ready only on a socket that no hold or reconnect on its way closes. */
+  const settled = () => open && pending === 0 && reconnecting === 0;
+
   const ingress: RustRelayIngress = {
-    acquire(platform) {
-      const hold: Hold = { platform, id: null, released: false };
-      holds.add(hold);
-      if (open) takeHold(hold);
-      return () => {
-        if (hold.released) return;
-        hold.released = true;
-        holds.delete(hold);
-        if (hold.id !== null) release(hold.id);
-      };
-    },
+    acquire: (platform) => acquire(platform),
+    acquireWebhooks: () => acquire("webhooks"),
+    acquireGitHub: () => acquire("github"),
+    webhookReady: () => settled() && snapshot.webhookReady,
+    githubReady: () => settled() && snapshot.githubReady,
     state: () => reported,
     onState(listener) {
       stateListeners.add(listener);
@@ -310,9 +364,19 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
     telegram,
     reconnect() {
       if (!open) return;
-      void afterHolds("messaging:service.ingressReconnect").catch((error: unknown) =>
-        logger.warn("The relay ingress of the Rust core did not reconnect.", { error: errorText(error) }),
-      );
+      const at = generation;
+      reconnecting += 1;
+      void afterHolds<unknown>("messaging:service.ingressReconnect")
+        .then(
+          (answer) => {
+            if (at === generation) takeCurrent(record(answer), at);
+          },
+          (error: unknown) =>
+            logger.warn("The relay ingress of the Rust core did not reconnect.", { error: errorText(error) }),
+        )
+        .finally(() => {
+          if (at === generation) reconnecting -= 1;
+        });
     },
     discord: <A>(apiRequest: DiscordApiRequest, decode: (value: unknown) => A, file?: DiscordUploadFile) =>
       Effect.gen(function* () {
@@ -349,6 +413,7 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
       open = true;
       version = -1;
       pending = 0;
+      reconnecting = 0;
       acquired = Promise.resolve();
       for (const hold of holds) takeHold(hold);
       try {
@@ -362,6 +427,7 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
       open = false;
       version = -1;
       pending = 0;
+      reconnecting = 0;
       acquired = Promise.resolve();
       for (const hold of holds) hold.id = null;
       take(CLOSED, "state");

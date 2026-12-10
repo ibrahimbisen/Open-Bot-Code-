@@ -16,18 +16,16 @@ import type {
   MessagingSlackMention,
   MessagingTelegramMention,
 } from "../../backend/messaging/messaging-threads";
-import {
-  type ConnectionIdentity,
-  MessagingAdapterError,
-  type MessagingRelayAccount,
-} from "../../backend/messaging/messaging-types";
+import { type ConnectionIdentity, MessagingAdapterError } from "../../backend/messaging/messaging-types";
 import type { RustBridgeStatus } from "./client";
 import {
   answerFromCore,
   deliveryForCore,
   deliveryFromCore,
+  githubFromCore,
   type RustRelayIngress,
   rustRelayIngress,
+  webhookFromCore,
 } from "./messaging-ingress";
 import { adapterCause, type DirectBridge, type DirectPlatform, proxyAdapter } from "./messaging-proxy";
 
@@ -36,9 +34,11 @@ import { adapterCause, type DirectBridge, type DirectPlatform, proxyAdapter } fr
  * the `messaging:service` events of the core. A `call` event is a port call of the loop (`{callId, port, args}`): the
  * TypeScript side answers it from the threads, agents, credentials and store, with `messaging:service.reply`. A `live`
  * event is the new state of a connection the loop runs (`{connectionId, version, live}`; an older version is dropped).
- * With a relay account the loop also runs the relay connections on its own relay ingress: it asks the account for
- * the tickets (`relay*` ports), hands each delivery to the service (`ingressDeliver`), and its state comes as
- * `ingress` events (`messaging-ingress.ts`).
+ * With a relay account the loop also runs the relay connections on its own relay ingress, which is then this host's
+ * one socket (the app's `SignalIngress` attaches to it with its webhook and GitHub holds): it asks the account for
+ * the tickets (`relay*` ports), hands each messaging delivery to the service (`ingressDeliver`) and each webhook and
+ * GitHub delivery to the app's handlers (`ingressWebhook`, `ingressGithub`, `ingressGithubOffline`), and its state
+ * comes as `ingress` events (`messaging-ingress.ts`).
  */
 export const SERVICE_EVENT = "messaging:service";
 
@@ -74,21 +74,13 @@ function relayAccount(host: MessagingLoopHost) {
   return host.relay;
 }
 
-type RelayHost = ReturnType<MessagingRelayAccount["host"]>;
-
-/** What a port call needs besides the app: the core's relay ingress, and where the sign-in it read is kept. */
-interface Serving {
-  relay: RustRelayIngress;
-  readHost: (read: RelayHost) => void;
+function number(args: Json, key: string): number {
+  const value = args[key];
+  return typeof value === "number" ? value : 0;
 }
 
-/** The answer of one port call, from the app's side. */
-async function answer(
-  host: MessagingLoopHost,
-  port: string,
-  args: Json,
-  { relay, readHost }: Serving,
-): Promise<unknown> {
+/** The answer of one port call, from the app's side (`relay`: the core's relay ingress). */
+async function answer(host: MessagingLoopHost, port: string, args: Json, relay: RustRelayIngress): Promise<unknown> {
   const { threads } = host;
   const { store } = threads;
   switch (port) {
@@ -155,11 +147,8 @@ async function answer(
     case "savePings":
       store.savePings(args.input as Parameters<typeof store.savePings>[0]);
       return null;
-    case "relayHost": {
-      const read = relayAccount(host).host();
-      readHost(read);
-      return read;
-    }
+    case "relayHost":
+      return relayAccount(host).host();
     case "relayTicket":
       return relayAccount(host).ticket(text(args, "hostId"));
     case "relaySlackRoute":
@@ -174,8 +163,19 @@ async function answer(
       return relayAccount(host).openQueued(text(args, "hostId"), text(args, "sealed"));
     case "relayProxy":
       return relayAccount(host).resolveProxy(text(args, "url"));
+    case "relayWebhookRoute":
+      return relayAccount(host).webhookRoute(text(args, "hostId"));
+    case "relayGithubRoute":
+      return relayAccount(host).githubRoute(text(args, "hostId"));
     case "ingressDeliver":
       return relay.deliver(text(args, "workspaceId"), deliveryFromCore(args.delivery));
+    case "ingressWebhook":
+      return relayAccount(host).deliverWebhook(webhookFromCore(args.delivery));
+    case "ingressGithub":
+      return relayAccount(host).deliverGitHub(githubFromCore(args.delivery));
+    case "ingressGithubOffline":
+      await relayAccount(host).githubOffline(number(args, "from"), number(args, "to"));
+      return null;
     default:
       throw new Error(`The messaging loop asked for an unknown port: ${port}`);
   }
@@ -200,17 +200,8 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
   const restartListeners = new Set<() => void>();
   let unsubscribe: Array<() => void> = [];
   const relay = rustRelayIngress((method, params) => bridge.request(method, params ?? {}));
-  /** The loop opened with the relay: its ingress is the relay connections' ingress. */
+  /** The loop opened with the relay: its ingress is the relay connections' ingress, and this host's socket. */
   let relayOn = false;
-  /** The sign-in the core's relay ingress read when it last opened its socket. */
-  let relayRead: RelayHost | null = null;
-  let dropReconnects: (() => void) | null = null;
-  const serving: Serving = {
-    relay,
-    readHost: (read) => {
-      relayRead = read;
-    },
-  };
   let lastStatus: RustBridgeStatus | null = null;
   // The core runs its requests at the same time: the notes of the agents' work go one after another, so the loop
   // sees them in their order (a turn's start before its end, an approval before its answer).
@@ -232,7 +223,7 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
     const port = text(payload, "port");
     const current = host;
     const answered = current
-      ? answer(current, port, json(payload.args), serving)
+      ? answer(current, port, json(payload.args), relay)
       : Promise.reject(new Error("The messaging service is not open."));
     void answered
       .then(
@@ -288,22 +279,6 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
     ];
   };
 
-  /**
-   * The app's ingress opened again (at start, and when the host's sign-in changes). The core's relay ingress opens
-   * again too when it waits (signed out, no host, unavailable) or read another sign-in than the app has now; a socket
-   * that is up or opening for the same sign-in stays (the app's ingress also opens again when its webhook and GitHub
-   * routes change, which the core's socket does not carry).
-   */
-  const appReconnected = () => {
-    const account = host?.relay;
-    if (!relayOn || !account) return;
-    const now = account.host();
-    const same = relayRead !== null && relayRead.hostId === now.hostId && relayRead.signedIn === now.signedIn;
-    const state = relay.state();
-    if (same && (state === "online" || state === "connecting")) return;
-    relay.reconnect();
-  };
-
   const openLoop = async (opening: MessagingLoopFiles): Promise<boolean> => {
     try {
       const opened = json(await request("messaging:service.open", { ...opening, relay: Boolean(host?.relay) }));
@@ -315,9 +290,6 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
       direct = list(opened.directPlatforms);
       lastStatus = "ready";
       relayOn = opened.relay === true;
-      relayRead = null;
-      dropReconnects?.();
-      dropReconnects = relayOn ? (host?.relay?.onReconnect?.(appReconnected) ?? null) : null;
       if (relayOn) await relay.opened();
       else relay.closed();
       return true;
@@ -361,9 +333,6 @@ export function rustMessagingLoop(bridge: DirectBridge): MessagingLoop {
         files = null;
         lives.clear();
         relayOn = false;
-        relayRead = null;
-        dropReconnects?.();
-        dropReconnects = null;
         relay.closed();
         for (const drop of unsubscribe.splice(0)) drop();
       }

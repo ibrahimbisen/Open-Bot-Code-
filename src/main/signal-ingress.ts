@@ -39,6 +39,9 @@ import {
   MessagingAdapterError,
   type MessagingIngress,
   type MessagingRelayAccount,
+  type RelayGitHubDelivery,
+  type RelayWebhookDelivery,
+  type SharedRelayIngress,
   TelegramCallError,
   type TelegramGateway,
 } from "../backend/messaging/messaging-types";
@@ -169,6 +172,12 @@ export interface GitHubIngressHandler {
   offline(from: number, to: number): Effect.Effect<void>;
 }
 
+/** A hold taken on this ingress, and its hold on the core's relay ingress while attached to it. */
+interface SharedHold {
+  take(core: SharedRelayIngress): () => void;
+  release: (() => void) | null;
+}
+
 export class SignalIngress implements MessagingIngress {
   readonly #options: SignalIngressOptions;
   readonly #runtime: ManagedRuntime.ManagedRuntime<SignalIngressAccount, never>;
@@ -197,8 +206,16 @@ export class SignalIngress implements MessagingIngress {
   #githubMissing = false;
   #githubBackoffMs = BACKOFF_START_MS;
   #githubLostAt: number | null = null;
-  /** The relay ingress of the Rust core (`relayAccount().onReconnect`): told when this ingress opens again. */
-  readonly #reconnectListeners = new Set<() => void>();
+  /**
+   * CODEBOT_RUST_MESSAGING (`park`, `attach`, `unpark`): the relay ingress of the Rust core is this host's one socket.
+   * `parked`: no socket here, the holds wait; `attached`: the holds and calls go to `#core`. `own`: this socket.
+   */
+  #mode: "own" | "parked" | "attached" = "own";
+  #core: SharedRelayIngress | null = null;
+  /** Every hold not released yet, so an attach hands them to the core's ingress. */
+  readonly #shared = new Set<SharedHold>();
+  /** The core's state, routes and guilds this ingress follows while attached. */
+  #following: Array<() => void> = [];
   #telegramMissing = false;
   #telegramBackoffMs = BACKOFF_START_MS;
   #directNext = false;
@@ -231,9 +248,10 @@ export class SignalIngress implements MessagingIngress {
   }
 
   /**
-   * The account of this ingress for the relay ingress of the Rust core (CODEBOT_RUST_MESSAGING): that one opens its
-   * own socket for the Slack, Discord and Telegram routes, while this socket keeps webhooks and GitHub. The tickets,
-   * the queue key and the proxy settings stay here.
+   * The account of this ingress for the relay ingress of the Rust core (CODEBOT_RUST_MESSAGING): that one opens this
+   * host's socket, with the messaging, webhook and GitHub routes (`attach`). The tickets, the queue key and the proxy
+   * settings stay here, and so do the webhook and GitHub handlers its deliveries come back to, answered as this
+   * socket answered them.
    */
   relayAccount(): MessagingRelayAccount {
     const options = this.#options;
@@ -257,53 +275,169 @@ export class SignalIngress implements MessagingIngress {
       },
       resolveProxy: (url) =>
         options.resolveProxy ? Effect.runPromise(options.resolveProxy(url)) : Promise.resolve("DIRECT"),
-      onReconnect: (listener) => {
-        this.#reconnectListeners.add(listener);
-        return () => {
-          this.#reconnectListeners.delete(listener);
-        };
+      webhookRoute: (hostId) => Effect.runPromise(options.issueWebhookRoute(hostId)),
+      githubRoute: (hostId) => Effect.runPromise(options.issueGitHubRoute(hostId)),
+      deliverWebhook: (delivery) => Effect.runPromise(this.#deliverWebhook(delivery)),
+      deliverGitHub: (delivery) => Effect.runPromise(this.#deliverGitHub(delivery)),
+      githubOffline: async (from, to) => {
+        const handler = this.#githubHandler;
+        if (handler) await Effect.runPromise(handler.offline(from, to));
       },
     };
+  }
+
+  /** A webhook delivery for the handler, answered as `#dispatch` answers one (503 without it, or when it failed). */
+  #deliverWebhook(delivery: RelayWebhookDelivery): Effect.Effect<WebhookIngressAnswer> {
+    const handler = this.#webhookHandler;
+    if (!handler) return Effect.succeed({ status: 503 });
+    return handler({
+      routeId: delivery.routeId,
+      deliveryId: delivery.deliveryId,
+      timestamp: delivery.timestamp,
+      signature: delivery.signature,
+      body: Buffer.from(delivery.body),
+      ...(delivery.format === STANDARD_WEBHOOKS_FORMAT ? { format: STANDARD_WEBHOOKS_FORMAT } : {}),
+    }).pipe(Effect.catch(() => Effect.succeed<WebhookIngressAnswer>({ status: 503 })));
+  }
+
+  /** A GitHub delivery for the handler, answered as `#dispatch` answers one. */
+  #deliverGitHub(delivery: RelayGitHubDelivery): Effect.Effect<{ status: GitHubDeliveryStatus }> {
+    const handler = this.#githubHandler;
+    if (!handler) return Effect.succeed({ status: 503 });
+    return handler
+      .deliver({ event: delivery.event, deliveryId: delivery.deliveryId, body: Buffer.from(delivery.body) })
+      .pipe(Effect.catch(() => Effect.succeed({ status: 503 as const })));
+  }
+
+  /**
+   * CODEBOT_RUST_MESSAGING: the relay ingress of the Rust core opens this host's socket. Until it is there (`attach`)
+   * or not (`unpark`), this ingress opens none: its holds wait, a socket it had closes.
+   */
+  park(): void {
+    if (this.#disposing || this.#mode === "parked") return;
+    const wasOwn = this.#mode === "own";
+    this.#detach();
+    this.#mode = "parked";
+    if (wasOwn) this.#close();
+    else this.#setState("unavailable");
+  }
+
+  /**
+   * The relay ingress of the Rust core carries this host's socket: the holds taken here (now and later) are taken
+   * there, reconnects and calls go there, and this ingress shows its state, routes and readiness. Its deliveries come
+   * back through `relayAccount`; the messaging ones go to the core's handler.
+   */
+  attach(core: SharedRelayIngress): void {
+    if (this.#disposing || this.#core === core) return;
+    const wasOwn = this.#mode === "own";
+    this.#detach();
+    this.#mode = "attached";
+    if (wasOwn) this.#close();
+    this.#core = core;
+    this.#following = [
+      core.onState((state) => this.#setState(state)),
+      core.onDiscordRoutes((guildIds) => this.#setDiscordGuilds(guildIds)),
+      core.onLinkedRoutes("slack", (ids) => this.#followLinkedRoutes("slack", ids)),
+      core.onLinkedRoutes("telegram", (ids) => this.#followLinkedRoutes("telegram", ids)),
+    ];
+    this.#setState(core.state());
+    for (const hold of this.#shared) hold.release = hold.take(core);
+  }
+
+  /** The relay ingress of the Rust core is not there (any more): this ingress opens its own socket for its holds. */
+  unpark(): void {
+    if (this.#disposing || this.#mode === "own") return;
+    this.#detach();
+    this.#mode = "own";
+    this.#setState("unavailable");
+    if (!this.#unheld()) this.#run(this.#open());
+  }
+
+  /** Lets go of the core's ingress: its holds there are released, and its state is not followed any more. */
+  #detach(): void {
+    const core = this.#core;
+    this.#core = null;
+    for (const drop of this.#following.splice(0)) drop();
+    if (!core) return;
+    for (const hold of this.#shared) {
+      const release = hold.release;
+      hold.release = null;
+      release?.();
+    }
+    this.#discordGuilds = null;
+    this.#linkedRoutes = { slack: null, telegram: null };
+  }
+
+  #followLinkedRoutes(platform: LinkedRoutePlatform, ids: ReadonlySet<string> | null): void {
+    this.#linkedRoutes = { ...this.#linkedRoutes, [platform]: ids };
+    for (const listener of [...this.#linkedRouteListeners[platform]]) listener(ids);
+  }
+
+  /** Keeps a hold so an attach can take it on the core's ingress; attached, it is taken there now. */
+  #share(take: (core: SharedRelayIngress) => () => void): SharedHold {
+    const hold: SharedHold = { take, release: null };
+    this.#shared.add(hold);
+    if (this.#core) hold.release = take(this.#core);
+    return hold;
+  }
+
+  #unshare(hold: SharedHold): void {
+    this.#shared.delete(hold);
+    const release = hold.release;
+    hold.release = null;
+    release?.();
   }
 
   acquire(platform: MessagingPlatform): () => void {
     const before = this.#holders.get(platform) ?? 0;
     this.#holders.set(platform, before + 1);
-    if (this.#held() === 1 && this.#webhookHolders === 0 && this.#githubHolders === 0) this.#run(this.#open());
-    else if (before === 0) this.reconnect();
+    const shared = this.#share((core) => core.acquire(platform));
+    if (this.#mode === "own") {
+      if (this.#held() === 1 && this.#webhookHolders === 0 && this.#githubHolders === 0) this.#run(this.#open());
+      else if (before === 0) this.reconnect();
+    }
     let released = false;
     return () => {
       if (released) return;
       released = true;
       this.#holders.set(platform, (this.#holders.get(platform) ?? 1) - 1);
-      if (this.#unheld()) this.#close();
+      this.#unshare(shared);
+      if (this.#mode === "own" && this.#unheld()) this.#close();
     };
   }
 
   acquireWebhooks(): () => void {
     this.#webhookHolders += 1;
-    if (this.#held() === 0 && this.#webhookHolders === 1 && this.#githubHolders === 0) this.#run(this.#open());
-    else if (this.#webhookHolders === 1) this.reconnect();
+    const shared = this.#share((core) => core.acquireWebhooks());
+    if (this.#mode === "own") {
+      if (this.#held() === 0 && this.#webhookHolders === 1 && this.#githubHolders === 0) this.#run(this.#open());
+      else if (this.#webhookHolders === 1) this.reconnect();
+    }
     let released = false;
     return () => {
       if (released) return;
       released = true;
       this.#webhookHolders = Math.max(0, this.#webhookHolders - 1);
-      if (this.#unheld()) this.#close();
+      this.#unshare(shared);
+      if (this.#mode === "own" && this.#unheld()) this.#close();
     };
   }
 
   acquireGitHub(): () => void {
     this.#githubHolders += 1;
-    if (this.#held() === 0 && this.#webhookHolders === 0 && this.#githubHolders === 1) this.#run(this.#open());
-    else if (this.#githubHolders === 1) this.reconnect();
+    const shared = this.#share((core) => core.acquireGitHub());
+    if (this.#mode === "own") {
+      if (this.#held() === 0 && this.#webhookHolders === 0 && this.#githubHolders === 1) this.#run(this.#open());
+      else if (this.#githubHolders === 1) this.reconnect();
+    }
     let released = false;
     return () => {
       if (released) return;
       released = true;
       this.#githubHolders = Math.max(0, this.#githubHolders - 1);
       if (this.#githubHolders === 0) this.#githubLostAt = null;
-      if (this.#unheld()) this.#close();
+      this.#unshare(shared);
+      if (this.#mode === "own" && this.#unheld()) this.#close();
     };
   }
 
@@ -339,20 +473,29 @@ export class SignalIngress implements MessagingIngress {
   }
 
   readonly telegram: TelegramGateway = {
-    available: () => this.#state === "online" && this.#capabilities.has(TELEGRAM_CAPABILITY),
+    available: () =>
+      this.#core
+        ? this.#core.telegram.available()
+        : this.#state === "online" && this.#capabilities.has(TELEGRAM_CAPABILITY),
     call: <M extends TelegramCallMethod>(botId: string, method: M, params: TelegramCallParams[M]) =>
-      this.#telegramCall(botId, method, params),
+      Effect.suspend(() =>
+        this.#core ? this.#core.telegram.call(botId, method, params) : this.#telegramCall(botId, method, params),
+      ),
     download: (fileToken, destination, maxBytes) =>
       Effect.suspend(() =>
-        this.#signalOrigin
-          ? downloadTelegramFile(this.#signalOrigin, fileToken, destination, maxBytes)
-          : Effect.fail(telegramUnavailable()),
+        this.#core
+          ? this.#core.telegram.download(fileToken, destination, maxBytes)
+          : this.#signalOrigin
+            ? downloadTelegramFile(this.#signalOrigin, fileToken, destination, maxBytes)
+            : Effect.fail(telegramUnavailable()),
       ),
     upload: (uploadToken, path) =>
       Effect.suspend(() =>
-        this.#signalOrigin
-          ? uploadTelegramFile(this.#signalOrigin, uploadToken, path)
-          : Effect.fail(telegramUnavailable()),
+        this.#core
+          ? this.#core.telegram.upload(uploadToken, path)
+          : this.#signalOrigin
+            ? uploadTelegramFile(this.#signalOrigin, uploadToken, path)
+            : Effect.fail(telegramUnavailable()),
       ),
   };
 
@@ -361,15 +504,19 @@ export class SignalIngress implements MessagingIngress {
   }
 
   githubReady(): boolean {
-    return this.#githubReady;
+    return this.#core ? this.#core.githubReady() : this.#githubReady;
   }
 
   webhookReady(): boolean {
-    return this.#webhookReady;
+    return this.#core ? this.#core.webhookReady() : this.#webhookReady;
   }
 
   reconnect(): void {
-    for (const listener of [...this.#reconnectListeners]) listener();
+    // Parked, the holds open the core's socket once attached.
+    if (this.#mode !== "own") {
+      this.#core?.reconnect();
+      return;
+    }
     if (this.#unheld()) return;
     this.#close();
     this.#run(this.#open());
@@ -381,6 +528,8 @@ export class SignalIngress implements MessagingIngress {
     decode: (value: unknown) => A,
     file?: DiscordUploadFile,
   ): Effect.fn.Return<A, MessagingAdapterError> {
+    const core = this.#core;
+    if (core) return yield* core.discord(request, decode, file);
     const session = yield* this.#awaitSession().pipe(
       Effect.timeoutOption(DISCORD_SESSION_WAIT_MS),
       Effect.map(Option.getOrNull),
@@ -470,6 +619,8 @@ export class SignalIngress implements MessagingIngress {
 
   readonly dispose = Effect.fn("SignalIngress.dispose")(function* (this: SignalIngress) {
     this.#disposing = true;
+    this.#detach();
+    this.#shared.clear();
     this.#holders.clear();
     this.#close();
     this.#listeners.clear();

@@ -42,6 +42,17 @@ export interface RustBrowserSignalsOptions {
   host?: RustTabHostPort;
 }
 
+/**
+ * Installed browsers (Brave, Chrome, Edge, Chromium) are used unless `CODEBOT_BROWSER_SYSTEM` is off, and by default
+ * not when `CODEBOT_CHROME_ROOT` names a browser folder (tests and e2e: only the test browser there, never the person's).
+ */
+export function systemBrowsersAllowed(env: NodeJS.ProcessEnv): boolean {
+  const value = env.CODEBOT_BROWSER_SYSTEM?.trim().toLowerCase();
+  if (value === "0" || value === "false" || value === "off") return false;
+  if (value === "1" || value === "true" || value === "on") return true;
+  return !env.CODEBOT_CHROME_ROOT?.trim();
+}
+
 /** `CODEBOT_BROWSER_COOKIE_IMPORT=0` (or `false`, `off`): the agents' browser does not take the in-app browser's cookies. */
 function electronCookieImportAllowed(env: NodeJS.ProcessEnv): boolean {
   const value = env.CODEBOT_BROWSER_COOKIE_IMPORT?.trim().toLowerCase();
@@ -88,7 +99,7 @@ export function rustBrowserLaunchParams(
     lazy: true,
     chromeRoot: rustBrowserChromeRoot(options.profile, options.chromeRoot, env),
     ...(chromePath ? { chromePath } : {}),
-    systemChrome: true,
+    systemChrome: systemBrowsersAllowed(env),
     browserOrder: env.CODEBOT_BROWSER_ORDER?.trim() || DEFAULT_BROWSER_ORDER,
     download: false,
     ...(idle === undefined ? {} : { browserIdleCloseMs: idle }),
@@ -200,6 +211,9 @@ export async function startRustBrowserSignals(options: RustBrowserSignalsOptions
       void offer().finally(() => host.close());
       return null;
     }
+    // Nothing of the agents' browser stays in memory until it is used: the check above was the host's only work at
+    // start. The first call that needs the host starts it again (`RustBrowserHost.park`), the browser comes with the first tab.
+    if (launched.lazy) host.park();
     const signals = new RustTabSignals(host, onError);
     // The browser ended (crash, host restart; an idle close has no tabs): its tabs are gone. With the pages flag the
     // BrowserHost closes the hosted tabs itself (`rustHostEvent`), which needs the mapping first.

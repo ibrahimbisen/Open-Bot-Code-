@@ -134,10 +134,11 @@ createInterface({ input: process.stdin }).on("line", (line) => {
           return (error as Error).message;
         }
       };
-      // REV-BD: call 2 answers after 1.5 s (at 3.5 s, inside its 2 s budget), so the late reply of call 1 (at 3 s) comes
-      // first. With 3 s for both, call 2 itself is late and a timeout is its correct answer.
+      // REV-BD: call 2 must answer inside its own 2 s budget (with 3 s for both, a timeout is its correct answer). Since
+      // the worker fix, the helper that timed out is stopped and call 2 goes to a new one (its start counts against the
+      // budget), so the late reply of call 1 never comes; the ids still keep any late reply from the wrong caller.
       const first = attempt("slow", 3_000);
-      const second = attempt("fast", 1_500);
+      const second = attempt("fast", 500);
       return { first, second };
     }
 

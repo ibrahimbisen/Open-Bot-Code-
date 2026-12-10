@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -47,6 +47,71 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       try {
         // The title holds U+2028 and U+2029 written raw (as serde_json does): still one reply line.
         expect(await host.call("tabs")).toEqual({ method: "tabs", tries: 3, title: "a\u2028b\u2029c" });
+      } finally {
+        host.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  // A stand-in host (POSIX: a Node script) that writes "<pid> <method> <params>" for every request.
+  it.skipIf(process.platform === "win32")(
+    "parks the host process until a call needs it, then starts it again with the last launch and settings",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "obc-park-"));
+      const script = join(dir, "park-host.js");
+      const log = join(dir, "calls.log");
+      writeFileSync(
+        script,
+        `#!${process.execPath}
+const { appendFileSync } = require("node:fs");
+let pending = "";
+process.stdin.on("data", (chunk) => {
+  pending += chunk;
+  let at;
+  while ((at = pending.indexOf("\\n")) !== -1) {
+    const { id, method, params } = JSON.parse(pending.slice(0, at));
+    pending = pending.slice(at + 1);
+    appendFileSync(${JSON.stringify(log)}, process.pid + " " + method + " " + JSON.stringify(params) + "\\n");
+    const result = method === "launch" ? { lazy: true, product: null, protocolVersion: null, browser: { program: "/x", kind: "chrome" } }
+      : method === "openTab" ? { tabId: "T1" } : { ok: true };
+    process.stdout.write(JSON.stringify({ id, ok: true, result }) + "\\n");
+  }
+});
+process.stdin.on("end", () => process.exit(0));
+`,
+      );
+      chmodSync(script, 0o755);
+      const calls = () =>
+        existsSync(log)
+          ? readFileSync(log, "utf8")
+              .trim()
+              .split("\n")
+              .map((line) => line.split(" ", 2))
+          : [];
+      const host = new RustBrowserHost(script);
+      try {
+        await host.launch({ profile: "/p", headless: true });
+        expect(host.park()).toBe(false);
+        await host.launch({ profile: "/p", lazy: true });
+        await host.tabsControl([], ["thread-1"]);
+        expect(host.park()).toBe(true);
+        expect(host.parked).toBe(true);
+        const first = calls();
+        expect(first.map(([, method]) => method)).toEqual(["launch", "launch", "tabsControl"]);
+        // Answered here, no host process: nothing runs in it yet.
+        expect(await host.tabs()).toEqual([]);
+        expect(await host.downloads()).toEqual([]);
+        expect(await host.tabsMemory(true)).toEqual({ ok: true });
+        expect(await host.tabsApplyLimit(3)).toEqual({ closed: [] });
+        expect(calls()).toHaveLength(first.length);
+        // A tab needs the host: a new process gets the last launch, then the remembered settings, then the call.
+        expect(await host.openTab("about:blank")).toEqual({ tabId: "T1" });
+        expect(host.parked).toBe(false);
+        const again = calls().slice(first.length);
+        expect(again.map(([, method]) => method)).toEqual(["launch", "tabsControl", "tabsMemory", "openTab"]);
+        expect(again[0]?.[0]).not.toBe(first[0]?.[0]);
+        expect(readFileSync(log, "utf8")).toContain('launch {"profile":"/p","lazy":true}');
       } finally {
         host.close();
         rmSync(dir, { recursive: true, force: true });

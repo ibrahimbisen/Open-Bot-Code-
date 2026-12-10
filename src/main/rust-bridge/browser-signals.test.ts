@@ -16,6 +16,8 @@ import {
   DEFAULT_BROWSER_ORDER,
   rustBrowserLaunchParams,
   startRustBrowserSignals,
+  stopRustBrowserSignals,
+  systemBrowsersAllowed,
 } from "./browser-signals";
 
 const OK = { ok: true } as const;
@@ -251,6 +253,16 @@ describe("which browser the host starts", () => {
     ).toBe(false);
   });
 
+  it("never uses an installed browser in tests and e2e (a browser folder or the switch is set)", () => {
+    expect(systemBrowsersAllowed({})).toBe(true);
+    expect(systemBrowsersAllowed({ CODEBOT_CHROME_ROOT: "/test/chrome" })).toBe(false);
+    expect(systemBrowsersAllowed({ CODEBOT_BROWSER_SYSTEM: "0" })).toBe(false);
+    expect(systemBrowsersAllowed({ CODEBOT_BROWSER_SYSTEM: " off " })).toBe(false);
+    expect(systemBrowsersAllowed({ CODEBOT_CHROME_ROOT: "/test/chrome", CODEBOT_BROWSER_SYSTEM: "1" })).toBe(true);
+    expect(rustBrowserLaunchParams({ env: { CODEBOT_CHROME_ROOT: "/test/chrome" }, profile }).systemChrome).toBe(false);
+    expect(rustBrowserLaunchParams({ env: { CODEBOT_BROWSER_SYSTEM: "false" }, profile }).systemChrome).toBe(false);
+  });
+
   it("gives the browser the in-app browser's cookies once (data folder of the profile), unless switched off", () => {
     expect(rustBrowserLaunchParams({ env: {}, profile }).importElectronCookies).toBe(join("/data", "CodeBot"));
     for (const off of ["0", "false", " OFF "])
@@ -412,6 +424,28 @@ describe("the download of Chrome Headless Shell", () => {
       expect(errors).toEqual(["downloadBrowser"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("ends the host process after the start-up check: nothing of the agents' browser runs until it is used", async () => {
+    const real = { launch: RustBrowserHost.prototype.launch, park: RustBrowserHost.prototype.park };
+    let parked = 0;
+    RustBrowserHost.prototype.launch = () =>
+      Promise.resolve({ product: null, protocolVersion: null, lazy: true, browser: { program: "/x", kind: "brave" } });
+    RustBrowserHost.prototype.park = () => {
+      parked += 1;
+      return true;
+    };
+    try {
+      const signals = await startRustBrowserSignals({
+        env: { CODEBOT_RUST_BROWSER: "1" },
+        profile: join(tmpdir(), "obc-park", "codebot-rust-browser"),
+      });
+      expect(signals).toBeInstanceOf(RustTabSignals);
+      expect(parked).toBe(1);
+    } finally {
+      Object.assign(RustBrowserHost.prototype, real);
+      stopRustBrowserSignals();
     }
   });
 

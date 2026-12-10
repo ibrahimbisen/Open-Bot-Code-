@@ -402,6 +402,50 @@ export interface RustBrowserHostOptions {
   restart?: boolean;
 }
 
+/** Host-wide settings the adapter keeps (latest value) and sends again to a new host process. */
+const REMEMBERED_CALLS = new Set(["tabsControl", "tabsMemory", "consentEnable"]);
+
+/**
+ * The answer of a call while the host process is parked (no host, so no browser and no tab): the host would answer the
+ * same. Undefined: the call needs the host (it is started again).
+ */
+type ParkedAnswer =
+  | readonly never[]
+  | { ok: true }
+  | { closed: readonly never[] }
+  | { slept: readonly never[] }
+  | { frozen: readonly never[]; slept: readonly never[] }
+  | { failure: null };
+
+function parkedAnswer(method: string): ParkedAnswer | undefined {
+  switch (method) {
+    case "tabs":
+    case "downloads":
+      return [];
+    case "tabsControl":
+    case "tabsMemory":
+    case "consentEnable":
+    case "tabsHold":
+    case "tabsTouch":
+    case "tabsShare":
+    case "tabsFlags":
+    case "locationClear":
+    case "close":
+      return { ok: true };
+    case "tabsSweep":
+    case "tabsApplyLimit":
+      return { closed: [] };
+    case "tabsRelease":
+      return { slept: [] };
+    case "tabsSleepSweep":
+      return { frozen: [], slept: [] };
+    case "relayFailure":
+      return { failure: null };
+    default:
+      return undefined;
+  }
+}
+
 const RESTART_LIMIT = 3;
 /** Retries of a call the host answered with `BUSY` (see `#sendWhenFree`). */
 const BUSY_RETRIES = 125;
@@ -418,7 +462,12 @@ const RESTART_WINDOW_MS = 60_000;
 export class RustBrowserHost {
   readonly #binary: string;
   readonly #restart: boolean;
-  #child: ChildProcessWithoutNullStreams;
+  /** Null while parked (`park`): the next call that needs the host starts it again. */
+  #child: ChildProcessWithoutNullStreams | null;
+  /** The host process is being started again after `park`: calls wait for it. */
+  #unparking: Promise<void> | null = null;
+  /** Latest `tabsControl`, `tabsMemory`, `consentEnable`: sent again to a new host process (restart, unpark). */
+  readonly #remembered = new Map<string, BrowserCallParams>();
   readonly #pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   readonly #listeners: ((event: BrowserHostEvent) => void)[] = [];
   readonly #stderrListeners: ((text: string) => void)[] = [];
@@ -509,6 +558,11 @@ export class RustBrowserHost {
 
   async #restartHost(): Promise<void> {
     this.#child = this.#spawn();
+    await this.#replay("restarted");
+  }
+
+  /** The last `launch` and the remembered settings, on a new host process. */
+  async #replay(why: "restarted" | "started again"): Promise<void> {
     const launch = this.#launched;
     if (launch === null) return;
     try {
@@ -516,8 +570,37 @@ export class RustBrowserHost {
     } catch (error) {
       // The new host runs, but without a browser: calls fail with the host's own "not launched" text.
       for (const listener of this.#stderrListeners)
-        listener(`browser host restarted, launch failed: ${error instanceof Error ? error.message : String(error)}\n`);
+        listener(`browser host ${why}, launch failed: ${error instanceof Error ? error.message : String(error)}\n`);
+      return;
     }
+    for (const [method, params] of this.#remembered) await this.#send(method, { ...params }).catch(() => {});
+  }
+
+  /**
+   * Ends the host process while it has no browser, no call running and a lazy `launch` (after the start-up check of
+   * `launch`): nothing of the agents' browser stays in memory until it is used. A call that needs the host starts it
+   * again (with the last `launch` and the remembered settings); the others are answered here as the host would.
+   */
+  park(): boolean {
+    const child = this.#child;
+    if (
+      child === null ||
+      this.#closed ||
+      this.#restarting !== null ||
+      this.#unparking !== null ||
+      this.#browserPid !== null ||
+      this.#pending.size > 0 ||
+      this.#launched?.lazy !== true
+    )
+      return false;
+    this.#child = null;
+    child.stdin.end();
+    return true;
+  }
+
+  /** True while parked (no host process). */
+  get parked(): boolean {
+    return this.#child === null && !this.#closed;
   }
 
   /** Ends the browser of a host that died (Unix: its process group; Windows: the job object of the host did it). */
@@ -551,13 +634,37 @@ export class RustBrowserHost {
     return new Promise<T>((resolve, reject) => {
       // biome-ignore lint/nursery/noUnsafeTypeAssertion: the result type is the caller's contract with the host method
       this.#pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
-      this.#child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
+      const child = this.#child;
+      if (child === null) {
+        this.#pending.delete(id);
+        reject(new BrowserHostError("EXITED", "codebot-browser-host is not running"));
+        return;
+      }
+      child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
     });
   }
 
   call<T = unknown>(method: string, params: BrowserCallParams = {}): Promise<T> {
     if (this.#restarting) return this.#restarting.then(() => this.call<T>(method, params));
+    if (this.#unparking) return this.#unparking.then(() => this.call<T>(method, params));
     if (this.#gone) return Promise.reject(this.#gone);
+    if (REMEMBERED_CALLS.has(method)) this.#remembered.set(method, { ...params });
+    if (this.#child === null) {
+      if (this.#closed) return Promise.reject(new BrowserHostError("EXITED", "codebot-browser-host is closed"));
+      const local = parkedAnswer(method);
+      if (local !== undefined) {
+        if (method === "close") this.#launched = null;
+        // biome-ignore lint/nursery/noUnsafeTypeAssertion: the same shape the host answers for this method
+        return Promise.resolve(local as T);
+      }
+      this.#unparking = (async () => {
+        this.#child = this.#spawn();
+        await this.#replay("started again");
+      })().finally(() => {
+        this.#unparking = null;
+      });
+      return this.#unparking.then(() => this.call<T>(method, params));
+    }
     const sent = this.#sendWhenFree<T>(method, params);
     if (method === "launch")
       return sent.then((result) => {
@@ -584,7 +691,7 @@ export class RustBrowserHost {
   /** Closing stdin makes the host close the browser (whole process tree) and exit. */
   close(): void {
     this.#closed = true;
-    this.#child.stdin.end();
+    this.#child?.stdin.end();
   }
 
   launch(params: BrowserLaunchParams): Promise<BrowserLaunchResult> {

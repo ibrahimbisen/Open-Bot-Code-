@@ -14,8 +14,10 @@ import {
   answerFromCore,
   deliveryForCore,
   deliveryFromCore,
+  githubFromCore,
   type RelayRequest,
   rustRelayIngress,
+  webhookFromCore,
 } from "./messaging-ingress";
 import { ADAPTER_FAILED } from "./messaging-proxy";
 
@@ -53,6 +55,8 @@ const snapshot = (state: IngressState, extra: Record<string, unknown> = {}) => (
   slackRoutes: null,
   telegramRoutes: null,
   discordRoutes: null,
+  webhookReady: false,
+  githubReady: false,
   ...extra,
 });
 
@@ -306,6 +310,93 @@ describe("rustRelayIngress", () => {
     );
   });
 
+  it("holds the webhook and GitHub routes of the app on the core's socket", async () => {
+    let next = 0;
+    const core = fakeCore({ "messaging:service.ingressAcquire": () => ({ holdId: ++next }) });
+    const ingress = rustRelayIngress(core.request);
+    const early = ingress.acquireWebhooks();
+    await ingress.opened();
+    const github = ingress.acquireGitHub();
+    const slack = ingress.acquire("slack");
+    await vi.waitFor(() =>
+      expect(core.calls.filter(([method]) => method === "messaging:service.ingressAcquire")).toEqual([
+        ["messaging:service.ingressAcquire", { route: "webhooks" }],
+        ["messaging:service.ingressAcquire", { route: "github" }],
+        ["messaging:service.ingressAcquire", { platform: "slack" }],
+      ]),
+    );
+    await settle();
+    for (const release of [github, early, slack]) release();
+    early();
+    await vi.waitFor(() =>
+      expect(core.calls.filter(([method]) => method === "messaging:service.ingressRelease")).toEqual([
+        ["messaging:service.ingressRelease", { holdId: 2 }],
+        ["messaging:service.ingressRelease", { holdId: 1 }],
+        ["messaging:service.ingressRelease", { holdId: 3 }],
+      ]),
+    );
+  });
+
+  it("shows the routes ready only on a socket that no hold or reconnect on its way closes", async () => {
+    const ready = snapshot("online", { webhookReady: true, githubReady: true });
+    const answers = [
+      { holdId: 1, version: 3, snapshot: snapshot("connecting") },
+      { holdId: 2, version: 6, snapshot: ready },
+    ];
+    const core = fakeCore({
+      "messaging:service.ingress": () => ({ version: 1, snapshot: ready }),
+      "messaging:service.ingressAcquire": () => answers.shift(),
+      "messaging:service.ingressReconnect": () => ({ version: 8, snapshot: snapshot("connecting") }),
+    });
+    const ingress = rustRelayIngress(core.request);
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([false, false]);
+    await ingress.opened();
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([true, true]);
+    // A new route closes the socket: not ready from the hold on, also once the core answered.
+    core.hold();
+    const github = ingress.acquireGitHub();
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([false, false]);
+    core.answer();
+    await vi.waitFor(() => expect(ingress.state()).toBe("connecting"));
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([false, false]);
+    // The core's events bring the readiness back, route by route.
+    ingress.apply({ type: "ingress", change: "state", version: 4, snapshot: snapshot("online") });
+    ingress.apply({
+      type: "ingress",
+      change: "webhookReady",
+      version: 5,
+      snapshot: snapshot("online", { webhookReady: true }),
+    });
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([true, false]);
+    // A hold of a route the socket has: hidden until the answer, then ready again.
+    core.hold();
+    const again = ingress.acquireGitHub();
+    expect(ingress.webhookReady()).toBe(false);
+    core.answer();
+    await vi.waitFor(() => expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([true, true]));
+    // A reconnect closes the socket at once: not ready, then the state the core answered.
+    core.hold();
+    ingress.reconnect();
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([false, false]);
+    core.answer();
+    await vi.waitFor(() => expect(ingress.state()).toBe("connecting"));
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([false, false]);
+    ingress.apply({ type: "ingress", change: "githubReady", version: 9, snapshot: ready });
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([true, true]);
+    // An answer older than the events that came meanwhile changes nothing.
+    ingress.reconnect();
+    ingress.apply({ type: "ingress", change: "state", version: 10, snapshot: ready });
+    await vi.waitFor(() => expect(core.methods().filter((m) => m === "messaging:service.ingressReconnect")).toHaveLength(2));
+    await settle();
+    expect(ingress.state()).toBe("online");
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([true, true]);
+    // Closed (the loop stopped, or the core restarts): nothing is ready.
+    ingress.closed();
+    expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([false, false]);
+    github();
+    again();
+  });
+
   it("hands deliveries to the handler and answers 503 without one", async () => {
     const ingress = rustRelayIngress(fakeCore().request);
     const delivery: IngressDelivery = { platform: "discord", delivery: { kind: "removed" }, queued: true };
@@ -344,6 +435,47 @@ describe("relay deliveries between the app and the core", () => {
       queued: false,
     });
     expect(() => deliveryFromCore({ platform: "whatsapp" })).toThrow();
+  });
+
+  it("reads the webhook and GitHub deliveries of the core as the TypeScript ingress gives them", () => {
+    const body = Buffer.from('{"a":1}');
+    const generic = webhookFromCore({
+      routeId: "route-1",
+      deliveryId: "d-1",
+      timestamp: "1700000000",
+      signature: "sha256=ab",
+      bodyBase64: body.toString("base64"),
+    });
+    expect(generic).toEqual({
+      routeId: "route-1",
+      deliveryId: "d-1",
+      timestamp: "1700000000",
+      signature: "sha256=ab",
+      body: new Uint8Array(body),
+    });
+    expect("format" in generic).toBe(false);
+    expect(
+      webhookFromCore({
+        routeId: "route-1",
+        deliveryId: "msg_1",
+        timestamp: "1700000000",
+        signature: "v1,c2ln",
+        bodyBase64: "",
+        format: "standard-webhooks",
+      }),
+    ).toEqual({
+      routeId: "route-1",
+      deliveryId: "msg_1",
+      timestamp: "1700000000",
+      signature: "v1,c2ln",
+      body: new Uint8Array(),
+      format: "standard-webhooks",
+    });
+    expect(githubFromCore({ event: "push", deliveryId: "d-2", bodyBase64: body.toString("base64") })).toEqual({
+      event: "push",
+      deliveryId: "d-2",
+      body: new Uint8Array(body),
+    });
   });
 
   it("reads the core's answers", () => {

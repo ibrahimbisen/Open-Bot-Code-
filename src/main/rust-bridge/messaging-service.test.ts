@@ -6,7 +6,11 @@ import type { MessagingLoopHost } from "../../backend/messaging/messaging-loop";
 import { MessagingOperationFailed } from "../../backend/messaging/messaging-service";
 import type { MessagingConnectionRecord, MessagingLink } from "../../backend/messaging/messaging-store";
 import type { MessagingThreads } from "../../backend/messaging/messaging-threads";
-import type { IngressDelivery, MessagingRelayAccount } from "../../backend/messaging/messaging-types";
+import type {
+  IngressDelivery,
+  MessagingRelayAccount,
+  RelayWebhookDelivery,
+} from "../../backend/messaging/messaging-types";
 import { SlackApiError } from "../../backend/messaging/slack/slack-web-api";
 import { RustBridgeRpcError, type RustBridgeStatus } from "./client";
 import { ADAPTER_FAILED, type DirectBridge } from "./messaging-proxy";
@@ -398,12 +402,26 @@ function fakeAccount() {
       sealed === "good" ? { type: "slack-delivery", version: 1 } : null,
     ),
     resolveProxy: vi.fn(async () => "PROXY proxy.example:8080; DIRECT"),
-    onReconnect: vi.fn(() => vi.fn()),
+    webhookRoute: vi.fn(async () => "webhook-ticket"),
+    githubRoute: vi.fn(async () => "github-ticket"),
+    deliverWebhook: vi.fn(async (delivery: RelayWebhookDelivery) => ({
+      status: delivery.routeId === "forged" ? 401 : 202,
+    })),
+    deliverGitHub: vi.fn(async () => ({ status: 202 })),
+    githubOffline: vi.fn(async () => undefined),
   };
   return account;
 }
 
-const ONLINE = { state: "online", telegram: true, slackRoutes: ["T1"], telegramRoutes: null, discordRoutes: ["G1"] };
+const ONLINE = {
+  state: "online",
+  telegram: true,
+  slackRoutes: ["T1"],
+  telegramRoutes: null,
+  discordRoutes: ["G1"],
+  webhookReady: true,
+  githubReady: false,
+};
 
 async function openedWithRelay(handlers: Record<string, Handler> = {}) {
   const fake = fakeBridge({
@@ -457,6 +475,8 @@ describe("rustMessagingLoop with the relay ingress", () => {
       ["relayOpenQueued", { hostId: "h1", sealed: "good" }],
       ["relayOpenQueued", { hostId: "h1", sealed: "bad" }],
       ["relayProxy", { url: "https://signal.example/v1/signal" }],
+      ["relayWebhookRoute", { hostId: "h1" }],
+      ["relayGithubRoute", { hostId: "h1" }],
     ];
     calls.forEach(([port, args], index) => {
       fake.emit({ type: "call", callId: index + 1, port, args });
@@ -473,45 +493,80 @@ describe("rustMessagingLoop with the relay ingress", () => {
       { type: "slack-delivery", version: 1 },
       null,
       "PROXY proxy.example:8080; DIRECT",
+      "webhook-ticket",
+      "github-ticket",
     ]);
+    expect(account.webhookRoute).toHaveBeenCalledWith("h1");
+    expect(account.githubRoute).toHaveBeenCalledWith("h1");
     expect(account.openQueued).toHaveBeenCalledWith("h1", "good");
     expect(account.resolveProxy).toHaveBeenCalledWith("https://signal.example/v1/signal");
     await loop.stop();
   });
 
-  it("opens the core's relay again when the app's ingress does and the core's waits or read another sign-in", async () => {
+  it("hands the relay's webhook and GitHub deliveries to the app's handlers and sends their status back", async () => {
     const { fake, account, loop } = await openedWithRelay();
-    if (!account.onReconnect) throw new Error("The fake account takes reconnect listeners.");
-    const subscribe = vi.mocked(account.onReconnect);
-    expect(subscribe).toHaveBeenCalledTimes(1);
-    const appReconnected = subscribe.mock.calls[0]?.[0] as () => void;
-    const reconnects = () => fake.methods().filter((method) => method === "messaging:service.ingressReconnect");
-    // The core's socket opens: it reads the sign-in.
-    fake.emit({ type: "call", callId: 1, port: "relayHost", args: {} });
-    await vi.waitFor(() => expect(fake.replies).toHaveLength(1));
-    // Up for the same sign-in (the app's socket opened again for its webhook routes): it stays.
-    appReconnected();
-    await settle();
-    expect(reconnects()).toHaveLength(0);
-    // Waiting for a host: it opens again at once.
-    fake.emit({ type: "ingress", change: "state", version: 3, snapshot: { ...ONLINE, state: "no_host" } });
-    appReconnected();
-    await vi.waitFor(() => expect(reconnects()).toHaveLength(1));
-    // Up again, then the sign-in changes: it opens again with the new one.
-    fake.emit({ type: "ingress", change: "state", version: 4, snapshot: ONLINE });
-    appReconnected();
-    await settle();
-    expect(reconnects()).toHaveLength(1);
-    vi.mocked(account.host).mockReturnValue({ hostId: "h1", signedIn: false });
-    appReconnected();
-    await vi.waitFor(() => expect(reconnects()).toHaveLength(2));
-    // Stopped: the app's ingress no longer tells it.
-    const drop = subscribe.mock.results[0]?.value as ReturnType<typeof vi.fn>;
+    const body = Buffer.from('{"event":"build"}');
+    const signature = `sha256=${"a".repeat(64)}`;
+    const webhook = (routeId: string, extra: Record<string, unknown> = {}) => ({
+      routeId,
+      deliveryId: "d-1",
+      timestamp: "1700000000",
+      signature,
+      bodyBase64: body.toString("base64"),
+      ...extra,
+    });
+    fake.emit({ type: "call", callId: 1, port: "ingressWebhook", args: { delivery: webhook("route-1") } });
+    fake.emit({ type: "call", callId: 2, port: "ingressWebhook", args: { delivery: webhook("forged") } });
+    fake.emit({
+      type: "call",
+      callId: 3,
+      port: "ingressWebhook",
+      args: { delivery: webhook("route-1", { signature: "v1,c2ln", format: "standard-webhooks" }) },
+    });
+    fake.emit({
+      type: "call",
+      callId: 4,
+      port: "ingressGithub",
+      args: { delivery: { event: "push", deliveryId: "d-g1", bodyBase64: body.toString("base64") } },
+    });
+    fake.emit({ type: "call", callId: 5, port: "ingressGithubOffline", args: { from: 1000, to: 2000 } });
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(5));
+    const answers = new Map(fake.replies.map((reply) => [reply.callId, reply.value]));
+    expect([1, 2, 3, 4, 5].map((callId) => answers.get(callId))).toEqual([
+      { status: 202 },
+      { status: 401 },
+      { status: 202 },
+      { status: 202 },
+      null,
+    ]);
+    const bytes = new Uint8Array(body);
+    expect(vi.mocked(account.deliverWebhook).mock.calls.map(([delivery]) => delivery)).toEqual([
+      { routeId: "route-1", deliveryId: "d-1", timestamp: "1700000000", signature, body: bytes },
+      { routeId: "forged", deliveryId: "d-1", timestamp: "1700000000", signature, body: bytes },
+      {
+        routeId: "route-1",
+        deliveryId: "d-1",
+        timestamp: "1700000000",
+        signature: "v1,c2ln",
+        body: bytes,
+        format: "standard-webhooks",
+      },
+    ]);
+    // No format key at all for a generic webhook, as the TypeScript ingress builds it.
+    expect("format" in (vi.mocked(account.deliverWebhook).mock.calls[0]?.[0] ?? {})).toBe(false);
+    expect(account.deliverGitHub).toHaveBeenCalledWith({ event: "push", deliveryId: "d-g1", body: bytes });
+    expect(account.githubOffline).toHaveBeenCalledWith(1000, 2000);
+    // A failing handler side: the core hears an error, which it answers the relay with 503.
+    vi.mocked(account.deliverGitHub).mockRejectedValueOnce(new Error("The event service is gone."));
+    fake.emit({
+      type: "call",
+      callId: 6,
+      port: "ingressGithub",
+      args: { delivery: { event: "push", deliveryId: "d-g2", bodyBase64: "" } },
+    });
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(6));
+    expect(fake.replies[5]).toEqual({ callId: 6, error: "The event service is gone." });
     await loop.stop();
-    expect(drop).toHaveBeenCalledTimes(1);
-    appReconnected();
-    await settle();
-    expect(reconnects()).toHaveLength(2);
   });
 
   it("refuses the relay ports without a relay account", async () => {
