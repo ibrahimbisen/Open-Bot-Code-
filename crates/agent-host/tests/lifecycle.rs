@@ -81,6 +81,26 @@ async fn a_deleted_agent_takes_its_saved_api_keys_with_it() {
     assert!(keys.join(".vault").is_dir());
 }
 
+// RP-020: `browser.clearAgentSession` - the Electron partition `codebot-browser-agent-<agentBrowserSessionKey(id)>`
+// goes; the key is the one TS computes (`sha256(id).slice(0, 32)`). Another agent's partition stays.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_deleted_agent_takes_its_browser_session_with_it() {
+    assert_eq!(removal::agent_browser_session_key(AGENT), "2129c54f48af8fe232f1e47a29b47b69");
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    agent(&world).await;
+    let partitions = folder.path().join("userData").join("Partitions");
+    let own = partitions.join("codebot-browser-agent-2129c54f48af8fe232f1e47a29b47b69");
+    let other = partitions.join("codebot-browser-agent-00000000000000000000000000000000");
+    for path in [&own, &other] {
+        std::fs::create_dir_all(path).unwrap();
+        std::fs::write(path.join("Cookies"), "test").unwrap();
+    }
+    world.host.run(|host| async move { removal::delete_agent(&host, AGENT).await }).await.unwrap().unwrap();
+    assert!(!own.exists());
+    assert!(other.join("Cookies").is_file());
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_delete_channel_removes_the_sidebar_place_too() {
     let folder = tempfile::tempdir().unwrap();

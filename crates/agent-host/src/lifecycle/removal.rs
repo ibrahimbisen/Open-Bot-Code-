@@ -2,10 +2,10 @@
 //! its data, the checks before it (`ensureDeletable`, `#assertIdle`), and `deleteData`, which the create and duplicate
 //! rollbacks use too.
 //!
-//! Owner: AGENT-STORE. The steps of other parts call their owners' functions. A part that the host does not have yet is
-//! a seam: it does what the TypeScript app does when that part has nothing for the agent (no channels, no messaging
-//! lanes, no routines, no API keys, no browser session, no memory review, no step details, no library folders), and
-//! it logs once at debug level.
+//! Owner: AGENT-STORE. The steps of other parts call their owners' functions. The saved API keys and the agent's
+//! Electron browser partition are removed here (RP-020). A part that the host does not have yet is a seam: it skips
+//! the step and logs at debug level (channels, messaging lanes, routines, approval automation, memory review, step
+//! details, library folders). Data that Electron wrote for such a part stays on disk until its owner fills the seam.
 use crate::engine_routes::thread_calls;
 use crate::error::{AgentError, AgentResult};
 use crate::host::AgentHost;
@@ -273,7 +273,7 @@ async fn remove_agent_data(host: &Arc<AgentHost>, agent: &Agent) -> Result<(), R
     }
     super::close_browser_tabs(host, agent);
     seam("memoryReview.cancel");
-    seam("browser.clearAgentSession");
+    clear_agent_browser_session(host, &agent_id);
     let external_ids: Vec<String> = sessions.iter().map(|session| text(session, "externalSessionId").to_string()).collect();
     host.conversation().with(host, |runtime| runtime.forget_agent(&agent_id)).map_err(AgentError::new)?;
     host.turns().forget_agent(host, &agent_id);
@@ -314,19 +314,31 @@ async fn remove_api_keys(host: &AgentHost, agent_id: &str) -> AgentResult<()> {
     }
     let root = host.user_data().join("agent-api-keys");
     for path in [root.join(agent_id), root.join(".vault").join(agent_id)] {
-        let removed = match tokio::fs::symlink_metadata(&path).await {
-            Ok(meta) if meta.is_dir() => tokio::fs::remove_dir_all(&path).await,
-            Ok(_) => tokio::fs::remove_file(&path).await,
-            Err(error) => Err(error),
-        };
-        match removed {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                return Err(crate::files::io_failure(error));
-            }
-            _ => {}
-        }
+        crate::store::fsx::rm(&path, true, 0, 0)?;
     }
     Ok(())
+}
+
+/// `agentBrowserSessionKey(agentId)` (`browser-state.ts`): the first 32 hex digits of the SHA-256 of the id.
+pub fn agent_browser_session_key(agent_id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(agent_id.as_bytes()).iter().take(16).map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// `browser.clearAgentSession(agentId)`, `BrowserHost.clearTabSession({ kind: "agent", key })`. The Tauri browser
+/// keeps no session of its own per agent, so the agent's browser data on disk is Electron's partition
+/// `<userData>/Partitions/codebot-browser-agent-<key>` (the app opens the Electron data folder in place). Electron
+/// clears that partition's storage and cache; removing the folder leaves no cookie or sign-in either. A failure is
+/// only logged, as in TS (`Effect.result`).
+fn clear_agent_browser_session(host: &AgentHost, agent_id: &str) {
+    let partition = format!("codebot-browser-agent-{}", agent_browser_session_key(agent_id));
+    let folder = host.user_data().join("Partitions").join(partition);
+    if let Err(error) = crate::store::fsx::rm(&folder, true, 0, 0) {
+        tracing::warn!(
+            code = error_code(&error).unwrap_or("unknown"),
+            "Could not clear a deleted agent's browser session."
+        );
+    }
 }
 
 /// `releaseFolderHolders(agentId)`: false off Windows (no provider process holds the agent's folder there). On
