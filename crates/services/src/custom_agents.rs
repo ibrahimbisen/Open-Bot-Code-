@@ -381,7 +381,7 @@ fn merge_env(env: &[EnvInput], saved: Option<&Values>) -> Result<Vec<(String, St
         .collect()
 }
 
-pub type Resolver = Box<dyn Fn(&str) -> Option<String>>;
+pub type Resolver = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 pub struct CustomAgentStore {
     path: PathBuf,

@@ -530,7 +530,7 @@ fn last_line(stdout: &str) -> &str {
 
 /// `loginSearchPath()`: the login shell's PATH, then this process's PATH, without repeats or empty parts. A failed
 /// read counts as an empty PATH. Kept for 60 seconds; callers wait for a read that runs.
-fn login_search_path() -> Vec<String> {
+pub fn login_search_path() -> Vec<String> {
     let mut kept = LOGIN_PATH.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some((folders, _)) = kept.as_ref().filter(|(_, at)| at.elapsed() < LOGIN_PATH_TTL) {
         return folders.clone();
