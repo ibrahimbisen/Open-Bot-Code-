@@ -210,6 +210,47 @@ pub trait HostService: Send + Sync {
     async fn team_owner_member_id(&self) -> Option<String> {
         None
     }
+
+    // The local server child (HEADLESS `codebot_local_server`; `startLocalServerChild` and its publisher in
+    // `local-server-child.ts` and `application-services.ts`).
+
+    /// `teamStore.getIdentity(): TeamIdentity | null` (`{ serverId, serverName, fingerprint, publicKey,
+    /// enabledOnLaunch, logoVersion, appearance }`). Not ready: none.
+    async fn team_identity(&self) -> Option<Value> {
+        None
+    }
+
+    /// `teamStore.configure(serverName, username, password): TeamIdentity` (a new team with its owner; refused when the
+    /// store has a team). Not ready: fails.
+    async fn configure_team(&self, server_name: &str, username: &str, password: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `publishLocalServer()`: the WebRTC host of the local server child, after the desktop app published it. Not ready:
+    /// fails.
+    async fn publish_local_server(&self) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `unpublishLocalServer()`. Not ready: fails.
+    async fn unpublish_local_server(&self) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// The host events after the host credential of the child changed: `eventsRuntime.setAccountPrincipal(
+    /// webhookPrincipal())`, then, when `sync_all`, `eventsRuntime.syncRoutes({ all: true })`. Not ready: nothing.
+    async fn refresh_webhook_principal(&self, sync_all: bool) {}
+
+    /// `signalIngress.reconnect()`: the signal ingress socket opens again (with the host credential that changed). Not
+    /// ready: nothing.
+    async fn reconnect_signal_ingress(&self) {}
+
+    /// The host events' `rotateWorkflowSecret({ workflowId, nodeId })` (`host-events-service.ts`, WF-B `workflows`):
+    /// a new secret for the workflow's webhook trigger, the routes synced and `workflows.changed(workflowId)`; the
+    /// answer is `{ secret }`. Not ready: fails.
+    async fn rotate_workflow_secret(&self, workflow_id: &str, node_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
 }
 
 /// The host before its owner installs it.

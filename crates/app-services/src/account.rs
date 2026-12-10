@@ -152,6 +152,11 @@ pub trait CentralAuth: Send + Sync {
         None
     }
 
+    /// `useHostCredential(hostId, machineToken | null)`: keeps (or, with `None`, forgets) the machine token of a host
+    /// site that [`CentralAuth::host_site_credential`] then gives (the local server child after its publish command).
+    /// Not ready: nothing is kept.
+    async fn use_host_credential(&self, host_id: &str, machine_token: Option<String>) {}
+
     /// `resolveApiUrl(path): string` (`new URL(path, apiUrl)`, see [`resolve_url`]). Not configured: on
     /// [`PLACEHOLDER_API_URL`] (it works signed out too).
     async fn resolve_api_url(&self, path: &str) -> Result<String, ServiceError> {

@@ -1,0 +1,340 @@
+{
+ "note": "Recorded by crates/workspace-app/tools/record-mac-automation.test.ts; `program` is the fake osascript, <log> its log file.",
+ "program": "#!/bin/sh\n{ printf 'call %s\\n' \"$#\"; for argument in \"$@\"; do printf '%s\\n<end>\\n' \"$argument\"; done; } >> '<log>'\ncase \"$2\" in\n  *com.apple.mail*|*com.apple.iCal*) exit 0 ;;\n  *com.apple.Notes*) echo \"36:41: execution error: Not authorized to send Apple events to Notes. (-1743)\" >&2; exit 1 ;;\n  *com.apple.Safari*) echo \"12:20: execution error: Safari got an error: Application isn't running. (-600)\" >&2; exit 1 ;;\n  *com.apple.reminders*) echo \"(-1743)\"; exit 1 ;;\n  *com.apple.MobileSMS*) kill -TERM $$ ;;\n  *) echo \"unknown\" >&2; exit 3 ;;\nesac\n",
+ "cases": [
+  {
+   "platform": "darwin",
+   "params": [
+    "calendar",
+    "contacts",
+    "mail",
+    "notes",
+    "reminders",
+    "messages",
+    "safari"
+   ],
+   "answer": [
+    {
+     "target": "calendar",
+     "status": "granted"
+    },
+    {
+     "target": "contacts",
+     "status": "failed"
+    },
+    {
+     "target": "mail",
+     "status": "granted"
+    },
+    {
+     "target": "notes",
+     "status": "denied"
+    },
+    {
+     "target": "reminders",
+     "status": "failed"
+    },
+    {
+     "target": "messages",
+     "status": "failed"
+    },
+    {
+     "target": "safari",
+     "status": "failed"
+    }
+   ],
+   "calls": [
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.iCal\" is running\ntell application id \"com.apple.iCal\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.iCal\" to quit\nend try\nend if"
+    ],
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.AddressBook\" is running\ntell application id \"com.apple.AddressBook\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.AddressBook\" to quit\nend try\nend if"
+    ],
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.mail\" is running\ntell application id \"com.apple.mail\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.mail\" to quit\nend try\nend if"
+    ],
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.Notes\" is running\ntell application id \"com.apple.Notes\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.Notes\" to quit\nend try\nend if"
+    ],
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.reminders\" is running\ntell application id \"com.apple.reminders\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.reminders\" to quit\nend try\nend if"
+    ],
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.MobileSMS\" is running\ntell application id \"com.apple.MobileSMS\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.MobileSMS\" to quit\nend try\nend if"
+    ],
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.Safari\" is running\ntell application id \"com.apple.Safari\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.Safari\" to quit\nend try\nend if"
+    ]
+   ]
+  },
+  {
+   "platform": "darwin",
+   "params": [
+    "mail",
+    "notes",
+    "mail",
+    "safari",
+    "notes"
+   ],
+   "answer": [
+    {
+     "target": "mail",
+     "status": "granted"
+    },
+    {
+     "target": "notes",
+     "status": "denied"
+    },
+    {
+     "target": "safari",
+     "status": "failed"
+    }
+   ],
+   "calls": [
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.mail\" is running\ntell application id \"com.apple.mail\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.mail\" to quit\nend try\nend if"
+    ],
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.Notes\" is running\ntell application id \"com.apple.Notes\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.Notes\" to quit\nend try\nend if"
+    ],
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.Safari\" is running\ntell application id \"com.apple.Safari\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.Safari\" to quit\nend try\nend if"
+    ]
+   ]
+  },
+  {
+   "platform": "darwin",
+   "params": [],
+   "answer": [],
+   "calls": []
+  },
+  {
+   "platform": "darwin",
+   "params": [
+    "messages"
+   ],
+   "answer": [
+    {
+     "target": "messages",
+     "status": "failed"
+    }
+   ],
+   "calls": [
+    [
+     "-e",
+     "set wasRunning to application id \"com.apple.MobileSMS\" is running\ntell application id \"com.apple.MobileSMS\" to count windows\nif not wasRunning then\ntry\ntell application id \"com.apple.MobileSMS\" to quit\nend try\nend if"
+    ]
+   ]
+  },
+  {
+   "platform": "darwin",
+   "params": [
+    "finder"
+   ],
+   "error": {
+    "name": "Error",
+    "message": "Unknown Apple app."
+   },
+   "calls": []
+  },
+  {
+   "platform": "darwin",
+   "params": [
+    "mail",
+    5
+   ],
+   "error": {
+    "name": "Error",
+    "message": "Unknown Apple app."
+   },
+   "calls": []
+  },
+  {
+   "platform": "darwin",
+   "params": "mail",
+   "error": {
+    "name": "Error",
+    "message": "Unknown Apple app."
+   },
+   "calls": []
+  },
+  {
+   "platform": "darwin",
+   "params": null,
+   "error": {
+    "name": "Error",
+    "message": "Unknown Apple app."
+   },
+   "calls": []
+  },
+  {
+   "platform": "darwin",
+   "params": {
+    "0": "mail"
+   },
+   "error": {
+    "name": "Error",
+    "message": "Unknown Apple app."
+   },
+   "calls": []
+  },
+  {
+   "platform": "linux",
+   "params": [
+    "calendar",
+    "contacts",
+    "mail",
+    "notes",
+    "reminders",
+    "messages",
+    "safari"
+   ],
+   "answer": [
+    {
+     "target": "calendar",
+     "status": "failed"
+    },
+    {
+     "target": "contacts",
+     "status": "failed"
+    },
+    {
+     "target": "mail",
+     "status": "failed"
+    },
+    {
+     "target": "notes",
+     "status": "failed"
+    },
+    {
+     "target": "reminders",
+     "status": "failed"
+    },
+    {
+     "target": "messages",
+     "status": "failed"
+    },
+    {
+     "target": "safari",
+     "status": "failed"
+    }
+   ],
+   "calls": []
+  },
+  {
+   "platform": "linux",
+   "params": [
+    "mail",
+    "notes",
+    "mail",
+    "safari",
+    "notes"
+   ],
+   "answer": [
+    {
+     "target": "mail",
+     "status": "failed"
+    },
+    {
+     "target": "notes",
+     "status": "failed"
+    },
+    {
+     "target": "safari",
+     "status": "failed"
+    }
+   ],
+   "calls": []
+  },
+  {
+   "platform": "linux",
+   "params": [],
+   "answer": [],
+   "calls": []
+  },
+  {
+   "platform": "win32",
+   "params": [
+    "calendar",
+    "contacts",
+    "mail",
+    "notes",
+    "reminders",
+    "messages",
+    "safari"
+   ],
+   "answer": [
+    {
+     "target": "calendar",
+     "status": "failed"
+    },
+    {
+     "target": "contacts",
+     "status": "failed"
+    },
+    {
+     "target": "mail",
+     "status": "failed"
+    },
+    {
+     "target": "notes",
+     "status": "failed"
+    },
+    {
+     "target": "reminders",
+     "status": "failed"
+    },
+    {
+     "target": "messages",
+     "status": "failed"
+    },
+    {
+     "target": "safari",
+     "status": "failed"
+    }
+   ],
+   "calls": []
+  },
+  {
+   "platform": "win32",
+   "params": [
+    "mail",
+    "notes",
+    "mail",
+    "safari",
+    "notes"
+   ],
+   "answer": [
+    {
+     "target": "mail",
+     "status": "failed"
+    },
+    {
+     "target": "notes",
+     "status": "failed"
+    },
+    {
+     "target": "safari",
+     "status": "failed"
+    }
+   ],
+   "calls": []
+  },
+  {
+   "platform": "win32",
+   "params": [],
+   "answer": [],
+   "calls": []
+  }
+ ]
+}

@@ -48,6 +48,29 @@ pub trait SkillService: Send + Sync {
         not_ready()
     }
 
+    // The skill channels of `agentAdmin` (PREFS: `agent:admin:install-skill`, `uninstall-skill`, `set-skill-enabled`,
+    // `read-github-skills`; `list-skills` calls `list_installed`). The inputs are the decoded TS inputs.
+
+    /// `install(input: InstallSkillInput): InstalledSkill` (`{ agentId, skillId, versionId?, replaceModified? }`).
+    async fn install(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `uninstall(input: UninstallSkillInput)` with all its fields (`{ agentId, skillId, removeModified? }`).
+    async fn uninstall_input(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `setEnabled(input: SetEnabledSkillInput): InstalledSkill` (`{ agentId, skillId, enabled }`).
+    async fn set_enabled(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `readGithub(link): GithubSkillSource`.
+    async fn read_github(&self, link: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
     // The local skill library (`requireLocalLibrary()`: each call fails with `error.skill.localLibraryUnavailable`
     // when the app has no library).
 
@@ -97,8 +120,17 @@ mod tests {
     fn the_methods_are_methods_of_the_typescript_services() {
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/");
         let marketplace = std::fs::read_to_string(format!("{root}skill-marketplace-service.ts")).unwrap();
-        for name in ["listInstalled", "listPublishable", "listTemplateSkills", "installVersion", "uninstall", "installLocal"]
-        {
+        for name in [
+            "listInstalled",
+            "listPublishable",
+            "listTemplateSkills",
+            "installVersion",
+            "uninstall",
+            "installLocal",
+            "install",
+            "setEnabled",
+            "readGithub",
+        ] {
             assert!(marketplace.contains(&format!("  {name}(")), "{name}");
         }
         let library = std::fs::read_to_string(format!("{root}local-skill-library.ts")).unwrap();

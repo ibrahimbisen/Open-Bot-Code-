@@ -58,6 +58,8 @@ pub const WHATSAPP_ORCHESTRATOR_TITLE: &str = "Answers in WhatsApp and asks the 
 
 /// `parse*Input` of messaging-inputs.ts.
 pub const INVALID_REQUEST: &str = "A messaging request is invalid.";
+/// The answer of a channel whose task ended without an answer (it panicked): the log line of `#warn`.
+pub const ACTION_FAILED: &str = "A messaging action failed.";
 /// `MessagingDirectUnavailable` of `#requireDirect`.
 pub const DIRECT_UNAVAILABLE: &str = "Direct mode is not on. It needs CODEBOT_RUST_MESSAGING=1.";
 /// `MessagingDirectPlaceRequired` of `connectDirect`.

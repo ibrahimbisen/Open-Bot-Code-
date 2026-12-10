@@ -1,4 +1,4 @@
-use crate::http::{CLIENT_NAME, Fetch, Request, basic_authorization};
+use crate::http::{CLIENT_NAME, Fetch, Request, basic_authorization, header_value};
 use crate::js;
 use crate::multistatus::{self, DAV_NAMESPACE, Entry, OWNCLOUD_NAMESPACE};
 use crate::service::CloudSync;
@@ -119,8 +119,7 @@ pub fn normalize_etag(value: Option<&str>) -> String {
 }
 
 fn etag_of(headers: &[(String, String)]) -> String {
-    let find = |name: &str| headers.iter().find(|(known, _)| known.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str());
-    normalize_etag(find("OC-ETag").or_else(|| find("ETag")))
+    normalize_etag(header_value(headers, "OC-ETag").or_else(|| header_value(headers, "ETag")).as_deref())
 }
 
 fn can_write(entry: &Entry) -> bool {
@@ -268,14 +267,6 @@ struct DavRequest {
 struct Answer {
     headers: Vec<(String, String)>,
     bytes: Vec<u8>,
-}
-
-fn js_number(text: &str) -> f64 {
-    let trimmed = js::trim(text);
-    if trimmed.is_empty() {
-        return 0.0;
-    }
-    trimmed.parse::<f64>().ok().filter(|_| trimmed.bytes().all(|byte| byte.is_ascii_digit() || byte == b'.' || byte == b'e' || byte == b'E' || byte == b'+' || byte == b'-')).unwrap_or(f64::NAN)
 }
 
 pub struct Dav {
@@ -472,9 +463,9 @@ impl Dav {
             if !accept.contains(&response.status) {
                 return Err(status_failure(response.status));
             }
-            let declared = response.header("Content-Length").map(str::to_owned);
-            let encoded = response.header("Content-Encoding").is_some();
-            let expected = declared.filter(|_| !encoded).map(|declared| js_number(&declared));
+            let declared = response.header("Content-Length");
+            let encoded = response.header("Content-Encoding").is_some_and(|value| !value.is_empty());
+            let expected = declared.filter(|_| !encoded).map(|declared| js::to_number(&declared));
             if expected.is_some_and(|expected| expected > max_bytes as f64) {
                 return Err(too_large());
             }

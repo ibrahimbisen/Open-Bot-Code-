@@ -3,7 +3,7 @@
 //! POST, and the answer must pass the contract's check (`remote-agent-decoding.ts`; a refused answer fails with
 //! `error.remote.unsafeData`, `RemoteServers::request_decoded`).
 use crate::inputs::{PATH_LIMIT, js_length};
-use codebot_app_services::{AppServices, RemoteRequestInit, ServiceError};
+use codebot_app_services::{AppServices, Decoder, RemoteRequestInit, ServiceError};
 use serde_json::{Map, Value};
 
 /// `AGENT_FOLDERS_CAPABILITY` and `AGENT_FOLDERS_ROUTES` (`team-protocol/agent-folders-v1.ts`).
@@ -41,7 +41,7 @@ pub async fn request(
     unsupported: &str,
     route: &str,
     body: Value,
-    decode: fn(&Value) -> Result<Value, String>,
+    decode: Decoder,
 ) -> Result<Value, ServiceError> {
     let servers = services.servers();
     if !servers.supports_capability(server_id, capability).await {

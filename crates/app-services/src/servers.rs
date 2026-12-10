@@ -98,6 +98,11 @@ pub trait RemoteServers: Send + Sync {
     /// `refreshServers` of the account channels, after an accepted ownership transfer). No servers: nothing runs.
     async fn request_directory_refresh(&self) {}
 
+    /// `refreshRuntimeSnapshots()`: each joined server sends its runtime snapshot again (as an `agent` event of the
+    /// server hub); the remote branch of `agent:get-runtime-snapshot` and the main window's load call it. No servers:
+    /// nothing runs.
+    async fn refresh_runtime_snapshots(&self) {}
+
     /// `browserComputerSharing(serverId): BrowserComputerSharing | null`. No servers: none.
     async fn browser_computer_sharing(&self, server_id: &str) -> Option<Value> {
         None

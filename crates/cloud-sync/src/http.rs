@@ -51,10 +51,8 @@ impl Response {
         Self { status, headers, body: Box::pin(futures_util::stream::iter(chunks)) }
     }
 
-    pub fn header(&self, name: &str) -> Option<&str> {
-        let values: Vec<&str> =
-            self.headers.iter().filter(|(known, _)| known.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str()).collect();
-        values.first().copied()
+    pub fn header(&self, name: &str) -> Option<String> {
+        header_value(&self.headers, name)
     }
 
     pub fn ok(&self) -> bool {
@@ -73,6 +71,12 @@ impl Response {
         let bytes = self.bytes().await?;
         Ok(utf8_text(&bytes))
     }
+}
+
+pub fn header_value(headers: &[(String, String)], name: &str) -> Option<String> {
+    let values: Vec<&str> =
+        headers.iter().filter(|(known, _)| known.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str()).collect();
+    (!values.is_empty()).then(|| values.join(", "))
 }
 
 pub fn utf8_text(bytes: &[u8]) -> String {

@@ -34,12 +34,12 @@ pub mod shell;
 pub mod skills;
 
 pub use account::{AuthRequest, CentralAuth, FormField, FormValue, HostSiteCredential, SignedOutAccount};
-pub use agents::{AgentService, AvatarImage, NotReadyAgents, Persist};
+pub use agents::{AgentService, AvatarImage, Cancelled, NotReadyAgents, Persist, ProviderCliInstall};
 pub use error::ServiceError;
 pub use events::{Events, Subscription};
 pub use host::{HostService, NotReadyHost};
 pub use servers::{Decoder, NoRemoteServers, RemoteDesktopFailure, RemoteRequestInit, RemoteServers};
-pub use shell::{NoShell, ShellEffects};
+pub use shell::{MAIN_WINDOW_FOCUS, NoShell, ShellEffects};
 pub use skills::{NotReadySkills, SkillService};
 
 use std::sync::{Arc, PoisonError, RwLock};
@@ -60,6 +60,7 @@ struct Slots {
     account_events: Arc<Events>,
     host_events: Arc<Events>,
     server_events: Arc<Events>,
+    shell_events: Arc<Events>,
 }
 
 impl Default for AppServices {
@@ -91,6 +92,7 @@ impl AppServices {
             account_events: Arc::default(),
             host_events: Arc::default(),
             server_events: Arc::default(),
+            shell_events: Arc::default(),
         }))
     }
 
@@ -172,6 +174,12 @@ impl AppServices {
     /// The events of the remote servers (`RemoteServerEvents` of remote-server-manager.ts).
     pub fn server_events(&self) -> &Arc<Events> {
         &self.0.server_events
+    }
+
+    /// The events of the app windows that the shell publishes (owner CORE3): `mainWindowFocus` with `[focused]`
+    /// (Electron's `mainWindow.on("focus")` / `on("blur")`, and once at the start when the main window has the focus).
+    pub fn shell_events(&self) -> &Arc<Events> {
+        &self.0.shell_events
     }
 }
 

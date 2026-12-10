@@ -5,6 +5,8 @@ pub mod effects;
 pub mod http;
 pub mod inputs;
 pub mod js;
+pub mod live;
+pub mod live_keys;
 pub mod login;
 pub mod multistatus;
 pub mod service;

@@ -22,6 +22,10 @@ pub fn trim(text: &str) -> &str {
     text.trim_matches(is_js_space)
 }
 
+pub fn trim_start(text: &str) -> &str {
+    text.trim_start_matches(is_js_space)
+}
+
 pub fn length(text: &str) -> usize {
     text.encode_utf16().count()
 }
@@ -153,4 +157,60 @@ pub fn safe_int(value: &serde_json::Value) -> Option<i64> {
 pub fn slice_units(text: &str, end: usize) -> String {
     let units: Vec<u16> = text.encode_utf16().take(end).collect();
     String::from_utf16_lossy(&units)
+}
+
+fn decimal_literal(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut at = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
+    let whole = bytes[at..].iter().take_while(|byte| byte.is_ascii_digit()).count();
+    at += whole;
+    let mut fraction = 0;
+    if bytes.get(at) == Some(&b'.') {
+        at += 1;
+        fraction = bytes[at..].iter().take_while(|byte| byte.is_ascii_digit()).count();
+        at += fraction;
+    }
+    if whole == 0 && fraction == 0 {
+        return false;
+    }
+    if matches!(bytes.get(at), Some(b'e' | b'E')) {
+        at += 1;
+        at += usize::from(matches!(bytes.get(at), Some(b'+' | b'-')));
+        let exponent = bytes[at..].iter().take_while(|byte| byte.is_ascii_digit()).count();
+        if exponent == 0 {
+            return false;
+        }
+        at += exponent;
+    }
+    at == bytes.len()
+}
+
+fn radix_number(digits: &str, radix: u32) -> f64 {
+    if digits.is_empty() || !digits.chars().all(|digit| digit.is_digit(radix)) {
+        return f64::NAN;
+    }
+    digits.chars().fold(0.0, |value, digit| value * f64::from(radix) + f64::from(digit.to_digit(radix).unwrap_or(0)))
+}
+
+pub fn to_number(text: &str) -> f64 {
+    let text = trim(text);
+    if text.is_empty() {
+        return 0.0;
+    }
+    match text {
+        "Infinity" | "+Infinity" => return f64::INFINITY,
+        "-Infinity" => return f64::NEG_INFINITY,
+        _ => {}
+    }
+    let prefix = text.get(..2).map(str::to_ascii_lowercase);
+    match prefix.as_deref() {
+        Some("0x") => return radix_number(&text[2..], 16),
+        Some("0o") => return radix_number(&text[2..], 8),
+        Some("0b") => return radix_number(&text[2..], 2),
+        _ => {}
+    }
+    if !decimal_literal(text) {
+        return f64::NAN;
+    }
+    text.parse().unwrap_or(f64::NAN)
 }

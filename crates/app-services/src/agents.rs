@@ -23,6 +23,13 @@ pub type Persist = Pin<Box<dyn Future<Output = Result<Value, ServiceError>> + Se
 /// Effect<void>`).
 pub type CredentialChange = Pin<Box<dyn Future<Output = Result<(), ServiceError>> + Send>>;
 
+/// The install step of [`AgentService::update_provider_cli`] (TS `install: () => Effect<string>`): it marks the
+/// runtime as finishing and gives the path of the new executable.
+pub type ProviderCliInstall = Box<dyn FnOnce() -> PathBuf + Send>;
+
+/// A future that ends when the caller cancels (the TS `AbortSignal`).
+pub type Cancelled = Pin<Box<dyn Future<Output = ()> + Send>>;
+
 fn not_ready<T>() -> Result<T, ServiceError> {
     Err(ServiceError::not_ready())
 }
@@ -83,6 +90,11 @@ pub trait AgentService: Send + Sync {
     /// application-services.ts, PREFS `agentAdmin`); the service answers the granted requests and publishes
     /// `agents-changed`. Not ready: nothing runs, so nothing to do.
     async fn notify_agents_changed(&self) {}
+
+    /// `notifyBrowserProfilesChanged()`: a browser profile or proxy changed (`onChanged` of
+    /// browser-profile-service.ts, PREFS `agentAdmin`); the service publishes `{ type: "browser-profiles-changed" }`.
+    /// Not ready: nothing runs, so nothing to do.
+    async fn notify_browser_profiles_changed(&self) {}
 
     // Host settings (HOSTADMIN `hostAdmin`: the listeners of application-services.ts on the host preference stores).
     // Not ready: no agent runs, so nobody to tell.
@@ -255,6 +267,40 @@ pub trait AgentService: Send + Sync {
     /// `removeProviderAccount(provider, accountId): AgentStatus` (also SRV1 `hostBorrow`).
     async fn remove_provider_account(&self, provider: &str, account_id: &str) -> Result<Value, ServiceError> {
         not_ready()
+    }
+
+    // Provider runtimes (PROV-ADMIN `providerRuntimes`, `provider-runtime-manager.ts` wiring in
+    // `application-services.ts`).
+
+    /// `updateProviderCli(provider, install, signal, onWait): AgentStatus`: waits until no agent of the provider works
+    /// (calls `on_wait` once when it must wait), then runs `install` (it gives the new executable) and starts the
+    /// provider again with it. `cancelled` ends when the update is cancelled (the TS `signal`). Not ready: no agent
+    /// runs, so `install` runs at once.
+    async fn update_provider_cli(
+        &self,
+        provider: &str,
+        install: ProviderCliInstall,
+        cancelled: Cancelled,
+        on_wait: Box<dyn Fn() + Send + Sync>,
+    ) -> Result<(), ServiceError> {
+        install();
+        Ok(())
+    }
+
+    /// `refreshProvider(provider): AgentStatus`: checks one provider again (the Hermes installer after an install).
+    async fn refresh_provider(&self, provider: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `refreshAllAgentRuntimes(timing: "now" | "after-background-work")` (a tool runtime became ready). Not ready:
+    /// nothing runs.
+    async fn refresh_all_agent_runtimes(&self, timing: &str) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
+    /// `projectProvidersOn(): ReadonlySet<AgentProvider>`: the providers that a project turns on. Not ready: none.
+    async fn project_providers_on(&self) -> Result<Vec<String>, ServiceError> {
+        Ok(Vec::new())
     }
 
     // Slash commands (CLIENT `slashCommands`).
@@ -545,6 +591,12 @@ pub trait AgentService: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// `automationRunCommand(input: TestRoutineInput): string`: the command line that runs the routine from a local
+    /// script (`agent:automation-run-command`).
+    async fn automation_run_command(&self, input: Value) -> Result<String, ServiceError> {
+        not_ready()
+    }
+
     // Channel routines (REV-BD `channelRoutines`).
 
     /// `listChannelRoutines(channelId): ChannelRoutine[]`. Not ready: none.
@@ -741,6 +793,12 @@ pub trait AgentService: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// `workingAgents(): AgentSummary[]`: the agents with a running turn (HEADLESS: the WORKING lines of the local
+    /// server child, `reportLocalServerWorkingAgents`). Not ready: no agent works.
+    async fn working_agents(&self) -> Vec<Value> {
+        Vec::new()
+    }
+
     /// `stopTurns(agentIds): number` (how many turns stopped). Not ready: none.
     async fn stop_turns(&self, agent_ids: Vec<String>) -> Result<u32, ServiceError> {
         Ok(0)
@@ -851,6 +909,101 @@ pub trait AgentService: Send + Sync {
     /// `notifyCrmChanged()`: the CRM changed (the service emits `{ type: "crm-changed" }`). Synchronous: the CRM calls
     /// it from its database threads, in order. Not ready: nothing to do.
     fn notify_crm_changed(&self) {}
+
+    // Workflows (WF-B `workflows`: the dependencies of `createWorkflows` in application-services.ts).
+
+    /// `armRoutines()`: the routine timer looks again for the next due routine or workflow trigger. Synchronous. Not
+    /// ready: nothing to arm.
+    fn arm_routines(&self) {}
+
+    /// `workflowMediaProviders(): WorkflowMediaProviders`. Not ready: no media service account (`{ sunra: false,
+    /// higgsfield: false, accounts: [] }`).
+    async fn workflow_media_providers(&self) -> Value {
+        serde_json::json!({ "sunra": false, "higgsfield": false, "accounts": [] })
+    }
+
+    /// `workflowMediaCredits(only?): WorkflowMediaCredits` (`only`: a catalog source). Not ready: the answer of a
+    /// stopping service (`{ sunra: null, higgsfield: null, accounts: null }`).
+    async fn workflow_media_credits(&self, only: Option<&str>) -> Result<Value, ServiceError> {
+        Ok(serde_json::json!({ "sunra": null, "higgsfield": null, "accounts": null }))
+    }
+
+    /// `workflowMediaCatalog(only?): WorkflowMediaCatalog`. Not ready: the answer of a stopping service
+    /// (`{ models: [] }`).
+    async fn workflow_media_catalog(&self, only: Option<&str>) -> Result<Value, ServiceError> {
+        Ok(serde_json::json!({ "models": [] }))
+    }
+
+    /// `workflowMediaPrice(request: WorkflowMediaPriceRequest): WorkflowMediaPrice`. Not ready: the answer of a
+    /// stopping service (`{ credits: null }`).
+    async fn workflow_media_price(&self, request: Value) -> Result<Value, ServiceError> {
+        Ok(serde_json::json!({ "credits": null }))
+    }
+
+    /// The mailbox's `keepDraft(draftId, types)` as the workflows' `keepPicture` gets it (application-services.ts, which
+    /// then marks the storage usage out of date): the kept attachment's id, or `"missing"` / `"type"`. Not ready:
+    /// fails.
+    async fn keep_workflow_picture(&self, draft_id: &str, types: &[&str]) -> Result<String, ServiceError> {
+        not_ready()
+    }
+
+    /// The mailbox's `getDelivery(deliveryId)` as the workflows' `delivery` dependency gives it: `{ status, turnId,
+    /// error }` of the delivery, or none. Not ready: none.
+    async fn workflow_delivery(&self, delivery_id: &str) -> Option<Value> {
+        None
+    }
+
+    /// The workflows' `stopDelivery(agentId, deliveryId)` (`stopHandoff` of application-services.ts): a delivery that
+    /// has not ended is interrupted (`interrupt(agentId, turnId)`) when its turn runs, else taken out of the queue
+    /// (`cancelQueuedMessage(agentId, deliveryId)`). Not ready: fails (the workflows log it and stop the step anyway).
+    async fn stop_workflow_delivery(&self, agent_id: &str, delivery_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `enqueueRoutineHandoff({ run: { id, routineId, routineName, scheduledFor }, agentId, text, sourcePaths?,
+    /// idempotencyKey })`: the delivery id of the hand-off in the agent's queue (the workflows' agent steps). Not
+    /// ready: fails (the step fails with `error.workflow.handoffFailed`).
+    async fn enqueue_routine_handoff(&self, input: Value) -> Result<String, ServiceError> {
+        not_ready()
+    }
+
+    /// The mailbox's `resolveAttachment(attachmentId)` as the workflows' `filePath` gives it: the stored file's path,
+    /// or none. Not ready: none.
+    async fn workflow_attachment_path(&self, attachment_id: &str) -> Option<String> {
+        None
+    }
+
+    /// `chooseWorkflowModel({ provider, model, effort })`: `{ provider, model, effort }` of the model a workflow step
+    /// uses. A failure's message is the step's error. Not ready: fails.
+    async fn choose_workflow_model(&self, request: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `generateWorkflowText({ provider, model, effort, prompt, images, outputSchema? })`: the model's answer. A
+    /// failure's message is the step's error. Not ready: fails.
+    async fn generate_workflow_text(&self, request: Value) -> Result<String, ServiceError> {
+        not_ready()
+    }
+
+    /// `generateWorkflowMedia({ kind, provider, model, catalogId, account, specs, prompt, images, voice })`: the
+    /// attachment id of the made picture or video. A failure's message is the step's error. Not ready: fails.
+    async fn generate_workflow_media(&self, request: Value) -> Result<String, ServiceError> {
+        not_ready()
+    }
+
+    /// The workflows' `sizePicture(attachmentId, { width, height })` (application-services.ts: the mailbox file cut to
+    /// the size, stored as a new generated PNG, the old file deleted): the new attachment id. Not ready: fails (the
+    /// workflows log it and keep the picture as it is).
+    async fn size_workflow_picture(&self, attachment_id: &str, size: Value) -> Result<String, ServiceError> {
+        not_ready()
+    }
+
+    /// The workflows' `channelPost` (`service.channels.postNote({ operationId, channelId, author: { id, name }, text
+    /// })`): `"posted"`, `"archived"` or `"missing"`. Not ready: fails (the step fails with
+    /// `error.workflow.outputChannelFailed`).
+    async fn post_workflow_channel_note(&self, input: Value) -> Result<String, ServiceError> {
+        not_ready()
+    }
 
     /// The service's `this.emit("event", event, memberId?)` (`#emit` in agent-service.ts): the listeners, and the
     /// renderer for a local event. True when a renderer got it. Not ready: nobody listens, false.

@@ -3,10 +3,17 @@
 //! counts the app's windows (the first Apple Event shows the system prompt) and quits the app again when it was not
 //! running. No error: `granted`; `-1743` in the error output (`errAEEventNotPermitted`): `denied`; any other failure
 //! (also the time limit of 120 s): `failed`. On another system every app is `failed` and nothing runs.
+use crate::{inputs, spawned};
+use codebot_app_services::ServiceError;
+use codebot_bridge::server::Registry;
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::Duration;
+
+/// The request channel of the group.
+pub const REQUEST: &str = "mac-automation:request";
 
 /// `BUNDLE_IDS`.
 pub const BUNDLE_IDS: [(&str, &str); 7] = [
@@ -71,6 +78,12 @@ impl MacAutomation {
         results
     }
 
+    /// `mac-automation:request` with the renderer's argument: `parseMacAutomationTargets`, then the requests.
+    pub async fn call(&self, params: &Value) -> Result<Value, ServiceError> {
+        let targets = inputs::mac_automation_targets(Some(params))?;
+        Ok(Value::Array(self.request(&targets).await))
+    }
+
     async fn request_one(&self, target: &str) -> &'static str {
         let Some(bundle_id) = bundle_id(target) else {
             return "failed";
@@ -118,6 +131,16 @@ struct Failure {
     stderr: String,
 }
 
+/// Registers the channel of the group. A request runs to its end even when its caller goes away (as the Electron
+/// handler's promise: the prompts stay until the user answers them).
+pub fn register(registry: &mut Registry, automation: &Arc<MacAutomation>) {
+    let automation = Arc::clone(automation);
+    registry.register(REQUEST, move |call| {
+        let automation = Arc::clone(&automation);
+        spawned(async move { automation.call(&call.params).await })
+    });
+}
+
 #[cfg(unix)]
 fn terminate(pid: Option<u32>) {
     use nix::sys::signal::{Signal, kill};
@@ -154,6 +177,26 @@ mod tests {
         let automation = MacAutomation { program: OsString::from("/nonexistent/osascript"), mac: false, ..MacAutomation::default() };
         let results = automation.request(&["mail".to_owned(), "notes".to_owned()]).await;
         assert_eq!(results, [json!({ "target": "mail", "status": "failed" }), json!({ "target": "notes", "status": "failed" })]);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_prompt_past_its_time_limit_fails_and_its_process_ends() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let (program, pid_file) = (dir.path().join("osascript"), dir.path().join("pid"));
+        std::fs::write(&program, format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 30\n", pid_file.display())).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let automation = MacAutomation { program: program.into(), deadline: Duration::from_millis(300), mac: true };
+        let started = std::time::Instant::now();
+        assert_eq!(automation.request(&["mail".to_owned()]).await, [json!({ "target": "mail", "status": "failed" })]);
+        assert!(started.elapsed() < Duration::from_secs(10));
+        let pid: i32 = std::fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
+        let ended = (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), None).is_err()
+        });
+        assert!(ended, "the prompt's process ended");
     }
 
     #[tokio::test]

@@ -11,6 +11,11 @@ use serde_json::Value;
 
 use crate::ServiceError;
 
+/// The event of `AppServices::shell_events()` for the main window's focus, with `[focused]`: Electron's
+/// `mainWindow.on("focus")` and `on("blur")`, and once at the start when the main window has the focus (the shell sends
+/// a value only when it changes; `crates/tauri-shell/src/windows.rs`).
+pub const MAIN_WINDOW_FOCUS: &str = "mainWindowFocus";
+
 /// The shell's effects. Every method has the not-ready default.
 #[async_trait]
 pub trait ShellEffects: Send + Sync {
@@ -21,6 +26,14 @@ pub trait ShellEffects: Send + Sync {
     async fn open_link(&self, url: &str) -> Result<(), ServiceError> {
         let _ = url;
         Err(ServiceError::not_ready())
+    }
+
+    /// `updateFeed.fileUrl(fileName)` (`UpdateFeedService` of `src/main/app-update/update-feed-service.ts`): the
+    /// address of a file next to the app's update feed (the Settings URL, `CODEBOT_UPDATE_URL` or the build's URL), or
+    /// `None` when there is no feed. The provider runtimes read their blocklist there. Not ready: no feed.
+    fn update_feed_file_url(&self, file_name: &str) -> Option<String> {
+        let _ = file_name;
+        None
     }
 
     /// `shell.openExternal(url)`: the system's default handler, without the link preference (the company sign-in
@@ -49,6 +62,15 @@ pub trait ShellEffects: Send + Sync {
     async fn show_save_dialog(&self, options: Value) -> Result<Value, ServiceError> {
         let _ = options;
         Err(ServiceError::not_ready())
+    }
+
+    /// `takePendingDeepLink(kind)` of `src/main/index.ts`: the deep link that the app got before the renderer could
+    /// take it (one link for every kind: `invite`, `plugin`, `agent-template`, `marketplace`), when it is of this kind;
+    /// the link is then gone. The value is the `RendererDeepLink` (`{ kind: "agent-template", id }`). Added by
+    /// CATALOG-B for `agent-templates:take-pending-link`. Without a shell: none.
+    async fn take_pending_deep_link(&self, kind: &str) -> Option<Value> {
+        let _ = kind;
+        None
     }
 }
 

@@ -67,3 +67,12 @@ impl EffectSlot {
         own.unwrap_or_else(|| Arc::new(NotReady))
     }
 }
+
+pub struct AppShell(pub codebot_app_services::AppServices);
+
+#[async_trait]
+impl Effects for AppShell {
+    async fn open_link(&self, url: &str) -> Result<(), String> {
+        self.0.shell().open_link(url).await.map_err(|error| error.message)
+    }
+}

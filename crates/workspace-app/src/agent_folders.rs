@@ -16,7 +16,7 @@ use crate::ports::{FolderPicker, MemberFolders, ProjectContexts, folder_dialog, 
 use crate::remote::{self, AGENT_FOLDER_LIMIT, BROWSE_LIMIT};
 use crate::serial::OneAtATime;
 use crate::{blocking, node_path, spawned, texts};
-use codebot_app_services::{AppServices, ServiceError};
+use codebot_app_services::{AppServices, Decoder, ServiceError};
 use codebot_bridge::server::Registry;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -127,7 +127,12 @@ fn refused(path: &str, refusal: &str, list: Value) -> Value {
 
 impl AgentFolders {
     pub fn new(config: AgentFoldersConfig) -> Arc<Self> {
-        Arc::new(Self {
+        Arc::new(Self::build(config))
+    }
+
+    /// The service itself (for `Context::shared`, which keeps it in an `Arc`).
+    pub fn build(config: AgentFoldersConfig) -> Self {
+        Self {
             services: config.services,
             user_data: config.user_data,
             home: config.home,
@@ -138,7 +143,7 @@ impl AgentFolders {
             volumes: config.volumes,
             disks: tokio::sync::Mutex::new(None),
             serial: OneAtATime::default(),
-        })
+        }
     }
 
     /// `requireAgent(agentId)`: the agent's `AgentSummary`, or "Unknown agent.".
@@ -409,7 +414,7 @@ impl AgentFolders {
         }
     }
 
-    async fn remote(&self, server_id: &str, route: &str, body: Value, decode: fn(&Value) -> Result<Value, String>) -> Result<Value, ServiceError> {
+    async fn remote(&self, server_id: &str, route: &str, body: Value, decode: Decoder) -> Result<Value, ServiceError> {
         let unsupported = texts::AGENT_FOLDERS_UNSUPPORTED;
         remote::request(&self.services, server_id, remote::AGENT_FOLDERS_CAPABILITY, unsupported, route, body, decode).await
     }

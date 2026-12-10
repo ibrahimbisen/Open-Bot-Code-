@@ -11,7 +11,7 @@ use crate::ports::{FolderPicker, folder_dialog};
 use crate::remote::{self, CHANNEL_FOLDER_LIMIT};
 use crate::serial::OneAtATime;
 use crate::{blocking, spawned, texts};
-use codebot_app_services::{AppServices, ServiceError};
+use codebot_app_services::{AppServices, Decoder, ServiceError};
 use codebot_bridge::server::Registry;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -56,7 +56,12 @@ fn refused(path: &str, refusal: &str, list: Value) -> Value {
 
 impl ChannelFolders {
     pub fn new(config: ChannelFoldersConfig) -> Arc<Self> {
-        Arc::new(Self { services: config.services, user_data: config.user_data, picker: config.picker, serial: OneAtATime::default() })
+        Arc::new(Self::build(config))
+    }
+
+    /// The service itself (for `Context::shared`, which keeps it in an `Arc`).
+    pub fn build(config: ChannelFoldersConfig) -> Self {
+        Self { services: config.services, user_data: config.user_data, picker: config.picker, serial: OneAtATime::default() }
     }
 
     /// `requireChannel(channelId)`: the `Channel`, or "Channel not found.".
@@ -173,7 +178,7 @@ impl ChannelFolders {
         }
     }
 
-    async fn remote(&self, server_id: &str, route: &str, body: Value, decode: fn(&Value) -> Result<Value, String>) -> Result<Value, ServiceError> {
+    async fn remote(&self, server_id: &str, route: &str, body: Value, decode: Decoder) -> Result<Value, ServiceError> {
         let unsupported = texts::CHANNEL_FOLDERS_UNSUPPORTED;
         remote::request(&self.services, server_id, remote::CHANNEL_FOLDERS_CAPABILITY, unsupported, route, body, decode).await
     }
