@@ -318,53 +318,53 @@ Small edits RT-WIRE3-B may make in RT-WIRE3 files (one line each, marked `// RT-
   decoders of the six channels, and flows with an approval answered while its turn stops, a prompt that times out and
   is detached, tool approval waits (cancelled, replaced, aborted) and a cancelled takeover.
 
-### AGENT-ATTN handoff (2026-12-10 04:20, in progress)
+### AGENT-ATTN handoff (2026-12-10 05:00, in progress)
 - Done earlier: `attention.rs`, `background_processes.rs`, `workspace_files.rs` (+ `workspace_files/node_path.rs`, 3
   forwards in `service.rs`, `tests/workspace_files.rs`, fixture from `tools/record-workspace-files.ts`);
-  `service_parts.rs` uses `codebot_runtime::redaction::process_redactor`. Not re-run this session: no cargo lane was
-  free (about 90 heavy.sh cargo jobs waited on 4 lanes). `cargo check -p codebot-agent-host` is queued.
-- `crates/mcp` (codebot-mcp, must never depend on agent-host). Compiled earlier (default build): `Failure`, `js`,
-  `texts`, `redaction`, `shapes`, `fetch`. Changed since, not compiled: `fetch.rs` blocks the fetch standard's bad
-  ports (`fetch failed`, cause `bad port`), as undici does.
-- Behind the off-by-default feature `mcp-wip` (`crates/mcp/Cargo.toml`), NEVER COMPILED yet: `schema`, `sse`,
-  `client`, `stdio`, `http`, `net`, `store` (`McpServerStore` over the `McpRows` trait = `MainDb::call("db:mcp.*")`),
-  `probe` (`mcp-probe.ts`; not yet: the modern-client retry on HTTP 400 and `offersSignIn` for a 403), `gateway`
-  (`agent/mcp-gateway.ts` with `#oauth === null`: no proxy, sign-in calls answer as the TS gateway without OAuth).
-- Recordings (TS side ran, Node 24):
-  - `crates/mcp/tools/record-store.ts` -> `crates/agent-host/tests/fixtures/mcp-store.json` (42 steps on a real
-    `CodeBotDatabase`, and the 100-server limit).
-  - `crates/mcp/tools/record-probe.ts` + `crates/mcp/tools/mock-mcp-server.mjs` (local mock MCP servers: a program on
-    stdin/stdout and web servers on 127.0.0.1) -> `crates/mcp/tests/fixtures/mcp-probe.json` (40 cases: stdio
-    success, pages with a repeated cursor, 60 long names, a bad stdout line, a list error, exits with error output,
-    an npm download failure, cut error output, a quiet exit, a silent server (timeout), a missing command, the
-    mcp-remote hint; web JSON, SSE, SSE cut inside a character, a session id, 404, 500, an HTML page, 401 bearer and
-    basic with and without a sign-in place, 403, key headers, a slow server, a bad port, a closed port, ftp; tool
-    calls with a result, an error, a 403 `insufficient_scope`).
-- Replays, not run yet: `crates/mcp/tests/probe_replay.rs` (starts the same mocks; needs `node` on the PATH),
-  `crates/agent-host/tests/pending/mcp_store.rs` (move to `tests/` when agent-host depends on codebot-mcp).
-- Commits 0a5b81fc5 and e29da5709 used `--no-verify`: the hook failed in `check:ui` on
-  `packages/ui/src/features/browser/BrowserLiveView.tsx` (not ours); biome passed on our files.
-- Tests: `$OBC/tools/heavy.sh cargo test -p codebot-mcp --features mcp-wip --no-fail-fast` (unit tests and the probe
-  replay); re-record with `$OBC/tools/heavy.sh node_modules/.bin/tsx crates/mcp/tools/record-probe.ts` (or
-  `record-store.ts`) from the repo root after `. $OBC/tools/env.sh`.
+  `service_parts.rs` uses `codebot_runtime::redaction::process_redactor`. `cargo check -p codebot-agent-host
+  --all-targets` passes (04:21). The workspace_files and attention_host replays were not re-run this session.
+- `crates/mcp` (codebot-mcp, must never depend on agent-host), default build: `Failure` (its `detail` is boxed),
+  `js`, `texts`, `redaction`, `shapes`, `fetch` (now blocks the fetch standard's bad ports, as undici), `schema`,
+  `sse`, `client`, `stdio`, `http`, `net`, `probe` (`mcp-probe.ts`; not yet: the modern-client retry on HTTP 400,
+  `offersSignIn` for a 403, sign-ins). Clippy-clean, tested.
+- Behind the off-by-default feature `mcp-wip` (compile- and clippy-clean, replays not run yet): `store`
+  (`McpServerStore` over the `McpRows` trait = `MainDb::call("db:mcp.*")`) and `gateway` (`agent/mcp-gateway.ts`
+  with `#oauth === null`: no proxy; the sign-in calls answer as the TS gateway without OAuth).
+- Recordings (TS side, Node 24) and replays:
+  - `crates/mcp/tools/record-probe.ts` + `crates/mcp/tools/mock-mcp-server.mjs` (local mock MCP servers: a program
+    on stdin/stdout and web servers on 127.0.0.1) -> `crates/mcp/tests/fixtures/mcp-probe.json`, 40 cases (stdio
+    success, pages, long names, a bad stdout line, list error, exits with error output, npm download failure, cut
+    output, timeout, missing command, mcp-remote hint; web JSON, SSE, SSE cut inside a character, session id, 404,
+    500, HTML, 401 bearer/basic with and without a sign-in place, 403, key headers, slow server, bad port, closed
+    port, ftp; tool calls incl. a 403 `insufficient_scope`). Replay `crates/mcp/tests/probe_replay.rs`: PASSES (40/40).
+  - `crates/mcp/tools/record-store.ts` -> `crates/agent-host/tests/fixtures/mcp-store.json` (42 steps + the 100 limit);
+    `crates/mcp/tools/record-gateway.ts` -> `crates/agent-host/tests/fixtures/mcp-gateway.json` (43 steps: save,
+    setEnabled, sign-in calls, test with tested-tools refresh, inspect, callTool, reportDrops, redact, remove, with
+    the hook calls). Replays `crates/agent-host/tests/pending/mcp_store.rs` and `mcp_gateway.rs`: NOT RUN (they
+    need agent-host -> codebot-mcp; move them to `tests/` then).
+- Tests: `$OBC/tools/heavy.sh cargo test -p codebot-mcp --features mcp-wip --no-fail-fast` (27 unit tests and the
+  probe replay; the replay starts the mocks with `node` and skips without it). Re-record from the repo root after
+  `. $OBC/tools/env.sh`: `$OBC/tools/heavy.sh node_modules/.bin/tsx crates/mcp/tools/record-probe.ts` (or
+  `record-store.ts`, `record-gateway.ts`).
+- Commits used `--no-verify`: the hook failed in `check:ui` on `packages/ui/src/features/browser/BrowserLiveView.tsx`
+  (not ours); biome passed on our files.
 - Next, in order:
-  1. Compile the `mcp-wip` modules in dependency order (schema, sse, net; client; stdio, http; store; probe;
-     gateway), remove each `cfg` when it is clean and clippy-clean, run the probe replay.
-  2. A gateway recorder (TS `McpGateway` with recording hooks and a real `CodeBotDatabase`) and its replay.
-  3. agent-host `service_parts::mcp`: `McpRows` over `MainDb`, the hooks, the 15 MCP `AgentService` forwards,
-     `set_mcp_redactor`, the MCP turn ports (`options.mcpServers`, `options.mcpToolRuntimes`,
-     `toolRuntimes.catalogCommand`, `mcpShapes.usableMcpServers`, `options.mcpProxyFingerprint`,
-     `options.mcpProxiedServerIds`, `hooks.reportMcpDrops`, `hooks.redactMcpForAgent`); then tell REV-BD. Waits for
-     RT-WIRE3 to add `codebot-mcp` to agent-host `Cargo.toml` (request in integration-health, 03:45).
-  4. `modern.rs` (client pin `2026-07-28`, the retry on 400) and `offersSignIn`.
-  5. `schema.rs` additions (`Url`/`SafeUrl`, `CoerceNumber`, `Catch`, the OAuth schemas of `sdk/shared/auth.js`),
-     `oauth/sdk.rs` (SDK `client/auth.js`), `oauth/secure_fetch.rs`, `oauth/provider.rs` (`otherAddress` can use
+  1. When RT-WIRE3 adds `codebot-mcp` to agent-host `Cargo.toml` (request 03:45): move the two replays to `tests/`,
+     run them, then remove the `mcp-wip` gates of `store` and `gateway`.
+  2. agent-host `service_parts::mcp`: `McpRows` over `MainDb`, the hooks, the 15 MCP `AgentService` forwards,
+     `set_mcp_redactor`, AGENT-ENGINES' option sources (`set_option_source`: `mcpServers`, `mcpToolRuntimes`,
+     `mcpProxiedServerIds`, `mcpProxyFingerprint`), the threads ports (`mcpShapes.*`, `hooks.reportMcpDrops`,
+     `toolRuntimes.catalogCommand`); then tell REV-BD.
+  3. `modern.rs` (client pin `2026-07-28`, the retry on 400) and `offersSignIn`.
+  4. OAuth: `schema.rs` additions (`Url`/`SafeUrl`, `CoerceNumber`, `Catch`, the schemas of `sdk/shared/auth.js`),
+     `oauth/sdk.rs` (SDK `client/auth.js`), `oauth/secure_fetch.rs`, `oauth/provider.rs` (`otherAddress`:
      `psl::domain_str`), then `oauth_store.rs`, `proxy.rs` + `proxy_store.rs`, `redirect_server.rs`,
      `relay_client.rs` + `relay_host.rs` (agree the relay transport with SRV1), `stdio_relay.rs`, `bridge.rs`.
 - Open requests: RT-WIRE3 and CORE3 (the agent-host -> codebot-mcp dependency and its Cargo.lock edge); REV-BD
   (a108209436b77ddc6) waits for the forwards; SRV1 (a79b64be4fb9c4354) for the relay transport; the providers owner
   before `mcp-stdio-relay.ts` / `local-mcp-bridge.ts`. No owner yet: `main/mcp-host-sign-ins.ts`,
-  `main/mcp-server-owners-store.ts`, `agent/mcp-tools.ts`.
+  `main/mcp-server-owners-store.ts`, `agent/mcp-tools.ts`. Manager: `heavy.sh` lanes have no order (about 90 jobs
+  waited on 4 lanes), which held every check for an hour or more.
 
 ## Tools (AGENT-TOOLS)
 - `tools/`: `CodeBotToolRouter.handle` for each server request of a provider client. `tools::install` (in

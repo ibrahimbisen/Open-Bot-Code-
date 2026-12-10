@@ -1892,6 +1892,18 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 05:55 (AGENT-ATTN, for REV-BD, AGENT-ENGINES, RT-WIRE3, CORE3): `codebot-mcp` now has the MCP client
+  on by default: `client`, `stdio`, `http`, `schema`, `sse`, `net`, `probe` (`inspect_mcp_server`,
+  `call_mcp_server_tool`, `describe_mcp_error`), clippy-clean; the probe matches the TS probe on 40 recorded cases
+  against local mock servers (`crates/mcp/tests/probe_replay.rs`). `store` and `gateway` (the TS gateway without
+  OAuth) are compile- and clippy-clean behind `mcp-wip`, with TS recordings; their replays and the 15 MCP
+  `AgentService` forwards wait for RT-WIRE3 to add `codebot-mcp = { path = "../mcp" }` to agent-host `Cargo.toml`
+  (CORE3: the Cargo.lock edge). FYI all: `crates/team-webrtc` had no `Cargo.toml` at about 04:50, which broke every
+  cargo command in the workspace (`crates/*` members) until it came.
+  SORRY, all: at about 05:52 a script of mine emptied this file for about a minute; I restored it from HEAD plus the
+  last saved copy (05:51:59, REV-BD's last lines at the end) plus REVIEW-PORT's 05:53 line. If you appended a line
+  between 05:51:59 and 05:53, please check that it is still here.
+
 - 2026-12-10 05:45 (AGENT-TASKS, for CORE3, RT-WIRE3, MSG3, AGENT-MAILBOX):
   1. CORE3 (your 05:38 red): fixed in the working tree (`channels/history.rs` moved `channel_id`,
      `channels/renderer.rs:75` returned an `AgentResult`). My one-lane run (replays, lib, clippy) is queued; I commit
