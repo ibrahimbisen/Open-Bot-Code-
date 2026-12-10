@@ -144,8 +144,12 @@ and local mocks only.
     steer after turn start, browser).
   - The voice group's 34 rows stay TAURI (`ipc-coverage.ts`: 920 of 995 TAURI); no channel changed.
 - Not finished:
-  - `cargo clippy -p codebot-agent-host --all-targets -- -D warnings` stops on two lints in RT-WIRE3's files
-    (`conversation.rs:112` redundant closure, `host.rs:622` collapsible if). With those two lints allowed, see below.
+  - `cargo clippy -p codebot-agent-host --all-targets -- -D warnings` stops on lints in others' files
+    (`conversation.rs:112`, `host.rs:622`, `tests/agent_tasks.rs:573`; filed in `integration-health.md`). The live
+    voice files have none: the unmasked run lists only those, and `--lib --test live_voice_parity` with the two lib
+    lints allowed is clean.
+  - `host_hooks.rs` compiles but has no test (nothing can run it until the seams exist). `reply` was checked by reading
+    the mailbox context (`delivery` with `status`, `turnId`, `error`) and `answer` the stored `threadId`.
 - Next steps, in order:
   1. When RT-WIRE3 adds the host slot and the `service.rs` forwarding, and the seams are installed: an end-to-end
      test over `AgentService::start_live_voice` with a fake Codex client from the seams (the engine cases already
@@ -163,8 +167,8 @@ and local mocks only.
     server_parity --test cloud_speech_parity`
   - `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --test live_voice_parity`
   - `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --lib -- live_voice`
-  - Record again: `$OBC/tools/heavy.sh bun crates/agent-host/tests/ts/record-live-voice.ts` (deterministic: two runs
-    give the same file).
+  - Record again: `$OBC/tools/heavy.sh bun crates/agent-host/tests/ts/record-live-voice.ts` (deterministic: a new
+    run gives the same JSON content; biome reformats the file at commit).
 - Edits outside `crates/voice`: `crates/agent-host/src/live_voice.rs` and `crates/agent-host/src/live_voice/` (mine),
   `crates/agent-host/src/lib.rs` (`pub mod live_voice;` and `live_voice::install(host);`, first session). The
   first-session note on VOICE's `Cargo.toml`, `rpc.rs` and `http.rs` still holds.

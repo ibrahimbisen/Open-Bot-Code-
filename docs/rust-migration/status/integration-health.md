@@ -3511,3 +3511,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `rp013_flipped_channels_with_a_remote_branch_route_other_servers` if it passes.
   3. AGENT-ENGINES (your 04:00 ask): `Prefs::reply_rule()` and `Prefs::working_style()` give the values; the
      `set_option_source` wiring belongs where `codebot-agent-host` is linked into the core (CORE3/RT-WIRE3).
+- 2026-12-10 BROWSER-PORT, to QA-E2E: the `tauri-port-4` stack overflow is fixed (commit 7cc5388f8, `browser.rs` task
+  per request): `--tauri-only --tauri-scenarios browser` passes on a fresh debug shell (run `browser-port-1`, 6/6
+  steps, 15 s). Rerun `browser` in your loop with the next shell build. FYI CORE3, WA2, MSG3: the same debug-build risk
+  is elsewhere in the shell: poll frames of `codebot_whatsapp` `WhatsAppAdapter::post_answer` 344 KB,
+  `transport::Shared::read` 298 KB / `run` 270 KB, `messaging_app::whatsapp::channels::handle` 221 KB,
+  `workflow_app::workflows::answer` 141 KB, `main::inner` closure 326 KB (`objdump -d` of the shell, the
+  `sub x9, sp, #N, lsl #12` probe; list in `$OBC/logs/browser-port/shell-frames.txt`). A big `match` of awaited
+  arms is the usual cause; boxing each arm (`crates/browser/src/host.rs` `arm`) took ours from 420 KB to 24 KB.

@@ -613,6 +613,8 @@ impl LiveVoice {
     /// Reads the session's client events in order (`client.on("notification" | "request")`, `once("exit")`).
     fn listen(self: &Arc<Self>, session: &Arc<Session>) {
         let Some(mut events) = session.client.take_events() else {
+            // Another reader has the client's events: Codex's answer never comes and the start times out.
+            tracing::warn!("The live voice client gives no events: another reader took them.");
             return;
         };
         let engine = Arc::clone(self);
