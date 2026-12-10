@@ -112,6 +112,20 @@ pub trait SkillService: Send + Sync {
     async fn library_withdraw(&self, id: &str, revision: u64) -> Result<(), ServiceError> {
         not_ready()
     }
+
+    /// `localSkillLearner(skills).read(skillId)` (`src/main/local-skill-learner.ts`): `{ description, instructions,
+    /// revision }` of the skill's latest revision. GAPS2.
+    async fn learner_read(&self, skill_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `localSkillLearner(skills).save(agentId, draft)`: makes or revises the skill, installs it for the agent and
+    /// answers the `SkillConversationEvent` `{ action, skillId, revision, skillName }`. `draft` is a
+    /// `LearnedSkillDraft`: `{ action: "create", name, description, instructions }` or `{ action: "update", skillId,
+    /// expectedRevision, description, instructions }`. GAPS2.
+    async fn learner_save(&self, agent_id: &str, draft: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
 }
 
 /// The skills before their owner installs them.

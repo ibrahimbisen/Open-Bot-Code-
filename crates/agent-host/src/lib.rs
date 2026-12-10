@@ -17,6 +17,7 @@
 //! [`identity`], [`files`], `ports::threads`).
 pub mod admin;
 pub mod analytics; // RT-WIRE3-B
+pub mod skill_learning; // GAPS2
 pub mod skill_suggestion; // GAPS2
 pub mod session_settings;
 pub mod agent_thread;
