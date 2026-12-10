@@ -125,20 +125,19 @@ export class CrmSourceStore {
       sets.push("skipped_json = ?");
       values.push(JSON.stringify(patch.skipped));
     }
-    const result = this.#db
-      .prepare(`UPDATE crm_sources SET ${sets.join(", ")} WHERE source_id = ?`)
-      .run(...values, sourceId);
-    return Number(result.changes) > 0;
+    const op = `sourceState:${patch.syncedAt === undefined ? "-" : "s"}:${patch.skipped === undefined ? "-" : "k"}`;
+    return (
+      this.#store.sql.exec(op, `UPDATE crm_sources SET ${sets.join(", ")} WHERE source_id = ?`, [...values, sourceId]) >
+      0
+    );
   }
 
   openRefs(sourceId: string): string[] {
-    const rows = databaseRows(
-      this.#db
-        .prepare(
-          `SELECT source_ref FROM crm_plans WHERE source_id = ?1 AND (ends_on IS NULL OR ends_on >= ?2)
+    const rows = this.#store.sql.all(
+      "openRefs",
+      `SELECT source_ref FROM crm_plans WHERE source_id = ?1 AND (ends_on IS NULL OR ends_on >= ?2)
            UNION ALL SELECT source_ref FROM crm_payments WHERE source_id = ?1 AND paid_at IS NULL`,
-        )
-        .all(sourceId, this.#store.today()),
+      [sourceId, this.#store.today()],
     );
     return rows.map((row) => requiredStringColumn(row, "source_ref"));
   }

@@ -1,4 +1,3 @@
-import type { SQLInputValue } from "node:sqlite";
 import {
   CRM_LIMITS,
   CRM_PRIVATE_FIELDS,
@@ -14,6 +13,7 @@ import {
 import { isNumber, isOneOf, isString } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import type { Effect } from "effect";
+import type { Bound } from "../database/area-statements";
 import { databaseRows } from "../database/database-rows";
 import { CrmError } from "./crm-handle";
 import {
@@ -194,6 +194,54 @@ function limitOf(limit: number | undefined): number {
   return Math.min(Math.max(Math.trunc(limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
 }
 
+/** The input of `db:crm.find` (crates/db/src/crm.rs `FindInput`): the resolved parts of a customer search. */
+interface FindParts {
+  today: string;
+  query: boolean;
+  text?: { fields: string; pattern: string };
+  number?: number;
+  statusId?: string;
+  tagId?: string;
+  payment?: "late" | "paid-up" | "open";
+  after?: number;
+  limit: number;
+}
+
+/** The statement of a customer search; `find_sql` in crates/db/src/crm.rs builds the same text. */
+function findStatement(parts: FindParts): { sql: string; values: Bound[] } {
+  const values: Bound[] = [parts.today];
+  const param = (value: Bound) => {
+    values.push(value);
+    return `?${values.length}`;
+  };
+  const where: string[] = [];
+  if (parts.query) {
+    const matches: string[] = [];
+    if (parts.text) {
+      matches.push(`EXISTS (SELECT 1 FROM json_each(c.search_text) AS j
+          WHERE j.key IN (SELECT value FROM json_each(${param(parts.text.fields)}))
+          AND j.value LIKE ${param(parts.text.pattern)} ESCAPE '\\')`);
+    }
+    if (parts.number !== undefined) matches.push(`c.number = ${param(parts.number)}`);
+    where.push(matches.length > 0 ? `(${matches.join(" OR ")})` : "0");
+  }
+  if (parts.statusId !== undefined) where.push(`c.status_id = ${param(parts.statusId)}`);
+  if (parts.tagId !== undefined)
+    where.push(
+      `EXISTS (SELECT 1 FROM crm_customer_tags AS ct WHERE ct.customer_id = c.customer_id AND ct.tag_id = ${param(parts.tagId)})`,
+    );
+  const late =
+    "EXISTS (SELECT 1 FROM crm_payments AS p WHERE p.customer_id = c.customer_id AND p.paid_at IS NULL AND p.due_on < ?1)";
+  if (parts.payment === "late") where.push(late);
+  if (parts.payment === "paid-up") where.push(`NOT ${late}`);
+  if (parts.payment === "open")
+    where.push("EXISTS (SELECT 1 FROM crm_payments AS p WHERE p.customer_id = c.customer_id AND p.paid_at IS NULL)");
+  if (parts.after !== undefined) where.push(`c.number > ${param(parts.after)}`);
+  const sql = `SELECT ${CRM_CUSTOMER_COLUMNS} FROM crm_customers AS c
+           ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY c.number LIMIT ${param(parts.limit + 1)}`;
+  return { sql, values };
+}
+
 export class CrmAgentView {
   readonly #store: CrmStore;
 
@@ -301,25 +349,17 @@ export class CrmAgentView {
 
   find(agentId: string, input: CrmAgentFindInput): CrmAgentRecord {
     const hidden = this.#allow(agentId);
-    const values: SQLInputValue[] = [this.#store.today()];
-    const param = (value: SQLInputValue) => {
-      values.push(value);
-      return `?${values.length}`;
-    };
-    const where: string[] = [];
+    const parts: FindParts = { today: this.#store.today(), query: false, limit: 0 };
     const query = input.query?.trim();
     if (query) {
-      const matches: string[] = [];
+      parts.query = true;
       const visible = CRM_TEXT_FIELDS.filter((field) => !hidden.has(field));
       if (visible.length > 0) {
         const pattern = `%${normalizeCrmSearch(query).replace(/[\\%_]/gu, "\\$&")}%`;
-        matches.push(`EXISTS (SELECT 1 FROM json_each(c.search_text) AS j
-          WHERE j.key IN (SELECT value FROM json_each(${param(JSON.stringify(visible))}))
-          AND j.value LIKE ${param(pattern)} ESCAPE '\\')`);
+        parts.text = { fields: JSON.stringify(visible), pattern };
       }
       const number = /^(?:customer\s*)?#?(\d{1,15})$/iu.exec(query)?.[1];
-      if (number !== undefined) matches.push(`c.number = ${param(Number(number))}`);
-      where.push(matches.length > 0 ? `(${matches.join(" OR ")})` : "0");
+      if (number !== undefined) parts.number = Number(number);
     }
     const refuse = (part: CrmPrivateField) => {
       if (hidden.has(part)) throw crmRefused("error.crm.fieldPrivate");
@@ -327,31 +367,17 @@ export class CrmAgentView {
     if (input.status !== undefined) refuse("status");
     if (input.tag !== undefined) refuse("tags");
     if (input.payment === "late" || input.payment === "paid-up") refuse("dates");
-    if (input.status !== undefined) where.push(`c.status_id = ${param(this.#resolveStatus(input.status))}`);
-    if (input.tag !== undefined)
-      where.push(
-        `EXISTS (SELECT 1 FROM crm_customer_tags AS ct WHERE ct.customer_id = c.customer_id AND ct.tag_id = ${param(this.#resolveTag(input.tag))})`,
-      );
-    const late =
-      "EXISTS (SELECT 1 FROM crm_payments AS p WHERE p.customer_id = c.customer_id AND p.paid_at IS NULL AND p.due_on < ?1)";
-    if (input.payment === "late") where.push(late);
-    if (input.payment === "paid-up") where.push(`NOT ${late}`);
-    if (input.payment === "open")
-      where.push("EXISTS (SELECT 1 FROM crm_payments AS p WHERE p.customer_id = c.customer_id AND p.paid_at IS NULL)");
+    if (input.status !== undefined) parts.statusId = this.#resolveStatus(input.status);
+    if (input.tag !== undefined) parts.tagId = this.#resolveTag(input.tag);
+    if (input.payment !== undefined) parts.payment = input.payment;
     if (input.cursor !== undefined) {
       const after = Number(input.cursor);
       if (!Number.isSafeInteger(after) || after < 0) throw crmRefused("error.crm.badCursor");
-      where.push(`c.number > ${param(after)}`);
+      parts.after = after;
     }
     const limit = limitOf(input.limit);
-    const rows = databaseRows(
-      this.#store.db
-        .prepare(
-          `SELECT ${CRM_CUSTOMER_COLUMNS} FROM crm_customers AS c
-           ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY c.number LIMIT ${param(limit + 1)}`,
-        )
-        .all(...values),
-    ).map(decodeCrmCustomer);
+    parts.limit = limit;
+    const rows = databaseRows(this.#findRows(parts)).map(decodeCrmCustomer);
     const customers = rows.slice(0, limit);
     const last = customers.at(-1);
     return {
@@ -359,6 +385,13 @@ export class CrmAgentView {
       ...(rows.length > limit && last ? { next: String(last.number) } : {}),
       ...compact({ hiddenFields: hiddenList(hidden) }),
     };
+  }
+
+  #findRows(parts: FindParts): unknown {
+    const rust = this.#store.rust();
+    if (rust) return rust.call<unknown>("db:crm.find", parts);
+    const { sql, values } = findStatement(parts);
+    return this.#store.db.prepare(sql).all(...values);
   }
 
   customer(agentId: string, customerId: string): CrmAgentRecord {
@@ -369,20 +402,23 @@ export class CrmAgentView {
       if (field === "name") continue;
       text[field] = hidden.has(field) ? CRM_HIDDEN : customer[field];
     }
-    const payments = (where: string, order: string, limit: number) =>
-      databaseRows(
-        this.#store.db
-          .prepare(`${CRM_PAYMENT_SELECT} WHERE p.customer_id = ? AND ${where} ORDER BY ${order} LIMIT ?`)
-          .all(customer.id, limit),
-      ).map((row) => {
-        const { customer: _customer, ...payment } = this.#payment(decodeCrmPayment(row), hidden);
-        return payment;
-      });
-    const activity = databaseRows(
-      this.#store.db
-        .prepare("SELECT * FROM crm_activity WHERE customer_id = ? ORDER BY created_at DESC, activity_id DESC LIMIT ?")
-        .all(customer.id, CUSTOMER_ACTIVITY),
-    ).flatMap((row) => this.#activity(decodeCrmActivity(row), hidden) ?? []);
+    const payments = (op: string, where: string, order: string, limit: number) =>
+      this.#store.sql
+        .all(op, `${CRM_PAYMENT_SELECT} WHERE p.customer_id = ? AND ${where} ORDER BY ${order} LIMIT ?`, [
+          customer.id,
+          limit,
+        ])
+        .map((row) => {
+          const { customer: _customer, ...payment } = this.#payment(decodeCrmPayment(row), hidden);
+          return payment;
+        });
+    const activity = this.#store.sql
+      .all(
+        "customerActivity",
+        "SELECT * FROM crm_activity WHERE customer_id = ? ORDER BY created_at DESC, activity_id DESC LIMIT ?",
+        [customer.id, CUSTOMER_ACTIVITY],
+      )
+      .flatMap((row) => this.#activity(decodeCrmActivity(row), hidden) ?? []);
     const amounts = !hidden.has("amounts");
     const dates = !hidden.has("dates");
     return compact({
@@ -406,8 +442,14 @@ export class CrmAgentView {
               source: plan.source,
             }),
           ),
-      openPayments: payments("p.paid_at IS NULL", dates ? "p.due_on, p.number" : "p.number", CUSTOMER_OPEN_PAYMENTS),
+      openPayments: payments(
+        `customerPayments:open:${dates ? "dates" : "plain"}`,
+        "p.paid_at IS NULL",
+        dates ? "p.due_on, p.number" : "p.number",
+        CUSTOMER_OPEN_PAYMENTS,
+      ),
       recentPaid: payments(
+        `customerPayments:paid:${dates ? "dates" : "plain"}`,
         "p.paid_at IS NOT NULL",
         dates ? "p.paid_at DESC, p.number DESC" : "p.number DESC",
         CUSTOMER_PAID_PAYMENTS,
@@ -421,7 +463,8 @@ export class CrmAgentView {
     const hidden = this.#allow(agentId);
     const dates = !hidden.has("dates");
     const where = ["p.paid_at IS NULL"];
-    const values: SQLInputValue[] = [];
+    const values: Bound[] = [];
+    let cursor = "-";
     if (input.state === "late") {
       if (!dates) throw crmRefused("error.crm.fieldPrivate");
       where.push("p.due_on < ?");
@@ -437,18 +480,19 @@ export class CrmAgentView {
       if (dates) {
         where.push("(p.due_on, p.number) > (?, ?)");
         values.push(dueOn, number);
+        cursor = "d";
       } else {
         where.push("p.number > ?");
         values.push(number);
+        cursor = "n";
       }
     }
     const limit = limitOf(input.limit);
     const order = dates ? "p.due_on, p.number" : "p.number";
-    const rows = databaseRows(
-      this.#store.db
-        .prepare(`${CRM_PAYMENT_SELECT} WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`)
-        .all(...values, limit + 1),
-    ).map(decodeCrmPayment);
+    const op = `agentPayments:${input.state === "late" ? "l" : "-"}:${input.customerId === undefined ? "-" : "c"}:${cursor}:${dates ? "dates" : "plain"}`;
+    const rows = this.#store.sql
+      .all(op, `${CRM_PAYMENT_SELECT} WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`, [...values, limit + 1])
+      .map(decodeCrmPayment);
     const payments = rows.slice(0, limit);
     const last = payments.at(-1);
     return {

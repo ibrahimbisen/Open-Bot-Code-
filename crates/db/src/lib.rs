@@ -27,6 +27,7 @@ pub mod mailbox_projection;
 pub mod channel_memory;
 pub mod channel_writes;
 pub mod channels;
+pub mod crm;
 pub mod mcp;
 pub mod memory;
 pub mod mailbox;

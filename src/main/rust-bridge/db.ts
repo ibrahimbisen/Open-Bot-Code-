@@ -88,7 +88,8 @@ export type RustDbArea =
   | "messaging"
   | "projects"
   | "routineextras"
-  | "mailbox";
+  | "mailbox"
+  | "crm";
 
 export const RUST_DB_AREAS: readonly RustDbArea[] = [
   "memory",
@@ -105,6 +106,7 @@ export const RUST_DB_AREAS: readonly RustDbArea[] = [
   "projects",
   "routineextras",
   "mailbox",
+  "crm",
 ];
 
 /**

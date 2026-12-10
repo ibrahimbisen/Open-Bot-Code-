@@ -7,6 +7,7 @@ import { anyRustDbArea, type RustDbArea, rustDbAreaEnabled, rustDbAreaEnv } from
 import { useRustAgentStateBackend } from "./db-agentstate";
 import { useRustBrowserBackend } from "./db-browser";
 import { useRustChannelsBackend } from "./db-channels";
+import { useRustCrmBackend } from "./db-crm";
 import { useRustMailboxBackend } from "./db-mailbox";
 import { useRustMcpBackend } from "./db-mcp";
 import { useRustMemoryBackend } from "./db-memory";
@@ -83,6 +84,7 @@ export async function startRustMainDb(options: {
       "projects",
       "routineextras",
       "mailbox",
+      "crm",
     ] as const
   ).filter((area) => rustDbAreaEnabled(area, env));
   if (areas.includes("memory")) useRustMemoryBackend(helper);
@@ -99,6 +101,7 @@ export async function startRustMainDb(options: {
   if (areas.includes("projects")) useRustProjectsBackend(helper);
   if (areas.includes("routineextras")) useRustRoutineExtrasBackend(helper);
   if (areas.includes("mailbox")) useRustMailboxBackend(helper);
+  if (areas.includes("crm")) useRustCrmBackend(helper);
   options.logger?.info(`Rust database areas on: ${areas.join(", ")}.`);
   return { db: helper, areas, close: () => helper.close() };
 }

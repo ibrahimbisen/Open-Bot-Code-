@@ -297,6 +297,8 @@ pub const METHODS: &[&str] = &[
     "db:routineextras.deleteLinks",
     "db:routineextras.clearDestination",
     "db:mailbox.q",
+    "db:crm.q",
+    "db:crm.find",
 ];
 
 /// The areas of `codebot.db` that can move to Rust one at a time. Each has its own switch
@@ -317,6 +319,7 @@ pub struct Areas {
     pub projects: bool,
     pub routineextras: bool,
     pub mailbox: bool,
+    pub crm: bool,
 }
 
 fn flag_on(value: Option<String>) -> bool {
@@ -324,7 +327,7 @@ fn flag_on(value: Option<String>) -> bool {
 }
 
 impl Areas {
-    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true, channels: true, agentstate: true, browser: true, messaging: true, projects: true, routineextras: true, mailbox: true };
+    pub const ALL: Areas = Areas { memory: true, roster: true, usage: true, threads: true, routines: true, mcp: true, workflows: true, channels: true, agentstate: true, browser: true, messaging: true, projects: true, routineextras: true, mailbox: true, crm: true };
 
     pub fn from_env() -> Self {
         let read = |name: &str| flag_on(std::env::var(name).ok());
@@ -343,11 +346,12 @@ impl Areas {
             projects: read("CODEBOT_RUST_DB_PROJECTS"),
             routineextras: read("CODEBOT_RUST_DB_ROUTINEEXTRAS"),
             mailbox: read("CODEBOT_RUST_DB_MAILBOX"),
+            crm: read("CODEBOT_RUST_DB_CRM"),
         }
     }
 
     pub fn any(&self) -> bool {
-        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows || self.channels || self.agentstate || self.browser || self.messaging || self.projects || self.routineextras || self.mailbox
+        self.memory || self.roster || self.usage || self.threads || self.routines || self.mcp || self.workflows || self.channels || self.agentstate || self.browser || self.messaging || self.projects || self.routineextras || self.mailbox || self.crm
     }
 
     pub fn allows(&self, method: &str) -> bool {
@@ -366,6 +370,7 @@ impl Areas {
             Some("projects") => self.projects,
             Some("routineextras") => self.routineextras,
             Some("mailbox") => self.mailbox,
+            Some("crm") => self.crm,
             _ => method == "db:init",
         }
     }
@@ -606,6 +611,7 @@ impl MainDb {
             Some(("projects", op)) => crate::projects::call(db, op, input).map_err(EndpointError::from),
             Some(("routineextras", op)) => crate::routine_extras::call(db, op, input).map_err(EndpointError::from),
             Some(("mailbox", op)) => crate::mailbox::call(db, op, input).map_err(EndpointError::from),
+            Some(("crm", op)) => crate::crm::call(db, op, input).map_err(EndpointError::from),
             _ => Err(EndpointError { code: METHOD_NOT_FOUND, message: format!("Unknown method {method}"), reason: None, sqlite_code: None }),
         }
     }

@@ -47,6 +47,9 @@ import {
 import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "@codebot/contracts/runtime-values";
 import { type SourceMessages, sourceText } from "@codebot/i18n/source";
 import type { CodeBotDatabase } from "../codebot-database";
+import type { AreaRust } from "../database/area-route";
+import { type AreaStatements, areaStatements, type Bound } from "../database/area-statements";
+import { crmGoesToRust } from "../database/crm-route";
 import {
   checkedColumn,
   databaseRow,
@@ -378,14 +381,22 @@ export interface CrmStoreOptions {
 export class CrmStore {
   readonly #database: CodeBotDatabase;
   readonly #now: () => Date;
+  /** The statements of `db:crm.q`: on Rust when CODEBOT_RUST_DB_CRM is on outside a TS save step, else on TS. */
+  readonly sql: AreaStatements;
 
   constructor(options: CrmStoreOptions) {
     this.#database = options.database;
     this.#now = options.now;
+    this.sql = areaStatements(this.#database, crmGoesToRust, "db:crm.q");
   }
 
   get db() {
     return this.#database.connection;
+  }
+
+  /** The Rust database when the CRM statements go there now (see `sql`). */
+  rust(): AreaRust | null {
+    return crmGoesToRust(this.#database);
   }
 
   today(): string {
@@ -401,71 +412,70 @@ export class CrmStore {
   }
 
   customerRecord(customerId: string): CrmCustomerRecord {
-    const row = databaseRow(this.db.prepare("SELECT * FROM crm_customers WHERE customer_id = ?").get(customerId));
+    const row = this.sql.get("customerRecord", "SELECT * FROM crm_customers WHERE customer_id = ?", [customerId]);
     if (!row) throw crmMissing("error.crm.customerMissing");
     return decodeCrmCustomerRecord(row);
   }
 
   customer(customerId: string): CrmCustomer {
-    const row = databaseRow(
-      this.db
-        .prepare(`SELECT ${CRM_CUSTOMER_COLUMNS} FROM crm_customers AS c WHERE c.customer_id = ?2`)
-        .get(this.today(), customerId),
+    const row = this.sql.get(
+      "customer",
+      `SELECT ${CRM_CUSTOMER_COLUMNS} FROM crm_customers AS c WHERE c.customer_id = ?2`,
+      [this.today(), customerId],
     );
     if (!row) throw crmMissing("error.crm.customerMissing");
     return decodeCrmCustomer(row);
   }
 
   plan(planId: string): CrmPlan {
-    const row = databaseRow(
-      this.db
-        .prepare(`SELECT p.*, ${crmSourceKindColumn("p")} AS source_kind FROM crm_plans AS p WHERE p.plan_id = ?`)
-        .get(planId),
+    const row = this.sql.get(
+      "plan",
+      `SELECT p.*, ${crmSourceKindColumn("p")} AS source_kind FROM crm_plans AS p WHERE p.plan_id = ?`,
+      [planId],
     );
     if (!row) throw crmMissing("error.crm.planMissing");
     return decodePlan(row);
   }
 
   payment(paymentId: string): CrmPaymentRecord {
-    const row = databaseRow(this.db.prepare(`${CRM_PAYMENT_SELECT} WHERE p.payment_id = ?`).get(paymentId));
+    const row = this.sql.get("payment", `${CRM_PAYMENT_SELECT} WHERE p.payment_id = ?`, [paymentId]);
     if (!row) throw crmMissing("error.crm.paymentMissing");
     return decodeCrmPayment(row);
   }
 
   status(statusId: string): CrmStatusRecord {
-    const row = databaseRow(this.db.prepare("SELECT * FROM crm_statuses WHERE status_id = ?").get(statusId));
+    const row = this.sql.get("status", "SELECT * FROM crm_statuses WHERE status_id = ?", [statusId]);
     if (!row) throw crmMissing("error.crm.statusMissing");
     return decodeStatus(row);
   }
 
   tag(tagId: string): CrmTag {
-    const row = databaseRow(this.db.prepare("SELECT * FROM crm_tags WHERE tag_id = ?").get(tagId));
+    const row = this.sql.get("tag", "SELECT * FROM crm_tags WHERE tag_id = ?", [tagId]);
     if (!row) throw crmMissing("error.crm.tagMissing");
     return decodeTag(row);
   }
 
   statuses(): CrmStatusRecord[] {
-    return databaseRows(this.db.prepare("SELECT * FROM crm_statuses ORDER BY position, status_id").all()).map(
-      decodeStatus,
-    );
+    return this.sql.all("statuses", "SELECT * FROM crm_statuses ORDER BY position, status_id", []).map(decodeStatus);
   }
 
   tags(): CrmTag[] {
-    return databaseRows(this.db.prepare("SELECT * FROM crm_tags ORDER BY label, tag_id").all()).map(decodeTag);
+    return this.sql.all("tags", "SELECT * FROM crm_tags ORDER BY label, tag_id", []).map(decodeTag);
   }
 
   privateFields(): CrmPrivateField[] {
-    return databaseRows(this.db.prepare("SELECT field FROM crm_private_fields").all())
+    return this.sql
+      .all("privateFields", "SELECT field FROM crm_private_fields", [])
       .map((row) => checkedColumn(row, "field", CRM_PRIVATE_FIELDS))
       .sort((left, right) => CRM_PRIVATE_FIELDS.indexOf(left) - CRM_PRIVATE_FIELDS.indexOf(right));
   }
 
   sources(): CrmSource[] {
-    return databaseRows(this.db.prepare("SELECT * FROM crm_sources ORDER BY kind").all()).map(decodeSource);
+    return this.sql.all("sources", "SELECT * FROM crm_sources ORDER BY kind", []).map(decodeSource);
   }
 
   source(sourceId: string): CrmSource {
-    const row = databaseRow(this.db.prepare("SELECT * FROM crm_sources WHERE source_id = ?").get(sourceId));
+    const row = this.sql.get("source", "SELECT * FROM crm_sources WHERE source_id = ?", [sourceId]);
     if (!row) throw crmMissing("error.crm.sourceMissing");
     return decodeSource(row);
   }
@@ -491,58 +501,57 @@ export class CrmStore {
 
   hasAgentAccess(agentId: string): boolean {
     return (
-      databaseRow(this.db.prepare("SELECT 1 AS found FROM crm_agent_access WHERE agent_id = ?").get(agentId)) !== null
+      this.sql.get("hasAgentAccess", "SELECT 1 AS found FROM crm_agent_access WHERE agent_id = ?", [agentId]) !== null
     );
   }
 
   tagIdsOf(customerId: string): string[] {
-    return databaseRows(
-      this.db.prepare("SELECT tag_id FROM crm_customer_tags WHERE customer_id = ?").all(customerId),
-    ).map((row) => requiredStringColumn(row, "tag_id"));
+    return this.sql
+      .all("tagIdsOf", "SELECT tag_id FROM crm_customer_tags WHERE customer_id = ?", [customerId])
+      .map((row) => requiredStringColumn(row, "tag_id"));
   }
 
   overview(): CrmOverview {
-    const proposals = databaseRows(
-      this.db
-        .prepare(
-          `SELECT * FROM crm_proposals WHERE state = 'pending'
+    const proposals = this.sql
+      .all(
+        "pendingProposals",
+        `SELECT * FROM crm_proposals WHERE state = 'pending'
            ORDER BY created_at DESC, proposal_id DESC LIMIT ${CRM_LIMITS.pendingProposals}`,
-        )
-        .all(),
-    ).flatMap((row): CrmProposal[] => {
-      const change = JSON.parse(requiredStringColumn(row, "change_json"));
-      if (!isCrmProposedChange(change)) return [];
-      return [
-        {
-          id: requiredStringColumn(row, "proposal_id"),
-          agentId: requiredStringColumn(row, "agent_id"),
-          customerId: optionalStringColumn(row, "customer_id"),
-          threadId: optionalStringColumn(row, "thread_id"),
-          reason: requiredStringColumn(row, "reason"),
-          change,
-          createdAt: requiredStringColumn(row, "created_at"),
-        },
-      ];
-    });
+        [],
+        [CRM_LIMITS.pendingProposals],
+      )
+      .flatMap((row): CrmProposal[] => {
+        const change = JSON.parse(requiredStringColumn(row, "change_json"));
+        if (!isCrmProposedChange(change)) return [];
+        return [
+          {
+            id: requiredStringColumn(row, "proposal_id"),
+            agentId: requiredStringColumn(row, "agent_id"),
+            customerId: optionalStringColumn(row, "customer_id"),
+            threadId: optionalStringColumn(row, "thread_id"),
+            reason: requiredStringColumn(row, "reason"),
+            change,
+            createdAt: requiredStringColumn(row, "created_at"),
+          },
+        ];
+      });
     return {
       statuses: this.statuses().map(({ id, label, tone }) => ({ id, label, tone })),
       tags: this.tags(),
       privateFields: this.privateFields(),
-      agentIds: databaseRows(
-        this.db.prepare("SELECT agent_id FROM crm_agent_access ORDER BY granted_at, agent_id").all(),
-      ).map((row) => requiredStringColumn(row, "agent_id")),
+      agentIds: this.sql
+        .all("agentIds", "SELECT agent_id FROM crm_agent_access ORDER BY granted_at, agent_id", [])
+        .map((row) => requiredStringColumn(row, "agent_id")),
       proposals,
       sources: this.sources(),
     };
   }
 
   customers(input: CrmCustomerPageInput): CrmCustomerPage {
-    const rows = databaseRows(
-      this.db
-        .prepare(
-          `SELECT ${CRM_CUSTOMER_COLUMNS} FROM crm_customers AS c WHERE c.number > ?2 ORDER BY c.number LIMIT ?3`,
-        )
-        .all(this.today(), input.after ?? 0, CRM_LIMITS.page + 1),
+    const rows = this.sql.all(
+      "customersPage",
+      `SELECT ${CRM_CUSTOMER_COLUMNS} FROM crm_customers AS c WHERE c.number > ?2 ORDER BY c.number LIMIT ?3`,
+      [this.today(), input.after ?? 0, CRM_LIMITS.page + 1],
     );
     const customers = rows.slice(0, CRM_LIMITS.page).map(decodeCrmCustomer);
     return { customers, next: rows.length > CRM_LIMITS.page ? (customers.at(-1)?.number ?? null) : null };
@@ -551,7 +560,7 @@ export class CrmStore {
   payments(input: CrmPaymentPageInput): CrmPaymentPage {
     const open = input.state === "open";
     const where = [open ? "p.paid_at IS NULL" : "p.paid_at IS NOT NULL"];
-    const values: SQLInputValue[] = [];
+    const values: Bound[] = [];
     if (input.customerId !== undefined) {
       where.push("p.customer_id = ?");
       values.push(input.customerId);
@@ -562,11 +571,13 @@ export class CrmStore {
       values.push(key, number);
     }
     const order = open ? "p.due_on, p.number" : "p.paid_at DESC, p.number DESC";
-    const rows = databaseRows(
-      this.db
-        .prepare(`${CRM_PAYMENT_SELECT} WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`)
-        .all(...values, CRM_LIMITS.page + 1),
-    ).map(decodeCrmPayment);
+    const op = `paymentsPage:${open ? "open" : "paid"}:${input.customerId === undefined ? "-" : "c"}:${input.after === undefined ? "-" : "a"}`;
+    const rows = this.sql
+      .all(op, `${CRM_PAYMENT_SELECT} WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`, [
+        ...values,
+        CRM_LIMITS.page + 1,
+      ])
+      .map(decodeCrmPayment);
     const payments = rows.slice(0, CRM_LIMITS.page);
     const last = payments.at(-1);
     return {
@@ -580,21 +591,21 @@ export class CrmStore {
 
   activity(input: CrmActivityPageInput): CrmActivityPage {
     this.customerRecord(input.customerId);
-    const values: SQLInputValue[] = [input.customerId];
+    const values: Bound[] = [input.customerId];
     let after = "";
     if (input.after !== undefined) {
       const [createdAt, activityId] = decodeCrmTextCursor(input.after);
       after = "AND (created_at, activity_id) < (?, ?)";
       values.push(createdAt, activityId);
     }
-    const rows = databaseRows(
-      this.db
-        .prepare(
-          `SELECT * FROM crm_activity WHERE customer_id = ? ${after}
+    const rows = this.sql
+      .all(
+        `activityPage:${after === "" ? "-" : "a"}`,
+        `SELECT * FROM crm_activity WHERE customer_id = ? ${after}
            ORDER BY created_at DESC, activity_id DESC LIMIT ?`,
-        )
-        .all(...values, ACTIVITY_PAGE_SIZE + 1),
-    ).map(decodeCrmActivity);
+        [...values, ACTIVITY_PAGE_SIZE + 1],
+      )
+      .map(decodeCrmActivity);
     const activity = rows.slice(0, ACTIVITY_PAGE_SIZE);
     const last = activity.at(-1);
     return {
