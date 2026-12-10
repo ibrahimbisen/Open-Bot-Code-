@@ -35,6 +35,13 @@ Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off)
   reloads it on next use (Electron crash parity: not for tabs with a card, a secret, a take-over or user control; not
   after 3 browser ends in a minute). `RustTabSignals.detachAll/forgetPushed`. A `BUSY` reply is sent again (20 ms
   doubling to 500 ms, about 60 s): the host runs 16 requests at once and the TS engine has no limit.
+- **Reply framing:** `RustBrowserHost` ended reply lines with `node:readline`, which also ends a line at U+2028 and
+  U+2029 (serde_json writes them raw, e.g. in a page title): `onJsonLines` (bytes, "\n" only) now; test in
+  `browser.test.ts`. The "Not now" check counted a missing file as declined at time 0 (`declinedAt` = minus infinity
+  now).
+- **Engine golden test:** `tests/engine.rs` gives each fixture page 15 px scrollbars (the goldens were recorded with
+  classic scrollbars; with macOS overlay scrollbars the viewport was 1280 px wide instead of 1265 and right-aligned
+  clips moved by 15 px).
 - **Privacy fixes:** hosted dialog texts are scrubbed like the Electron engine (`BrowserHost.dialogText`: card scrub +
   `redactText`, 2,000 chars) for the agent state and the live pane; hosted snapshot/page status title and URL (QA 8, 9).
 - **QA-BD bugs fixed here:** 6 (lone surrogate: `line_json.rs`, reply `BAD_REQUEST` with the id), 7 (host death), 8, 9,

@@ -27,8 +27,10 @@ other workers get the lock in between. A session stops itself after 20 minutes a
 Output: `.codebot-build/e2e/runs/<run id>/` with `summary.md`, `summary.json`, `manifest.json` (Electron, binary
 hashes and build times, git head, dirty file count) and per flag set `profiles/<name>/result.json`,
 `app-A.log` / `app-B.log` / `app-C.log` (first launch, restart, after the crash) and `codex.jsonl` (fake Codex log).
-The exit code is 0 when no flag set has a FAIL or DIFF. Verdicts: `safe` = every scenario as flags off; `partial` =
-only blocked scenarios differ; `fails` = at least one FAIL or DIFF.
+Exit code: 0 when the flags-off run passes every scenario and every other flag set is `safe` or `partial`; 1
+otherwise; 2 when a heavy-lock call ended early (killed, or the run could not be prepared), so results are missing.
+Verdicts: `safe` = every scenario as flags off; `partial` = only blocked scenarios differ; `unproven` = a scenario
+fails with the flags off too, so it says nothing about the flags; `fails` = at least one FAIL or DIFF.
 
 ## How it works
 
@@ -82,14 +84,14 @@ only blocked scenarios differ; `fails` = at least one FAIL or DIFF.
 | agent | launch A | `agent.createAgent` on Codex `gpt-5.5` with a first message, listed, first reply completed |
 | explorer | launch A | agent folder: `explorer.roots`, `create` a file, `list`, `read` (the group that `CODEBOT_RUST_GROUPS=explorer` sends to Rust) |
 | skills | launch A | a skill folder in the agent folder: `skills.localCreate` (archive check: `catalog:skills.inspectArchive` with `CATALOG`), `localList`, `localGet`; `customAgents.list` (both stores run in Rust with `SERVICES`) |
-| turn | launch A | one chat turn end to end through the fake provider, reply completed, turn cleared |
+| turn | launch A | one chat turn end to end through the fake provider, reply completed, turn cleared, number of user messages in the conversation (evidence: every message with author, turn and status) |
 | tools | launch A | in one turn: memory `remember` (committed after the turn), shared data create/insert/query, `codebot_browser.open` of the local mock page; then `listMemories` and `listTables` |
 | routines | launch A | `createRoutine` + `testRoutine`, the run ends `succeeded` (its reply goes to the routine's own thread, not the chat) |
 | workflows | launch A | workflow prompt -> agent step, `startRun`, the run and the agent step end `done` |
 | browser | launch A | browser panel `browser.open` of the local page, tab title, close |
 | messaging | launch A | direct mode is available exactly when `MESSAGING` and `CORE` are on (flags off: a probe is refused). With it on, against the Telegram mock (`CODEBOT_MESSAGING_TEST_ORIGIN`): `probeDirect` and `connectDirect` with a bot token and the mock chat, `addTelegramOrchestrator` (Codex), the chat is in `getTelegramOverview`; a message that mentions the bot gets the orchestrator's answer posted to the mock (`sendMessage`) within 120 s; `disconnectTelegramChat`; no request ever goes to `api.telegram.org` |
 | team | launch A | `localServers.create` starts a hidden local server child (mock keychain), it comes online; `listAgents` scoped to it (authenticated Team API); raw requests `GET /v1/compatibility` (protocol 10 and no header), `GET /v1/identity?challenge=`, unauthenticated `GET /v1/me`; its log must not show the Rust Team host fallback; delete |
-| shutdown | quit A | graceful quit: exit code 0 without a signal within 60 s, no child or Rust process left (the app's own 10 s exit watchdog is waited out) |
+| shutdown | quit A | graceful quit: exit code 0 without a signal within 60 s, no child or Rust process left (the app's own 10 s exit watchdog is waited out); every Rust sidecar ends on the `shutdown` request (the app log after the quit has no "did not exit after shutdown, sending SIGTERM" or "after SIGTERM, sending SIGKILL") |
 | restart | launch B | same profile: agent, conversation and memory kept, a new turn works |
 | crash-orphans | kill B | SIGKILL of the main process during a streaming turn: no Rust sidecar keeps running |
 | crash | launch C | after the crash the killed turn is settled (not stuck) and a new turn works |

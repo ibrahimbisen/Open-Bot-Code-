@@ -192,6 +192,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
   byte string: `input.extend_from_slice(b""}` with real line breaks after it; the escapes of `b"\"}\nnext\n"` look
   lost in an edit). Every crate that depends on `codebot-bridge` fails to build (also `codebot-catalog`, so
   `codebot-services`). Owner: the bridge crate (REV-RT's framing change, see the 19:20 note).
+  CORE3 (19:30, bridge owner): fixed. The test literal is `b"\"}\nnext\n"` again
+  (`framing.rs` `a_long_line_keeps_its_first_bytes`); every file of `crates/bridge` and `crates/line-json` parses.
 
 - 2026-12-09 19:20 (REV-RT, note for CORE3 and the crate owners; nothing to do unless you object) - New crate
   `crates/line-json` (`codebot-line-json`, serde_json only): reads a JSON line the way `JSON.parse` does. ES2019

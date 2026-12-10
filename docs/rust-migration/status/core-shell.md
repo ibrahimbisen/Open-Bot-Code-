@@ -97,9 +97,12 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   Downloads with the name and one filter of its type (the `dialog.filter.*` texts; a test compares them with the
   English catalog). The bytes go to a hidden temporary file beside the chosen path, then a rename puts it over the
   path; a failed write removes the temporary file and keeps the old one. `{saved: true}`, `{saved: false}` on cancel,
-  else a rejection with the OS error text. Tests: `velm_save::tests` (12, among them the five formats byte for byte,
-  cancel, a failed write), `velm::tests::only_the_main_window_calls_velm_and_gets_its_events`,
-  `electron-shim.dom.test.ts` (raw body and headers, bad inputs, a failed save rejects like Electron).
+  else a rejection in Node's words, as `writeFile` and `rename` give it in the Electron app (`node_error`: `EACCES:
+  permission denied, open '<file>'`; the name from the error number on Unix, else from the error kind). The renderer
+  reads the name (`errnoCode`) and shows the app's own sentence. Tests: `velm_save::tests` (13, among them the five
+  formats byte for byte, cancel, a folder that may not be written, a failed write, Node's words),
+  `velm::tests::only_the_main_window_calls_velm_and_gets_its_events`, `electron-shim.dom.test.ts` (raw body and
+  headers, bad inputs, a failed save rejects like Electron).
 - Events go only to their own window (Velm QA-5): the shim and the drop listener listen with `target: <own webview
   label>` (`tauri-global.ts` `webviewLabel`). Tauri 2 gives a listener without a target every event, also an
   `emit_to` for another window, so before this a chat window also got the main window's Velm events and drops.
