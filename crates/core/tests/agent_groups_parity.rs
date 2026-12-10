@@ -136,6 +136,35 @@ fn rust_payload(value: &Value, ts: &Ids, rust: &Ids) -> Value {
     }
 }
 
+/// The events of one command (`clear` forgets several memories in one command) come in the order of `list`, which
+/// breaks `updated_at` ties by the memory id: counters in TypeScript, random v4 ids in Rust. The rows of one command
+/// are put in label order (the creation order) on both sides; the `sequence` numbers and event ids stay where they were.
+fn command_rows_in_label_order(value: Value) -> Value {
+    let Value::Array(mut rows) = value else { return value };
+    let mut start = 0;
+    while start < rows.len() {
+        let command = rows[start].get("command_id").cloned();
+        let mut end = start + 1;
+        while end < rows.len() && command.is_some() && rows[end].get("command_id") == command.as_ref() {
+            end += 1;
+        }
+        let label = |row: &Value| {
+            row.get("aggregate_id")?.as_str()?.strip_prefix("<id-")?.strip_suffix('>')?.parse::<u64>().ok()
+        };
+        if end - start > 1 && rows[start..end].iter().all(|row| label(row).is_some()) {
+            let places: Vec<(Value, Value)> =
+                rows[start..end].iter().map(|row| (row["sequence"].clone(), row["event_id"].clone())).collect();
+            rows[start..end].sort_by_key(|row| label(row));
+            for (row, (sequence, event_id)) in rows[start..end].iter_mut().zip(places) {
+                row["sequence"] = sequence;
+                row["event_id"] = event_id;
+            }
+        }
+        start = end;
+    }
+    Value::Array(rows)
+}
+
 fn rows(connection: &rusqlite::Connection, sql: &str) -> Value {
     let mut statement = connection.prepare(sql).expect("prepare the dump");
     let columns: Vec<String> = statement.column_names().into_iter().map(str::to_owned).collect();
@@ -265,7 +294,8 @@ fn the_rust_channels_give_the_electron_answers() {
                         let sql = DUMPS.iter().find(|(name, _)| name == table).expect("a known dump").1;
                         db.with_db(|db| rows(db.connection(), sql)).expect("the database is open")
                     };
-                    assert_eq!(rust.canon(&actual), ts.canon(expected), "table {table} of {}", at());
+                    let (actual, expected) = (command_rows_in_label_order(rust.canon(&actual)), command_rows_in_label_order(ts.canon(expected)));
+                    assert_eq!(actual, expected, "table {table} of {}", at());
                 }
             }
             other => panic!("unknown step {other}"),
