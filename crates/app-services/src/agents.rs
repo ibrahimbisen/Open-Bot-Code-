@@ -1030,6 +1030,13 @@ pub trait AgentService: Send + Sync {
     /// it from its database threads, in order. Not ready: nothing to do.
     fn notify_crm_changed(&self) {}
 
+    /// `refreshAgentRuntime(agentId)`: the agent's runtime reads its skills again (the skill service calls it after an
+    /// install, a removal or a switch, then emits `{ type: "skills-changed", agentId }` itself). Not ready: nothing to
+    /// refresh (the `Effect.void` default of `SkillMarketplaceService`).
+    async fn refresh_agent_runtime(&self, agent_id: &str) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
     // Workflows (WF-B `workflows`: the dependencies of `createWorkflows` in application-services.ts).
 
     /// `armRoutines()`: the routine timer looks again for the next due routine or workflow trigger. Synchronous. Not

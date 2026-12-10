@@ -5,7 +5,7 @@ use codebot_runtime::tools::zod::{self, Pattern, S};
 use serde_json::{Map, Value, json};
 
 use crate::agent_text::text;
-use crate::error::ChannelError;
+use crate::error::{ChannelError, Thrown};
 use crate::js::{IDENTIFIER_LIMIT, js_slice_to};
 use crate::marketplace::contract::{is_skill_category, require_string};
 
@@ -249,7 +249,10 @@ fn zod_parse(schema: S, value: Option<&Value>) -> Result<Map<String, Value>, Cha
     match schema.safe_parse(value) {
         Ok(Value::Object(parsed)) => Ok(parsed),
         Ok(_) => Ok(Map::new()),
-        Err(issues) => Err(ChannelError::plain(zod::error_message(&issues))),
+        Err(issues) => {
+            let message = zod::error_message(&issues);
+            Err(ChannelError::thrown(&Thrown { message: &message, name: Some("ZodError"), ..Thrown::default() }))
+        }
     }
 }
 

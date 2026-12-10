@@ -214,4 +214,7 @@ async fn the_crm_channels_answer_as_the_recorded_typescript_app() {
     for file in files {
         replay(&file).await;
     }
+    // RP-017: a connected Stripe key is a known secret (`parseCrmSourceConnect` calls `registerSecretValue(key)`).
+    let shown = codebot_runtime::redaction::redact_text("the key sk_test_secret was refused");
+    assert!(!shown.contains("sk_test_secret"), "the Stripe key is not redacted: {shown}");
 }

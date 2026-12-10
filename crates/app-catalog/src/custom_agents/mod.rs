@@ -120,6 +120,7 @@ impl CustomAgents {
         if let Err(error) = agents.load() {
             tracing::error!(error = %error.message, "The custom agents could not be loaded.");
         }
+        register_saved_values(&agents);
         Arc::new(Self {
             store: Arc::new(Mutex::new(agents)),
             services: options.services,
@@ -173,9 +174,19 @@ impl CustomAgents {
             return Err(ChannelError::plain(store::text::ID_INVALID));
         }
         assert_agent_args(&input.args).map_err(store_error)?;
+        // `registerSecretValues(input.env values)` before the write, then every value the store keeps for the agent.
+        codebot_runtime::redaction::register_secret_values(
+            input.env.iter().filter_map(|entry| entry.value.as_deref()),
+            false,
+        );
         let agents = Arc::clone(&self.store);
         let persist: Persist = Box::pin(async move {
-            blocking(move || agents.lock().unwrap_or_else(PoisonError::into_inner).save(&input))
+            blocking(move || {
+                let mut store = agents.lock().unwrap_or_else(PoisonError::into_inner);
+                let saved = store.save(&input);
+                register_saved_values(&store);
+                saved
+            })
                 .await
                 .map(|()| Value::Null)
                 .map_err(|error| {
@@ -283,6 +294,18 @@ impl CustomAgents {
         })
         .await
     }
+}
+
+/// RP-017: every environment value the store holds is a known secret for the log and text redaction, as
+/// `CustomAgentStore` registers them (`registerSecretValue(s)` at load, at save and when it opens the sealed values).
+fn register_saved_values(store: &CustomAgentStore) {
+    let configs = store.configs();
+    let values = configs
+        .iter()
+        .filter_map(|config| config["env"].as_array())
+        .flatten()
+        .filter_map(|entry| entry["value"].as_str());
+    codebot_runtime::redaction::register_secret_values(values, false);
 }
 
 // ---- the remote answers (`decodeRemoteCustomAgents`, `decodeRemoteCustomAgentResult`) -------------------------------

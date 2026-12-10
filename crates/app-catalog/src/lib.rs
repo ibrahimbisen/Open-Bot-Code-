@@ -17,6 +17,7 @@ pub mod leftover;
 pub mod marketplace;
 pub mod node_file;
 pub mod scope;
+pub mod skills;
 pub mod sql;
 pub mod templates;
 pub mod text;

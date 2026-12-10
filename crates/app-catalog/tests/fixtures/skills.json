@@ -1,0 +1,2268 @@
+{
+  "format": 1,
+  "api": "https://api.example.test",
+  "agents": [
+    {
+      "id": "a1",
+      "name": "One",
+      "provider": "codex",
+      "workspacePath": "<root>/workspaces/a1"
+    },
+    {
+      "id": "a2",
+      "name": "Two",
+      "provider": "claude",
+      "workspacePath": "<root>/workspaces/a2"
+    },
+    {
+      "id": "a3",
+      "name": "Three",
+      "provider": "codex",
+      "workspacePath": "<root>/workspaces/a3"
+    }
+  ],
+  "setup": {
+    "workspaces/a1/drafts/my-skill/SKILL.md": "---\nname: My Skill\ndescription: My own skill.\n---\nFirst body.\n",
+    "workspaces/a1/drafts/my-skill/notes.md": "Some notes.",
+    "workspaces/a1/.agents/skills/folder-skill/SKILL.md": "---\nname: Folder Skill\ndescription: A skill in a folder.\n---\nBody.\n",
+    "workspaces/a1/.claude/skills/own/SKILL.md": "---\nname: Own\ndescription: My own skill in a folder.\n---\nOwn body.\n",
+    "workspaces/a2/.keep": "",
+    "workspaces/a3/.keep": "",
+    "packages/pkg-folder/SKILL.md": "---\nname: Folder Package\ndescription: A package in a folder.\n---\nPackage body.\n",
+    "packages/pkg.zip": "base64:UEsDBBQAAAAIAAAAIVyeJc58PQAAAEMAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSiMosUAhITM5OTE/lSkktTi7KLCjJzM+zUnBUqMosKEhNUSiAyOpxgTSBlCflp1TqcQEAUEsBAhQAFAAAAAgAAAAhXJ4lznw9AAAAQwAAAAgAAAAAAAAAAAAAAAAAAAAAAFNLSUxMLm1kUEsFBgAAAAABAAEANgAAAGMAAAAAAA==",
+    "packages/bad.zip": "not a zip"
+  },
+  "responses": {
+    "GET /v1/skills/?": {
+      "json": {
+        "skills": [
+          {
+            "id": "cat-1",
+            "slug": "catalog-one",
+            "name": "Catalog One",
+            "description": "The first catalog skill.",
+            "category": "coding",
+            "creatorName": "Maker",
+            "creatorAvatarUrl": "/media/c.png",
+            "version": 2,
+            "installs": 4,
+            "featured": false,
+            "iconUrl": "/media/i.png",
+            "updatedAt": "2026-11-01T09:00:00.000Z",
+            "extra": 1,
+            "verifiedLater": true
+          },
+          {
+            "id": "cat-2",
+            "slug": "catalog-one",
+            "name": "Another",
+            "description": "The first catalog skill.",
+            "category": "coding",
+            "creatorName": "Maker",
+            "version": 2,
+            "installs": 4,
+            "featured": false,
+            "verified": false,
+            "iconUrl": null,
+            "updatedAt": "2026-11-01T09:00:00.000Z"
+          }
+        ],
+        "nextCursor": "next"
+      }
+    },
+    "GET /v1/skills/?query=x&category=coding&verified=false&sort=name&limit=5": {
+      "json": {
+        "skills": [],
+        "nextCursor": null
+      }
+    },
+    "GET /v1/skills/?category=research": {
+      "json": {
+        "skills": [
+          {
+            "id": 1
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    "GET /v1/skills/cat-1": {
+      "json": {
+        "id": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "description": "The first catalog skill.",
+        "category": "coding",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "/media/c.png",
+        "version": 2,
+        "installs": 4,
+        "featured": false,
+        "verified": true,
+        "iconUrl": "/media/i.png",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "cat-1-v2",
+        "bundleSha256": "cf42687bff57b2e6efadc426feeac1ad5194537200ab7561b768fdc887fe21f2",
+        "instructions": "Version two.",
+        "files": ["SKILL.md"]
+      }
+    },
+    "GET /v1/skills/cat-bad": {
+      "json": {
+        "id": "cat-bad",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "description": "The first catalog skill.",
+        "category": "coding",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "/media/c.png",
+        "version": 2,
+        "installs": 4,
+        "featured": false,
+        "verified": true,
+        "iconUrl": "/media/i.png",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "cat-bad-v2",
+        "bundleSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "instructions": "Version two.",
+        "files": ["SKILL.md"]
+      }
+    },
+    "GET /v1/skills/cat-own": {
+      "json": {
+        "id": "cat-own",
+        "slug": "own",
+        "name": "Own",
+        "description": "Somebody else's own skill.",
+        "category": "coding",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "/media/c.png",
+        "version": 2,
+        "installs": 4,
+        "featured": false,
+        "verified": true,
+        "iconUrl": "/media/i.png",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "cat-own-v2",
+        "bundleSha256": "0e7c54e2a5b847f68baa9563b07ee8412ec235b6c61cf36b6a6d6c083581dff6",
+        "instructions": "Version two.",
+        "files": ["SKILL.md"]
+      }
+    },
+    "GET /v1/skills/cat-pack": {
+      "json": {
+        "id": "cat-pack",
+        "slug": "pack",
+        "name": "Pack",
+        "description": "A pack of skills.",
+        "category": "coding",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "/media/c.png",
+        "version": 2,
+        "installs": 4,
+        "featured": false,
+        "verified": true,
+        "iconUrl": "/media/i.png",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "cat-pack-v2",
+        "bundleSha256": "57158bb4edcc13e264019fe88b829ca38a16ba06966de853d605f00ea83d8f8f",
+        "instructions": "Version two.",
+        "files": ["SKILL.md"]
+      }
+    },
+    "GET /v1/skills/a%2Fb": {
+      "fail": "Skill not found."
+    },
+    "GET /v1/skills/slug/catalog-one": {
+      "json": {
+        "id": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "description": "The first catalog skill.",
+        "category": "coding",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "/media/c.png",
+        "version": 2,
+        "installs": 4,
+        "featured": false,
+        "verified": true,
+        "iconUrl": null,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "cat-1-v2",
+        "bundleSha256": "cf42687bff57b2e6efadc426feeac1ad5194537200ab7561b768fdc887fe21f2",
+        "instructions": "Version two.",
+        "files": ["SKILL.md"]
+      }
+    },
+    "GET /v1/skills/mine": {
+      "json": [
+        {
+          "id": "sub-1",
+          "showCreatorAvatar": true,
+          "skillId": "cat-1",
+          "slug": "my-skill",
+          "name": "My Skill",
+          "description": "My own skill.",
+          "category": "design",
+          "version": 1,
+          "status": "pending",
+          "rejectionNote": null,
+          "iconUrl": "/media/s.png",
+          "createdAt": "2026-11-01T09:00:00.000Z"
+        },
+        {
+          "id": "sub-2",
+          "showCreatorAvatar": true,
+          "skillId": "cat-1",
+          "slug": "my-skill",
+          "name": "My Skill",
+          "description": "My own skill.",
+          "category": "design",
+          "version": 1,
+          "status": "approved",
+          "rejectionNote": null,
+          "iconUrl": null,
+          "createdAt": "2026-11-01T09:00:00.000Z"
+        }
+      ]
+    },
+    "POST /v1/skills/": {
+      "json": {
+        "id": "sub-1",
+        "showCreatorAvatar": true,
+        "skillId": "cat-1",
+        "slug": "my-skill",
+        "name": "My Skill",
+        "description": "My own skill.",
+        "category": "design",
+        "version": 1,
+        "status": "pending",
+        "rejectionNote": null,
+        "iconUrl": "/media/s.png",
+        "createdAt": "2026-11-01T09:00:00.000Z"
+      }
+    },
+    "GET /v1/skills/cat-1/content": {
+      "bytes": "UEsDBBQAAAAIAAAAIVzAiIoyRwAAAE0AAAAIAAAAU0tJTEwubWTT1dXlykvMTbVScE4sSczJT1fwz0vlSkktTi7KLCjJzM+zUgjJSFVIyywqLlFIhiopzs7MydHjAukNSy0qBqpSKCnP1+MCAFBLAwQUAAAACAAAACFcgiDUIAoAAAAIAAAAEAAAAG5vdGVzL3JlYWRtZS50eHQLSk1MUchN1QMAUEsBAhQAFAAAAAgAAAAhXMCIijJHAAAATQAAAAgAAAAAAAAAAAAAAAAAAAAAAFNLSUxMLm1kUEsBAhQAFAAAAAgAAAAhXIIg1CAKAAAACAAAABAAAAAAAAAAAAAAAAAAbQAAAG5vdGVzL3JlYWRtZS50eHRQSwUGAAAAAAIAAgB0AAAApQAAAAAA"
+    },
+    "GET /v1/skills/cat-bad/content": {
+      "bytes": "UEsDBBQAAAAIAAAAIVzAiIoyRwAAAE0AAAAIAAAAU0tJTEwubWTT1dXlykvMTbVScE4sSczJT1fwz0vlSkktTi7KLCjJzM+zUgjJSFVIyywqLlFIhiopzs7MydHjAukNSy0qBqpSKCnP1+MCAFBLAwQUAAAACAAAACFcgiDUIAoAAAAIAAAAEAAAAG5vdGVzL3JlYWRtZS50eHQLSk1MUchN1QMAUEsBAhQAFAAAAAgAAAAhXMCIijJHAAAATQAAAAgAAAAAAAAAAAAAAAAAAAAAAFNLSUxMLm1kUEsBAhQAFAAAAAgAAAAhXIIg1CAKAAAACAAAABAAAAAAAAAAAAAAAAAAbQAAAG5vdGVzL3JlYWRtZS50eHRQSwUGAAAAAAIAAgB0AAAApQAAAAAA"
+    },
+    "GET /v1/skills/cat-own/content": {
+      "bytes": "UEsDBBQAAAAIAAAAIVyI0e9hRAAAAEYAAAAIAAAAU0tJTEwubWTT1dXlykvMTbVS8C/P40pJLU4uyiwoyczPs1IIzs9NTcpPqVRIzSlOVS9WyC/PUyjOzszJ0eMC6fIvyUgtUgAp0OMCAFBLAQIUABQAAAAIAAAAIVyI0e9hRAAAAEYAAAAIAAAAAAAAAAAAAAAAAAAAAABTS0lMTC5tZFBLBQYAAAAAAQABADYAAABqAAAAAAA="
+    },
+    "GET /v1/skills/cat-pack/content": {
+      "bytes": "UEsDBBQAAAAIAAAAIVww2M/mOgAAAD0AAAAIAAAAU0tJTEwubWTT1dXlykvMTbVSCEhMzuZKSS1OLsosKMnMz7NScFQoAIop5KcpFGdn5uQU63GBVIPUKSTlp1TqcQEAUEsDBBQAAAAIAAAAIVwGjuJJRwAAAE8AAAAaAAAAc2tpbGxzL3BhY2stZXh0cmEvU0tJTEwubWTT1dXlykvMTbVSCEhMzlZwrSgpSuRKSS1OLsosKMnMz7NSCMlIVUgFCSsUZ2fm5CjkpymUAIUKgMr1uEDawXoUkvJTKvW4AFBLAQIUABQAAAAIAAAAIVww2M/mOgAAAD0AAAAIAAAAAAAAAAAAAAAAAAAAAABTS0lMTC5tZFBLAQIUABQAAAAIAAAAIVwGjuJJRwAAAE8AAAAaAAAAAAAAAAAAAAAAAGAAAABza2lsbHMvcGFjay1leHRyYS9TS0lMTC5tZFBLBQYAAAAAAgACAH4AAADfAAAAAAA="
+    },
+    "POST /v1/skills/cat-1/install": {
+      "json": {
+        "installed": true
+      }
+    },
+    "POST /v1/skills/cat-pack/install": {
+      "fail": "Receipt refused."
+    },
+    "GET /v1/skills/cat-1/versions/v1": {
+      "json": {
+        "id": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "description": "The first catalog skill.",
+        "category": "coding",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "/media/c.png",
+        "version": 1,
+        "installs": 4,
+        "featured": false,
+        "verified": true,
+        "iconUrl": "/media/i.png",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "v1",
+        "bundleSha256": "52d20c92124ab8812cab94b527b3145a2f13a1d760171efb4dcc22a58f4f2736",
+        "instructions": "Version one.",
+        "files": ["SKILL.md"]
+      }
+    },
+    "GET /v1/skills/cat-1/versions/v1/content": {
+      "bytes": "UEsDBBQAAAAIAAAAIVyQszwFRwAAAE0AAAAIAAAAU0tJTEwubWTT1dXlykvMTbVScE4sSczJT1fwz0vlSkktTi7KLCjJzM+zUgjJSFVIyywqLlFIhiopzs7MydHjAukNSy0qBqpSyM9L1eMCAFBLAQIUABQAAAAIAAAAIVyQszwFRwAAAE0AAAAIAAAAAAAAAAAAAAAAAAAAAABTS0lMTC5tZFBLBQYAAAAAAQABADYAAABtAAAAAAA="
+    }
+  },
+  "github": {
+    "https://api.github.com/repos/octo/skills/commits/HEAD": {
+      "status": 200,
+      "json": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commit": {
+          "committer": {
+            "date": "2026-10-01T00:00:00Z"
+          }
+        }
+      }
+    },
+    "https://api.github.com/repos/octo/skills/git/trees/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?recursive=1": {
+      "status": 200,
+      "json": {
+        "truncated": false,
+        "tree": [
+          {
+            "path": "README.md",
+            "type": "blob",
+            "size": 5,
+            "mode": "100644"
+          },
+          {
+            "path": "skills",
+            "type": "tree"
+          },
+          {
+            "path": "skills/alpha/SKILL.md",
+            "type": "blob",
+            "size": 62,
+            "mode": "100644"
+          },
+          {
+            "path": "skills/alpha/run.sh",
+            "type": "blob",
+            "size": 10,
+            "mode": "100755"
+          },
+          {
+            "path": "skills/beta/SKILL.md",
+            "type": "blob",
+            "size": 59,
+            "mode": "100644"
+          }
+        ]
+      }
+    },
+    "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/alpha/SKILL.md": {
+      "status": 200,
+      "text": "---\nname: Alpha\ndescription: The alpha skill.\n---\nAlpha body.\n"
+    },
+    "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/alpha/run.sh": {
+      "status": 200,
+      "text": "echo alpha"
+    },
+    "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/beta/SKILL.md": {
+      "status": 200,
+      "text": "---\nname: Beta\ndescription: The beta skill.\n---\nBeta body.\n"
+    },
+    "https://api.github.com/repos/octo/missing/commits/HEAD": {
+      "status": 404,
+      "json": {
+        "message": "Not Found"
+      }
+    },
+    "https://api.github.com/repos/octo/limited/commits/HEAD": {
+      "status": 403,
+      "headers": {
+        "x-ratelimit-remaining": "0"
+      },
+      "json": {
+        "message": "rate limited"
+      }
+    },
+    "https://api.github.com/repos/octo/skills/commits/main": {
+      "status": 200,
+      "json": {
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "commit": {
+          "committer": {
+            "date": "2026-10-01T00:00:00Z"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "channel": "skills:local-list",
+      "payload": null,
+      "result": [],
+      "log": []
+    },
+    {
+      "channel": "skills:local-create",
+      "payload": {
+        "agentId": "a1",
+        "sourcePath": "drafts/my-skill"
+      },
+      "result": {
+        "name": "My Skill",
+        "description": "My own skill.",
+        "slug": "my-skill",
+        "files": ["SKILL.md", "notes.md"],
+        "id": "local-skill-<uuid-1>",
+        "version": 1,
+        "versionId": "1",
+        "category": "other",
+        "creatorName": "Local",
+        "installs": 0,
+        "featured": false,
+        "iconUrl": null,
+        "updatedAt": "<mtime>",
+        "bundleSha256": "<sha>",
+        "instructions": "First body."
+      },
+      "log": [["refreshAgentRuntime", "a1"], ["skillsChanged", "a1"]]
+    },
+    {
+      "channel": "skills:local-create",
+      "payload": {
+        "agentId": "a1"
+      },
+      "error": "[\n  {\n    \"expected\": \"string\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"sourcePath\"\n    ],\n    \"message\": \"Invalid input: expected string, received undefined\"\n  }\n]",
+      "reference": "error/ZodError",
+      "log": []
+    },
+    {
+      "channel": "skills:local-create",
+      "payload": {
+        "agentId": "nobody",
+        "sourcePath": "drafts/my-skill"
+      },
+      "error": "Choose a local agent first.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:local-create",
+      "payload": {
+        "agentId": "a1",
+        "sourcePath": "../x"
+      },
+      "error": "Use a relative skill folder inside the current agent workspace.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:local-create",
+      "payload": {
+        "agentId": "a1",
+        "sourcePath": "drafts/missing"
+      },
+      "error": "ENOENT: no such file or directory, lstat '<root>/workspaces/a1/drafts/missing'",
+      "reference": "errno/ENOENT",
+      "log": []
+    },
+    {
+      "channel": "skills:local-create",
+      "payload": {
+        "agentId": "a1",
+        "sourcePath": ".agents/skills/folder-skill"
+      },
+      "result": {
+        "name": "Folder Skill",
+        "description": "A skill in a folder.",
+        "slug": "folder-skill",
+        "files": ["SKILL.md"],
+        "id": "local-skill-<uuid-2>",
+        "version": 1,
+        "versionId": "1",
+        "category": "other",
+        "creatorName": "Local",
+        "installs": 0,
+        "featured": false,
+        "iconUrl": null,
+        "updatedAt": "<mtime>",
+        "bundleSha256": "<sha>",
+        "instructions": "Body."
+      },
+      "log": []
+    },
+    {
+      "channel": "skills:local-create",
+      "payload": {
+        "agentId": "a1",
+        "sourcePath": "drafts/my-skill"
+      },
+      "error": "A local skill with this name already exists. Revise it instead.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:local-list",
+      "payload": null,
+      "result": [
+        {
+          "name": "Folder Skill",
+          "description": "A skill in a folder.",
+          "slug": "folder-skill",
+          "files": ["SKILL.md"],
+          "id": "local-skill-<uuid-2>",
+          "version": 1,
+          "versionId": "1",
+          "category": "other",
+          "creatorName": "Local",
+          "installs": 0,
+          "featured": false,
+          "iconUrl": null,
+          "updatedAt": "<mtime>",
+          "bundleSha256": "<sha>",
+          "instructions": "Body."
+        },
+        {
+          "name": "My Skill",
+          "description": "My own skill.",
+          "slug": "my-skill",
+          "files": ["SKILL.md", "notes.md"],
+          "id": "local-skill-<uuid-1>",
+          "version": 1,
+          "versionId": "1",
+          "category": "other",
+          "creatorName": "Local",
+          "installs": 0,
+          "featured": false,
+          "iconUrl": null,
+          "updatedAt": "<mtime>",
+          "bundleSha256": "<sha>",
+          "instructions": "First body."
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "skills:local-get",
+      "payload": {
+        "skillId": "local-skill-<uuid-1>"
+      },
+      "result": {
+        "name": "My Skill",
+        "description": "My own skill.",
+        "slug": "my-skill",
+        "files": ["SKILL.md", "notes.md"],
+        "id": "local-skill-<uuid-1>",
+        "version": 1,
+        "versionId": "1",
+        "category": "other",
+        "creatorName": "Local",
+        "installs": 0,
+        "featured": false,
+        "iconUrl": null,
+        "updatedAt": "<mtime>",
+        "bundleSha256": "<sha>",
+        "instructions": "First body.",
+        "archivePath": "<root>/local-skills/local-skill-<uuid-1>/1/bundle.zip"
+      },
+      "log": []
+    },
+    {
+      "channel": "skills:local-get",
+      "payload": {
+        "skillId": "local-skill-<uuid-1>",
+        "revision": 1
+      },
+      "result": {
+        "name": "My Skill",
+        "description": "My own skill.",
+        "slug": "my-skill",
+        "files": ["SKILL.md", "notes.md"],
+        "id": "local-skill-<uuid-1>",
+        "version": 1,
+        "versionId": "1",
+        "category": "other",
+        "creatorName": "Local",
+        "installs": 0,
+        "featured": false,
+        "iconUrl": null,
+        "updatedAt": "<mtime>",
+        "bundleSha256": "<sha>",
+        "instructions": "First body.",
+        "archivePath": "<root>/local-skills/local-skill-<uuid-1>/1/bundle.zip"
+      },
+      "log": []
+    },
+    {
+      "channel": "skills:local-get",
+      "payload": {
+        "skillId": "local-skill-<uuid-1>",
+        "revision": 4
+      },
+      "error": "This local skill has no revision 4. Its latest revision is 1.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:local-get",
+      "payload": {
+        "skillId": "nope"
+      },
+      "error": "[\n  {\n    \"origin\": \"string\",\n    \"code\": \"invalid_format\",\n    \"format\": \"regex\",\n    \"pattern\": \"/^local-skill-[\\\\da-f-]{36}$/u\",\n    \"path\": [\n      \"skillId\"\n    ],\n    \"message\": \"Invalid string: must match pattern /^local-skill-[\\\\da-f-]{36}$/u\"\n  }\n]",
+      "reference": "error/ZodError",
+      "log": []
+    },
+    {
+      "channel": "skills:local-get",
+      "payload": {
+        "skillId": "local-skill-000000000000000000000000000000000000"
+      },
+      "error": "This local skill does not exist. Check its ID in the list of local skills.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "write",
+      "payload": {
+        "path": "<root>/workspaces/a1/drafts/my-skill/SKILL.md",
+        "content": "---\nname: My Skill\ndescription: My own skill.\n---\nSecond body.\n"
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:local-revise",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "local-skill-<uuid-1>",
+        "expectedRevision": 1,
+        "sourcePath": "drafts/my-skill"
+      },
+      "result": {
+        "name": "My Skill",
+        "description": "My own skill.",
+        "slug": "my-skill",
+        "files": ["SKILL.md", "notes.md"],
+        "id": "local-skill-<uuid-1>",
+        "version": 2,
+        "versionId": "2",
+        "category": "other",
+        "creatorName": "Local",
+        "installs": 0,
+        "featured": false,
+        "iconUrl": null,
+        "updatedAt": "<mtime>",
+        "bundleSha256": "<sha>",
+        "instructions": "Second body."
+      },
+      "log": [["refreshAgentRuntime", "a1"], ["skillsChanged", "a1"]]
+    },
+    {
+      "channel": "skills:local-revise",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "local-skill-<uuid-1>",
+        "expectedRevision": 1,
+        "sourcePath": "drafts/my-skill"
+      },
+      "error": "The skill changed. Read its latest revision before revising it.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:local-revise",
+      "payload": {
+        "agentId": "a2",
+        "skillId": "local-skill-<uuid-1>",
+        "expectedRevision": 2,
+        "sourcePath": "drafts/my-skill"
+      },
+      "error": "ENOENT: no such file or directory, lstat '<root>/workspaces/a2/drafts'",
+      "reference": "errno/ENOENT",
+      "log": []
+    },
+    {
+      "channel": "skills:local-install",
+      "payload": {
+        "agentId": "a2",
+        "skillId": "local-skill-<uuid-1>",
+        "revision": 1
+      },
+      "result": {
+        "skillId": "local-skill-<uuid-1>",
+        "slug": "my-skill",
+        "name": "My Skill",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "local",
+        "description": "My own skill."
+      },
+      "log": [["refreshAgentRuntime", "a2"], ["skillsChanged", "a2"]]
+    },
+    {
+      "channel": "skills:local-install",
+      "payload": {
+        "agentId": "a2",
+        "skillId": "local-skill-<uuid-1>",
+        "revision": 9
+      },
+      "error": "This local skill has no revision 9. Its latest revision is 2.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:local-install",
+      "payload": {
+        "agentId": "a2",
+        "skillId": "local-skill-<uuid-1>"
+      },
+      "error": "[\n  {\n    \"expected\": \"number\",\n    \"code\": \"invalid_type\",\n    \"path\": [\n      \"revision\"\n    ],\n    \"message\": \"Invalid input: expected number, received undefined\"\n  }\n]",
+      "reference": "error/ZodError",
+      "log": []
+    },
+    {
+      "channel": "skills:list",
+      "payload": null,
+      "result": {
+        "skills": [
+          {
+            "id": "cat-1",
+            "slug": "catalog-one",
+            "name": "Catalog One",
+            "description": "The first catalog skill.",
+            "category": "coding",
+            "creatorName": "Maker",
+            "creatorAvatarUrl": "https://api.example.test/media/c.png",
+            "version": 2,
+            "installs": 4,
+            "featured": false,
+            "iconUrl": "https://api.example.test/media/i.png",
+            "updatedAt": "2026-11-01T09:00:00.000Z",
+            "extra": 1,
+            "verifiedLater": true
+          },
+          {
+            "id": "cat-2",
+            "slug": "catalog-one",
+            "name": "Another",
+            "description": "The first catalog skill.",
+            "category": "coding",
+            "creatorName": "Maker",
+            "version": 2,
+            "installs": 4,
+            "featured": false,
+            "iconUrl": null,
+            "updatedAt": "2026-11-01T09:00:00.000Z",
+            "verified": false,
+            "creatorAvatarUrl": null
+          }
+        ],
+        "nextCursor": "next"
+      },
+      "log": [["request", "GET", "/v1/skills/?", null, null]]
+    },
+    {
+      "channel": "skills:list",
+      "payload": {
+        "query": "x",
+        "category": "coding",
+        "verified": false,
+        "sort": "name",
+        "limit": 5
+      },
+      "result": {
+        "skills": [],
+        "nextCursor": null
+      },
+      "log": [["request", "GET", "/v1/skills/?query=x&category=coding&verified=false&sort=name&limit=5", null, null]]
+    },
+    {
+      "channel": "skills:list",
+      "payload": {
+        "category": "research"
+      },
+      "error": "Invalid skill marketplace response.",
+      "reference": null,
+      "log": [["request", "GET", "/v1/skills/?category=research", null, null]]
+    },
+    {
+      "channel": "skills:list",
+      "payload": {
+        "sort": "new"
+      },
+      "error": "Unknown skill sort order.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:list",
+      "payload": [],
+      "error": "Invalid marketplace query.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:get",
+      "payload": "cat-1",
+      "result": {
+        "id": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "description": "The first catalog skill.",
+        "category": "coding",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "https://api.example.test/media/c.png",
+        "version": 2,
+        "installs": 4,
+        "featured": false,
+        "iconUrl": "https://api.example.test/media/i.png",
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "cat-1-v2",
+        "bundleSha256": "cf42687bff57b2e6efadc426feeac1ad5194537200ab7561b768fdc887fe21f2",
+        "instructions": "Version two.",
+        "files": ["SKILL.md"],
+        "verified": true
+      },
+      "log": [["request", "GET", "/v1/skills/cat-1", null, null]]
+    },
+    {
+      "channel": "skills:get",
+      "payload": "a/b",
+      "error": "Skill not found.",
+      "reference": null,
+      "log": [["request", "GET", "/v1/skills/a%2Fb", null, null]]
+    },
+    {
+      "channel": "skills:get",
+      "payload": "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/alpha",
+      "error": "Skill not found.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:get",
+      "payload": "",
+      "error": "skillId is required.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:get",
+      "payload": "local-skill-<uuid-1>",
+      "result": {
+        "name": "My Skill",
+        "description": "My own skill.",
+        "slug": "my-skill",
+        "files": ["SKILL.md", "notes.md"],
+        "id": "local-skill-<uuid-1>",
+        "version": 2,
+        "versionId": "2",
+        "category": "other",
+        "creatorName": "Local",
+        "installs": 0,
+        "featured": false,
+        "iconUrl": null,
+        "updatedAt": "<mtime>",
+        "bundleSha256": "<sha>",
+        "instructions": "Second body."
+      },
+      "log": []
+    },
+    {
+      "channel": "skills:get-by-slug",
+      "payload": "catalog-one",
+      "result": {
+        "id": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "description": "The first catalog skill.",
+        "category": "coding",
+        "creatorName": "Maker",
+        "creatorAvatarUrl": "https://api.example.test/media/c.png",
+        "version": 2,
+        "installs": 4,
+        "featured": false,
+        "iconUrl": null,
+        "updatedAt": "2026-11-01T09:00:00.000Z",
+        "versionId": "cat-1-v2",
+        "bundleSha256": "cf42687bff57b2e6efadc426feeac1ad5194537200ab7561b768fdc887fe21f2",
+        "instructions": "Version two.",
+        "files": ["SKILL.md"],
+        "verified": true
+      },
+      "log": [["request", "GET", "/v1/skills/slug/catalog-one", null, null]]
+    },
+    {
+      "channel": "skills:get-by-slug",
+      "payload": 5,
+      "error": "slug is required.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:list-mine",
+      "payload": null,
+      "result": [
+        {
+          "id": "sub-1",
+          "showCreatorAvatar": true,
+          "skillId": "cat-1",
+          "slug": "my-skill",
+          "name": "My Skill",
+          "description": "My own skill.",
+          "category": "design",
+          "version": 1,
+          "status": "pending",
+          "rejectionNote": null,
+          "iconUrl": "https://api.example.test/media/s.png",
+          "createdAt": "2026-11-01T09:00:00.000Z"
+        },
+        {
+          "id": "sub-2",
+          "showCreatorAvatar": true,
+          "skillId": "cat-1",
+          "slug": "my-skill",
+          "name": "My Skill",
+          "description": "My own skill.",
+          "category": "design",
+          "version": 1,
+          "status": "approved",
+          "rejectionNote": null,
+          "iconUrl": null,
+          "createdAt": "2026-11-01T09:00:00.000Z"
+        }
+      ],
+      "log": [["request", "GET", "/v1/skills/mine", null, null]]
+    },
+    {
+      "channel": "skills:choose-package",
+      "payload": null,
+      "result": null,
+      "log": [
+        [
+          "dialog",
+          {
+            "title": "Choose a skill folder or ZIP",
+            "properties": ["openFile", "openDirectory"],
+            "filters": [
+              {
+                "name": "Skill packages",
+                "extensions": ["zip"]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "dialog",
+      "payload": {
+        "canceled": false,
+        "filePaths": ["<root>/packages/pkg-folder"]
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:choose-package",
+      "payload": null,
+      "result": {
+        "draftId": "<uuid-3>",
+        "name": "Folder Package",
+        "description": "A package in a folder.",
+        "slug": "folder-package",
+        "files": ["SKILL.md"],
+        "size": 181
+      },
+      "log": [
+        [
+          "dialog",
+          {
+            "title": "Choose a skill folder or ZIP",
+            "properties": ["openFile", "openDirectory"],
+            "filters": [
+              {
+                "name": "Skill packages",
+                "extensions": ["zip"]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "dialog",
+      "payload": {
+        "canceled": false,
+        "filePaths": ["<root>/packages/pkg.zip"]
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:choose-package",
+      "payload": null,
+      "result": {
+        "draftId": "<uuid-4>",
+        "name": "Zip Package",
+        "description": "A zipped package.",
+        "slug": "zip-package",
+        "files": ["SKILL.md"],
+        "size": 175
+      },
+      "log": [
+        [
+          "dialog",
+          {
+            "title": "Choose a skill folder or ZIP",
+            "properties": ["openFile", "openDirectory"],
+            "filters": [
+              {
+                "name": "Skill packages",
+                "extensions": ["zip"]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "dialog",
+      "payload": {
+        "canceled": false,
+        "filePaths": ["<root>/packages/bad.zip"]
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:choose-package",
+      "payload": null,
+      "error": "The selected ZIP is invalid.",
+      "reference": null,
+      "log": [
+        [
+          "dialog",
+          {
+            "title": "Choose a skill folder or ZIP",
+            "properties": ["openFile", "openDirectory"],
+            "filters": [
+              {
+                "name": "Skill packages",
+                "extensions": ["zip"]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "dialog",
+      "payload": {
+        "canceled": false,
+        "filePaths": ["<root>/packages/none.zip"]
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:choose-package",
+      "payload": null,
+      "error": "ENOENT: no such file or directory, lstat '<root>/packages/none.zip'",
+      "reference": "errno/ENOENT",
+      "log": [
+        [
+          "dialog",
+          {
+            "title": "Choose a skill folder or ZIP",
+            "properties": ["openFile", "openDirectory"],
+            "filters": [
+              {
+                "name": "Skill packages",
+                "extensions": ["zip"]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "dialog",
+      "payload": {
+        "canceled": false,
+        "filePaths": []
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:choose-package",
+      "payload": null,
+      "result": null,
+      "log": [
+        [
+          "dialog",
+          {
+            "title": "Choose a skill folder or ZIP",
+            "properties": ["openFile", "openDirectory"],
+            "filters": [
+              {
+                "name": "Skill packages",
+                "extensions": ["zip"]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "channel": "skills:submit",
+      "payload": {
+        "draftId": "<uuid-3>",
+        "category": "design",
+        "showCreatorAvatar": true,
+        "skillId": "cat-1",
+        "icon": {
+          "mimeType": "image/png",
+          "bytes": {
+            "$bytes": "iVBORw0KGgoAAAANSUhEUgEC"
+          }
+        }
+      },
+      "result": {
+        "id": "sub-1",
+        "showCreatorAvatar": true,
+        "skillId": "cat-1",
+        "slug": "my-skill",
+        "name": "My Skill",
+        "description": "My own skill.",
+        "category": "design",
+        "version": 1,
+        "status": "pending",
+        "rejectionNote": null,
+        "iconUrl": "https://api.example.test/media/s.png",
+        "createdAt": "2026-11-01T09:00:00.000Z"
+      },
+      "log": [
+        [
+          "request",
+          "POST",
+          "/v1/skills/",
+          {
+            "form": [
+              ["category", "design"],
+              ["showCreatorAvatar", "true"],
+              ["skillId", "cat-1"],
+              [
+                "bundle",
+                {
+                  "type": "application/zip",
+                  "fileName": "folder-package.zip",
+                  "size": 181
+                }
+              ],
+              [
+                "icon",
+                {
+                  "type": "image/png",
+                  "fileName": "icon",
+                  "size": 18
+                }
+              ]
+            ]
+          },
+          30000
+        ]
+      ]
+    },
+    {
+      "channel": "skills:submit",
+      "payload": {
+        "draftId": "<uuid-3>",
+        "category": "design",
+        "icon": null
+      },
+      "error": "The selected skill package expired. Choose it again.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:submit",
+      "payload": {
+        "draftId": "<uuid-4>",
+        "category": "design",
+        "icon": null,
+        "skillId": ""
+      },
+      "error": "skillId is required.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:submit",
+      "payload": {
+        "draftId": "<uuid-4>",
+        "category": "design",
+        "icon": null,
+        "showCreatorAvatar": false
+      },
+      "result": {
+        "id": "sub-1",
+        "showCreatorAvatar": true,
+        "skillId": "cat-1",
+        "slug": "my-skill",
+        "name": "My Skill",
+        "description": "My own skill.",
+        "category": "design",
+        "version": 1,
+        "status": "pending",
+        "rejectionNote": null,
+        "iconUrl": "https://api.example.test/media/s.png",
+        "createdAt": "2026-11-01T09:00:00.000Z"
+      },
+      "log": [
+        [
+          "request",
+          "POST",
+          "/v1/skills/",
+          {
+            "form": [
+              ["category", "design"],
+              ["showCreatorAvatar", "false"],
+              [
+                "bundle",
+                {
+                  "type": "application/zip",
+                  "fileName": "zip-package.zip",
+                  "size": 175
+                }
+              ]
+            ]
+          },
+          30000
+        ]
+      ]
+    },
+    {
+      "channel": "skills:submit",
+      "payload": {
+        "draftId": "nope",
+        "category": "design",
+        "icon": null
+      },
+      "error": "The selected skill package expired. Choose it again.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:submit",
+      "payload": {
+        "draftId": "nope",
+        "category": "design"
+      },
+      "error": "Choose a valid PNG, JPEG, or WebP image up to 512 KB.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:submit",
+      "payload": {
+        "draftId": "nope",
+        "category": "bad"
+      },
+      "error": "Invalid skill submission.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:submit",
+      "payload": {
+        "draftId": "nope",
+        "category": "design",
+        "icon": {
+          "mimeType": "image/gif",
+          "bytes": {
+            "$bytes": "iVBORw0KGgoAAAANSUhEUgEC"
+          }
+        }
+      },
+      "error": "Choose a valid PNG, JPEG, or WebP image up to 512 KB.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:submit",
+      "payload": {
+        "draftId": "nope",
+        "category": "design",
+        "icon": null,
+        "showCreatorAvatar": "yes"
+      },
+      "error": "showCreatorAvatar must be a boolean.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1"
+      },
+      "result": {
+        "skillId": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "installedVersion": 2,
+        "availableVersion": 2,
+        "state": "installed",
+        "enabled": true,
+        "origin": "marketplace",
+        "description": "The first catalog skill."
+      },
+      "log": [
+        ["request", "GET", "/v1/skills/cat-1", null, null],
+        ["download", "/v1/skills/cat-1/content"],
+        [
+          "request",
+          "POST",
+          "/v1/skills/cat-1/install",
+          {
+            "json": {
+              "receiptId": "<receipt>"
+            }
+          },
+          null
+        ],
+        ["refreshAgentRuntime", "a1"],
+        ["skillsChanged", "a1"]
+      ]
+    },
+    {
+      "channel": "skills:list-installed",
+      "payload": "a1",
+      "result": [
+        {
+          "skillId": "cat-1",
+          "slug": "catalog-one",
+          "name": "Catalog One",
+          "installedVersion": 2,
+          "availableVersion": 2,
+          "state": "installed",
+          "enabled": true,
+          "origin": "marketplace",
+          "description": "The first catalog skill."
+        },
+        {
+          "skillId": "workspace:folder-skill",
+          "slug": "folder-skill",
+          "name": "folder-skill",
+          "installedVersion": 1,
+          "availableVersion": 1,
+          "state": "installed",
+          "enabled": true,
+          "origin": "workspace",
+          "location": ".agents/skills/folder-skill",
+          "description": "A skill in a folder.",
+          "problem": "SKILL.md needs \"name: folder-skill\", the same as its folder name."
+        },
+        {
+          "skillId": "local-skill-<uuid-1>",
+          "slug": "my-skill",
+          "name": "My Skill",
+          "installedVersion": 2,
+          "availableVersion": 2,
+          "state": "installed",
+          "enabled": true,
+          "origin": "local",
+          "description": "My own skill."
+        },
+        {
+          "skillId": "workspace:own",
+          "slug": "own",
+          "name": "own",
+          "installedVersion": 1,
+          "availableVersion": 1,
+          "state": "installed",
+          "enabled": true,
+          "origin": "workspace",
+          "location": ".claude/skills/own",
+          "description": "My own skill in a folder.",
+          "problem": "SKILL.md needs \"name: own\", the same as its folder name."
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-bad"
+      },
+      "error": "The downloaded skill did not match its signed catalog record.",
+      "reference": null,
+      "log": [["request", "GET", "/v1/skills/cat-bad", null, null], ["download", "/v1/skills/cat-bad/content"]]
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-own"
+      },
+      "error": "This agent already has its own skill named own. Ask the agent to rename or delete that skill, then add this skill again.",
+      "reference": null,
+      "log": [["request", "GET", "/v1/skills/cat-own", null, null], ["download", "/v1/skills/cat-own/content"]]
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a2",
+        "skillId": "cat-pack"
+      },
+      "result": {
+        "skillId": "cat-pack",
+        "slug": "pack",
+        "name": "Pack",
+        "installedVersion": 2,
+        "availableVersion": 2,
+        "state": "installed",
+        "enabled": true,
+        "origin": "marketplace",
+        "description": "A pack of skills."
+      },
+      "log": [
+        ["request", "GET", "/v1/skills/cat-pack", null, null],
+        ["download", "/v1/skills/cat-pack/content"],
+        [
+          "request",
+          "POST",
+          "/v1/skills/cat-pack/install",
+          {
+            "json": {
+              "receiptId": "<receipt>"
+            }
+          },
+          null
+        ],
+        ["refreshAgentRuntime", "a2"],
+        ["skillsChanged", "a2"]
+      ]
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a3",
+        "skillId": "cat-1",
+        "versionId": "v1"
+      },
+      "result": {
+        "skillId": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "marketplace",
+        "description": "The first catalog skill."
+      },
+      "log": [
+        ["request", "GET", "/v1/skills/cat-1/versions/v1", null, null],
+        ["download", "/v1/skills/cat-1/versions/v1/content"],
+        [
+          "request",
+          "POST",
+          "/v1/skills/cat-1/install",
+          {
+            "json": {
+              "receiptId": "<receipt>"
+            }
+          },
+          null
+        ],
+        ["refreshAgentRuntime", "a3"],
+        ["skillsChanged", "a3"]
+      ]
+    },
+    {
+      "channel": "skills:list-installed",
+      "payload": "a3",
+      "result": [
+        {
+          "skillId": "cat-1",
+          "slug": "catalog-one",
+          "name": "Catalog One",
+          "installedVersion": 1,
+          "availableVersion": 2,
+          "state": "update-available",
+          "enabled": true,
+          "origin": "marketplace",
+          "description": "The first catalog skill."
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "local-skill-<uuid-1>",
+        "versionId": "x"
+      },
+      "error": "A local skill has no published version.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/alpha"
+      },
+      "result": {
+        "skillId": "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/alpha",
+        "slug": "alpha",
+        "name": "Alpha",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "marketplace",
+        "description": "The alpha skill."
+      },
+      "log": [
+        ["refreshAgentRuntime", "a1"],
+        ["skillsChanged", "a1"],
+        [
+          "github",
+          "https://api.github.com/repos/octo/skills/git/trees/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?recursive=1"
+        ],
+        [
+          "github",
+          "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/alpha/SKILL.md"
+        ],
+        [
+          "github",
+          "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/alpha/SKILL.md"
+        ],
+        [
+          "github",
+          "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/alpha/run.sh"
+        ]
+      ]
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "github:nope"
+      },
+      "error": "Skill not found.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "zz",
+        "skillId": "cat-1"
+      },
+      "error": "Choose a local agent first.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a1"
+      },
+      "error": "skillId is required.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:list-installed",
+      "payload": "a2",
+      "result": [
+        {
+          "skillId": "local-skill-<uuid-1>",
+          "slug": "my-skill",
+          "name": "My Skill",
+          "installedVersion": 1,
+          "availableVersion": 2,
+          "state": "update-available",
+          "enabled": true,
+          "origin": "local",
+          "description": "My own skill."
+        },
+        {
+          "skillId": "cat-pack",
+          "slug": "pack",
+          "name": "Pack",
+          "installedVersion": 2,
+          "availableVersion": 2,
+          "state": "installed",
+          "enabled": true,
+          "origin": "marketplace",
+          "description": "A pack of skills."
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "skills:list-installed",
+      "payload": "zz",
+      "error": "Choose a local agent first.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:set-enabled",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1",
+        "enabled": false
+      },
+      "result": {
+        "skillId": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "installedVersion": 2,
+        "availableVersion": 2,
+        "state": "installed",
+        "enabled": false,
+        "origin": "marketplace",
+        "description": "The first catalog skill."
+      },
+      "log": [["refreshAgentRuntime", "a1"], ["skillsChanged", "a1"]]
+    },
+    {
+      "channel": "skills:set-enabled",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1",
+        "enabled": false
+      },
+      "result": {
+        "skillId": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "installedVersion": 2,
+        "availableVersion": 2,
+        "state": "installed",
+        "enabled": false,
+        "origin": "marketplace",
+        "description": "The first catalog skill."
+      },
+      "log": []
+    },
+    {
+      "channel": "skills:list-installed",
+      "payload": "a1",
+      "result": [
+        {
+          "skillId": "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/alpha",
+          "slug": "alpha",
+          "name": "Alpha",
+          "installedVersion": 1,
+          "availableVersion": 1,
+          "state": "installed",
+          "enabled": true,
+          "origin": "marketplace",
+          "description": "The alpha skill."
+        },
+        {
+          "skillId": "cat-1",
+          "slug": "catalog-one",
+          "name": "Catalog One",
+          "installedVersion": 2,
+          "availableVersion": 2,
+          "state": "installed",
+          "enabled": false,
+          "origin": "marketplace",
+          "description": "The first catalog skill."
+        },
+        {
+          "skillId": "workspace:folder-skill",
+          "slug": "folder-skill",
+          "name": "folder-skill",
+          "installedVersion": 1,
+          "availableVersion": 1,
+          "state": "installed",
+          "enabled": true,
+          "origin": "workspace",
+          "location": ".agents/skills/folder-skill",
+          "description": "A skill in a folder.",
+          "problem": "SKILL.md needs \"name: folder-skill\", the same as its folder name."
+        },
+        {
+          "skillId": "local-skill-<uuid-1>",
+          "slug": "my-skill",
+          "name": "My Skill",
+          "installedVersion": 2,
+          "availableVersion": 2,
+          "state": "installed",
+          "enabled": true,
+          "origin": "local",
+          "description": "My own skill."
+        },
+        {
+          "skillId": "workspace:own",
+          "slug": "own",
+          "name": "own",
+          "installedVersion": 1,
+          "availableVersion": 1,
+          "state": "installed",
+          "enabled": true,
+          "origin": "workspace",
+          "location": ".claude/skills/own",
+          "description": "My own skill in a folder.",
+          "problem": "SKILL.md needs \"name: own\", the same as its folder name."
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "skills:set-enabled",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1",
+        "enabled": true
+      },
+      "result": {
+        "skillId": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "installedVersion": 2,
+        "availableVersion": 2,
+        "state": "installed",
+        "enabled": true,
+        "origin": "marketplace",
+        "description": "The first catalog skill."
+      },
+      "log": [["refreshAgentRuntime", "a1"], ["skillsChanged", "a1"]]
+    },
+    {
+      "channel": "skills:set-enabled",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-9",
+        "enabled": true
+      },
+      "error": "Skill not found.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:set-enabled",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1"
+      },
+      "error": "Invalid skill enablement.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "write",
+      "payload": {
+        "path": "<root>/workspaces/a1/.agents/skills/catalog-one/extra.txt",
+        "content": "mine"
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:set-enabled",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1",
+        "enabled": false
+      },
+      "error": "This skill has local changes. Save or reconcile both provider copies before disabling it.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:uninstall",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1"
+      },
+      "error": "This skill has local changes. Confirm removal to delete them.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1"
+      },
+      "error": "This skill has local changes. Confirm replacement to continue.",
+      "reference": null,
+      "log": [["request", "GET", "/v1/skills/cat-1", null, null], ["download", "/v1/skills/cat-1/content"]]
+    },
+    {
+      "channel": "skills:install",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1",
+        "replaceModified": true
+      },
+      "result": {
+        "skillId": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "installedVersion": 2,
+        "availableVersion": 2,
+        "state": "installed",
+        "enabled": true,
+        "origin": "marketplace",
+        "description": "The first catalog skill."
+      },
+      "log": [
+        ["request", "GET", "/v1/skills/cat-1", null, null],
+        ["download", "/v1/skills/cat-1/content"],
+        [
+          "request",
+          "POST",
+          "/v1/skills/cat-1/install",
+          {
+            "json": {
+              "receiptId": "<receipt>"
+            }
+          },
+          null
+        ],
+        ["refreshAgentRuntime", "a1"],
+        ["skillsChanged", "a1"]
+      ]
+    },
+    {
+      "channel": "write",
+      "payload": {
+        "path": "<root>/workspaces/a1/.agents/skills/catalog-one/extra.txt",
+        "content": "mine again"
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:uninstall",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1",
+        "removeModified": true
+      },
+      "result": null,
+      "log": [["refreshAgentRuntime", "a1"], ["skillsChanged", "a1"]]
+    },
+    {
+      "channel": "skills:uninstall",
+      "payload": {
+        "agentId": "a1",
+        "skillId": "cat-1"
+      },
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:uninstall",
+      "payload": {
+        "agentId": "a1"
+      },
+      "error": "skillId is required.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "service:readGithub",
+      "payload": "github.com/octo/skills",
+      "result": {
+        "owner": "octo",
+        "repo": "skills",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "committedAt": "2026-10-01T00:00:00Z",
+        "path": "",
+        "skills": [
+          {
+            "id": "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/alpha",
+            "path": "skills/alpha",
+            "slug": "alpha",
+            "name": "Alpha",
+            "description": "The alpha skill.",
+            "instructions": "Alpha body.",
+            "files": ["SKILL.md", "run.sh"]
+          },
+          {
+            "id": "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/beta",
+            "path": "skills/beta",
+            "slug": "beta",
+            "name": "Beta",
+            "description": "The beta skill.",
+            "instructions": "Beta body.",
+            "files": ["SKILL.md"]
+          }
+        ]
+      },
+      "log": [
+        ["github", "https://api.github.com/repos/octo/skills/commits/HEAD"],
+        [
+          "github",
+          "https://api.github.com/repos/octo/skills/git/trees/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?recursive=1"
+        ],
+        [
+          "github",
+          "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/alpha/SKILL.md"
+        ],
+        [
+          "github",
+          "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/beta/SKILL.md"
+        ]
+      ]
+    },
+    {
+      "channel": "service:readGithub",
+      "payload": "https://github.com/octo/skills/tree/main/skills",
+      "result": {
+        "owner": "octo",
+        "repo": "skills",
+        "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "committedAt": "2026-10-01T00:00:00Z",
+        "path": "skills",
+        "skills": [
+          {
+            "id": "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/alpha",
+            "path": "skills/alpha",
+            "slug": "alpha",
+            "name": "Alpha",
+            "description": "The alpha skill.",
+            "instructions": "Alpha body.",
+            "files": ["SKILL.md", "run.sh"]
+          },
+          {
+            "id": "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/beta",
+            "path": "skills/beta",
+            "slug": "beta",
+            "name": "Beta",
+            "description": "The beta skill.",
+            "instructions": "Beta body.",
+            "files": ["SKILL.md"]
+          }
+        ]
+      },
+      "log": [
+        ["github", "https://api.github.com/repos/octo/skills/commits/main"],
+        [
+          "github",
+          "https://api.github.com/repos/octo/skills/git/trees/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?recursive=1"
+        ],
+        [
+          "github",
+          "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/alpha/SKILL.md"
+        ],
+        [
+          "github",
+          "https://raw.githubusercontent.com/octo/skills/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/skills/beta/SKILL.md"
+        ]
+      ]
+    },
+    {
+      "channel": "service:readGithub",
+      "payload": "https://github.com/octo/missing",
+      "error": "OpenBot Code cannot open octo/missing. The repository is private, or it does not exist.",
+      "reference": null,
+      "log": [["github", "https://api.github.com/repos/octo/missing/commits/HEAD"]]
+    },
+    {
+      "channel": "service:readGithub",
+      "payload": "https://gitlab.com/octo/skills",
+      "error": "Paste a link to a GitHub repository or folder.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "service:readGithub",
+      "payload": "github.com/octo/limited",
+      "error": "GitHub limits how often OpenBot Code can read it without an account. Try again in one hour.",
+      "reference": null,
+      "log": [["github", "https://api.github.com/repos/octo/limited/commits/HEAD"]]
+    },
+    {
+      "channel": "service:listPublishable",
+      "payload": "a3",
+      "result": [
+        {
+          "skillId": "cat-1",
+          "versionId": "v1",
+          "slug": "catalog-one",
+          "name": "Catalog One",
+          "version": 1
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "service:listPublishable",
+      "payload": "a1",
+      "error": "Publish local skills separately before publishing this agent.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "service:listPublishable",
+      "payload": "a2",
+      "error": "Publish local skills separately before publishing this agent.",
+      "reference": null,
+      "log": []
+    },
+    {
+      "channel": "service:listTemplateSkills",
+      "payload": "a1",
+      "result": [
+        {
+          "kind": "embedded",
+          "slug": "alpha",
+          "name": "Alpha",
+          "markdown": "---\nname: Alpha\ndescription: The alpha skill.\n---\nAlpha body.\n"
+        },
+        {
+          "kind": "embedded",
+          "slug": "my-skill",
+          "name": "My Skill",
+          "markdown": "---\nname: My Skill\ndescription: My own skill.\n---\nSecond body.\n"
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "service:listTemplateSkills",
+      "payload": "a3",
+      "result": [
+        {
+          "kind": "marketplace",
+          "skillId": "cat-1",
+          "versionId": "v1",
+          "slug": "catalog-one",
+          "name": "Catalog One",
+          "version": 1
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "service:listTemplateSkills",
+      "payload": "a2",
+      "result": [
+        {
+          "kind": "embedded",
+          "slug": "my-skill",
+          "name": "My Skill",
+          "markdown": "---\nname: My Skill\ndescription: My own skill.\n---\nFirst body.\n"
+        },
+        {
+          "kind": "marketplace",
+          "skillId": "cat-pack",
+          "versionId": "cat-pack-v2",
+          "slug": "pack",
+          "name": "Pack",
+          "version": 2
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "service:installVersion",
+      "payload": ["a2", "cat-1", "v1"],
+      "result": {
+        "skillId": "cat-1",
+        "slug": "catalog-one",
+        "name": "Catalog One",
+        "installedVersion": 1,
+        "availableVersion": 1,
+        "state": "installed",
+        "enabled": true,
+        "origin": "marketplace",
+        "description": "The first catalog skill."
+      },
+      "log": [
+        ["request", "GET", "/v1/skills/cat-1/versions/v1", null, null],
+        ["download", "/v1/skills/cat-1/versions/v1/content"],
+        [
+          "request",
+          "POST",
+          "/v1/skills/cat-1/install",
+          {
+            "json": {
+              "receiptId": "<receipt>"
+            }
+          },
+          null
+        ],
+        ["refreshAgentRuntime", "a2"],
+        ["skillsChanged", "a2"]
+      ]
+    },
+    {
+      "channel": "service:libraryWithdraw",
+      "payload": ["local-skill-<uuid-1>", "1"],
+      "result": null,
+      "log": []
+    },
+    {
+      "channel": "skills:local-list",
+      "payload": null,
+      "result": [
+        {
+          "name": "Folder Skill",
+          "description": "A skill in a folder.",
+          "slug": "folder-skill",
+          "files": ["SKILL.md"],
+          "id": "local-skill-<uuid-2>",
+          "version": 1,
+          "versionId": "1",
+          "category": "other",
+          "creatorName": "Local",
+          "installs": 0,
+          "featured": false,
+          "iconUrl": null,
+          "updatedAt": "<mtime>",
+          "bundleSha256": "<sha>",
+          "instructions": "Body."
+        },
+        {
+          "name": "My Skill",
+          "description": "My own skill.",
+          "slug": "my-skill",
+          "files": ["SKILL.md", "notes.md"],
+          "id": "local-skill-<uuid-1>",
+          "version": 2,
+          "versionId": "2",
+          "category": "other",
+          "creatorName": "Local",
+          "installs": 0,
+          "featured": false,
+          "iconUrl": null,
+          "updatedAt": "<mtime>",
+          "bundleSha256": "<sha>",
+          "instructions": "Second body."
+        }
+      ],
+      "log": []
+    },
+    {
+      "channel": "files",
+      "payload": null,
+      "result": {
+        "local-skills/local-skill-<uuid-1>/2/bundle.zip": "<zip>",
+        "local-skills/local-skill-<uuid-2>/1/bundle.zip": "<zip>",
+        "workspaces/a1/.agents/skills/alpha/SKILL.md": "---\nname: Alpha\ndescription: The alpha skill.\n---\nAlpha body.\n",
+        "workspaces/a1/.agents/skills/alpha/run.sh (x)": "echo alpha",
+        "workspaces/a1/.agents/skills/folder-skill/SKILL.md": "---\nname: Folder Skill\ndescription: A skill in a folder.\n---\nBody.\n",
+        "workspaces/a1/.agents/skills/my-skill/SKILL.md": "---\nname: My Skill\ndescription: My own skill.\n---\nSecond body.\n",
+        "workspaces/a1/.agents/skills/my-skill/notes.md": "Some notes.",
+        "workspaces/a1/.claude/skills/alpha/SKILL.md": "---\nname: Alpha\ndescription: The alpha skill.\n---\nAlpha body.\n",
+        "workspaces/a1/.claude/skills/alpha/run.sh (x)": "echo alpha",
+        "workspaces/a1/.claude/skills/my-skill/SKILL.md": "---\nname: My Skill\ndescription: My own skill.\n---\nSecond body.\n",
+        "workspaces/a1/.claude/skills/my-skill/notes.md": "Some notes.",
+        "workspaces/a1/.claude/skills/own/SKILL.md": "---\nname: Own\ndescription: My own skill in a folder.\n---\nOwn body.\n",
+        "workspaces/a1/.codebot/skills-lock.json": {
+          "version": 1,
+          "skills": {
+            "local-skill-<uuid-1>": {
+              "skillId": "local-skill-<uuid-1>",
+              "versionId": "2",
+              "slug": "my-skill",
+              "name": "My Skill",
+              "version": 2,
+              "bundleSha256": "<sha>",
+              "receiptId": "<receipt>",
+              "files": {
+                "SKILL.md": "0076c3eaab75ebfc9193fd84e146b38149f8c443ef3ae190820a1e222220e922",
+                "notes.md": "06b3a0561039335eaf0b8bd3e9b362792da73ec21763bc428fc1ce35605135cc"
+              },
+              "description": "My own skill."
+            },
+            "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/alpha": {
+              "skillId": "github:octo/skills@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:skills/alpha",
+              "versionId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "slug": "alpha",
+              "name": "Alpha",
+              "version": 1,
+              "bundleSha256": "<sha>",
+              "receiptId": "<receipt>",
+              "files": {
+                "SKILL.md": "9257821e0ddd06ce8ce702076b045fcd9d98c443161f25a52e2602a4f3162120",
+                "run.sh": "9a53e7db6f5058ef302828f1f51fc82d579fea40371ab193048a364d06ca4505"
+              },
+              "description": "The alpha skill."
+            }
+          }
+        },
+        "workspaces/a1/drafts/my-skill/SKILL.md": "---\nname: My Skill\ndescription: My own skill.\n---\nSecond body.\n",
+        "workspaces/a1/drafts/my-skill/notes.md": "Some notes.",
+        "workspaces/a2/.agents/skills/catalog-one/SKILL.md": "---\nname: Catalog One\ndescription: The first catalog skill.\n---\nVersion one.\n",
+        "workspaces/a2/.agents/skills/my-skill/SKILL.md": "---\nname: My Skill\ndescription: My own skill.\n---\nFirst body.\n",
+        "workspaces/a2/.agents/skills/my-skill/notes.md": "Some notes.",
+        "workspaces/a2/.agents/skills/pack-extra/SKILL.md": "---\nname: Pack Extra\ndescription: The extra skill of the pack.\n---\nExtra body.\n",
+        "workspaces/a2/.agents/skills/pack/SKILL.md": "---\nname: Pack\ndescription: A pack of skills.\n---\nPack body.\n",
+        "workspaces/a2/.claude/skills/catalog-one/SKILL.md": "---\nname: Catalog One\ndescription: The first catalog skill.\n---\nVersion one.\n",
+        "workspaces/a2/.claude/skills/my-skill/SKILL.md": "---\nname: My Skill\ndescription: My own skill.\n---\nFirst body.\n",
+        "workspaces/a2/.claude/skills/my-skill/notes.md": "Some notes.",
+        "workspaces/a2/.claude/skills/pack-extra/SKILL.md": "---\nname: Pack Extra\ndescription: The extra skill of the pack.\n---\nExtra body.\n",
+        "workspaces/a2/.claude/skills/pack/SKILL.md": "---\nname: Pack\ndescription: A pack of skills.\n---\nPack body.\n",
+        "workspaces/a2/.codebot/skills-lock.json": {
+          "version": 1,
+          "skills": {
+            "local-skill-<uuid-1>": {
+              "skillId": "local-skill-<uuid-1>",
+              "versionId": "1",
+              "slug": "my-skill",
+              "name": "My Skill",
+              "version": 1,
+              "bundleSha256": "<sha>",
+              "receiptId": "<receipt>",
+              "files": {
+                "SKILL.md": "8386cebfb81efa43a74fd76fe711160dc0583923cfc1eea511a9c646dde48b7f",
+                "notes.md": "06b3a0561039335eaf0b8bd3e9b362792da73ec21763bc428fc1ce35605135cc"
+              },
+              "description": "My own skill."
+            },
+            "cat-pack": {
+              "skillId": "cat-pack",
+              "versionId": "cat-pack-v2",
+              "slug": "pack",
+              "name": "Pack",
+              "version": 2,
+              "bundleSha256": "57158bb4edcc13e264019fe88b829ca38a16ba06966de853d605f00ea83d8f8f",
+              "receiptId": "<receipt>",
+              "files": {
+                "SKILL.md": "16d6015cb63a12c139644a819e46a027d5dc0a26c28d2fa6f868003163fb8634",
+                "skills/pack-extra/SKILL.md": "821ca8aec52f75a359b15d5c8b0688a623182c10d320f12d831cb185d52caf55"
+              },
+              "description": "A pack of skills.",
+              "folders": ["pack-extra"]
+            },
+            "cat-1": {
+              "skillId": "cat-1",
+              "versionId": "v1",
+              "slug": "catalog-one",
+              "name": "Catalog One",
+              "version": 1,
+              "bundleSha256": "52d20c92124ab8812cab94b527b3145a2f13a1d760171efb4dcc22a58f4f2736",
+              "receiptId": "<receipt>",
+              "files": {
+                "SKILL.md": "b78ab744ef77b3c9d082b5e6a85a0d1640cf0c986e4a5efb6f4eb8167ca8caad"
+              },
+              "description": "The first catalog skill."
+            }
+          }
+        },
+        "workspaces/a2/.keep": "",
+        "workspaces/a3/.agents/skills/catalog-one/SKILL.md": "---\nname: Catalog One\ndescription: The first catalog skill.\n---\nVersion one.\n",
+        "workspaces/a3/.claude/skills/catalog-one/SKILL.md": "---\nname: Catalog One\ndescription: The first catalog skill.\n---\nVersion one.\n",
+        "workspaces/a3/.codebot/skills-lock.json": {
+          "version": 1,
+          "skills": {
+            "cat-1": {
+              "skillId": "cat-1",
+              "versionId": "v1",
+              "slug": "catalog-one",
+              "name": "Catalog One",
+              "version": 1,
+              "bundleSha256": "52d20c92124ab8812cab94b527b3145a2f13a1d760171efb4dcc22a58f4f2736",
+              "receiptId": "<receipt>",
+              "files": {
+                "SKILL.md": "b78ab744ef77b3c9d082b5e6a85a0d1640cf0c986e4a5efb6f4eb8167ca8caad"
+              },
+              "description": "The first catalog skill."
+            }
+          }
+        },
+        "workspaces/a3/.keep": ""
+      },
+      "log": []
+    }
+  ]
+}

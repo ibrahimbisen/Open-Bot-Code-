@@ -71,6 +71,13 @@ pub trait SkillService: Send + Sync {
         not_ready()
     }
 
+    /// `listInstalledForChatTags(agentId, { problems }): InstalledSkill[]` (AGENT-STORE: `agent:list-installed-skills`):
+    /// the managed skills, the folder skills (with a problem only when `problems`), the enabled locked skills and the
+    /// home folder skills, by name.
+    async fn list_installed_for_chat_tags(&self, agent_id: &str, problems: bool) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
     // The local skill library (`requireLocalLibrary()`: each call fails with `error.skill.localLibraryUnavailable`
     // when the app has no library).
 
@@ -130,6 +137,7 @@ mod tests {
             "install",
             "setEnabled",
             "readGithub",
+            "listInstalledForChatTags",
         ] {
             assert!(marketplace.contains(&format!("  {name}(")), "{name}");
         }

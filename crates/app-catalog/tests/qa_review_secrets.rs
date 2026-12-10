@@ -15,7 +15,6 @@ use serde_json::json;
 /// so an agent token in a custom agent's environment stays readable in the diagnostic log and in browser text, which
 /// the Tauri shell redacts with the same registry (`features/logs.rs`, `browser.rs`).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "RP-017"]
 async fn rp017_custom_agent_environment_values_are_redacted() {
     let temp = tempfile::tempdir().unwrap();
     let folder = temp.path().canonicalize().unwrap();

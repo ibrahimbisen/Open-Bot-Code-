@@ -1,4 +1,4 @@
-# CATALOG: Tauri answers for `crm`, `customAgents` and `skills` (handoff, 2026-12-10 03:10)
+# CATALOG: Tauri answers for `crm`, `customAgents` and `skills` (handoff, 2026-12-10, new Mac)
 
 CATALOG-B owns `marketplaceAgents`, `agentTemplates`, `agentImport` and `leftover` (see integration-health.md,
 CATALOG entry, items 3, 4 and 7). CATALOG owns the shared files of `crates/app-catalog` (`lib.rs`, `error.rs`,
@@ -6,62 +6,59 @@ CATALOG entry, items 3, 4 and 7). CATALOG owns the shared files of `crates/app-c
 
 ## Done
 
-- `crm` (10): `crates/app-catalog/src/crm/`, `crates/core/src/channels/crm.rs`. The Rust replay
-  `tests/crm_parity.rs` passes on the 3 fixtures `tests/fixtures/crm/crm-{records,pages,stripe}.json`. The recorder
-  is `src/main/rust-bridge/app-catalog-crm.test.ts` (`CRM_WRITE_FIXTURES=1` writes). The fixture
-  `crm-stripe.json` was patched by hand (4 `crm:source-sync` steps: `wait` 1 -> 2). Run the recorder once in
-  compare mode (no env flag) to confirm it agrees.
-- `customAgents` (5): `crates/app-catalog/src/custom_agents/{mod,check,command}.rs`,
-  `crates/core/src/channels/custom_agents.rs`. The fixture `tests/fixtures/custom-agents.json` is recorded from TS
-  (`src/main/rust-bridge/app-catalog-custom-agents.test.ts`, `CUSTOM_AGENTS_WRITE_FIXTURES=1`). The TS outcomes agree
-  with the Rust design: an agent that exits without an answer is "failed" (with its last stderr line); a missing
-  executable is "stopped". Clippy for my files is clean (the only clippy errors are in CATALOG-B's files; told
-  CATALOG-B).
+- `crm` (10): `crates/app-catalog/src/crm/`, `crates/core/src/channels/crm.rs`. Replay `tests/crm_parity.rs` on
+  `tests/fixtures/crm/crm-{records,pages,stripe}.json` (recorder `src/main/rust-bridge/app-catalog-crm.test.ts`,
+  `CRM_WRITE_FIXTURES=1`).
+- `customAgents` (5): `crates/app-catalog/src/custom_agents/`, `crates/core/src/channels/custom_agents.rs`. Fixture
+  `tests/fixtures/custom-agents.json` (recorder `app-catalog-custom-agents.test.ts`, passes: the "fixture missing"
+  failure of 02:49 is gone).
+- `skills` (15): `crates/app-catalog/src/skills/{mod,service,contract,github}.rs`, `crates/core/src/channels/skills.rs`.
+  - `Skills` is the port of `SkillMarketplaceService` + `LocalSkillLibrary` use + `githubSkillSource`; it implements
+    every `SkillService` method (PREFS `agentAdmin`, CATALOG-B marketplace/templates/import get the real service
+    through `services.skills()`), plus `list_installed_for_chat_tags` (AGENT-STORE request; not in the recording,
+    so unverified).
+  - Recorder `src/main/rust-bridge/app-catalog-skills.test.ts` (`SKILLS_WRITE_FIXTURES=1` writes
+    `crates/app-catalog/tests/fixtures/skills.json`): the real TS handlers, service, library and GitHub source with a
+    fake account, fake agents, a fake dialog and a fake GitHub fetch. 98 steps: all 15 channels (good and bad
+    input), the GitHub read/install, the local library, install/replace/remove with local changes, publishable and
+    template lists, and the files at the end.
+  - Replay `crates/app-catalog/tests/skills_parity.rs`: the same steps, GitHub served by a local HTTP server
+    (127.0.0.1, no request leaves the machine). Every step is compared and all differences are printed. It
+    passes (all 98 steps equal), and the recorder passes in compare mode.
+  - Known difference (hidden in the replay): a zipped folder is made by the `zip` crate, not fflate, so its size is
+    a few bytes different (181 vs 183 for the test package). Same files, valid archive.
+- RP-017 (CATALOG parts): custom agent env values (at load and save) and the CRM Stripe key
+  (`crm:source-connect`) are registered in `codebot_runtime::redaction`; `skills:local-install` registers the skill
+  id as public (`keepSkillIdsReadable`). The `qa_review_secrets.rs` RP-017 test is no longer ignored;
+  `crm_parity.rs` checks that the key is redacted.
+- `crates/app-services`: `AgentService::refresh_agent_runtime` (default `Ok(())`) and
+  `SkillService::list_installed_for_chat_tags` (default not ready).
 
-## In progress
+## Not switched yet (still TS)
 
-- Not run yet: `cargo test -p codebot-app-catalog --offline --test custom_agents_parity -- --test-threads=1`
-  (`tests/custom_agents_parity.rs`). It was queued and stopped at the wrap-up.
-- `skills` (15): new files, NOT in `lib.rs` yet (so the crate compiles without them):
-  - `crates/app-catalog/src/skills/contract.rs`: the input parsers (query, submit with icon, install, uninstall,
-    set-enabled, local zod inputs) and the answer decoders (page, detail, submissions, receipt). Not compiled yet.
-  - `crates/app-catalog/src/skills/github.rs`: the full port of `github-skill-source.ts` (`read`, `download`, ureq,
-    8 at a time, the last 8 downloads kept). Not compiled yet.
+- `createPluginAppConfig` (renderer), `validate_catalog` (build script), the contract validator.
 
-## Next steps, in order
+## Next steps
 
-1. Run the custom agents replay (above) and fix the differences. Then flip the rows:
-   `~/Developer/heavy-lock.sh ~/.bun/bin/bun crates/tauri-shell/tools/ipc-coverage.ts --write`.
-2. Add `refresh_agent_runtime(agent_id) -> Result<(), ServiceError>` with the default `Ok(())` to
-   `AgentService` in `crates/app-services/src/agents.rs` (posted as item 8 in integration-health.md; RT-WIRE3 to
-   override).
-3. Write `crates/app-catalog/src/skills/mod.rs` (plan below), add `pub mod skills;` to `lib.rs`, and run
-   `cargo check -p codebot-app-catalog --tests`.
-   - `Skills` (library root `<userData>/local-skills`, `services.marketplace_account()` for the account calls,
-     drafts with a 30-minute life, a per-agent gate run in `tokio::spawn` like `serialize`, a version cache of 60 s
-     and 1000 entries that shares a running lookup, the GitHub source).
-   - The channels as `skill-handlers.ts` and `local-skill-tools.ts` (create and revise install after the save;
-     `posix.normalize` of the source path; the two "was saved as revision" texts).
-   - Install, uninstall and set-enabled call `codebot_services::skill_lock::{install, uninstall, set_enabled}`.
-     The receipt POST ignores errors. After a change call `refresh_agent_runtime`, then always
-     `emit_event({ type: "skills-changed", agentId }, None)`.
-   - `listInstalled`: `skill_lock::version_ids`, then the available versions, then
-     `skill_install::list_installed` with `FolderProvider::for_provider`.
-   - `listPublishable` and `listTemplateSkills` are TS-only code. Read `versionId` from the raw lock JSON, because
-     `LockEntry` has no such field.
-   - Library writes run under one blocking `std::sync::Mutex` (TS `#writes`).
-   - `impl SkillService` (every method of the trait; CATALOG-B and PREFS call them).
-4. `crates/core/src/channels/skills.rs` (a stub today): the 15 requests (none remote). Install the service with
-   `context.services.install_skills(...)`. `choose-package` uses `context.services.shell().show_open_dialog` with
-   `agent_text::text("dialog.chooseSkill")` and `text("dialog.filter.skillPackages")`.
-5. A TS recorder for skills: fake auth, fake agents, and a local mock HTTP server for GitHub (`GithubOptions`).
-   Normalize `bundleSha256` of generated zips. Then a Rust replay, clippy, tsc, vitest, biome on the changed files,
-   and `e2e/run.sh`.
-6. Milestone report to the manager (crm and customAgents done; skills status).
+1. RT-WIRE3 overrides `refresh_agent_runtime` and `notify_crm_changed` on `AgentHost` (until then a skill change
+   only sends `skills-changed`; the agent runtime is not refreshed).
+2. `prepareAgentWorkspace` for `agent:create` (AGENT-STORE): not on `SkillService` yet.
+3. Run `e2e/run.sh` for the skills pages once the Tauri shell builds.
 
-## Open requests to other agents
+## Open problems
 
-- RT-WIRE3: override `notify_crm_changed` (item 5) and the new `refresh_agent_runtime` (item 8) on `AgentHost`.
-- CATALOG-B: fix the clippy `-D warnings` errors in `import/archive.rs`, `import/hermes_reader.rs`,
-  `leftover/model.rs` and `marketplace/contract.rs`. Also check that `marketplace::authorized` should use
-  `services.marketplace_account()`, as skills does.
+- `tests/fixtures/crm/crm-stripe.json` was patched by hand once (4 `crm:source-sync` steps: `wait` 1 -> 2); the CRM
+  recorder in compare mode now agrees with it (4 tests pass).
+- `tests/hermes_parity.rs` (CATALOG-B, `agentImport`) fails when the temp folder is under the home folder
+  (`TMPDIR=$OBC/tmp` from env.sh): Rust shows `~/OBC-Finish/tmp/...`, the fixture has `<root>`. Told CATALOG-B.
+- Clippy errors in CATALOG-B files (`import/`, `leftover/model.rs`, `marketplace/contract.rs`), if still there.
+
+## How to run the tests
+
+```sh
+. $OBC/tools/env.sh && cd $OBC/repo
+$OBC/tools/heavy.sh cargo test -p codebot-app-catalog --offline --test skills_parity
+$OBC/tools/heavy.sh cargo test -p codebot-app-catalog --offline        # all (hermes_parity: see above)
+# record the skills fixture again from TS (Node 24):
+SKILLS_WRITE_FIXTURES=1 $OBC/tools/heavy.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/app-catalog-skills.test.ts
+```

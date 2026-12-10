@@ -439,6 +439,12 @@ pub async fn call(crm: &Arc<Crm>, services: &AppServices, method: &str, params: 
         "crm:set-settings" => decode(contract::is_settings, "Invalid CRM settings.")?,
         _ => return Err(bad(&format!("Unknown CRM channel {method}."))),
     };
+    if method == "crm:source-connect"
+        && let Some(key) = input.get("key").and_then(Value::as_str)
+    {
+        // `parseCrmSourceConnect`: the Stripe key is a known secret from here on (`registerSecretValue(value.key)`).
+        codebot_runtime::redaction::register_secret_value(key, false);
+    }
     if server_id != LOCAL_SERVER_ID {
         // `remote(serverId, path, decoder, body)`: a POST to the server, only when it has the CRM.
         let servers = services.servers();
