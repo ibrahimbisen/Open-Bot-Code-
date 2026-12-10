@@ -34,8 +34,12 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 # The shared services, the channel registry, the ids and the picture of an agent.
 codebot-app-services = { path = "../app-services" }
 codebot-bridge = { path = "../bridge" }
+# `isConversationMessage` of the history parts.
+codebot-db = { path = "../db" }
 uuid = { version = "1", features = ["v4"] }
 base64 = "0.22"
+# `sha256Hex` of the transfer parts (the version the other crates use).
+sha2 = "=0.10.9"
 tokio = { version = "1", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]

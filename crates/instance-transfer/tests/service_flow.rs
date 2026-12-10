@@ -101,6 +101,7 @@ impl AgentService for Agents {
         let list = state.routines.entry(input["agentId"].as_str().unwrap().to_owned()).or_default();
         let mut routine = input;
         routine["id"] = json!(format!("r{}", list.len()));
+        routine["trigger"] = json!({ "kind": "schedule", "schedule": routine["schedule"] });
         list.push(routine.clone());
         Ok(routine)
     }
@@ -187,7 +188,7 @@ fn seed(world: &World, name: &str) -> String {
     state.memories.insert(id.clone(), vec![json!({ "id": "m0", "text": "Likes tea." })]);
     state.routines.insert(id.clone(), vec![json!({
         "id": "r0", "name": "Daily", "instruction": "Check.", "active": true, "timezone": "Europe/Berlin",
-        "schedule": { "kind": "daily", "time": "09:30" },
+        "trigger": { "kind": "schedule", "schedule": { "kind": "daily", "time": "09:30" } },
     })]);
     id
 }

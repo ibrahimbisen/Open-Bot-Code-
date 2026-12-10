@@ -3,9 +3,10 @@
 //!
 //! Done: agents (profile, avatar, skills, workspace files, routines with runs, memories and their selection,
 //! notification settings), the shared folder, `signedIn` and the settings read (MCP servers, custom providers and
-//! agents, sidebar, routine flows). Not done (listed in the TRANSFER report, each leaves its manifest field empty or
-//! its step out): channels, history, webhook routines, shared skills, server identity, member and server
-//! preferences, workflows, the apply of settings, the agent preference port, remote servers.
+//! agents, sidebar, routine flows), the chat history of the agents, the channels (members, memories, routines with
+//! runs, messages with their files), the webhook routines and the shared skills (`history.rs`, `channels.rs`,
+//! `webhooks.rs`, `shared_skills.rs`; the app's ports are `parts.rs`). Each of those ports is optional: without it
+//! the step is left out. Not done here: workflows, the agent preference port.
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -20,6 +21,11 @@ use codebot_app_services::{AppServices, AvatarImage, ServiceError};
 use serde_json::{Map, Value, json};
 
 use crate::extras::TransferExtras;
+use crate::parts::TransferParts;
+use crate::channels::{ChannelExport, ChannelImport, export_channels, import_channel, map_run_ids, runs_of, transfer_routine};
+use crate::history::{HistoryImport, export_history, import_history};
+use crate::shared_skills::{export_shared_skills, import_shared_skills};
+use crate::webhooks::{import_webhook_routines, read_webhook_routines};
 use crate::copy::{ZIP_TAIL_BYTES, copy_manifest_bytes, copy_tail, zip_directory};
 use crate::manifest::{
     INSTANCE_TRANSFER_FORMAT, INSTANCE_TRANSFER_MANIFEST, INSTANCE_TRANSFER_VERSION, SHARED_FOLDER, agent_prefix,
@@ -28,7 +34,7 @@ use crate::manifest::{
 use crate::ports::TransferPreferenceAgents;
 use crate::preferences::{apply_preferences, hidden_agent_was_stopped};
 use crate::redaction::Redaction;
-use crate::runs::{decode_runs, transfer_runs};
+use crate::runs::decode_runs;
 use crate::workspace::{FileEntry, is_workspace_skipped, skill_folders, walk, workspace_files};
 use crate::zip::{ZipEntry, local_now_ms, write_zip};
 
@@ -80,6 +86,8 @@ struct Staged {
     avatars: HashMap<String, AvatarImage>,
     /// `routineIds`: the routine key of the file to the new routine id, filled while the agents are imported.
     routine_ids: Mutex<HashMap<String, String>>,
+    /// `runIds`: the run id of the file to the new run id.
+    run_ids: Mutex<HashMap<String, String>>,
 }
 
 /// The settings of the app that the service reads and writes (`InstanceTransferOptions`).
@@ -94,6 +102,7 @@ pub struct InstanceTransfer {
     options: InstanceTransferOptions,
     staged: std::sync::Arc<Mutex<HashMap<String, Staged>>>,
     extras: TransferExtras,
+    parts: TransferParts,
     upload_ttl: std::time::Duration,
 }
 
@@ -164,19 +173,13 @@ fn file_entries(prefix: &str, files: Vec<FileEntry>, bytes: &mut u64, entries: &
     }
 }
 
-/// `transferRoutine(routine)`.
-fn transfer_routine(routine: &Value) -> Value {
-    let mut out = Map::new();
-    out.insert("key".into(), routine["id"].clone());
-    for key in ["name", "instruction", "active", "timezone", "schedule"] {
-        out.insert(key.into(), routine[key].clone());
-    }
-    for key in ["limitPolicy", "missedPolicy", "runIn"] {
-        if routine.get(key).is_some_and(|value| !value.is_null()) {
-            out.insert(key.into(), routine[key].clone());
-        }
-    }
-    Value::Object(out)
+/// A map of ids as JSON (the history and the channels read it) and back.
+fn ids_map(ids: &HashMap<String, String>) -> Map<String, Value> {
+    ids.iter().map(|(key, id)| (key.clone(), json!(id))).collect()
+}
+
+fn strings_of(map: Map<String, Value>) -> impl Iterator<Item = (String, String)> {
+    map.into_iter().filter_map(|(key, value)| value.as_str().map(|id| (key, id.to_owned())))
 }
 
 fn transfer_routines(agent: &Value) -> Vec<Value> {
@@ -191,6 +194,7 @@ impl InstanceTransfer {
             options,
             staged: std::sync::Arc::new(Mutex::new(HashMap::new())),
             extras: TransferExtras::default(),
+            parts: TransferParts::default(),
             upload_ttl: crate::ttl::UPLOAD_TTL,
         }
     }
@@ -198,6 +202,12 @@ impl InstanceTransfer {
     /// The server identity, the server preferences and the owner of this server (each is optional).
     pub fn with_extras(mut self, extras: TransferExtras) -> Self {
         self.extras = extras;
+        self
+    }
+
+    /// The channel store, the shared skills and the webhook routines of the app (each is optional).
+    pub fn with_parts(mut self, parts: TransferParts) -> Self {
+        self.parts = parts;
         self
     }
 
@@ -315,8 +325,8 @@ impl InstanceTransfer {
                 if flag("includeHistory") {
                     let page = json!({ "agentId": id, "routineId": routine["id"], "limit": ROUTINE_RUNS_PAGE });
                     // `runsOf`: a failed read leaves the runs out.
-                    if let Ok(runs) = agents_service.list_routine_runs(page, true).await {
-                        item["runs"] = json!(transfer_runs(&runs));
+                    if let Some(runs) = runs_of(agents_service.list_routine_runs(page, true).await) {
+                        item["runs"] = runs;
                     }
                 }
                 routines.push(item);
@@ -367,8 +377,33 @@ impl InstanceTransfer {
                 item.insert("oneTimeRoutines".into(), json!(once));
             }
             item.insert("memories".into(), json!(memories));
+            // The history, then the webhook routines (`preferences` of the agent go before them).
+            if flag("includeHistory") {
+                let (index, size) = export_history(agents_service.as_ref(), id, &prefix, &keys, &mut entries).await?;
+                bytes += size;
+                if let Some(index) = index {
+                    item.insert("history".into(), json!(index));
+                }
+            }
+            let hooks = read_webhook_routines(self.parts.webhooks.as_deref(), json!({ "kind": "agent", "id": id })).await;
+            if !hooks.is_empty() {
+                item.insert("webhookRoutines".into(), json!(hooks));
+            }
             manifest_agents.push(Value::Object(item));
         }
+        // The channels, then the shared folder, the shared skills (TRANSFER-2).
+        let with_messages = match input.get("includeChannelMessages") {
+            Some(Value::Bool(messages)) => *messages,
+            _ => flag("includeHistory"),
+        };
+        let exported = export_channels(
+            &ChannelExport { agents: agents_service.as_ref(), parts: &self.parts, keys: &keys, with_messages },
+            &mut entries,
+            &mut warnings,
+        )
+        .await?;
+        bytes += exported.bytes;
+        let _channel_keys = &exported.keys;
         let mut shared = Value::Null;
         if flag("includeFiles") {
             let root = self.options.shared_root.clone();
@@ -383,21 +418,38 @@ impl InstanceTransfer {
             _ => None,
         };
         bytes += identity.as_ref().map_or(0, |(_, size)| *size);
+        let (shared_skills, skills_size) = if flag("includeSettings") {
+            let ids: Vec<String> = agents.iter().map(|agent| field(agent, "id").to_owned()).collect();
+            export_shared_skills(self.parts.shared_skills.as_deref(), &ids, &mut entries, &mut warnings).await
+        } else {
+            (Vec::new(), 0)
+        };
+        bytes += skills_size;
         let settings = if flag("includeSettings") { self.read_settings(&keys, &manifest_agents).await? } else { Value::Null };
         let signed_in = agents_service.signed_in_providers().await.map_err(service_error)?;
         if entries.len() + 1 > limits.files || limits.bytes.as_ref().is_some_and(|(limit, _)| bytes > *limit) {
             return Err(plain(limits.expanded_too_large.clone()));
         }
-        let manifest = json!({
+        let mut manifest = json!({
             "format": INSTANCE_TRANSFER_FORMAT,
             "version": INSTANCE_TRANSFER_VERSION,
             "source": { "appVersion": self.options.app_version, "exportedAt": codebot_app_catalog::js::iso_string(codebot_app_catalog::js::now_ms()).unwrap_or_default() },
             "agents": manifest_agents,
             "settings": settings,
-            "shared": shared,
-            "signedIn": signed_in,
         });
-        let mut manifest = manifest;
+        // The order of the TS file: `sharedSkills` before `shared`, `channels` and `exporter` after `signedIn`.
+        if !shared_skills.is_empty() {
+            manifest["sharedSkills"] = json!(shared_skills);
+        }
+        manifest["shared"] = shared;
+        manifest["signedIn"] = json!(signed_in);
+        if !exported.channels.is_empty() {
+            manifest["channels"] = json!(exported.channels);
+            manifest["exporter"] = match exporter {
+                Some(person) => json!(person),
+                None => self.services().host().channel_actor().await.map_err(service_error)?["id"].clone(),
+            };
+        }
         if let Some((identity, _)) = identity {
             manifest["serverIdentity"] = identity;
         }
@@ -612,7 +664,7 @@ impl InstanceTransfer {
         self.release(owner);
         let slot = Staged {
             owner: owner.to_owned(), temporary, path: archive.path.clone(), fingerprint: archive.fingerprint.clone(),
-            limits, manifest, avatars, routine_ids: Mutex::new(HashMap::new()),
+            limits, manifest, avatars, routine_ids: Mutex::new(HashMap::new()), run_ids: Mutex::new(HashMap::new()),
         };
         self.staged.lock().unwrap_or_else(PoisonError::into_inner).insert(token.clone(), slot);
         if temporary {
@@ -706,8 +758,11 @@ impl InstanceTransfer {
                 Err(error) => skipped.push(json!({ "key": agent["key"], "name": agent["name"], "reason": archive::error_text(&error) })),
             }
         }
-        // The order of the TS: channels, history, workflows (TRANSFER-2), then the layout, member preferences,
-        // shared skills (TRANSFER-2), the server identity, the server preferences, then the shared folder.
+        let mut channel_ids: HashMap<String, String> = HashMap::new();
+        self.import_history_and_channels(&archive, staged, input, &selected, &agent_ids, fallback, &mut warnings, &mut channel_ids).await?;
+        let _ = &channel_ids;
+        // The order of the TS: history, channels, workflows, then the layout, member preferences, shared skills,
+        // the server identity, the server preferences, then the shared folder.
         let partly = text("error.import.transferPartSkipped");
         let optional = |failed: bool, warnings: &mut Vec<String>| {
             if failed && !warnings.contains(&partly) {
@@ -718,6 +773,12 @@ impl InstanceTransfer {
             let routine_ids = staged.routine_ids.lock().unwrap_or_else(PoisonError::into_inner).clone();
             let failed = crate::settings_apply::apply_layout(agents.as_ref(), settings, &agent_ids, &routine_ids, &mut warnings).await.is_err();
             optional(failed, &mut warnings);
+        }
+        if input["includeSettings"] == Value::Bool(true) {
+            let values: Vec<Value> = staged.manifest["sharedSkills"].as_array().cloned().unwrap_or_default();
+            if !values.is_empty() {
+                import_shared_skills(self.parts.shared_skills.as_deref(), &archive, &values, &mut warnings).await;
+            }
         }
         let owner = self.extras.is_owner(Some(&staged.owner));
         let with_server_preferences = input["includeServerPreferences"] == Value::Bool(true);
@@ -742,6 +803,77 @@ impl InstanceTransfer {
             .filter(|provider| !provider.as_str().is_some_and(|name| signed.contains(name)))
             .collect();
         Ok(json!({ "agents": imported, "skipped": skipped, "signIn": sign_in, "warnings": bounded(&warnings) }))
+    }
+
+    /// The history of the agents, then the channels (`applyStaged`): the scratch folder, the person at this app, the
+    /// chats of each agent that came and each channel. A chat part that fails is a warning; a channel that fails is
+    /// deleted again with a warning.
+    #[allow(clippy::too_many_arguments)]
+    async fn import_history_and_channels(
+        &self,
+        archive: &Archive,
+        staged: &Staged,
+        input: &Value,
+        selected: &[Value],
+        agent_ids: &HashMap<String, String>,
+        fallback: &str,
+        warnings: &mut Vec<String>,
+        channel_ids: &mut HashMap<String, String>,
+    ) -> Outcome<()> {
+        let _ = input;
+        let channels: Vec<Value> = staged.manifest["channels"].as_array().cloned().unwrap_or_default();
+        let wants = |agent: &Value| agent["history"].is_string() && agent_ids.contains_key(field(agent, "key"));
+        if channels.is_empty() && !selected.iter().any(wants) {
+            return Ok(());
+        }
+        let actor = self.services().host().channel_actor().await.map_err(service_error)?;
+        let scratch = match &self.options.upload_directory {
+            Some(directory) if std::fs::create_dir_all(directory).is_ok() => directory.clone(),
+            _ => std::env::temp_dir(),
+        };
+        let agents = self.services().agents();
+        let agent_map: Map<String, Value> =
+            selected.iter().filter_map(|agent| Some((field(agent, "key").to_owned(), json!(agent_ids.get(field(agent, "key"))?)))).collect();
+        let mut routine_map = ids_map(&staged.routine_ids.lock().unwrap_or_else(PoisonError::into_inner));
+        let mut run_map = ids_map(&staged.run_ids.lock().unwrap_or_else(PoisonError::into_inner));
+        for agent in selected.iter().filter(|agent| wants(agent)) {
+            let (agent_id, name) = (&agent_ids[field(agent, "key")], field(agent, "name"));
+            let prefix = agent_prefix(field(agent, "key"));
+            let reader = field(&actor, "id");
+            let result = import_history(
+                archive,
+                agents.as_ref(),
+                &HistoryImport {
+                    index: field(agent, "history"), agent_id, agent_name: name, prefix: &prefix, agent_ids: &agent_map,
+                    routine_ids: &routine_map, run_ids: &run_map, scratch: &scratch, reader_id: reader,
+                },
+                warnings,
+            )
+            .await;
+            if result.is_err() {
+                warnings.push(source_text("error.import.transferHistorySkipped", &[("name", name)]));
+            }
+        }
+        let exporter = staged.manifest["exporter"].as_str();
+        let context = ChannelImport {
+            agents: agents.as_ref(), parts: &self.parts, archive, agent_ids: &agent_map, exporter, actor: &actor,
+            fallback_timezone: fallback, scratch: &scratch,
+        };
+        for channel in &channels {
+            match import_channel(&context, channel, &mut routine_map, &mut run_map, warnings).await {
+                Ok(Some(id)) => {
+                    channel_ids.insert(field(channel, "key").to_owned(), id);
+                }
+                Ok(None) => {}
+                Err(error) => warnings.push(source_text(
+                    "error.import.transferSettingSkipped",
+                    &[("name", field(channel, "name")), ("reason", &archive::error_text(&error))],
+                )),
+            }
+        }
+        staged.routine_ids.lock().unwrap_or_else(PoisonError::into_inner).extend(strings_of(routine_map));
+        staged.run_ids.lock().unwrap_or_else(PoisonError::into_inner).extend(strings_of(run_map));
+        Ok(())
     }
 
     /// `importShared(archive, folder, warnings)`.
@@ -921,8 +1053,13 @@ impl InstanceTransfer {
                     let runs = decode_runs(routine["runs"].as_array().map(Vec::as_slice), false);
                     if !runs.is_empty() {
                         // `importRuns`: a failed import is one warning.
-                        if agents.import_routine_runs(&agent_id, field(&made, "id"), runs).await.is_err() {
-                            warnings.push(source_text("error.import.transferRunsSkipped", &[("name", &name), ("routine", field(&routine, "name"))]));
+                        match agents.import_routine_runs(&agent_id, field(&made, "id"), runs.clone()).await {
+                            Ok(ids) => {
+                                let mut mapped = Map::new();
+                                map_run_ids(&ids, &runs, &mut mapped);
+                                staged.run_ids.lock().unwrap_or_else(PoisonError::into_inner).extend(strings_of(mapped));
+                            }
+                            Err(_) => warnings.push(source_text("error.import.transferRunsSkipped", &[("name", &name), ("routine", field(&routine, "name"))])),
                         }
                     }
                 }
@@ -931,6 +1068,22 @@ impl InstanceTransfer {
                     &[("name", &name), ("routine", field(&routine, "name")), ("reason", &archive::error_text(&service_error(error)))],
                 )),
             }
+        }
+        let hooks: Vec<Value> = source["webhookRoutines"].as_array().cloned().unwrap_or_default();
+        if !hooks.is_empty() {
+            let mut mapped = Map::new();
+            import_webhook_routines(
+                self.parts.webhooks.as_deref(),
+                json!({ "kind": "agent", "id": agent_id }),
+                &hooks,
+                &name,
+                &mut mapped,
+                warnings,
+                fallback,
+                routines_off,
+            )
+            .await;
+            staged.routine_ids.lock().unwrap_or_else(PoisonError::into_inner).extend(strings_of(mapped));
         }
         let limit = agents.memory_limit().await.map_err(service_error)? as usize;
         let memories = source["memories"].as_array().cloned().unwrap_or_default();
