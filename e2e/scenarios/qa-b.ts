@@ -4,8 +4,9 @@
 // `e2e/run.sh --tauri-only --tauri-mode app --run-id qbN --tauri-scenarios qab-...`.
 // An argument string "$u8:<base64>" becomes a `Uint8Array` in the page (the `$bytes` shim of the Tauri page);
 // "$ref:<step>.<path>" is an earlier answer.
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { request as httpRequest } from "node:http";
-import { dirname, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import {
   type Json,
   NOT_IMPLEMENTED_IN_SHELL,
@@ -14,6 +15,7 @@ import {
   type ScenarioContext,
   type ScenarioReturn,
 } from "../harness/scenario";
+import { type AccountMock, startAccountMock } from "../mocks/account";
 import { NOT_READY, notReadyChannel } from "./ports";
 
 const STEP_MS = 20_000;
@@ -511,12 +513,30 @@ const STORAGE: Area = {
     { key: "exportData", path: "maintenance.exportData" },
     { key: "exportDiagnostics", path: "maintenance.exportDiagnostics" },
   ],
-  after: async (_context, results): Promise<Outcome> => ({
+  after: async (context, results): Promise<Outcome> => ({
     disk: keysOnly(results.disk),
     metrics: keysOnly(results.metrics),
     load: keysOnly(results.load),
+    savedFiles: savedFiles(context.env.CODEBOT_SHELL_TEST_SAVE_DIR),
   }),
 };
+
+/** The files the test save dialog wrote (both apps: `CODEBOT_SHELL_TEST_SAVE_DIR/<name>`), by shape: the name with its
+ * digits as N, empty or not, and the first bytes as a kind. */
+function savedFiles(dir: string | undefined): Json {
+  if (!dir) return "<no test save folder>";
+  if (!existsSync(dir)) return "<test save folder missing>";
+  return readdirSync(dir)
+    .sort()
+    .map((name) => {
+      const path = join(dir, name);
+      const size = statSync(path).size;
+      const head = size > 0 ? readFileSync(path).subarray(0, 4) : Buffer.alloc(0);
+      const kind =
+        head[0] === 0x50 && head[1] === 0x4b ? "zip" : head[0] === 0x7b ? "json" : head.length ? "other" : "empty";
+      return { name: name.replace(/\d+/gu, "N"), empty: size === 0, kind };
+    });
+}
 
 const CLIENT_B: Area = {
   id: "qab-client-b",
@@ -529,9 +549,124 @@ const CLIENT_B: Area = {
       path: "localModelServers.test",
       args: [{ name: "QA-B", baseUrl: "http://127.0.0.1:9/v1", apiKey: null, gpuStatusUrl: null }],
     },
+    // Port 9 is on the Fetch "bad ports" list (Electron's undici fails before it connects); a normal closed port too.
+    {
+      key: "testClosed",
+      path: "localModelServers.test",
+      args: [{ name: "QA-B", baseUrl: "http://127.0.0.1:47231/v1", apiKey: null, gpuStatusUrl: null }],
+    },
     { key: "acpInstalled", path: "acpRegistry.installed" },
     { key: "acpStatus", path: "acpRegistry.status" },
   ],
+};
+
+const AUTH_WAIT_MS = 15_000;
+
+/** `auth.getState` until `done(status)` or the time is up; the last answer. */
+async function authStateUntil(
+  context: ScenarioContext,
+  done: (status: string) => boolean,
+): Promise<StepResult | undefined> {
+  const deadline = Date.now() + AUTH_WAIT_MS;
+  for (;;) {
+    const result = (await runSteps(context, [{ key: "state", path: "auth.getState" }])).state;
+    const value = result?.value;
+    const status = value && typeof value === "object" && !Array.isArray(value) ? value.status : null;
+    if ((typeof status === "string" && done(status)) || Date.now() > deadline) return result;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+async function fileText(path: string): Promise<string | null> {
+  const deadline = Date.now() + AUTH_WAIT_MS;
+  while (Date.now() < deadline) {
+    if (existsSync(path)) {
+      const text = readFileSync(path, "utf8").trim();
+      if (text) return text;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return null;
+}
+
+/** The mock's calls since `from`, as a sorted set (background calls interleave differently in the two apps). */
+function callsSince(mock: AccountMock, from: number): Json {
+  const seen = new Set<string>();
+  for (const call of mock.calls.slice(from)) {
+    const body = call.bodyKeys ? ` {${call.bodyKeys.join(",")}}` : "";
+    seen.add(`${call.method} ${call.path}${body} bearer:${call.bearer}`);
+  }
+  return [...seen].sort();
+}
+
+const AUTH_SIGN_IN: Scenario = {
+  id: "qab-auth-sign-in",
+  phase: "first",
+  title:
+    "Account sign-in (AUTH) against the loopback account mock: service URL, browser sign-in with PKCE, profile, sessions, logout",
+  async run(context): Promise<ScenarioReturn> {
+    const mock = await startAccountMock();
+    const pairs = placeholders(context);
+    const outcome: Outcome = {};
+    const take = (key: string, result: StepResult | undefined) => {
+      outcome[key] = outcomeOf(result, pairs);
+    };
+    const batch = async (steps: Step[]) => {
+      const results = await runSteps(context, steps);
+      for (const step of steps) take(step.key, results[step.key]);
+    };
+    const notStarting = (status: string) => status !== "loading" && status !== "signing_in";
+    try {
+      take("before", await authStateUntil(context, notStarting));
+      let mark = mock.calls.length;
+      await batch([{ key: "setUrl", path: "auth.setServiceUrl", args: [mock.origin] }]);
+      take("configured", await authStateUntil(context, notStarting));
+      outcome.callsConfigure = callsSince(mock, mark);
+
+      mark = mock.calls.length;
+      await batch([{ key: "signIn", path: "auth.signIn" }]);
+      const pageFile = context.env.CODEBOT_E2E_SIGN_IN_PAGE_FILE;
+      const page = pageFile ? await fileText(pageFile) : null;
+      outcome.page = pageFile
+        ? page
+          ? cleanText(page.replace(/[?#].*$/u, ""), pairs)
+          : "<no page written>"
+        : "<no page file>";
+      if (page) {
+        // The browser: open the page; the mock sends it back to the app's loopback with the code.
+        const answer = await fetch(page, { redirect: "follow", signal: AbortSignal.timeout(AUTH_WAIT_MS) }).then(
+          (response) => response.status,
+          (error: unknown) => `error: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        outcome.browser = answer;
+      }
+      take("signedIn", await authStateUntil(context, (status) => status === "signed_in" || status === "error"));
+      outcome.pkce = mock.pkce;
+      outcome.callsSignIn = callsSince(mock, mark);
+
+      mark = mock.calls.length;
+      await batch([
+        { key: "updateName", path: "auth.updateName", args: ["E2E Tester 2"] },
+        { key: "updateChatColor", path: "auth.updateChatColor", args: ["#3366ff"] },
+        { key: "updateChatColorBad", path: "auth.updateChatColor", args: ["blue"] },
+        { key: "sessions", path: "auth.listAccountSessions" },
+        { key: "mobileLink", path: "auth.getMobileConnectLink" },
+        { key: "logout", path: "auth.logout" },
+        { key: "afterLogout", path: "auth.getState" },
+      ]);
+      outcome.callsAccount = callsSince(mock, mark);
+      outcome.liveSessions = mock.liveSessions();
+    } finally {
+      // Leave the profile as it was: signed out, no service URL (other scenarios expect the signed-out answers).
+      const results = await runSteps(context, [
+        { key: "logout", path: "auth.logout" },
+        { key: "reset", path: "auth.setServiceUrl", args: [null] },
+      ]).catch((): Record<string, StepResult> => ({}));
+      outcome.reset = outcomeOf(results.reset, pairs);
+      await mock.close();
+    }
+    return { outcome, evidence: { calls: mock.calls.length } };
+  },
 };
 
 export const QA_B_SCENARIOS: Scenario[] = [
@@ -544,4 +679,6 @@ export const QA_B_SCENARIOS: Scenario[] = [
   VAULT,
   STORAGE,
   CLIENT_B,
-].map(scenario);
+]
+  .map(scenario)
+  .concat(AUTH_SIGN_IN);

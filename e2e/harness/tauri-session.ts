@@ -21,6 +21,7 @@ import { chromeRoot, makeFolders, writeCodexLauncher, writeProviderFakes } from 
 import type { FlagProfile } from "./flags";
 import { REPO } from "./paths";
 import { descendants, executableName, type ProcessInfo, processTable, stillRunning } from "./processes";
+import { sharedTestPaths } from "./save-dialog-hook";
 import {
   type AppHandle,
   Blocked,
@@ -188,6 +189,7 @@ const env: NodeJS.ProcessEnv = {
   CODEBOT_SHELL_TEST_DROP_WEB_DATA: "1",
   ...(values.render ? { CODEBOT_SHELL_TEST_RENDER: "1" } : {}),
   CODEBOT_SHELL_LOG: "info",
+  ...sharedTestPaths(root),
   SPIKE_MODE: mode,
   CODEBOT_TAURI_FOLDERS: folders.workspace,
   CODEBOT_USER_DATA: userData,

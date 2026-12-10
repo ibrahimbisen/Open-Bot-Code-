@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { FlagProfile } from "./flags";
 import { NODE_BIN, REPO } from "./paths";
+import { sharedTestPaths } from "./save-dialog-hook";
 
 export interface SessionFolders {
   root: string;
@@ -163,6 +164,7 @@ export function appEnvironment(input: EnvironmentInput): NodeJS.ProcessEnv {
   env.no_proxy = env.NO_PROXY;
   env.NODE_USE_ENV_PROXY = "1";
   if (input.messagingMockOrigin) env.CODEBOT_MESSAGING_TEST_ORIGIN = input.messagingMockOrigin;
+  Object.assign(env, sharedTestPaths(input.folders.root));
   Object.assign(env, input.binaryOverrides, input.profile.flags);
   return env;
 }

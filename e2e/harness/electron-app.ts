@@ -4,6 +4,7 @@ import { type Browser, chromium, type Page } from "playwright-core";
 import { APP_DIR } from "./app-build";
 import { Inspector, waitForJson } from "./inspector";
 import { descendants, isAlive, killTree, type ProcessInfo, processTable, stillRunning } from "./processes";
+import { SAVE_DIALOG_HOOK } from "./save-dialog-hook";
 
 export interface LaunchOptions {
   electron: string;
@@ -230,6 +231,7 @@ export class RunningApp {
       if (this.options.hideWindows)
         await inspector.evaluate(hideWindowsHook(this.options.childLauncher, this.options.resetWorkerArgv), false);
       await inspector.evaluate(IPC_RECORDER, false);
+      await inspector.evaluate(SAVE_DIALOG_HOOK, false);
     });
     const deadline = Date.now() + START_TIMEOUT_MS;
     await this.waitForMainTarget(deadline);
