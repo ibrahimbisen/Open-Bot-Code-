@@ -163,7 +163,20 @@ fn replay(name: &str, case: &Value) -> Vec<String> {
         let events = Mutex::new(Vec::new());
         let emit = |event: &'static str, payload: Value| events.lock().unwrap().push(json!([event, payload]));
         let params = step.get("params").map_or(Value::Null, |params| with_ids(params, &ids));
-        let outcome = match prefs.answer(channel, &params, &emit).unwrap_or_else(|| panic!("{at}: no answer")) {
+        // `browser:source` is no channel: what the browser reads for an agent's tab session (`BrowserHost` options).
+        let answer = if channel == "browser:source" {
+            let (agent, profile) = (params["agentId"].as_str().unwrap(), params["profileId"].as_str().unwrap());
+            (|| {
+                Ok(json!({
+                    "profile": prefs.agent_browser_profile_of(agent)?,
+                    "exists": prefs.browser_profile_exists(profile)?,
+                    "proxy": prefs.browser_profile_proxy(profile)?,
+                }))
+            })()
+        } else {
+            prefs.answer(channel, &params, &emit).unwrap_or_else(|| panic!("{at}: no answer"))
+        };
+        let outcome = match answer {
             Ok(value) => json!({ "ok": value }),
             Err(failure) => json!({ "error": failure.message, "reference": failure.reference }),
         };

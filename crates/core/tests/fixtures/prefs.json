@@ -4547,6 +4547,61 @@
         "files": {}
       },
       {
+        "channel": "browser:source",
+        "params": {
+          "agentId": "a1",
+          "profileId": "<id1>"
+        },
+        "ok": {
+          "profile": {
+            "kind": "profile",
+            "profileId": "<id1>"
+          },
+          "exists": true,
+          "proxy": null
+        },
+        "calls": [],
+        "events": [],
+        "revealed": [],
+        "files": {}
+      },
+      {
+        "channel": "browser:source",
+        "params": {
+          "agentId": "a2",
+          "profileId": "<id1>"
+        },
+        "ok": {
+          "profile": {
+            "kind": "agent"
+          },
+          "exists": true,
+          "proxy": null
+        },
+        "calls": [],
+        "events": [],
+        "revealed": [],
+        "files": {}
+      },
+      {
+        "channel": "browser:source",
+        "params": {
+          "agentId": "zz",
+          "profileId": "ffffffffffffffffffffffffffffffff"
+        },
+        "ok": {
+          "profile": {
+            "kind": "shared"
+          },
+          "exists": false,
+          "proxy": null
+        },
+        "calls": [],
+        "events": [],
+        "revealed": [],
+        "files": {}
+      },
+      {
         "channel": "agent:admin:get-browser-profile",
         "params": {
           "serverId": "local",
@@ -4970,6 +5025,24 @@
         "files": {}
       },
       {
+        "channel": "browser:source",
+        "params": {
+          "agentId": "zz",
+          "profileId": "<id3>"
+        },
+        "ok": {
+          "profile": {
+            "kind": "shared"
+          },
+          "exists": true,
+          "proxy": null
+        },
+        "calls": [],
+        "events": [],
+        "revealed": [],
+        "files": {}
+      },
+      {
         "channel": "agent:admin:set-browser-profile-proxy",
         "params": {
           "serverId": "local",
@@ -4995,6 +5068,32 @@
         },
         "ok": null,
         "calls": ["notifyBrowserProfilesChanged"],
+        "events": [],
+        "revealed": [],
+        "files": {}
+      },
+      {
+        "channel": "browser:source",
+        "params": {
+          "agentId": "zz",
+          "profileId": "<id3>"
+        },
+        "ok": {
+          "profile": {
+            "kind": "shared"
+          },
+          "exists": true,
+          "proxy": {
+            "kind": "address",
+            "proxyId": "<id1>",
+            "scheme": "socks5",
+            "host": "proxy.example.com",
+            "port": 1080,
+            "username": "user",
+            "password": "pw"
+          }
+        },
+        "calls": [],
         "events": [],
         "revealed": [],
         "files": {}
@@ -5072,6 +5171,32 @@
         },
         "error": "This proxy changed after you opened it. Look at it again, then try again.",
         "reference": null,
+        "calls": [],
+        "events": [],
+        "revealed": [],
+        "files": {}
+      },
+      {
+        "channel": "browser:source",
+        "params": {
+          "agentId": "zz",
+          "profileId": "<id3>"
+        },
+        "ok": {
+          "profile": {
+            "kind": "shared"
+          },
+          "exists": true,
+          "proxy": {
+            "kind": "address",
+            "proxyId": "<id1>",
+            "scheme": "socks5",
+            "host": "proxy.example.com",
+            "port": 1081,
+            "username": "user",
+            "password": "pw"
+          }
+        },
         "calls": [],
         "events": [],
         "revealed": [],
@@ -5222,6 +5347,32 @@
         "files": {}
       },
       {
+        "channel": "browser:source",
+        "params": {
+          "agentId": "zz",
+          "profileId": "<id3>"
+        },
+        "ok": {
+          "profile": {
+            "kind": "shared"
+          },
+          "exists": true,
+          "proxy": {
+            "kind": "address",
+            "proxyId": "<id2>",
+            "scheme": "http",
+            "host": "10.0.0.1",
+            "port": 8080,
+            "username": "bob",
+            "password": "se:cret"
+          }
+        },
+        "calls": [],
+        "events": [],
+        "revealed": [],
+        "files": {}
+      },
+      {
         "channel": "agent:admin:set-browser-profile-proxy",
         "params": {
           "serverId": "local",
@@ -5232,6 +5383,24 @@
         },
         "ok": null,
         "calls": ["notifyBrowserProfilesChanged"],
+        "events": [],
+        "revealed": [],
+        "files": {}
+      },
+      {
+        "channel": "browser:source",
+        "params": {
+          "agentId": "zz",
+          "profileId": "<id3>"
+        },
+        "ok": {
+          "profile": {
+            "kind": "shared"
+          },
+          "exists": true,
+          "proxy": null
+        },
+        "calls": [],
         "events": [],
         "revealed": [],
         "files": {}

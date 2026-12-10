@@ -519,6 +519,54 @@ pub mod address {
     }
 }
 
+/// What the browser reads from the app for its tab sessions: the `browserProfile`, `profileExists`, `profileProxy` and
+/// `onProxyStatusChanged` options that application-services.ts gives `BrowserHost`. A browser with tab sessions calls
+/// these when it opens an agent's tab (`#agentTabSession`, `#setSessionProxy`).
+impl Prefs {
+    /// `browserProfile(agentId)`: `agentBrowserProfile(agent)`, `{ kind: "shared" }` for an agent the store does not have.
+    pub fn agent_browser_profile_of(&self, agent_id: &str) -> Outcome<Value> {
+        let agent = super::agents::find_agent(list_agents(&self.services)?, agent_id);
+        Ok(agent.map_or_else(|| json!({ "kind": "shared" }), |agent| agent_browser_profile(&agent)))
+    }
+
+    /// `profileExists(profileId)`: `browserProfileStore.get(profileId) !== undefined`.
+    pub fn browser_profile_exists(&self, profile_id: &str) -> Outcome<bool> {
+        Ok(self.browser.profile(profile_id)?.is_some())
+    }
+
+    /// `profileProxy(profileId)`: `browserProxyConnection(proxies, cipher, profileId)`, the profile's proxy with its
+    /// password opened (`{ kind: "address", proxyId, scheme, host, port, username, password }` or
+    /// `{ kind: "computer", proxyId, memberId }`), `None` without one. The password never goes to a window.
+    pub fn browser_profile_proxy(&self, profile_id: &str) -> Outcome<Option<Value>> {
+        let Some(proxy_id) = self.browser.proxy_of_profile(profile_id)? else { return Ok(None) };
+        let Some(proxy) = self.browser.proxy(&proxy_id)? else { return Ok(None) };
+        if proxy.get("kind").and_then(Value::as_str) == Some("computer") {
+            return Ok(Some(json!({ "kind": "computer", "proxyId": proxy["id"], "memberId": proxy["memberId"] })));
+        }
+        let password = match self.browser.password(&proxy_id)?.as_str() {
+            None => Value::Null,
+            Some(sealed) => {
+                let bytes = STANDARD.decode(sealed).map_err(|error| Failure::text(error.to_string()))?;
+                json!(self.browser.cipher.decrypt(&bytes).map_err(|error| Failure::text(error.message))?)
+            }
+        };
+        Ok(Some(json!({
+            "kind": "address",
+            "proxyId": proxy["id"],
+            "scheme": proxy["scheme"],
+            "host": proxy["host"],
+            "port": proxy["port"],
+            "username": proxy["username"],
+            "password": password,
+        })))
+    }
+
+    /// `onProxyStatusChanged()`: `notifyBrowserProfilesChanged`, so the profile list shows the proxy's new state.
+    pub fn browser_proxy_status_changed(&self) {
+        wait(self.services.agents().notify_browser_profiles_changed());
+    }
+}
+
 impl Prefs {
     fn require_profile(&self, profile_id: &str) -> Outcome<Value> {
         self.browser.profile(profile_id)?.ok_or_else(|| Failure::text(texts::BROWSER_PROFILE_NOT_FOUND))

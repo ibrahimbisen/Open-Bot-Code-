@@ -20,6 +20,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { agentBrowserProfile } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
@@ -52,7 +53,7 @@ import { createAgentDefaultsSettings } from "../agent-defaults-settings";
 import { createAgentHostSettings } from "../agent-host-settings";
 import { createAgentInstructionsFiles } from "../agent-instructions-files";
 import { ApprovalAutomation, readApprovalAutomation } from "../approval-automation-store";
-import { createBrowserProfileService } from "../browser-profile-service";
+import { browserProxyConnection, createBrowserProfileService } from "../browser-profile-service";
 import { BusyMessageModePreferenceStore } from "../busy-message-mode-preference-store";
 import { agentAdminIpcHandlers } from "../ipc/agent-admin-handlers";
 import { agentInstructionsIpcHandlers } from "../ipc/agent-instructions-handlers";
@@ -298,6 +299,25 @@ async function runCase(spec: Case): Promise<unknown[]> {
     browser: noSessions,
     onChanged: () => agents.notifyBrowserProfilesChanged(),
   });
+  const proxyStore = new BrowserProxyStore(database);
+  const browserSource = ({ agentId, profileId }: { agentId: string; profileId: string }) => {
+    const agent = agents.listAgents().find((candidate) => candidate.id === agentId);
+    return {
+      profile: agent
+        ? agentBrowserProfile({
+            ...(typeof agent.ownBrowserSession === "boolean" ? { ownBrowserSession: agent.ownBrowserSession } : {}),
+            ...(typeof agent.browserProfileId === "string" ? { browserProfileId: agent.browserProfileId } : {}),
+          })
+        : { kind: "shared" },
+      exists: new BrowserProfileStore(database).get(profileId) !== undefined,
+      // The fake cipher of the case: `enc:` and the text reversed.
+      proxy: browserProxyConnection(
+        proxyStore,
+        { decrypt: (bytes: Buffer) => [...bytes.subarray(4).toString()].reverse().join("") },
+        profileId,
+      ),
+    };
+  };
   registrations.clear();
   registerIpcGroup("replies", replyIpcHandlers({ replyRule, workingStyle, service, remoteServers }).replies);
   registerIpcGroup(
@@ -341,7 +361,12 @@ async function runCase(spec: Case): Promise<unknown[]> {
     agents.calls.length = 0;
     events.length = 0;
     revealed.length = 0;
-    const listener = registrations.get(step.channel);
+    // `browser:source` is no channel: what `BrowserHost` reads for an agent's tab session (its `browserProfile`,
+    // `profileExists` and `profileProxy` options in application-services.ts).
+    const listener =
+      step.channel === "browser:source"
+        ? (_event: unknown, input: unknown) => browserSource(input as { agentId: string; profileId: string })
+        : registrations.get(step.channel);
     if (!listener) throw new Error(`no handler for ${step.channel}`);
     const params = step.params === undefined ? undefined : withIds(step.params, ids);
     let outcome: Record<string, unknown>;
@@ -1168,6 +1193,9 @@ const cases: Case[] = [
         channel: "agent:admin:update-browser-profile",
         params: scoped({ agentId: "a1", profile: { kind: "profile", profileId: "<id1>" } }),
       },
+      { channel: "browser:source", params: { agentId: "a1", profileId: "<id1>" } },
+      { channel: "browser:source", params: { agentId: "a2", profileId: "<id1>" } },
+      { channel: "browser:source", params: { agentId: "zz", profileId: MISSING } },
       { channel: "agent:admin:get-browser-profile", params: scoped("a1") },
       { channel: "agent:admin:get-browser-profile", params: scoped("a2") },
       { channel: "agent:admin:get-browser-profile", params: scoped("zz") },
@@ -1210,8 +1238,10 @@ const cases: Case[] = [
       { channel: "agent:admin:save-browser-proxy", params: scoped({ address: 5 }) },
       { channel: "agent:admin:save-browser-proxy", params: scoped({ address: "10.0.0.1:8080:bob:se:cret" }) },
       { channel: "agent:admin:create-browser-profile", params: scoped("P1") },
+      { channel: "browser:source", params: { agentId: "zz", profileId: "<id3>" } },
       { channel: "agent:admin:set-browser-profile-proxy", params: scoped({ profileId: "<id3>", proxyId: "<id1>" }) },
       { channel: "agent:admin:set-browser-profile-proxy", params: scoped({ profileId: "<id3>", proxyId: "<id1>" }) },
+      { channel: "browser:source", params: { agentId: "zz", profileId: "<id3>" } },
       { channel: "agent:admin:list-browser-proxies", params: scoped() },
       {
         channel: "agent:admin:save-browser-proxy",
@@ -1230,6 +1260,7 @@ const cases: Case[] = [
           address: "http://h:1",
         }),
       },
+      { channel: "browser:source", params: { agentId: "zz", profileId: "<id3>" } },
       {
         channel: "agent:admin:save-browser-proxy",
         params: scoped({
@@ -1249,7 +1280,9 @@ const cases: Case[] = [
       { channel: "agent:admin:set-browser-profile-proxy", params: scoped({ profileId: "<id3>", proxyId: MISSING }) },
       { channel: "agent:admin:set-browser-profile-proxy", params: scoped({ profileId: "<id3>" }) },
       { channel: "agent:admin:set-browser-profile-proxy", params: scoped({ profileId: "<id3>", proxyId: "<id2>" }) },
+      { channel: "browser:source", params: { agentId: "zz", profileId: "<id3>" } },
       { channel: "agent:admin:set-browser-profile-proxy", params: scoped({ profileId: "<id3>", proxyId: null }) },
+      { channel: "browser:source", params: { agentId: "zz", profileId: "<id3>" } },
       { channel: "agent:admin:list-browser-proxies", params: scoped() },
     ],
   },

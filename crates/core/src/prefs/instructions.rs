@@ -167,8 +167,12 @@ impl PerKey {
             let _turn = lock.lock().unwrap_or_else(PoisonError::into_inner);
             work()
         };
+        // Every clone and drop of a key's lock happens under the map's lock, so the last runner sees the count 2 (the
+        // map and its own) and removes the key.
         let mut keys = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if Arc::strong_count(&lock) == 2 {
+        let last = Arc::strong_count(&lock) == 2;
+        drop(lock);
+        if last {
             keys.remove(key);
         }
         result

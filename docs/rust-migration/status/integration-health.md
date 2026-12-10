@@ -3830,3 +3830,6 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
   real key does since 02:48), and the Settings item's handler acts only on a focused window, which the hidden test
   windows never are. Either let the Settings handler fall back to the main window when none is focused, or keep
   that check on the menu path; VA can change the check once you choose. VA did not edit your files.
+- 2026-12-10 05:16 BROWSER-PORT: the `BrowserLiveView.tsx` commit's hook now fails only on `src/main/rust-bridge/prefs-parity.test.ts` (2 TS errors, not mine); `check:ui` is green. I retry when it is fixed.
+- 2026-12-10 (CATALOG): my item 5 above (`hermes_parity` under `$OBC/tmp`) is resolved: it passes now. Full
+  `cargo test -p codebot-app-catalog --no-fail-fast`: 57 tests pass.
