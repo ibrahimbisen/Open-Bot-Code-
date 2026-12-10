@@ -425,7 +425,6 @@ async fn local_server_lifecycle_and_ports() {
     assert_eq!(open["open"], false);
 }
 
-#[cfg(unix)]
 async fn process_event(h: &mut Harness, wait: Duration) -> Value {
     let event = h.next_event(wait).await.expect("a process event in time");
     assert!(event["event"].as_str().unwrap().starts_with("workspace:local-server-process."), "{event}");
@@ -488,6 +487,16 @@ async fn local_server_processes_stream_lines_take_input_and_stop() {
     assert_eq!(relative["code"], -32602);
     let bad_id = h.call_raw(SPAWN, Value::Null, json!({ "id": "../x", "executable": "/bin/sh", "env": env })).await.unwrap_err();
     assert_eq!(bad_id["code"], -32602);
+    // Control lines go to stdin here: descriptor 3 is for Windows only, other descriptors for nobody.
+    for fd in [3, 4] {
+        let control = json!({ "id": "p-2", "executable": "/bin/sh", "env": env, "controlFd": fd });
+        assert_eq!(h.call_raw(SPAWN, Value::Null, control).await.unwrap_err()["code"], -32602);
+    }
+    // stderr is read and dropped like `child.stderr.resume()`: a lot of it does not stop the process.
+    let loud = "head -c 300000 /dev/zero | tr '\\0' x >&2; echo done";
+    h.call_raw(SPAWN, Value::Null, json!({ "id": "p-4", "executable": "/bin/sh", "args": ["-c", loud], "env": env })).await.unwrap();
+    assert_eq!(process_event(&mut h, Duration::from_secs(10)).await["payload"]["line"], "done");
+    assert_eq!(process_event(&mut h, Duration::from_secs(10)).await["payload"], json!({ "id": "p-4", "code": 0, "signal": null }));
     let waiting = json!({ "id": "p-3", "executable": "/bin/sh", "args": ["-c", "while true; do sleep 0.05; done"], "env": env });
     let pid = h.call_raw(SPAWN, Value::Null, waiting.clone()).await.unwrap()["pid"].as_u64().unwrap();
     assert!(h.call_raw(SPAWN, Value::Null, waiting).await.is_err(), "an id runs once");
@@ -503,4 +512,95 @@ async fn local_server_processes_stream_lines_take_input_and_stop() {
 fn nix_gone(pid: u64) -> bool {
     // `kill -0` fails once the process is gone (it was reaped by the workspace).
     !std::process::Command::new("kill").args(["-0", &pid.to_string()]).stderr(std::process::Stdio::null()).status().unwrap().success()
+}
+
+/// Runs only as the server child of `windows_server_processes_read_control_lines_from_descriptor_3`, started again
+/// from this test program: a start line, each control line of descriptor 3 back, then it quits when they end (like
+/// the app in server mode, which reads descriptor 3 with `new Socket({ fd: 3 })`).
+#[cfg(windows)]
+#[test]
+fn windows_server_child() {
+    use std::io::{BufRead, Write};
+    if std::env::var_os("CODEBOT_WORKSPACE_TEST_CHILD").is_none() {
+        return;
+    }
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "child:started").unwrap();
+    out.flush().unwrap();
+    let control = codebot_os::node_spawn::inherited_fd(3).expect("the control pipe is descriptor 3");
+    for line in std::io::BufReader::new(control).lines() {
+        writeln!(out, "child:got:{}", line.unwrap()).unwrap();
+        out.flush().unwrap();
+    }
+}
+
+/// The text after `child:` of the next output line of process `id` that has it (libtest writes lines of its own).
+#[cfg(windows)]
+async fn child_line(h: &mut Harness, id: &str) -> String {
+    loop {
+        let event = process_event(h, Duration::from_secs(60)).await;
+        assert_eq!(event["payload"]["id"], id, "{event}");
+        assert_eq!(event["event"], codebot_workspace::children::LINE_EVENT, "the process ended early: {event}");
+        if let Some((_, rest)) = event["payload"]["line"].as_str().unwrap().split_once("child:") {
+            return rest.to_owned();
+        }
+    }
+}
+
+/// The exit event of process `id`, after the output lines that are left.
+#[cfg(windows)]
+async fn child_exit(h: &mut Harness, id: &str) -> Value {
+    loop {
+        let event = process_event(h, Duration::from_secs(60)).await;
+        assert_eq!(event["payload"]["id"], id, "{event}");
+        if event["event"] == codebot_workspace::children::EXIT_EVENT {
+            return event["payload"].clone();
+        }
+    }
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn windows_server_processes_read_control_lines_from_descriptor_3() {
+    use codebot_workspace::children::{END_INPUT, KILL, SPAWN, WRITE};
+    let mut h = harness().await;
+    let executable = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+    // SYSTEMROOT, PATH and the other variables Windows needs come from this process, like with Node.
+    let spawn = |id: &str| {
+        json!({
+            "id": id,
+            "executable": executable,
+            "args": ["windows_server_child", "--exact", "--nocapture", "--test-threads=1"],
+            "env": { "CODEBOT_WORKSPACE_TEST_CHILD": "1" },
+            "controlFd": 3,
+            "windowsHide": true,
+        })
+    };
+
+    // Control lines reach descriptor 3; the end of the control input ends the child by itself.
+    let pid = h.call_raw(SPAWN, Value::Null, spawn("w-1")).await.unwrap()["pid"].as_u64().unwrap();
+    assert!(pid > 0);
+    assert_eq!(child_line(&mut h, "w-1").await, "started");
+    let written = h.call_raw(WRITE, Value::Null, json!({ "id": "w-1", "data": "{\"type\":\"publish\"}\n" })).await.unwrap();
+    assert_eq!(written["written"], true);
+    assert_eq!(child_line(&mut h, "w-1").await, "got:{\"type\":\"publish\"}");
+    assert_eq!(h.call_raw(END_INPUT, Value::Null, json!({ "id": "w-1" })).await.unwrap()["ended"], true);
+    assert_eq!(child_exit(&mut h, "w-1").await, json!({ "id": "w-1", "code": 0, "signal": null }));
+
+    // A stop signal ends the process at once, and the exit has the signal, like Node's kill on Windows.
+    h.call_raw(SPAWN, Value::Null, spawn("w-2")).await.unwrap();
+    assert_eq!(child_line(&mut h, "w-2").await, "started");
+    assert_eq!(h.call_raw(KILL, Value::Null, json!({ "id": "w-2", "signal": "SIGTERM" })).await.unwrap()["sent"], true);
+    assert_eq!(child_exit(&mut h, "w-2").await, json!({ "id": "w-2", "code": null, "signal": "SIGTERM" }));
+
+    // Closing the workspace ends the control input and sends no SIGTERM: the child quits by itself.
+    h.call_raw(SPAWN, Value::Null, spawn("w-3")).await.unwrap();
+    assert_eq!(child_line(&mut h, "w-3").await, "started");
+    h.workspace.close().await;
+    assert_eq!(child_exit(&mut h, "w-3").await, json!({ "id": "w-3", "code": 0, "signal": null }));
+
+    // Refused: a descriptor other than 0 or 3 for the control lines.
+    let mut other = spawn("w-4");
+    other["controlFd"] = json!(4);
+    assert_eq!(h.call_raw(SPAWN, Value::Null, other).await.unwrap_err()["code"], -32602);
 }

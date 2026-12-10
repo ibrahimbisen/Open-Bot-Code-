@@ -6,7 +6,7 @@
 //! stays in TypeScript, which sees each process as a `ChildProcess` (src/main/rust-bridge/workspace-children.ts).
 //!
 //! Methods (main process only: `workspace:` never reaches the renderer):
-//! - `workspace:local-server-process.spawn` `{ id, executable, args, env, cwd? }` -> `{ pid }`
+//! - `workspace:local-server-process.spawn` `{ id, executable, args, env, cwd?, controlFd?, windowsHide? }` -> `{ pid }`
 //! - `workspace:local-server-process.write` `{ id, data }` -> `{ written }`
 //! - `workspace:local-server-process.end-input` `{ id }` -> `{ ended }`
 //! - `workspace:local-server-process.kill` `{ id, signal: "SIGTERM" | "SIGKILL" }` -> `{ sent }`
@@ -15,20 +15,41 @@
 //! output line, split like Node's `readline`) and `workspace:local-server-process.exit` `{ id, code, signal }` (like
 //! the `exit` event of a Node child: `signal` is a name such as `SIGTERM`).
 //!
-//! On Windows the TypeScript app keeps starting these processes itself: there the child reads its control lines from
-//! file descriptor 3, which this module does not create.
+//! A process gets the descriptors that Node gives the child of `LocalServers`: `stdio: ["pipe", "pipe", "pipe"]` with
+//! the control lines on stdin (`controlFd` 0, macOS and Linux), or on Windows `["ignore", "pipe", "pipe", "pipe"]`
+//! with them on descriptor 3 (`controlFd` 3), which the child opens with `new Socket({ fd: 3 })`. Windows children
+//! start through `codebot_os::node_spawn`, which passes descriptor 3 in the C runtime's handle table exactly like
+//! Node (this crate has no `unsafe`); there `windowsHide` is Node's option of the same name. Its stderr is read and
+//! dropped, like `child.stderr.resume()` in TypeScript.
+//!
+//! Stopping is Node's too: SIGTERM and SIGKILL on macOS and Linux; on Windows both end the process at once
+//! (`TerminateProcess`, exit code 1) and the exit event then has the signal and no code. `close` stops every process
+//! like `terminate` in TypeScript: it ends the control input, sends SIGTERM except on Windows, where the child quits
+//! because its control input ended, and sends SIGKILL after the grace time.
 use crate::error::{Error, Result};
 use codebot_bridge::server::EventSink;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
+
+/// Where the control lines go: the child's stdin, or on Windows the pipe of descriptor 0 or 3.
+#[cfg(not(windows))]
+type Control = tokio::process::ChildStdin;
+#[cfg(windows)]
+type Control = tokio::net::windows::named_pipe::NamedPipeServer;
+#[cfg(not(windows))]
+type Output = tokio::process::ChildStdout;
+#[cfg(windows)]
+type Output = tokio::net::windows::named_pipe::NamedPipeServer;
+#[cfg(not(windows))]
+type Errors = tokio::process::ChildStderr;
+#[cfg(windows)]
+type Errors = tokio::net::windows::named_pipe::NamedPipeServer;
 
 pub const SPAWN: &str = "workspace:local-server-process.spawn";
 pub const WRITE: &str = "workspace:local-server-process.write";
@@ -53,9 +74,19 @@ pub enum StopSignal {
     Kill,
 }
 
+impl StopSignal {
+    /// The name in a Node `exit` event.
+    pub fn name(self) -> &'static str {
+        match self {
+            StopSignal::Term => "SIGTERM",
+            StopSignal::Kill => "SIGKILL",
+        }
+    }
+}
+
 struct Entry {
     pid: Option<u32>,
-    input: tokio::sync::Mutex<Option<ChildStdin>>,
+    input: tokio::sync::Mutex<Option<Control>>,
     signals: mpsc::UnboundedSender<StopSignal>,
 }
 
@@ -63,6 +94,8 @@ struct Entry {
 #[derive(Clone, Default)]
 pub struct Children {
     running: Arc<Mutex<HashMap<String, Arc<Entry>>>>,
+    /// One start at a time: the id and the number of processes are checked and the new one added in one step.
+    starting: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +107,13 @@ struct SpawnInput {
     env: HashMap<String, String>,
     #[serde(default)]
     cwd: Option<String>,
+    /// The descriptor of the control lines: 0 (stdin) or, on Windows, 3.
+    #[serde(default, rename = "controlFd")]
+    control_fd: u8,
+    /// Node's `windowsHide` (used on Windows only, like in Node).
+    #[serde(default, rename = "windowsHide")]
+    #[cfg_attr(not(windows), allow(dead_code))]
+    windows_hide: bool,
 }
 
 #[derive(Deserialize)]
@@ -152,7 +192,7 @@ impl LineSplitter {
     }
 }
 
-async fn send_lines(id: &str, mut output: ChildStdout, sink: EventSink) {
+async fn send_lines(id: &str, mut output: impl AsyncRead + Unpin, sink: EventSink) {
     let mut splitter = LineSplitter::new(MAX_LINE_BYTES);
     let mut chunk = vec![0u8; 64 * 1024];
     let mut lines = Vec::new();
@@ -174,30 +214,118 @@ async fn send_lines(id: &str, mut output: ChildStdout, sink: EventSink) {
     }
 }
 
-fn send_signal(child: &mut Child, signal: StopSignal) {
-    #[cfg(unix)]
-    if signal == StopSignal::Term {
-        if let Some(pid) = child.id().and_then(|id| i32::try_from(id).ok()) {
-            let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), nix::sys::signal::Signal::SIGTERM);
-        }
-        return;
-    }
-    // SIGKILL, and every signal on Windows (Node's `kill` ends the process there too).
-    let _ = signal;
-    let _ = child.start_kill();
+/// Reads stderr and drops it, like `child.stderr.resume()` in TypeScript, so the child never waits on a full pipe.
+async fn drain(mut errors: Errors) {
+    let mut chunk = vec![0u8; 16 * 1024];
+    while matches!(errors.read(&mut chunk).await, Ok(read) if read > 0) {}
 }
 
 /// `code` and `signal` of a Node `exit` event.
-fn exit_fields(status: &std::process::ExitStatus) -> (Option<i32>, Option<String>) {
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::ExitStatusExt;
-        if let Some(number) = status.signal() {
-            let name = nix::sys::signal::Signal::try_from(number).map_or_else(|_| format!("SIG{number}"), |s| s.as_str().to_owned());
-            return (None, Some(name));
+type ExitFields = (Option<i64>, Option<String>);
+
+/// A started process, as `start` gives it.
+struct Started {
+    pid: Option<u32>,
+    control: Control,
+    output: Output,
+    errors: Errors,
+    process: Process,
+}
+
+#[cfg(not(windows))]
+struct Process(tokio::process::Child);
+
+#[cfg(not(windows))]
+impl Process {
+    async fn wait(&mut self) -> std::io::Result<ExitFields> {
+        let status = self.0.wait().await?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::ExitStatusExt;
+            if let Some(number) = status.signal() {
+                let name = nix::sys::signal::Signal::try_from(number).map_or_else(|_| format!("SIG{number}"), |s| s.as_str().to_owned());
+                return Ok((None, Some(name)));
+            }
+        }
+        Ok((status.code().map(i64::from), None))
+    }
+
+    fn signal(&mut self, signal: StopSignal) {
+        #[cfg(unix)]
+        if signal == StopSignal::Term {
+            if let Some(pid) = self.0.id().and_then(|id| i32::try_from(id).ok()) {
+                let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), nix::sys::signal::Signal::SIGTERM);
+            }
+            return;
+        }
+        let _ = signal;
+        let _ = self.0.start_kill();
+    }
+}
+
+#[cfg(not(windows))]
+async fn start(input: &SpawnInput) -> Result<Started> {
+    use std::process::Stdio;
+    if input.control_fd != 0 {
+        return Err(Error::InvalidParams("Control lines go to descriptor 3 on Windows only; here they go to stdin.".into()));
+    }
+    let mut command = tokio::process::Command::new(&input.executable);
+    command.args(&input.args).env_clear().envs(&input.env).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    if let Some(cwd) = &input.cwd {
+        command.current_dir(std::path::PathBuf::from(cwd));
+    }
+    let mut child = command.spawn()?;
+    Ok(Started {
+        pid: child.id(),
+        control: child.stdin.take().expect("piped"),
+        output: child.stdout.take().expect("piped"),
+        errors: child.stderr.take().expect("piped"),
+        process: Process(child),
+    })
+}
+
+#[cfg(windows)]
+struct Process {
+    child: codebot_os::node_spawn::Child,
+    /// The last stop signal that ended the process (libuv's `exit_signal`).
+    stopped_by: Option<StopSignal>,
+}
+
+#[cfg(windows)]
+impl Process {
+    async fn wait(&mut self) -> std::io::Result<ExitFields> {
+        let code = self.child.wait().await?;
+        // Like Node on Windows: after a kill that worked, `exit` has the signal and no code.
+        Ok(match self.stopped_by {
+            Some(signal) => (None, Some(signal.name().to_owned())),
+            None => (Some(i64::from(code)), None),
+        })
+    }
+
+    fn signal(&mut self, signal: StopSignal) {
+        if matches!(self.child.terminate(), Ok(true)) {
+            self.stopped_by = Some(signal);
         }
     }
-    (status.code(), None)
+}
+
+#[cfg(windows)]
+async fn start(input: &SpawnInput) -> Result<Started> {
+    use codebot_os::node_spawn::{SpawnOptions, Stdio, spawn};
+    let control = usize::from(input.control_fd);
+    let stdio = if control == 3 { vec![Stdio::Ignore, Stdio::Pipe, Stdio::Pipe, Stdio::Pipe] } else { vec![Stdio::Pipe; 3] };
+    let options = SpawnOptions {
+        program: input.executable.clone(),
+        args: input.args.clone(),
+        env: input.env.iter().map(|(name, value)| (name.clone(), value.clone())).collect(),
+        cwd: input.cwd.clone(),
+        stdio,
+        hide_windows: input.windows_hide,
+    };
+    let mut child = spawn(&options).await?;
+    let mut pipe = |fd: usize| child.take_pipe(fd).ok_or_else(|| Error::Other(format!("The pipe of descriptor {fd} is missing.")));
+    let (control, output, errors) = (pipe(control)?, pipe(1)?, pipe(2)?);
+    Ok(Started { pid: Some(child.id()), control, output, errors, process: Process { child, stopped_by: None } })
 }
 
 impl Children {
@@ -211,7 +339,7 @@ impl Children {
 
     pub async fn call(&self, method: &str, params: &Value, events: &EventSink) -> Result<Value> {
         match method {
-            SPAWN => self.spawn(parse(params)?, events.clone()),
+            SPAWN => self.spawn(parse(params)?, events.clone()).await,
             WRITE => {
                 let input: WriteInput = parse(params)?;
                 let Some(entry) = self.entry(&input.id) else { return Ok(json!({ "written": false })) };
@@ -238,46 +366,44 @@ impl Children {
         }
     }
 
-    fn spawn(&self, input: SpawnInput, sink: EventSink) -> Result<Value> {
+    async fn spawn(&self, input: SpawnInput, sink: EventSink) -> Result<Value> {
         if !valid_id(&input.id) {
             return Err(Error::InvalidParams("The process id is not valid.".into()));
         }
         if !Path::new(&input.executable).is_absolute() {
             return Err(Error::InvalidParams("The program of a server on this computer must be an absolute path.".into()));
         }
-        let mut running = self.running.lock().unwrap();
-        if running.contains_key(&input.id) {
-            return Err(Error::InvalidParams("A process with this id runs already.".into()));
+        if !matches!(input.control_fd, 0 | 3) {
+            return Err(Error::InvalidParams("Control lines go to descriptor 0 or 3.".into()));
         }
-        if running.len() >= MAX_CHILDREN {
-            return Err(Error::Other("Too many servers on this computer are running.".into()));
+        let starting = self.starting.lock().await;
+        {
+            let running = self.running.lock().unwrap();
+            if running.contains_key(&input.id) {
+                return Err(Error::InvalidParams("A process with this id runs already.".into()));
+            }
+            if running.len() >= MAX_CHILDREN {
+                return Err(Error::Other("Too many servers on this computer are running.".into()));
+            }
         }
-        let mut command = Command::new(&input.executable);
-        command.args(&input.args).env_clear().envs(&input.env).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
-        if let Some(cwd) = &input.cwd {
-            command.current_dir(PathBuf::from(cwd));
-        }
-        #[cfg(windows)]
-        command.creation_flags(0x0800_0000);
-        let mut child = command.spawn()?;
-        let pid = child.id();
-        let output = child.stdout.take().expect("piped");
+        let Started { pid, control, output, errors, mut process } = start(&input).await?;
         let (signals, mut signal_rx) = mpsc::unbounded_channel();
-        let entry = Arc::new(Entry { pid, input: tokio::sync::Mutex::new(child.stdin.take()), signals });
-        running.insert(input.id.clone(), entry.clone());
-        drop(running);
+        let entry = Arc::new(Entry { pid, input: tokio::sync::Mutex::new(Some(control)), signals });
+        self.running.lock().unwrap().insert(input.id.clone(), entry.clone());
+        drop(starting);
 
         let id = input.id;
         let reader = tokio::spawn({
             let (id, sink) = (id.clone(), sink.clone());
             async move { send_lines(&id, output, sink).await }
         });
+        tokio::spawn(drain(errors));
         let map = self.running.clone();
         tokio::spawn(async move {
             let status = loop {
                 tokio::select! {
-                    status = child.wait() => break status,
-                    Some(signal) = signal_rx.recv() => send_signal(&mut child, signal),
+                    status = process.wait() => break status,
+                    Some(signal) = signal_rx.recv() => process.signal(signal),
                 }
             };
             let _ = tokio::time::timeout(LAST_LINES_WAIT, reader).await;
@@ -287,29 +413,30 @@ impl Children {
                     running.remove(&id);
                 }
             }
-            let (code, signal) = match &status {
-                Ok(status) => exit_fields(status),
-                Err(error) => {
-                    tracing::warn!(%error, "cannot read the end of a server process on this computer");
-                    (None, None)
-                }
-            };
+            let (code, signal) = status.unwrap_or_else(|error| {
+                tracing::warn!(%error, "cannot read the end of a server process on this computer");
+                (None, None)
+            });
             sink.emit(EXIT_EVENT, json!({ "id": id, "code": code, "signal": signal })).await;
         });
         Ok(json!({ "pid": pid }))
     }
 
-    /// Stops every process like `terminate` in TypeScript: close its input, SIGTERM, SIGKILL after `grace`.
+    /// Stops every process like `terminate` in TypeScript: close its control input, SIGTERM (not on Windows, where it
+    /// would end the process at once: the child quits because its control input ended), SIGKILL after `grace`.
     pub async fn close(&self, grace: Duration) {
+        // No process starts while they stop.
+        let _starting = self.starting.lock().await;
         let entries: Vec<Arc<Entry>> = self.running.lock().unwrap().values().cloned().collect();
         if entries.is_empty() {
             return;
         }
         for entry in &entries {
-            // A write that waits on a full pipe holds the input; the signal below still ends the process.
+            // A write that waits on a full pipe holds the input; the signals below still end the process.
             if let Ok(mut input) = entry.input.try_lock() {
                 input.take();
             }
+            #[cfg(not(windows))]
             let _ = entry.signals.send(StopSignal::Term);
         }
         let ended = async {
