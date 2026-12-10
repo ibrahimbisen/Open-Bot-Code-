@@ -80,6 +80,9 @@ fn norm(step: &Value) -> Value {
     s
 }
 
+const SCROLLBARS_15PX: &str = "(() => { const s = document.createElement('style'); \
+    s.textContent = '::-webkit-scrollbar { width: 15px; height: 15px; }'; document.head.appendChild(s); })()";
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn engine_scenarios_match_ts() {
     if common::chrome().is_none() {
@@ -98,6 +101,10 @@ async fn engine_scenarios_match_ts() {
         let tab = b.open_tab("about:blank").await.unwrap();
         let url = format!("http://127.0.0.1:{port}/{}", sc["fixture"].as_str().unwrap());
         tab.navigate(&url, WaitUntil::Load, Duration::from_secs(20)).await.unwrap();
+        // The goldens were recorded with classic scrollbars (always there, 15 px). macOS uses overlay scrollbars (no
+        // width) while a trackpad is in use, which changes the viewport size and the place of right-aligned elements:
+        // the page gets 15 px scrollbars here whatever the computer's setting.
+        tab.eval(SCROLLBARS_15PX).await.unwrap();
         tokio::time::sleep(Duration::from_millis(500)).await;
         let steps = sc["steps"].as_array().unwrap();
         let got = scenario::run(&tab, steps).await;

@@ -122,7 +122,7 @@ mod tests {
         assert_eq!(replace_lone_surrogates(r#"{"a":"\\ud83d"}"#), None);
         assert_eq!(parse_request(r#"{"a":"\\ud83d \n é"}"#).unwrap(), json!({"a": "\\ud83d \n é"}));
         // Text around a fixed escape is copied unchanged (multi-byte characters included).
-        assert_eq!(replace_lone_surrogates(r#"{"a":"é\ud800ü"}"#).as_deref(), Some(r#"{"a":"é�ü"}"#));
+        assert_eq!(replace_lone_surrogates(r#"{"a":"é\ud800ü"}"#).as_deref(), Some(r#"{"a":"é\uFFFDü"}"#));
     }
 
     #[test]
