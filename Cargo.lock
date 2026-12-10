@@ -1089,6 +1089,7 @@ dependencies = [
  "codebot-contracts",
  "codebot-db",
  "codebot-velm-tools",
+ "codebot-workflows",
  "fancy-regex",
  "jiff 1.1.0",
  "serde",
@@ -1125,6 +1126,7 @@ dependencies = [
 name = "codebot-tauri-shell"
 version = "0.1.0"
 dependencies = [
+ "block2",
  "codebot-bridge",
  "codebot-catalog",
  "codebot-core",
@@ -1132,6 +1134,12 @@ dependencies = [
  "codebot-os",
  "codebot-velm-host",
  "codebot-workspace",
+ "gdkx11",
+ "gtk",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "percent-encoding",
  "serde",
  "serde_json",
  "tauri",
@@ -1146,6 +1154,8 @@ dependencies = [
  "tokio-util",
  "tracing",
  "url",
+ "windows 0.61.3",
+ "x11-dl",
 ]
 
 [[package]]
