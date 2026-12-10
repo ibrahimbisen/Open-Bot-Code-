@@ -16,10 +16,18 @@ const MAX_MESSAGE = 2_000;
 const MAX_URL = 8_192;
 const MAX_TABS = 10_000;
 const MAX_FLUSH_ID = 128;
+const MAX_FILE_ID = 128;
+const MAX_EXTENSION = 10;
+const SAVE_FALLBACK_NAME = "Velm export";
+const REFUSED_NAME_CHARACTERS = '/\\:*?"<>|';
+const DEVICE_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
+const MIME_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$/u;
+
+export const VELM_SAVE_NAME_LIMIT = 200;
+export const VELM_SAVE_BYTES_LIMIT = 512 * 1024 * 1024;
 
 export type VelmThemeMode = "dark" | "light";
 
-/** The app's clock, so Velm says times as the app does (protocol 1, `clock` in `velm:init` and `velm:set-theme`). */
 export type VelmClock = "12" | "24";
 
 export const VELM_THEME_COLOR_NAMES = [
@@ -43,7 +51,6 @@ export interface VelmTheme {
   readonly mode: VelmThemeMode;
   readonly colors: VelmThemeColors;
   readonly font: string | null;
-  /** Left out of the message when unknown: Velm then follows its page's language. */
   readonly clock?: VelmClock | null;
 }
 
@@ -55,6 +62,12 @@ export interface VelmConnection {
 export interface VelmBoard {
   readonly id: string;
   readonly title: string;
+}
+
+export interface VelmFileToSave {
+  readonly name: string;
+  readonly mime: string;
+  readonly bytes: ArrayBuffer;
 }
 
 const VELM_FRAME_ERROR_CODES = [
@@ -83,7 +96,8 @@ type VelmFrameMessage =
       readonly fatal: boolean;
     }
   | { readonly type: "flushed"; readonly id: string; readonly unsaved: boolean }
-  | { readonly type: "open-link"; readonly url: string };
+  | { readonly type: "open-link"; readonly url: string }
+  | { readonly type: "save-file"; readonly id: string; readonly file: VelmFileToSave | null };
 
 interface VelmThemeFields {
   readonly theme: VelmThemeMode;
@@ -98,11 +112,17 @@ interface VelmEnvelope {
 
 export type VelmHostMessage = VelmEnvelope &
   (
-    | ({ readonly type: "velm:init"; readonly token: string; readonly apiBase: string } & VelmThemeFields)
+    | ({
+        readonly type: "velm:init";
+        readonly token: string;
+        readonly apiBase: string;
+        readonly files?: "host";
+      } & VelmThemeFields)
     | ({ readonly type: "velm:set-theme" } & VelmThemeFields)
     | { readonly type: "velm:open-board"; readonly id: string }
     | { readonly type: "velm:visibility"; readonly visible: boolean }
     | { readonly type: "velm:flush"; readonly id: string }
+    | { readonly type: "velm:file-saved"; readonly id: string; readonly saved: boolean }
   );
 
 function boundedText(value: unknown, limit: number): string | null {
@@ -130,6 +150,52 @@ function boardOf(value: unknown): VelmBoard | null | undefined {
 
 function tabCount(value: unknown): number {
   return Array.isArray(value) ? Math.min(value.length, MAX_TABS) : 0;
+}
+
+function withoutLoneHighSurrogate(text: string): string {
+  const last = text.charCodeAt(text.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? text.slice(0, -1) : text;
+}
+
+function trimName(text: string): string {
+  return text
+    .trim()
+    .replace(/^[. ]+/u, "")
+    .replace(/[. ]+$/u, "");
+}
+
+function isUnsafeNameCharacter(character: string): boolean {
+  const code = character.charCodeAt(0);
+  return code < 0x20 || (code >= 0x7f && code <= 0x9f) || REFUSED_NAME_CHARACTERS.includes(character);
+}
+
+function spacedName(text: string): string {
+  return Array.from(text, (character) => (isUnsafeNameCharacter(character) ? " " : character))
+    .join("")
+    .replace(/\s+/gu, " ");
+}
+
+export function velmSaveName(value: unknown): string {
+  let name = trimName(spacedName(isString(value) ? value : ""));
+  if (DEVICE_NAME.test(name)) name = `Velm ${name}`;
+  if (name.length > VELM_SAVE_NAME_LIMIT) {
+    const dot = name.lastIndexOf(".");
+    const extension = dot > 0 && name.length - dot <= MAX_EXTENSION ? name.slice(dot) : "";
+    const stem = withoutLoneHighSurrogate(name.slice(0, VELM_SAVE_NAME_LIMIT - extension.length));
+    name = trimName(`${trimName(stem)}${extension}`);
+  }
+  return name || SAVE_FALLBACK_NAME;
+}
+
+export function velmSaveMime(value: unknown): string {
+  const bare = isString(value) ? (value.split(";")[0] ?? "").trim().toLowerCase() : "";
+  return MIME_TYPE.test(bare) ? bare : "application/octet-stream";
+}
+
+function fileOf(data: DynamicRecord): VelmFileToSave | null {
+  const bytes = data.bytes;
+  if (!(bytes instanceof ArrayBuffer) || bytes.byteLength > VELM_SAVE_BYTES_LIMIT) return null;
+  return { name: velmSaveName(data.name), mime: velmSaveMime(data.mime), bytes };
 }
 
 function errorOf(data: DynamicRecord): VelmFrameMessage {
@@ -167,6 +233,10 @@ export function readVelmFrameMessage(data: unknown): VelmFrameMessage | null {
       const url = webUrl(data.url);
       return url === null ? null : { type: "open-link", url };
     }
+    case "velm:save-file": {
+      const id = boundedText(data.id, MAX_FILE_ID);
+      return id === null ? null : { type: "save-file", id, file: fileOf(data) };
+    }
     default:
       return null;
   }
@@ -200,13 +270,14 @@ function themeFields(theme: VelmTheme): VelmThemeFields {
   };
 }
 
-export function velmInitMessage(connection: VelmConnection, theme: VelmTheme): VelmHostMessage {
+export function velmInitMessage(connection: VelmConnection, theme: VelmTheme, hostSavesFiles = false): VelmHostMessage {
   return {
     type: "velm:init",
     protocol: VELM_EMBED_PROTOCOL,
     token: connection.token,
     apiBase: connection.apiBase,
     ...themeFields(theme),
+    ...(hostSavesFiles ? { files: "host" as const } : {}),
   };
 }
 
@@ -224,4 +295,8 @@ export function velmVisibilityMessage(visible: boolean): VelmHostMessage {
 
 export function velmFlushMessage(id: string): VelmHostMessage {
   return { type: "velm:flush", protocol: VELM_EMBED_PROTOCOL, id };
+}
+
+export function velmFileSavedMessage(id: string, saved: boolean): VelmHostMessage {
+  return { type: "velm:file-saved", protocol: VELM_EMBED_PROTOCOL, id, saved };
 }

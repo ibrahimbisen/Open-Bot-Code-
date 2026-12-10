@@ -3,6 +3,7 @@ import {
   type VelmConnectInfo,
   type VelmFlushRequest,
   type VelmPendingOpen,
+  type VelmSaveFileInput,
   type VelmStatus,
   velmOffStatus,
 } from "@codebot/contracts/ipc";
@@ -60,6 +61,7 @@ function fakeBridge(overrides: Partial<VelmBridge> = {}) {
     newBoard: vi.fn(async () => ({ id: "b2", title: "Untitled board", path: "boards.html?board=b2" })),
     takePendingOpen: vi.fn(async (): Promise<VelmPendingOpen | null> => ({ id: "b3", title: "Later" })),
     flushDone: vi.fn(async () => ({ accepted: true })),
+    saveFile: vi.fn(async (_input: VelmSaveFileInput) => ({ saved: true })),
     onChanged: vi.fn(subscribe(changed)),
     onOpenRequested: vi.fn(subscribe(opened)),
     onFlushRequested: vi.fn(subscribe(flushes)),
@@ -126,6 +128,20 @@ describe("velmHost", () => {
     await expect(
       statusOf({ ...COMMON, state: "failed", code: "VELMD_EXITED", message: "velmd stopped" }),
     ).resolves.toEqual({ state: "failed", message: "velmd stopped" });
+  });
+
+  it("hands a file to save to the app and reads whether it was saved", async () => {
+    const saveFile = vi.fn(async (_input: VelmSaveFileInput) => ({ saved: true }));
+    const host = hostFor(fakeBridge({ saveFile }).bridge);
+    const bytes = Uint8Array.from([1, 2, 3]);
+    await expect(host.saveFile?.({ name: "Plan.csv", mime: "text/csv", bytes })).resolves.toBe(true);
+    expect(saveFile).toHaveBeenCalledWith({ name: "Plan.csv", mime: "text/csv", bytes });
+    saveFile.mockResolvedValueOnce({ saved: false });
+    await expect(host.saveFile?.({ name: "Plan.csv", mime: "text/csv", bytes })).resolves.toBe(false);
+
+    const older = fakeBridge().bridge;
+    Reflect.deleteProperty(older, "saveFile");
+    expect(hostFor(older).saveFile).toBeUndefined();
   });
 
   it("sends the parameters the core expects and passes on the boards it gets back", async () => {

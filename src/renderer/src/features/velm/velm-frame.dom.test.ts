@@ -203,3 +203,111 @@ describe("the Velm flush", () => {
     await expect(flushed).resolves.toBe(true);
   });
 });
+
+const EXPORTS = [
+  { name: "Plan.png", mime: "image/png", bytes: [0x89, 0x50, 0x4e, 0x47] },
+  { name: "Plan.pdf", mime: "application/pdf", bytes: [0x25, 0x50, 0x44, 0x46] },
+  { name: "Plan.svg", mime: "image/svg+xml", bytes: [0x3c, 0x73, 0x76, 0x67] },
+  { name: "Plan.csv", mime: "text/csv", bytes: [0x61, 0x2c, 0x62, 0x0a] },
+  { name: "Plan.velm", mime: "application/octet-stream", bytes: [0, 1, 2, 255] },
+] as const;
+
+function arrayBuffer(bytes: readonly number[]): ArrayBuffer {
+  return Uint8Array.from(bytes).buffer;
+}
+
+describe("files the Velm page asks the app to save", () => {
+  it("says in init that the app saves files only when it can", async () => {
+    const child = fakeChild();
+    const saving = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
+      ...listener(),
+      saveFile: async () => true,
+    });
+    const plain = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, listener());
+    saving.init(connection, theme);
+    plain.init(connection, theme);
+    await vi.waitFor(() => expect(child.received).toHaveLength(2));
+    expect(child.received[0]).toMatchObject({ type: "velm:init", files: "host" });
+    expect(child.received[1]).not.toHaveProperty("files");
+    saving.stop();
+    plain.stop();
+  });
+
+  it("hands each of the five formats over and answers what became of it", async () => {
+    const child = fakeChild();
+    const saved: { name: string; mime: string; bytes: number[] }[] = [];
+    const bridge = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
+      ...listener(),
+      saveFile: async (file) => {
+        saved.push({ name: file.name, mime: file.mime, bytes: [...new Uint8Array(file.bytes)] });
+        return file.name !== "Plan.velm";
+      },
+    });
+    for (const [index, file] of EXPORTS.entries()) {
+      child.say({ type: "velm:save-file", protocol: 1, id: `file-${index}`, ...file, bytes: arrayBuffer(file.bytes) });
+    }
+    await vi.waitFor(() => expect(child.received).toHaveLength(5));
+    expect(saved).toEqual(EXPORTS.map((file) => ({ ...file, bytes: [...file.bytes] })));
+    expect(child.received).toEqual(
+      EXPORTS.map((file, index) => ({
+        type: "velm:file-saved",
+        protocol: 1,
+        id: `file-${index}`,
+        saved: file.name !== "Plan.velm",
+      })),
+    );
+    bridge.stop();
+  });
+
+  it("answers not saved when the save fails, when the app cannot save, and when the file is unusable", async () => {
+    const child = fakeChild();
+    const failing = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
+      ...listener(),
+      saveFile: () => Promise.reject(new Error("disk full")),
+    });
+    child.say({
+      type: "velm:save-file",
+      protocol: 1,
+      id: "a",
+      name: "x.png",
+      mime: "image/png",
+      bytes: arrayBuffer([1]),
+    });
+    child.say({ type: "velm:save-file", protocol: 1, id: "b", name: "x.png", mime: "image/png", bytes: [1, 2] });
+    await vi.waitFor(() => expect(child.received).toHaveLength(2));
+    expect(child.received).toContainEqual({ type: "velm:file-saved", protocol: 1, id: "a", saved: false });
+    expect(child.received).toContainEqual({ type: "velm:file-saved", protocol: 1, id: "b", saved: false });
+    failing.stop();
+
+    const plain = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, listener());
+    child.say({
+      type: "velm:save-file",
+      protocol: 1,
+      id: "c",
+      name: "x.png",
+      mime: "image/png",
+      bytes: arrayBuffer([1]),
+    });
+    await vi.waitFor(() => expect(child.received).toHaveLength(3));
+    expect(child.received[2]).toEqual({ type: "velm:file-saved", protocol: 1, id: "c", saved: false });
+    plain.stop();
+  });
+
+  it("ignores a save asked by another window or origin", async () => {
+    const child = fakeChild();
+    const saveFile = vi.fn(async () => true);
+    const bridge = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
+      ...listener(),
+      saveFile,
+    });
+    const file = { type: "velm:save-file", protocol: 1, id: "x", name: "x.png", mime: "image/png" };
+    child.say({ ...file, bytes: arrayBuffer([1]) }, { origin: "http://127.0.0.1:41234" });
+    child.say({ ...file, bytes: arrayBuffer([1]) }, { source: window });
+    child.say({ ...file, protocol: 2, bytes: arrayBuffer([1]) });
+    child.say({ ...file, id: "own", bytes: arrayBuffer([2]) });
+    await vi.waitFor(() => expect(child.received).toHaveLength(1));
+    expect(child.received).toEqual([{ type: "velm:file-saved", protocol: 1, id: "own", saved: true }]);
+    expect(saveFile).toHaveBeenCalledTimes(1);
+    bridge.stop();
+  });
+});

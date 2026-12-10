@@ -1,4 +1,5 @@
 import type { CodeBotDesktopApi, VelmConnectInfo, VelmOpenedBoard, VelmStatus } from "@codebot/contracts/ipc";
+import { actionToast } from "../../action-toast";
 import type { VelmBoard, VelmConnection } from "./velm-embed-protocol";
 import { isVelmStageManifest, VELM_STAGE_MANIFEST, velmStagePath } from "./velm-stage";
 
@@ -22,6 +23,13 @@ export interface VelmHost {
   readonly takePendingOpen: () => Promise<string | null>;
   readonly onFlushRequest: (listener: (id: number) => void) => () => void;
   readonly flushDone: (id: number, unsaved: boolean) => Promise<void>;
+  readonly saveFile?: (file: VelmHostFile) => Promise<boolean>;
+}
+
+export interface VelmHostFile {
+  readonly name: string;
+  readonly mime: string;
+  readonly bytes: Uint8Array;
 }
 
 export type VelmGpuSupport = "yes" | "no" | "unknown";
@@ -31,6 +39,7 @@ export interface VelmPort {
   readonly openUrl: (url: string) => Promise<void>;
   readonly readStage: () => Promise<boolean>;
   readonly probeGpu: () => Promise<VelmGpuSupport>;
+  readonly showError: (title: string, detail: string | null) => void;
 }
 
 type VelmBridge = CodeBotDesktopApi["velm"];
@@ -95,6 +104,12 @@ export function velmHost(bridge: VelmBridge | undefined): VelmHost | null {
       ),
     onFlushRequest: (listener) => bridge.onFlushRequested((request) => listener(request.id)),
     flushDone: (id, unsaved) => bridge.flushDone({ id, unsaved }).then(() => undefined),
+    ...(typeof bridge.saveFile === "function"
+      ? {
+          saveFile: (file: VelmHostFile) =>
+            bridge.saveFile({ name: file.name, mime: file.mime, bytes: file.bytes }).then((answer) => answer.saved),
+        }
+      : {}),
   };
 }
 
@@ -150,5 +165,8 @@ export function velmPort(): VelmPort {
     openUrl: (url) => api.openUrl(url),
     readStage,
     probeGpu,
+    showError: (title, detail) => {
+      actionToast.error(title, detail === null ? undefined : { description: detail });
+    },
   };
 }

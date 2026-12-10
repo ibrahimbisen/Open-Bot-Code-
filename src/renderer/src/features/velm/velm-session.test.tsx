@@ -4,7 +4,7 @@ import { createSignal } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VelmPageView } from "./VelmPageView";
 import type { VelmClock } from "./velm-embed-protocol";
-import type { VelmGpuSupport, VelmHost, VelmHostStatus, VelmLiveConnection, VelmPort } from "./velm-port";
+import type { VelmGpuSupport, VelmHost, VelmHostFile, VelmHostStatus, VelmLiveConnection, VelmPort } from "./velm-port";
 import { listenToVelmHost, requestVelmBoard, takeVelmBoardRequest } from "./velm-requests";
 import { createVelmSession } from "./velm-session";
 
@@ -19,6 +19,7 @@ interface FakeVelmOptions {
   readonly gpu?: VelmGpuSupport;
   readonly connect?: () => Promise<VelmLiveConnection>;
   readonly pending?: string | null;
+  readonly saveFile?: ((file: VelmHostFile) => Promise<boolean>) | null;
 }
 
 function fakeVelm(options: FakeVelmOptions = {}) {
@@ -40,6 +41,8 @@ function fakeVelm(options: FakeVelmOptions = {}) {
   const openUrl = vi.fn(async () => undefined);
   const readStage = vi.fn(async () => options.stage ?? true);
   const probeGpu = vi.fn(async (): Promise<VelmGpuSupport> => options.gpu ?? "yes");
+  const showError = vi.fn();
+  const saveFile = vi.fn(options.saveFile ?? (async (_file: VelmHostFile) => true));
   let pending = options.pending ?? null;
   const host: VelmHost = {
     status: async () => status,
@@ -71,6 +74,7 @@ function fakeVelm(options: FakeVelmOptions = {}) {
       };
     },
     flushDone,
+    ...(options.saveFile === null ? {} : { saveFile }),
   };
   const setStatus = (next: VelmHostStatus) => {
     status = next;
@@ -78,7 +82,9 @@ function fakeVelm(options: FakeVelmOptions = {}) {
   };
   return {
     host,
-    port: { host, openUrl, readStage, probeGpu } satisfies VelmPort,
+    port: { host, openUrl, readStage, probeGpu, showError } satisfies VelmPort,
+    saveFile,
+    showError,
     connect,
     restart,
     flushDone,
@@ -490,5 +496,86 @@ describe("Velm requests from the rest of the app", () => {
     stop();
     velm.askToOpen("late-board");
     expect(open).not.toHaveBeenCalledWith("late-board");
+  });
+
+  it("saves each of the five export formats through the app, and tells Velm what became of each", async () => {
+    const velm = fakeVelm({ saveFile: async (file) => file.name !== "Plan.velm" });
+    render(() => <Harness port={velm.port} />);
+    const child = await started();
+    expect(child.sent("velm:init")[0]).toMatchObject({ files: "host" });
+    const files = [
+      { name: "Plan.png", mime: "image/png", bytes: [0x89, 0x50, 0x4e, 0x47] },
+      { name: "Plan.pdf", mime: "application/pdf", bytes: [0x25, 0x50, 0x44, 0x46] },
+      { name: "Plan.svg", mime: "image/svg+xml", bytes: [0x3c, 0x73, 0x76, 0x67] },
+      { name: "Plan.csv", mime: "text/csv;charset=utf-8", bytes: [0xef, 0xbb, 0xbf, 0x61] },
+      { name: "Plan.velm", mime: "application/octet-stream", bytes: [0, 1, 2, 255] },
+    ];
+    for (const [index, file] of files.entries()) {
+      child.say({ type: "velm:save-file", id: `file-${index}`, ...file, bytes: Uint8Array.from(file.bytes).buffer });
+    }
+
+    await vi.waitFor(() => expect(child.sent("velm:file-saved")).toHaveLength(5));
+    expect(
+      velm.saveFile.mock.calls.map(([file]) => ({ name: file.name, mime: file.mime, bytes: [...file.bytes] })),
+    ).toEqual(files.map((file) => ({ ...file, mime: file.mime.split(";")[0] })));
+    expect(child.sent("velm:file-saved")).toEqual(
+      files.map((file, index) => ({
+        type: "velm:file-saved",
+        protocol: 1,
+        id: `file-${index}`,
+        saved: file.name !== "Plan.velm",
+      })),
+    );
+    expect(velm.showError).not.toHaveBeenCalled();
+  });
+
+  it("shows why a save failed, and tells Velm it was not saved", async () => {
+    const velm = fakeVelm({ saveFile: () => Promise.reject(new Error("The disk is full.")) });
+    render(() => <Harness port={velm.port} />);
+    const child = await started();
+
+    child.say({
+      type: "velm:save-file",
+      id: "f",
+      name: "Plan.pdf",
+      mime: "application/pdf",
+      bytes: new ArrayBuffer(8),
+    });
+
+    await vi.waitFor(() =>
+      expect(child.sent("velm:file-saved")).toEqual([{ type: "velm:file-saved", protocol: 1, id: "f", saved: false }]),
+    );
+    expect(velm.showError).toHaveBeenCalledWith("Plan.pdf was not saved.", "The disk is full.");
+  });
+
+  it("saves one file at a time", async () => {
+    const finish: ((saved: boolean) => void)[] = [];
+    const velm = fakeVelm({ saveFile: () => new Promise<boolean>((resolve) => finish.push(resolve)) });
+    render(() => <Harness port={velm.port} />);
+    const child = await started();
+    for (const id of ["a", "b"]) {
+      child.say({ type: "velm:save-file", id, name: `${id}.svg`, mime: "image/svg+xml", bytes: new ArrayBuffer(1) });
+    }
+    await vi.waitFor(() => expect(velm.saveFile).toHaveBeenCalledTimes(1));
+    finish[0]?.(true);
+    await vi.waitFor(() => expect(velm.saveFile).toHaveBeenCalledTimes(2));
+    finish[1]?.(false);
+    await vi.waitFor(() =>
+      expect(child.sent("velm:file-saved").map((m) => [m.id, m.saved])).toEqual([
+        ["a", true],
+        ["b", false],
+      ]),
+    );
+  });
+
+  it("lets Velm download files itself when the app cannot save them", async () => {
+    const velm = fakeVelm({ saveFile: null });
+    render(() => <Harness port={velm.port} />);
+    const child = await started();
+    expect(child.sent("velm:init")[0]).not.toHaveProperty("files");
+    child.say({ type: "velm:save-file", id: "f", name: "x.png", mime: "image/png", bytes: new ArrayBuffer(1) });
+    await vi.waitFor(() =>
+      expect(child.sent("velm:file-saved")).toEqual([{ type: "velm:file-saved", protocol: 1, id: "f", saved: false }]),
+    );
   });
 });

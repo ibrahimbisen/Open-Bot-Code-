@@ -16,6 +16,7 @@ export function createMockVelm(): CodeBotDesktopApi["velm"] {
     newBoard: refuse,
     takePendingOpen: async () => null,
     flushDone: async () => ({ accepted: false }),
+    saveFile: async () => ({ saved: false }),
     onChanged: ignore,
     onOpenRequested: ignore,
     onFlushRequested: ignore,

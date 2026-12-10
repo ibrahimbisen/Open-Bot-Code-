@@ -1,12 +1,17 @@
+import { isVelmSaveFileName } from "@codebot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import {
   readVelmFrameMessage,
+  VELM_SAVE_BYTES_LIMIT,
   type VelmTheme,
   velmEmbedOrigin,
+  velmFileSavedMessage,
   velmFlushMessage,
   velmFrameUrl,
   velmInitMessage,
   velmOpenBoardMessage,
+  velmSaveMime,
+  velmSaveName,
   velmThemeMessage,
   velmVisibilityMessage,
 } from "./velm-embed-protocol";
@@ -131,5 +136,82 @@ describe("the host side", () => {
     expect(velmEmbedOrigin({ origin: "null" })).toBeNull();
     expect(velmEmbedOrigin({ origin: "" })).toBeNull();
     expect(velmEmbedOrigin({ origin: "tauri://localhost" })).toBe("tauri://localhost");
+  });
+});
+
+describe("files Velm asks the app to save", () => {
+  it("reads a save request, with its bytes as they came", () => {
+    const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47]).buffer;
+    expect(
+      readVelmFrameMessage({
+        type: "velm:save-file",
+        protocol: 1,
+        id: "file-1",
+        name: "Plan.png",
+        mime: "image/png",
+        bytes,
+      }),
+    ).toEqual({ type: "save-file", id: "file-1", file: { name: "Plan.png", mime: "image/png", bytes } });
+  });
+
+  it("keeps the id of a request whose file is unusable, so it can be answered", () => {
+    const big = { byteLength: VELM_SAVE_BYTES_LIMIT + 1 };
+    Object.setPrototypeOf(big, ArrayBuffer.prototype);
+    for (const bytes of [undefined, [1, 2], new Uint8Array(2), "AAEC", big]) {
+      expect(
+        readVelmFrameMessage({ type: "velm:save-file", protocol: 1, id: "f", name: "x", mime: "x/y", bytes }),
+      ).toEqual({ type: "save-file", id: "f", file: null });
+    }
+    for (const id of [undefined, "", 7, "x".repeat(129)]) {
+      expect(readVelmFrameMessage({ type: "velm:save-file", protocol: 1, id, bytes: new ArrayBuffer(1) })).toBeNull();
+    }
+  });
+
+  it("offers only a file name that every system takes", () => {
+    const cases: [unknown, string][] = [
+      ["Plan ✨ 计划.svg", "Plan ✨ 计划.svg"],
+      ["../../etc/passwd", "etc passwd"],
+      ["C:\\Users\\x\\Plan.png", "C Users x Plan.png"],
+      [".hidden.csv", "hidden.csv"],
+      ["  Plan.pdf . ", "Plan.pdf"],
+      ["a\u0000b\u0085c\td.png", "a b c d.png"],
+      ['what?"*<>|.png', "what .png"],
+      ["CON.velm", "Velm CON.velm"],
+      ["", "Velm export"],
+      [null, "Velm export"],
+      ["...", "Velm export"],
+    ];
+    for (const [name, wanted] of cases) {
+      expect(velmSaveName(name)).toBe(wanted);
+      expect(isVelmSaveFileName(velmSaveName(name))).toBe(true);
+    }
+    const long = velmSaveName(`${"é".repeat(300)}.velm`);
+    expect(long).toHaveLength(200);
+    expect(long.endsWith(".velm")).toBe(true);
+    const emoji = velmSaveName("😀".repeat(150));
+    expect(emoji.length).toBeLessThanOrEqual(200);
+    expect(emoji).toBe("😀".repeat(100));
+    expect(isVelmSaveFileName(emoji)).toBe(true);
+    expect(velmSaveName(`a${"😀".repeat(150)}`)).toBe(`a${"😀".repeat(99)}`);
+    expect(isVelmSaveFileName(velmSaveName(`${"x".repeat(199)}. .png`))).toBe(true);
+  });
+
+  it("passes on a bare media type, else a byte stream", () => {
+    expect(velmSaveMime("text/csv;charset=utf-8")).toBe("text/csv");
+    expect(velmSaveMime("Image/SVG+XML")).toBe("image/svg+xml");
+    expect(velmSaveMime("not a type")).toBe("application/octet-stream");
+    expect(velmSaveMime(undefined)).toBe("application/octet-stream");
+  });
+
+  it("answers a save, and says in init when the app saves files", () => {
+    expect(velmFileSavedMessage("file-1", true)).toEqual({
+      type: "velm:file-saved",
+      protocol: 1,
+      id: "file-1",
+      saved: true,
+    });
+    const connection = { apiBase: "http://127.0.0.1:41234", token: "a".repeat(64) };
+    expect(velmInitMessage(connection, theme, true)).toMatchObject({ type: "velm:init", files: "host" });
+    expect(velmInitMessage(connection, theme)).not.toHaveProperty("files");
   });
 });

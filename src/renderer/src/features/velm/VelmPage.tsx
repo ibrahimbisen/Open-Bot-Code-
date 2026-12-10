@@ -11,7 +11,6 @@ export function VelmPage(props: { shown: boolean }): JSX.Element {
   const windowPage = useWindowPage();
   const headerFrame = createPageHeaderFrame();
   const { format } = useText();
-  // The app's own clock (the system's 12/24-hour setting, else its language's), so Velm's times read like the app's.
   const session = createVelmSession(
     velmPort(),
     () => props.shown,

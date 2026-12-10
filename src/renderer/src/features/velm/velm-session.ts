@@ -3,13 +3,14 @@ import { createEffect, createSignal, onSettled, untrack } from "solid-js";
 import {
   type VelmBoard,
   type VelmClock,
+  type VelmFileToSave,
   type VelmFrameErrorCode,
   type VelmTheme,
   velmEmbedOrigin,
   velmFrameUrl,
 } from "./velm-embed-protocol";
 import { connectVelmFrame, type VelmFrameBridge, type VelmFrameError, type VelmFrameListener } from "./velm-frame";
-import type { VelmGpuSupport, VelmHostStatus, VelmLiveConnection, VelmPort } from "./velm-port";
+import type { VelmGpuSupport, VelmHost, VelmHostStatus, VelmLiveConnection, VelmPort } from "./velm-port";
 import { provideVelmFlush, takeVelmBoardRequest, velmBoardRequest } from "./velm-requests";
 import { VELM_STAGE_FOLDER } from "./velm-stage";
 import { readVelmTheme, watchVelmTheme } from "./velm-theme";
@@ -40,7 +41,6 @@ export interface VelmSessionView {
   readonly cover: VelmCover | null;
   readonly reconnecting: boolean;
   readonly retrying: boolean;
-  /** The page pushes its edits before a reload (a few seconds at most). */
   readonly reloading: boolean;
   readonly board: VelmBoard | null;
 }
@@ -86,10 +86,6 @@ function failureOf(code: VelmFrameErrorCode): VelmFailure {
   return code === "unauthorized" || code === "api-unreachable" || code === "init-timeout" ? code : "internal";
 }
 
-/**
- * The Velm page's state: the frame, the handshake, velmd's state and the covers. `shown` is whether the user sees the
- * Velm tab; `clock` is the app's 12- or 24-hour clock (Velm's history says times in it), null when unknown.
- */
 export function createVelmSession(
   port: VelmPort,
   shown: () => boolean,
@@ -299,7 +295,23 @@ export function createVelmSession(
     connect();
   };
 
+  let saving: Promise<unknown> = Promise.resolve();
+
+  const saveOnHost = (save: NonNullable<VelmHost["saveFile"]>) => (file: VelmFileToSave) => {
+    const next = saving.then(() =>
+      save({ name: file.name, mime: file.mime, bytes: new Uint8Array(file.bytes) }).catch((error: unknown) => {
+        const title = t("velm.saveFailed", { name: file.name });
+        const detail = errorMessage(error, title);
+        port.showError(title, detail === title ? null : detail);
+        return false;
+      }),
+    );
+    saving = next;
+    return next;
+  };
+
   const listener: VelmFrameListener = {
+    ...(host?.saveFile ? { saveFile: saveOnHost(host.saveFile) } : {}),
     hello: (supported) => {
       if (!supported) {
         stage = false;
@@ -426,7 +438,6 @@ export function createVelmSession(
   const reload = () => {
     if (!host || disposed || reloading) return;
     const current = bridge;
-    // A page that was ready may hold edits, also while it shows an error: it pushes them before it goes.
     if (!current || !live) {
       restartFrame();
       return;
@@ -461,7 +472,6 @@ export function createVelmSession(
         if (initialized) bridge?.setTheme(look(theme));
       }),
     );
-    // Before velmd stops: a page that was ready may hold edits (also while it shows an error), so it is asked.
     stops.push(provideVelmFlush(() => (live && bridge ? bridge.flush() : Promise.resolve(false))));
     check();
     return () => {

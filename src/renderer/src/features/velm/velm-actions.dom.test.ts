@@ -32,6 +32,7 @@ function fakePort(status: VelmHostStatus) {
     openUrl: async () => undefined,
     readStage: async () => true,
     probeGpu: async () => "yes",
+    showError: () => undefined,
   };
   return { port, host, openBoard, newBoard };
 }

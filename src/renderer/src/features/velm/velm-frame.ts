@@ -3,9 +3,11 @@ import {
   readVelmFrameMessage,
   type VelmBoard,
   type VelmConnection,
+  type VelmFileToSave,
   type VelmFrameErrorCode,
   type VelmHostMessage,
   type VelmTheme,
+  velmFileSavedMessage,
   velmFlushMessage,
   velmInitMessage,
   velmOpenBoardMessage,
@@ -27,6 +29,7 @@ export interface VelmFrameListener {
   readonly state: (board: VelmBoard | null, unsaved: boolean) => void;
   readonly error: (error: VelmFrameError) => void;
   readonly openLink: (url: string) => void;
+  readonly saveFile?: (file: VelmFileToSave) => Promise<boolean>;
 }
 
 export interface VelmFrameBridge {
@@ -67,6 +70,18 @@ export function connectVelmFrame(
     }
   };
 
+  const answerSave = (id: string, file: VelmFileToSave | null) => {
+    const save = listener.saveFile;
+    if (!save || file === null) {
+      post(velmFileSavedMessage(id, false));
+      return;
+    }
+    save(file).then(
+      (saved) => post(velmFileSavedMessage(id, saved)),
+      () => post(velmFileSavedMessage(id, false)),
+    );
+  };
+
   const receive = (event: MessageEvent) => {
     if (stopped || !isVelmFrameEvent(event, frame(), origin)) return;
     const message = readVelmFrameMessage(event.data);
@@ -90,13 +105,16 @@ export function connectVelmFrame(
       case "open-link":
         listener.openLink(message.url);
         return;
+      case "save-file":
+        answerSave(message.id, message.file);
+        return;
     }
   };
 
   host.addEventListener("message", receive);
 
   return {
-    init: (connection, theme) => post(velmInitMessage(connection, theme)),
+    init: (connection, theme) => post(velmInitMessage(connection, theme, listener.saveFile !== undefined)),
     setTheme: (theme) => post(velmThemeMessage(theme)),
     openBoard: (id) => post(velmOpenBoardMessage(id)),
     setVisible: (visible) => post(velmVisibilityMessage(visible)),
