@@ -1,28 +1,5 @@
-// The turn loop with the Rust turn engine as owner of turns (CODEBOT_RUST_RUNTIME names `turns`, off by default).
-//
-// `RustTurnRoute` has the shape of the TypeScript `TurnLifecycle` that AgentService uses (`TurnLoop`). It sends provider
-// events to the Rust engine (`runtime:turns.*`, crates/runtime/src/host_ports/engines.rs), whose ported loop calls the
-// same dependency objects the TypeScript loop would (answered by `HostPortServer`, scope `turns`). The TypeScript
-// `TurnLifecycle` stays inside as the fallback:
-//
-// - Ownership is per turn. A turn whose `turn/started` reaches the engine is owned by Rust. Channel and messaging-lane
-//   turns are Rust's only when `CODEBOT_RUST_RUNTIME` also names `channels`; otherwise they stay TypeScript. Turns that
-//   started before (or without) a `turn/started` here stay TypeScript. Events of a Codex child thread go to the loop
-//   that saw the parent turn start the child.
-// - Hand-over: an event the Rust loop could not run comes back `unsupported`. The engine sent nothing that only
-//   announces (deferred effects), so the TypeScript loop takes the turn over with the engine's state of it from before
-//   the event (`TurnLifecycle.adoptTurn`), runs the event and the rest of the turn; Rust forgets it.
-// - Events run one at a time, in arrival order, through one queue, whichever loop runs them. The operations that tool
-//   calls make on a turn (`requestNoUpdate`, `reportRoutineFailure`) go through the same queue and are Effects.
-// - Reads that TypeScript code makes synchronously (`turnStartedAt`, `hasEnded`, `failedTurns`, `quietChannelTurn`,
-//   `channelNote`, ...) are answered from the probe the engine sends with every reply, merged with the TypeScript loop's
-//   own answer. The engine sends the probe of an operation before the effects that announce it (UI events, drain
-//   scheduling, channel mirroring), so app code that those effects run reads the state after the operation. Reads made
-//   while an operation is still running see the state from before it.
-// - Finish checks: the engine does not call `hooks.checkFinish` itself. A reply names the checks it started; the route
-//   runs each one and reports its end (`turns.finishCheckDone`). The engine runs the 250 ms abort poll and the 30 s
-//   deadline; a check that the turn no longer waits for (not in the probe any more) is interrupted.
-// - If the sidecar connection is lost, the route stops using Rust for the rest of the session (its turn state is gone).
+// biome-ignore-all lint/plugin: the route joins the Rust engine's JSON (port calls, probes, handed-over turns) to the app objects of the TypeScript loop, in the shapes that the recorded fixtures pin.
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: that JSON goes to typed app methods, which get the same values from the TypeScript loop.
 import type { AgentSummary } from "@codebot/contracts/ipc";
 import { createCodeBotLogger } from "@codebot/logging";
 import { Cause, Effect, Exit } from "effect";
@@ -37,7 +14,6 @@ import { codexSandboxMode } from "./workspace-sandbox";
 
 const logger = createCodeBotLogger("rust-turn-route");
 
-/** What AgentService and its helpers use of the turn loop. */
 export type TurnLoop = Pick<
   TurnLifecycle,
   | "fileHistory"
@@ -69,34 +45,31 @@ export type TurnLoop = Pick<
   | "workingCodexChildren"
   | "codexSubagentParent"
 > & {
-  // `Effect.fn` with a `this` parameter: the plain function type, so the route can implement it.
   settleOrphanedTurn(
     agentId: string,
     threadId: string | null,
     turnId: string,
     terminal: "failed" | "interrupted",
   ): Effect.Effect<void>;
-  /** `TurnLifecycle.requestNoUpdate`, as an Effect: the Rust engine answers it asynchronously. */
   requestNoUpdate(
     agentId: string,
     threadId: string,
     turnId: string,
     channelRun?: boolean,
   ): Effect.Effect<ReturnType<TurnLifecycle["requestNoUpdate"]>>;
-  /** `TurnLifecycle.reportRoutineFailure`, as an Effect (see `requestNoUpdate`). */
   reportRoutineFailure(agentId: string, turnId: string, reason: string, channelRun?: boolean): Effect.Effect<boolean>;
 };
 
-/**
- * The TypeScript loop as a `TurnLoop` (CODEBOT_RUST_RUNTIME off): every member is the loop's own, bound to it; the two
- * operations that are Effects in `TurnLoop` run the synchronous ones.
- */
 export function typeScriptTurnLoop(ts: TurnLifecycle): TurnLoop {
   const own = {
     requestNoUpdate: ((agentId, threadId, turnId, channelRun) =>
-      Effect.sync(() => ts.requestNoUpdate(agentId, threadId, turnId, channelRun))) satisfies TurnLoop["requestNoUpdate"],
+      Effect.sync(() =>
+        ts.requestNoUpdate(agentId, threadId, turnId, channelRun),
+      )) satisfies TurnLoop["requestNoUpdate"],
     reportRoutineFailure: ((agentId, turnId, reason, channelRun) =>
-      Effect.sync(() => ts.reportRoutineFailure(agentId, turnId, reason, channelRun))) satisfies TurnLoop["reportRoutineFailure"],
+      Effect.sync(() =>
+        ts.reportRoutineFailure(agentId, turnId, reason, channelRun),
+      )) satisfies TurnLoop["reportRoutineFailure"],
   };
   return new Proxy(ts, {
     get(target, key) {
@@ -115,14 +88,15 @@ type Notification = Parameters<TurnLifecycle["handleNotification"]>[0];
 const OWNER_LIMIT = 2048;
 
 function record(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
-/** The turn id of a provider event: `params.turnId` or `params.turn.id`. */
 export function turnIdOf(params: unknown): string | null {
   const p = record(params);
   return text(p?.turnId) ?? text(record(p?.turn)?.id);
@@ -139,9 +113,7 @@ function bounded(set: Set<string>, value: string): void {
 
 export interface RustTurnRouteOptions {
   rust: RustRuntime;
-  /** The TypeScript loop: the fallback and the owner of everything the Rust loop does not hold. */
   ts: TurnLifecycle;
-  /** The same dependencies the TypeScript loop got. */
   deps: TurnLifecycleOptions;
   home: string;
 }
@@ -157,7 +129,6 @@ export class RustTurnRoute implements TurnLoop {
   #queue: Promise<void> = Promise.resolve();
   #disabled = false;
   #seq = 0;
-  // The probe cache (see the header).
   #running: NonNullable<TurnProbe["running"]> = {};
   #completing = new Set<string>();
   #ended = new Set<string>();
@@ -173,11 +144,8 @@ export class RustTurnRoute implements TurnLoop {
   #checks = new Set<string>();
   #quietChannel = new Set<string>();
   #channelNotes: NonNullable<TurnProbe["channelNotes"]> = {};
-  /** The probe number each section was taken from (an older section is out of date). */
   readonly #sectionSeq = new Map<string, number>();
-  /** Turns whose channel answers stay shown (`keepChannelTurnAnswers`), until the engine has it too. */
   readonly #keptAnswers = new Set<string>();
-  /** The finish checks the route runs, by turn. */
   readonly #runningChecks = new Map<string, AbortController>();
   readonly #channelTurns: boolean;
   readonly #handedOver = new Map<string, number>();
@@ -200,23 +168,27 @@ export class RustTurnRoute implements TurnLoop {
       special: {
         "conversation.$putSnapshot": ([agentId, threadId, snapshot]) => {
           const live = conversation.ensureSnapshot(agentId as string, threadId as string);
-          // The argument was already written into the live object while decoding; a plain copy is written here.
           if (snapshot !== live && isSnapshotJson(snapshot))
             replaceInPlace(live as unknown as Record<string, unknown>, snapshot as unknown as Record<string, unknown>);
           return null;
         },
+        "conversation.publishConversation": ([snapshot, signature]) => {
+          conversation.publishConversation(
+            snapshot as Parameters<typeof conversation.publishConversation>[0],
+            typeof signature === "string" ? signature : undefined,
+          );
+          return null;
+        },
         "conversation.$currentSnapshot": ([agentId, threadId]) =>
           conversation.ensureSnapshot(agentId as string, threadId as string),
-        // Module functions of the TS loop (not dependencies), with the limits the loop puts on them.
         "handoffToolSteps.readCapturedSteps": ([source, threadId, turnId]) =>
           readCapturedSteps(source as AgentClient, threadId as string, (turnId as string | null) ?? undefined).pipe(
             Effect.timeout("2 seconds"),
           ),
         "skillLoads.skillLoadTokens": ([load, place]) =>
           skillLoadTokens(load as SkillLoad, place as Parameters<typeof skillLoadTokens>[1]),
-        "workspaceSandbox.codexSandboxMode": ([agent]) => codexSandboxMode(agent as Parameters<typeof codexSandboxMode>[0]),
-        // `collectProviderUsage` is a function call in the TS loop, not a dependency; its failure is reported here
-        // because the engine sends usage as a deferred effect and does not wait for the answer.
+        "workspaceSandbox.codexSandboxMode": ([agent]) =>
+          codexSandboxMode(agent as Parameters<typeof codexSandboxMode>[0]),
         "usage.collect": ([agent, session, method, params]) => {
           try {
             collectProviderUsage(
@@ -240,7 +212,8 @@ export class RustTurnRoute implements TurnLoop {
     this.#stopServing = this.#rust.serveHost("turns", (call) => this.#ports.handle(call));
     this.#stopChanged = this.#rust.onTurnsChanged((payload) => {
       if (payload.reply) this.#take(payload.reply, payload.cause);
-      if (payload.error) logger.warn("A Rust turn timer or finish check failed.", { cause: payload.cause, error: payload.error });
+      if (payload.error)
+        logger.warn("A Rust turn timer or finish check failed.", { cause: payload.cause, error: payload.error });
     });
     this.#stopConnection = this.#rust.onConnection((event) => {
       if (event === "lost" && !this.#disabled) {
@@ -268,7 +241,6 @@ export class RustTurnRoute implements TurnLoop {
     this.#queue = init.then(() => undefined);
   }
 
-  /** How often turns went back to the TypeScript loop, by reason (for diagnostics and tests). */
   handedOver(): ReadonlyMap<string, number> {
     return this.#handedOver;
   }
@@ -276,8 +248,6 @@ export class RustTurnRoute implements TurnLoop {
   get fileHistory(): TurnLifecycle["fileHistory"] {
     return this.#ts.fileHistory;
   }
-
-  // ------------------------------------------------------------------ queue and ownership
 
   #enqueue(work: () => Promise<void>): Promise<void> {
     const next = this.#queue.then(work).catch((error: unknown) => {
@@ -287,7 +257,6 @@ export class RustTurnRoute implements TurnLoop {
     return next;
   }
 
-  /** `#enqueue` for work with an answer; a failure goes to the caller (the queue goes on). */
   #enqueueResult<T>(work: () => Promise<T>): Promise<T> {
     const result = this.#queue.then(work);
     this.#queue = result.then(
@@ -297,7 +266,6 @@ export class RustTurnRoute implements TurnLoop {
     return result;
   }
 
-  /** Requests that need no answer: sent at once (they wait for the engine lock, not for this queue). */
   #tell(work: () => Promise<EngineReply>): void {
     if (this.#disabled) return;
     void work().then(
@@ -316,7 +284,6 @@ export class RustTurnRoute implements TurnLoop {
     const threadId = text(p?.threadId);
     const { conversation, hooks } = this.#deps;
     const agentId = threadId ? conversation.agentForThread(threadId) : undefined;
-    // A Codex child thread belongs to the loop that saw its parent start it.
     if (threadId && !agentId) return threadId in this.#codexChildren ? "rust" : "ts";
     const turnId = turnIdOf(params);
     if (turnId) {
@@ -333,13 +300,34 @@ export class RustTurnRoute implements TurnLoop {
       }
       return "rust";
     }
-    return threadId && Object.values(this.#running).some((turn) => turn.threadId === threadId) ? "rust" : "ts";
+    return threadId && this.#engineKeeps(method, threadId, agentId, p) ? "rust" : "ts";
   }
 
-  /**
-   * The TypeScript loop takes the turn over, with the state the engine sent with its last reply (before the event that
-   * it could not handle: events run one at a time). The engine forgets the turn.
-   */
+  #engineKeeps(
+    method: string,
+    threadId: string,
+    agentId: string | undefined,
+    params: Record<string, unknown> | null,
+  ): boolean {
+    if (Object.values(this.#running).some((turn) => turn.threadId === threadId)) return true;
+    if (method === "codebot/background-work") return threadId in this.#waiting;
+    if (method !== "codebot/background-process") return false;
+    const processId = text(record(params?.process)?.id);
+    return (
+      processId !== null &&
+      this.#processes.some((entry) => {
+        const process = record(entry);
+        return process?.id === processId && process.agentId === agentId;
+      })
+    );
+  }
+
+  #failOver(what: string, error: unknown): void {
+    logger.warn("The Rust turn engine failed; turns run on the TypeScript loop from now on.", { what, error });
+    this.#disabled = true;
+    for (const turnId of Object.keys(this.#running)) this.#handOver(turnId, "engineFailed");
+  }
+
   #handOver(turnId: string, reason: string): void {
     this.#rustTurns.delete(turnId);
     bounded(this.#tsTurns, turnId);
@@ -360,7 +348,6 @@ export class RustTurnRoute implements TurnLoop {
   #take(reply: EngineReply, what: string): EngineReply {
     const probe = reply.probe;
     if (probe) {
-      // A section older than the one already taken is out of date (a reply can arrive after a newer event).
       const seq = reply.probeSeq;
       const fresh = (section: keyof TurnProbe) => {
         if (probe[section] === undefined) return false;
@@ -385,7 +372,6 @@ export class RustTurnRoute implements TurnLoop {
       if (fresh("channelNotes") && probe.channelNotes) this.#channelNotes = probe.channelNotes;
       if (fresh("checks") && probe.checks) {
         this.#checks = new Set(probe.checks);
-        // A check the turn no longer waits for (the abort poll or the deadline ended it, or the turn was dropped).
         for (const [turnId, running] of this.#runningChecks)
           if (!this.#checks.has(turnId)) {
             this.#runningChecks.delete(turnId);
@@ -394,12 +380,13 @@ export class RustTurnRoute implements TurnLoop {
       }
     }
     for (const check of reply.checks ?? []) this.#startCheck(check);
-    for (const failure of reply.quietFailures ?? []) logger.warn("A port call of the Rust turn loop failed.", { what, failure });
-    if (reply.status === "failed") logger.warn("The Rust turn loop failed an operation.", { what, message: reply.message });
+    for (const failure of reply.quietFailures ?? [])
+      logger.warn("A port call of the Rust turn loop failed.", { what, failure });
+    if (reply.status === "failed")
+      logger.warn("The Rust turn loop failed an operation.", { what, message: reply.message });
     return reply;
   }
 
-  /** Run a finish check the engine started, and report its end (the result, or null when it failed). */
   #startCheck(check: StartedCheck): void {
     const { turnId } = check;
     this.#runningChecks.get(turnId)?.abort();
@@ -465,23 +452,27 @@ export class RustTurnRoute implements TurnLoop {
     try {
       const body = { method: notification.method, params: notification.params };
       reply = client
-        ? await this.#rust.turns.handleNotification({ ctx, notification: body, source: this.#source(client), now: Date.now() })
+        ? await this.#rust.turns.handleNotification({
+            ctx,
+            notification: body,
+            source: this.#source(client),
+            now: Date.now(),
+          })
         : await this.#rust.turns.handleStreamingDelta({ ctx, notification: body, now: Date.now() });
     } catch (error) {
-      // The sidecar did not answer: its state cannot be trusted any more.
-      logger.warn("The Rust turn engine failed; turns run on the TypeScript loop from now on.", { error });
-      this.#disabled = true;
+      this.#failOver(notification.method, error);
       return runTs();
     } finally {
       close();
     }
     const turnId = turnIdOf(notification.params);
     if (reply.status === "unsupported") {
-      // The state from before this event goes to the TypeScript loop, which runs the event again (the engine held
-      // back what it would only have announced).
       if (turnId) this.#handOver(turnId, reply.reason);
       else this.#handedOver.set(reply.reason, (this.#handedOver.get(reply.reason) ?? 0) + 1);
-      this.#take({ ...reply, probe: reply.probe ? { ...reply.probe, states: undefined } : reply.probe }, notification.method);
+      this.#take(
+        { ...reply, probe: reply.probe ? { ...reply.probe, states: undefined } : reply.probe },
+        notification.method,
+      );
       if (turnId) {
         delete this.#running[turnId];
         delete this.#states[turnId];
@@ -495,16 +486,12 @@ export class RustTurnRoute implements TurnLoop {
     }
   }
 
-  // ------------------------------------------------------------------ events
-
   readonly handleNotification: TurnLoop["handleNotification"] = (notification, source) =>
     Effect.promise(() => this.#enqueue(() => this.#route(notification, source)));
 
   readonly handleStreamingDelta: TurnLoop["handleStreamingDelta"] = (notification) => {
     void this.#enqueue(() => this.#route(notification, null));
   };
-
-  // ------------------------------------------------------------------ reads (probe cache merged with the TS loop)
 
   readonly failedTurns: TurnLoop["failedTurns"] = () => {
     const merged = new Map(this.#ts.failedTurns());
@@ -574,8 +561,6 @@ export class RustTurnRoute implements TurnLoop {
     return work;
   };
 
-  // ------------------------------------------------------------------ writes that both loops keep
-
   readonly deliveriesStarting: TurnLoop["deliveriesStarting"] = (deliveryIds, start: DeliveryStart) => {
     this.#ts.deliveriesStarting(deliveryIds, start);
     this.#tell(() => this.#rust.turns.deliveriesStarting(deliveryIds, start.pickedAt, start.providerStartMs));
@@ -619,16 +604,9 @@ export class RustTurnRoute implements TurnLoop {
     this.#tell(() => this.#rust.turns.forgetAgent("", agentId));
   };
 
-  // ------------------------------------------------------------------ operations of the TS loop only
-
   readonly continuesAfterProviderExit: TurnLoop["continuesAfterProviderExit"] = (agentId, turnId, deliveryIds) =>
     this.#ts.continuesAfterProviderExit(agentId, turnId, deliveryIds);
 
-  /**
-   * An operation of a tool call on a turn: the engine runs it when it owns the turn (in the queue, after the events
-   * before it), else the TypeScript loop. When the engine cannot run it, the turn is handed over first; when the engine
-   * fails it, the Effect dies, as the TypeScript loop's operation would throw.
-   */
   #turnOperation<A>(
     turnId: string,
     what: string,
@@ -637,7 +615,6 @@ export class RustTurnRoute implements TurnLoop {
   ): Effect.Effect<A> {
     return Effect.promise(async () => {
       if (this.#disabled || !this.#isRust(turnId)) return ts();
-      // Called from inside a port answer, waiting for the queue could hold the engine that waits for that answer.
       if (this.#rust.servingHostCalls > 0) {
         this.#handOver(turnId, what);
         return ts();
@@ -696,7 +673,6 @@ export class RustTurnRoute implements TurnLoop {
   readonly keepChannelTurnAnswers: TurnLoop["keepChannelTurnAnswers"] = (turnId) => {
     this.#ts.keepChannelTurnAnswers(turnId);
     if (this.#disabled || (!this.#isRust(turnId) && !this.#quietChannel.has(turnId))) return;
-    // Shown at once; the engine gets it after the operations queued before it.
     bounded(this.#keptAnswers, turnId);
     void this.#enqueue(async () => {
       this.#take(await this.#rust.turns.keepChannelTurnAnswers(turnId), "keepChannelTurnAnswers");
@@ -704,7 +680,6 @@ export class RustTurnRoute implements TurnLoop {
     });
   };
 
-  /** `workingCodexChildren` over the engine's children (the same rule as the TypeScript loop), else the TS loop's. */
   readonly workingCodexChildren: TurnLoop["workingCodexChildren"] = (agentId, turnId) => {
     const parents = Object.values(this.#codexChildren);
     const turnIds = new Set(
@@ -723,12 +698,6 @@ export class RustTurnRoute implements TurnLoop {
   readonly codexSubagentParent: TurnLoop["codexSubagentParent"] = (childThreadId) =>
     this.#codexChildren[childThreadId] ?? this.#ts.codexSubagentParent(childThreadId);
 
-  // ------------------------------------------------------------------ effects
-
-  /**
-   * The provider process of `client` ended: the engine ends its turns (in the queue, after the events before it), then
-   * the TypeScript loop ends its own. If the engine cannot, its turns of that client are handed over first.
-   */
   readonly interruptTurnsOf: TurnLoop["interruptTurnsOf"] = (client, options = {}) =>
     Effect.promise(async () => {
       const clientId = this.#clients.idOf(client);
@@ -746,16 +715,15 @@ export class RustTurnRoute implements TurnLoop {
               if (turn.clientId === clientId) this.#handOver(turnId, "interrupt");
           }),
         );
-        // Called from inside a port answer, waiting could hold the engine that is waiting for that answer.
         if (this.#rust.servingHostCalls === 0) await work;
       }
       await this.#runTs(this.#ts.interruptTurnsOf(client, options));
     });
 
-  /** A turn whose provider can no longer end it: the loop that owns it settles it. */
   readonly settleOrphanedTurn: TurnLoop["settleOrphanedTurn"] = (agentId, threadId, turnId, terminal) =>
     Effect.promise(async () => {
-      if (this.#disabled || !this.#isRust(turnId)) return this.#runTs(this.#ts.settleOrphanedTurn(agentId, threadId, turnId, terminal));
+      if (this.#disabled || !this.#isRust(turnId))
+        return this.#runTs(this.#ts.settleOrphanedTurn(agentId, threadId, turnId, terminal));
       const client = this.#clients.get(this.#running[turnId]?.clientId ?? "") ?? null;
       const work = this.#enqueue(async () => {
         const done = await this.#engineOperation("settleOrphanedTurn", client, (ctx) =>
@@ -765,12 +733,9 @@ export class RustTurnRoute implements TurnLoop {
         this.#handOver(turnId, "settle");
         await this.#runTs(this.#ts.settleOrphanedTurn(agentId, threadId, turnId, terminal));
       });
-      // Called from inside a port answer, waiting could hold the engine that is waiting for that answer.
       if (this.#rust.servingHostCalls === 0) await work;
     });
 
-  /** One engine operation with its port context. `false` when the TypeScript loop has to do it (unsupported, or the
-   * sidecar failed: then the route stops using it). */
   async #engineOperation(
     what: string,
     client: AgentClient | null,
@@ -782,16 +747,17 @@ export class RustTurnRoute implements TurnLoop {
     try {
       reply = await send(ctx);
     } catch (error) {
-      logger.warn("The Rust turn engine failed; turns run on the TypeScript loop from now on.", { what, error });
-      this.#disabled = true;
+      this.#failOver(what, error);
       return false;
     } finally {
       close();
     }
     if (reply.status === "unsupported") {
       this.#handedOver.set(reply.reason, (this.#handedOver.get(reply.reason) ?? 0) + 1);
-      // Keep the pre-operation states for the hand-over; take the rest.
-      this.#take({ ...reply, probe: reply.probe ? { ...reply.probe, states: undefined, running: undefined } : null }, what);
+      this.#take(
+        { ...reply, probe: reply.probe ? { ...reply.probe, states: undefined, running: undefined } : null },
+        what,
+      );
       return false;
     }
     this.#take(reply, what);
@@ -829,7 +795,6 @@ export class RustTurnRoute implements TurnLoop {
       await this.#runTs(this.#ts.dispose());
     });
 
-  /** Stop answering the engine's port calls and listening to it (end of the service). */
   close(): void {
     for (const running of this.#runningChecks.values()) running.abort();
     this.#runningChecks.clear();

@@ -65,6 +65,20 @@ export class RustTabSignals {
     this.#flags.delete(tabId);
   }
 
+  /** The host's browser ended (crash, host restart): none of its tabs exist any more, so nothing is pushed to them. */
+  detachAll(): void {
+    this.#hostIds.clear();
+    this.#held.clear();
+    this.#flags.clear();
+    this.forgetPushed();
+  }
+
+  /** The host may have lost its own state (a replaced host process): the next control and memory values are sent again. */
+  forgetPushed(): void {
+    this.#control = null;
+    this.#memoryLow = null;
+  }
+
   hostTabId(tabId: string): string | undefined {
     return this.#hostIds.get(tabId);
   }

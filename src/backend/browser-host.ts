@@ -604,6 +604,8 @@ export class BrowserHost {
   readonly #answeringLocations = new Set<string>();
   #activeTabId: string | null = null;
   #visible = false;
+  /** When the Rust browser of the hosted pages ended on its own (last minute), to stop reopening tabs in a crash loop. */
+  #hostedBrowserCrashes: number[] = [];
   #bounds: BrowserBounds | null = null;
   #attachedView: WebContentsView | null = null;
   #pictureInPictureWindow: BrowserWindow | null = null;
@@ -5124,6 +5126,11 @@ export class BrowserHost {
    */
   rustHostEvent(event: BrowserHostEvent): void {
     if (!this.#rustPages?.pane) return;
+    if (event.kind === "exited") {
+      // An idle close has no tabs and `close` is the app's own; a crash or a host restart took the hosted pages along.
+      if (event.reason === "crashed" || event.reason === "host") this.#hostedBrowserLost();
+      return;
+    }
     if (
       event.kind === "tab.created" &&
       event.openerId !== null &&
@@ -5186,13 +5193,14 @@ export class BrowserHost {
         for (const listener of [...(this.#hostedCursorListeners.get(tabId) ?? [])]) listener(event.cursor);
         return;
       }
-      if (event.kind === "dialog.opened")
+      if (event.kind === "dialog.opened") {
+        // As the Electron engine does: a filled card number and secrets never reach the agent or a viewer in clear text.
         this.#hostedDialogs.set(tabId, {
           id: randomUUID(),
           type: event.type === "alert" ? "alert" : "confirm",
-          message: event.message.slice(0, 2_000),
+          message: this.dialogText(tabId, event.message),
         });
-      else this.#hostedDialogs.delete(tabId);
+      } else this.#hostedDialogs.delete(tabId);
       for (const listener of [...(this.#hostedDialogListeners.get(tabId) ?? [])]) listener();
       return;
     }
@@ -5220,6 +5228,62 @@ export class BrowserHost {
     } else if (event.kind === "download") {
       this.#hostedDownloads.handle(event);
     }
+  }
+
+  /**
+   * The Rust browser ended on its own (crash, or its host died and was replaced): every hosted page is gone. As with an
+   * Electron page crash, an agent tab without a card or a typed secret gets a new host tab and reloads its address when
+   * it is used next; the others stay without a page (their calls say the tab was closed). A browser that keeps ending
+   * (3 times in a minute) is not started again for the old tabs.
+   */
+  #hostedBrowserLost(): void {
+    const signals = this.#rustSignals;
+    if (!signals) return;
+    const now = Date.now();
+    this.#hostedBrowserCrashes = [...this.#hostedBrowserCrashes.filter((at) => now - at < 60_000), now];
+    const reopen = this.#hostedBrowserCrashes.length <= 3;
+    signals.forgetPushed();
+    for (const tab of this.#tabs.values()) {
+      if (signals.hostTabId(tab.id) === undefined) continue;
+      signals.detach(tab.id);
+      if (tab.closing) continue;
+      tab.crashes = (tab.crashes ?? 0) + 1;
+      const reload =
+        reopen &&
+        !tab.secret &&
+        !tab.filledCard &&
+        !this.#takeoverTabIds.has(tab.id) &&
+        !this.#userControlTabIds.has(tab.id);
+      tab.diagnostics.add({
+        kind: "load",
+        level: "error",
+        message: reload ? BROWSER_PAGE_CRASH_RELOADED : BROWSER_PAGE_CRASH_KEPT,
+      });
+      if (!reload) continue;
+      signals
+        .open({
+          ...(tab.ownerThreadId === null ? {} : { ownerThreadId: tab.ownerThreadId }),
+          ...(tab.ownerAgentId === null ? {} : { ownerAgentId: tab.ownerAgentId }),
+          userOpened: tab.userOpened === true,
+          privateSession: tab.privateSession !== undefined,
+          agentTabLimit: this.#agentTabLimit(),
+          tabLimit: this.#tabLimit(),
+        })
+        .then((hostTabId) => {
+          if (tab.closing || this.#tabs.get(tab.id) !== tab) {
+            signals.closeHost(hostTabId);
+            return;
+          }
+          this.attachRustTab(tab.id, hostTabId);
+          tab.pendingRestore = () => loadSavedPage(tab);
+          if (tab.id === this.#activeTabId && this.#visible)
+            void runCauseEffect(this.#wake(tab)).catch(this.#hostError("reload hosted tab"));
+          this.#emitChanged();
+        })
+        .catch(this.#hostError("reopen hosted tab"));
+    }
+    this.#syncAttachedView();
+    this.#emitChanged();
   }
 
   /**
@@ -5599,6 +5663,12 @@ export class BrowserHost {
     let changed = false;
     for (const tab of this.#tabs.values()) changed = tab.sharedThreadIds?.delete(threadId) === true || changed;
     if (changed) this.#schedulePersist();
+  }
+
+  /** A dialog text of a hosted page as the Electron engine shows it: filled card numbers and secrets hidden, at most 2,000 characters. */
+  dialogText(tabId: string, text: string): string {
+    const engine = this.#tabs.get(tabId)?.engine;
+    return redactText(engine ? engine.scrubText(text) : text).slice(0, 2_000);
   }
 
   agentTab(tabId: string, agentId: string): { title: string; url: string } | null {

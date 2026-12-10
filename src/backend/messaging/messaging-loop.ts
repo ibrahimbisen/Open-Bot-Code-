@@ -15,7 +15,16 @@ import type {
   MessagingTelegramSend,
   MessagingThreads,
 } from "./messaging-threads";
-import type { ConnectionIdentity, HistoryFilter, MessageTarget, MessagingAdapter } from "./messaging-types";
+import type {
+  ConnectionIdentity,
+  HistoryFilter,
+  IngressAnswer,
+  IngressDelivery,
+  MessageTarget,
+  MessagingAdapter,
+  MessagingIngress,
+  MessagingRelayAccount,
+} from "./messaging-types";
 
 /**
  * The loop of the messaging service run by the Rust core (`crates/messaging/src/service/engine`, flag
@@ -47,6 +56,11 @@ export interface MessagingLoopHost {
   unlink(platform: MessagingPlatform, workspaceId: string): Effect.Effect<void, unknown>;
   redactPostText(text: string): string;
   redactText(text: string): string;
+  /**
+   * The account of the relay ingress (`SignalIngress.relayAccount`). With it the loop runs the relay connections of
+   * Slack, Discord and Telegram too, on its own relay ingress; without it they stay in TypeScript.
+   */
+  relay?: MessagingRelayAccount | null;
 }
 
 export interface MessagingLoopFiles {
@@ -102,4 +116,8 @@ export interface MessagingLoop {
   ): Promise<MessagingHistory | null>;
   /** Called when the core restarted and the loop lost its connections: the service starts them again. */
   onRestart(listener: () => void): () => void;
+  /** The loop's relay ingress while it runs the relay connections (it opened with a relay account); else null. */
+  ingress(): MessagingIngress | null;
+  /** A relay delivery the service routed to a connection the loop runs. */
+  deliver(connectionId: string, delivery: IngressDelivery): Promise<IngressAnswer>;
 }

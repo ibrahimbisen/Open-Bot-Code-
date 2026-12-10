@@ -1,4 +1,5 @@
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the test doubles stand in for app objects.
+// biome-ignore-all lint/plugin: the test doubles are plain records of ports.
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { AgentClient } from "../agent-client";
@@ -71,11 +72,65 @@ describe("HostPortServer", () => {
     expect(seen).toBe(sender);
     const answer = (await server.handle(call("providers.clientFor", [], "n1"))) as { $client: string };
     expect(answer).toEqual({ $client: clients.idOf(other), provider: "claude", readsHistory: true });
-    // The last client a port answered is the one `client.*` reaches.
     (other as unknown as { request: () => string }).request = () => "from other";
     expect(await server.handle(call("client.request", [], "n1"))).toBe("from other");
     close();
-    await expect(server.handle(call("client.request", [], "n1"))).rejects.toThrow("No client for client.request.");
+    await expect(server.handle(call("client.request", [], "n1"))).rejects.toThrow(
+      "The engine request n1 has ended, so the app refuses its late port call client.request.",
+    );
+    await expect(server.handle(call("client.request", [], null))).rejects.toThrow("No client for client.request.");
+  });
+
+  it("lets default parameters apply where the engine sends null for a value the TypeScript left out", async () => {
+    const seen: unknown[][] = [];
+    const conversation = {
+      emitConversation(snapshot: string, eventType = "conversation.snapshot-updated", detail: unknown = { count: 1 }) {
+        seen.push([snapshot, eventType, detail]);
+      },
+      nextQueued(agentId: string, taskId: string | null = null) {
+        seen.push([agentId, taskId]);
+      },
+      markTerminal(agentId: string, status: string | null, error: string | null) {
+        seen.push([agentId, status, error]);
+      },
+      rest: (...args: unknown[]) => {
+        seen.push(args);
+      },
+    };
+    const server = new HostPortServer({ deps: { conversation }, clients: new ClientIds() });
+    await server.handle(call("conversation.emitConversation", ["s", null, null]));
+    await server.handle(call("conversation.emitConversation", ["s", "turn.started", { turnId: "t1" }]));
+    await server.handle(call("conversation.nextQueued", ["a", null]));
+    await server.handle(call("conversation.markTerminal", ["a", null, null]));
+    await server.handle(call("conversation.rest", ["a", null]));
+    expect(seen).toEqual([
+      ["s", "conversation.snapshot-updated", { count: 1 }],
+      ["s", "turn.started", { turnId: "t1" }],
+      ["a", null],
+      ["a", null, null],
+      ["a", null],
+    ]);
+  });
+
+  it("refuses every late port call of an ended engine request, and serves calls of other requests", async () => {
+    const writes: unknown[] = [];
+    const server = new HostPortServer({
+      deps: { mailbox: { markTerminal: (...args: unknown[]) => writes.push(args) } },
+      clients: new ClientIds(),
+    });
+    const close = server.open("n2", null);
+    await server.handle(call("mailbox.markTerminal", ["a", ["d0"]], "n2"));
+    close();
+    await expect(server.handle(call("mailbox.markTerminal", ["a", ["d1"]], "n2"))).rejects.toThrow(
+      "The engine request n2 has ended, so the app refuses its late port call mailbox.markTerminal.",
+    );
+    await server.handle(call("mailbox.markTerminal", ["a", ["d2"]], null));
+    await server.handle(call("mailbox.markTerminal", ["a", ["d3"]], "timer-1"));
+    expect(writes).toEqual([
+      ["a", ["d0"]],
+      ["a", ["d2"]],
+      ["a", ["d3"]],
+    ]);
   });
 
   it("encodes answers like the recorders", async () => {

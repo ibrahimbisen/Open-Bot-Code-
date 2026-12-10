@@ -2,11 +2,6 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-/**
- * The Velm tools in the CodeBot catalog (src/backend/codebot-tools.ts) and in the Rust one
- * (crates/runtime/src/tool_catalog.rs): the Rust catalog is the generated data file with its `velm` entries put back
- * after `velm.after` while CODEBOT_VELM is on. Both must give the same catalog.
- */
 const DATA_URL = new URL("../../../crates/runtime/src/data/tool-catalog.json", import.meta.url);
 const VELM_RUNS_HERE = process.platform === "darwin" || process.platform === "win32";
 

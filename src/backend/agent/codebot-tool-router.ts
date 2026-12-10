@@ -2158,7 +2158,12 @@ export class CodeBotToolRouter {
       }
       const outcome = shownToOwner
         ? "shown"
-        : yield* this.#hooks.requestNoUpdate(senderAgentId, executionThreadId, params.turnId, channelRun?.part === "owner");
+        : yield* this.#hooks.requestNoUpdate(
+            senderAgentId,
+            executionThreadId,
+            params.turnId,
+            channelRun?.part === "owner",
+          );
       if (outcome === null)
         return codeBotToolFailure(
           "Use this tool only in a routine run, for a teammate's message (an update that wants no answer, or a request after your reply to it), or when your background work wakes you again after your report. Give your answer as usual.",
@@ -2196,7 +2201,9 @@ export class CodeBotToolRouter {
         return codeBotToolFailure(
           "In a channel routine run, only the owner of the request can end the run as failed. Say in your result that the task could not be done, and why.",
         );
-      if (!(yield* this.#hooks.reportRoutineFailure(senderAgentId, params.turnId, reason, channelRun?.part === "owner")))
+      if (
+        !(yield* this.#hooks.reportRoutineFailure(senderAgentId, params.turnId, reason, channelRun?.part === "owner"))
+      )
         return codeBotToolFailure("Use this tool only in a routine run.");
       const results = this.#endRoutineRunTurn(params, "failed");
       return codeBotToolResult({
@@ -2277,8 +2284,6 @@ export class CodeBotToolRouter {
       if (crmResult) return crmResult;
     }
 
-    // Velm boards are this computer's, like the CRM: the same three refusals, then the core runs the tool
-    // (`velm:tools.call`, src/main/rust-bridge/velm-tools.ts).
     if (VELM_TOOL_NAMES.has(params.tool)) {
       const refusal = velmToolRefusal({
         fromRemoteMember: () => this.#fromRemoteMember(senderAgentId, params.turnId),

@@ -185,6 +185,11 @@ class LoopConnection implements LiveConnection {
       // `resume` reconnects the loop's connections all at once.
       reconnect: () => undefined,
       stop: () => Effect.promise(() => loop.stopConnection(record.connectionId).catch(() => undefined)),
+      // A relay delivery this service routed: the loop's transport takes it.
+      deliver: (delivery) =>
+        Effect.promise(() =>
+          loop.deliver(record.connectionId, delivery).catch((): IngressAnswer => ({ status: 503 })),
+        ),
     };
   }
 
@@ -376,7 +381,7 @@ export class MessagingService {
       }),
       this.#agents.onEvent((event) => this.#agentEvent(event)),
     );
-    const ingress = this.#ingress;
+    const ingress = this.#relayIngress();
     if (ingress)
       this.#unsubscribe.push(
         ingress.onState((state) => {
@@ -458,7 +463,7 @@ export class MessagingService {
           () => ({ failure: "unknown" as const }),
         ) ?? this.#outboundSlack(connectionId, send),
     });
-    this.#ingress?.handle((workspaceId, delivery) => this.deliver(workspaceId, delivery));
+    this.#relayIngress()?.handle((workspaceId, delivery) => this.deliver(workspaceId, delivery));
     const records = this.#threads.store.connections();
     yield* this.#credentials.retain(new Set(records.map((record) => record.connectionId)));
     yield* Effect.forEach(
@@ -489,6 +494,7 @@ export class MessagingService {
     this.#threads.setHistorySource(null);
     this.#threads.setOutbound(null);
     this.#ingress?.handle(null);
+    this.#loop?.ingress()?.handle(null);
     this.#endTelegramLinkLease();
     if (this.#whatsapp) yield* this.#whatsapp.cancelLink();
     for (const timer of this.#settleTimers.values()) clearTimeout(timer);
@@ -514,9 +520,24 @@ export class MessagingService {
   }
 
   resume(): void {
-    this.#ingress?.reconnect();
+    this.#reconnectIngress();
     for (const live of this.#live.values()) live.transport?.reconnect();
     this.#loop?.reconnectAll();
+  }
+
+  /**
+   * The ingress of the relay connections: the Rust loop's while it runs them (CODEBOT_RUST_MESSAGING), else the app's
+   * (`SignalIngress`).
+   */
+  #relayIngress(): MessagingIngress | null {
+    return this.#loop?.ingress() ?? this.#ingress;
+  }
+
+  /** New routes: the sockets open again with their tickets (the app's socket also keeps webhooks and GitHub). */
+  #reconnectIngress(): void {
+    this.#ingress?.reconnect();
+    const loopIngress = this.#loop?.ingress();
+    if (loopIngress && loopIngress !== this.#ingress) loopIngress.reconnect();
   }
 
   slackOverview(): MessagingOverview {
@@ -730,7 +751,7 @@ export class MessagingService {
     this.#threads.store.updateConnection(record.connectionId, { enabled: true, lastErrorCode: null });
     const updated = this.#threads.store.connection(record.connectionId);
     if (updated) yield* this.#startConnection(updated);
-    this.#ingress?.reconnect();
+    this.#reconnectIngress();
     return null;
   }, Effect.uninterruptible).bind(this);
 
@@ -870,7 +891,7 @@ export class MessagingService {
       lastErrorCode: null,
       orchestratorAgentId: this.#orchestrator(record) ?? this.#platformOrchestrator("slack"),
     });
-    this.#ingress?.reconnect();
+    this.#reconnectIngress();
     const updated = this.#threads.store.connection(record.connectionId);
     if (updated) yield* this.#startConnection(updated);
     return true;
@@ -897,7 +918,7 @@ export class MessagingService {
       yield* this.#connect
         .unlink(workspaceId)
         .pipe(Effect.catch((failure) => Effect.sync(() => this.#warn(failure.cause))));
-    this.#ingress?.reconnect();
+    this.#reconnectIngress();
     if (orphan) yield* this.#deleteOrchestrator(orphan);
   }, Effect.uninterruptible).bind(this);
 
@@ -979,7 +1000,7 @@ export class MessagingService {
     });
     const updated = this.#threads.store.connection(record.connectionId);
     if (updated) yield* this.#startConnection(updated);
-    this.#ingress?.reconnect();
+    this.#reconnectIngress();
     return true;
   }, Effect.uninterruptible).bind(this);
 
@@ -996,7 +1017,7 @@ export class MessagingService {
     yield* messagingStep(() =>
       this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
     );
-    this.#ingress?.reconnect();
+    this.#reconnectIngress();
     if (orphan) yield* this.#deleteOrchestrator(orphan);
   }, Effect.uninterruptible).bind(this);
 
@@ -2527,6 +2548,7 @@ export class MessagingService {
       unlink: (platform, workspaceId) => this.#unlinkRelay(platform, workspaceId),
       redactPostText,
       redactText,
+      relay: this.#ingress?.relayAccount?.() ?? null,
     };
   }
 
@@ -2760,8 +2782,9 @@ export class MessagingService {
   }
 
   #requireTelegram(): { app: TelegramAppPort; ingress: MessagingIngress } {
-    if (!this.#telegramApp || !this.#ingress) throw new Error(sourceText("error.messaging.telegramUnsupported"));
-    return { app: this.#telegramApp, ingress: this.#ingress };
+    const ingress = this.#relayIngress();
+    if (!this.#telegramApp || !ingress) throw new Error(sourceText("error.messaging.telegramUnsupported"));
+    return { app: this.#telegramApp, ingress };
   }
 
   #requireConnect(): SlackConnect {

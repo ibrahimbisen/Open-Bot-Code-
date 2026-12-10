@@ -292,9 +292,40 @@ export interface MessagingIngress {
   ): Effect.Effect<A, MessagingAdapterError>;
   onDiscordRoutes(listener: (guildIds: ReadonlySet<string>) => void): () => void;
   onLinkedRoutes(platform: LinkedRoutePlatform, listener: (ids: ReadonlySet<string> | null) => void): () => void;
+  /**
+   * The account of this ingress (`SignalIngress`), for the relay ingress of the Rust core (CODEBOT_RUST_MESSAGING):
+   * that one opens its own socket for the messaging routes with these tickets.
+   */
+  relayAccount?(): MessagingRelayAccount;
 }
 
 export type LinkedRoutePlatform = "slack" | "telegram";
+
+export interface MessagingRelayRoute {
+  ticket: string;
+  /** The ids the route links; null: every id. */
+  ids: readonly string[] | null;
+}
+
+/**
+ * What the relay ingress of the Rust core asks of the app (`crates/messaging/src/relay/account.rs`): the sign-in, the
+ * route tickets, the ingress queue key (the private key stays here: kept deliveries are opened here) and the proxy
+ * settings.
+ */
+export interface MessagingRelayAccount {
+  host(): { hostId: string | null; signedIn: boolean };
+  ticket(hostId: string): Promise<{ ticket: string; signalUrl: string }>;
+  slackRoute(hostId: string): Promise<MessagingRelayRoute>;
+  discordRoute(hostId: string): Promise<string>;
+  /** null: no Telegram ticket now (the socket opens again later for Telegram). */
+  telegramRoute(hostId: string): Promise<MessagingRelayRoute | null>;
+  /** The public key of the ingress queue, or null. */
+  queueKey(): Promise<string | null>;
+  /** A kept delivery, opened (the frame); null when it does not open. */
+  openQueued(hostId: string, sealed: string): Promise<unknown>;
+  /** Chromium's proxy rules for the address ("DIRECT" when they cannot be read). */
+  resolveProxy(url: string): Promise<string>;
+}
 
 export interface DiscordUploadFile {
   bytes: Uint8Array;

@@ -13,7 +13,15 @@ import {
 } from "./messaging-service";
 import type { MessagingConnectionRecord, MessagingLink } from "./messaging-store";
 import type { MessagingActivity, MessagingOutbound, MessagingThreads } from "./messaging-threads";
-import type { ConnectionIdentity, MessagingAdapter, MessagingDriver, TransportSink } from "./messaging-types";
+import type {
+  ConnectionIdentity,
+  IngressHandler,
+  MessagingAdapter,
+  MessagingDriver,
+  MessagingIngress,
+  MessagingRelayAccount,
+  TransportSink,
+} from "./messaging-types";
 
 // No file is made there: the service only reads it (and finds none).
 const STATUS_PATH = join("/nonexistent", "codebot-messaging-status-v1.json");
@@ -56,7 +64,33 @@ function link(connectionId: string): MessagingLink {
   };
 }
 
-function fakeLoop(options: { opens?: boolean; platforms?: string[]; directPlatforms?: string[] } = {}) {
+/** An ingress that keeps its handler and counts its reconnects; `account` makes it the app's (`SignalIngress`). */
+function fakeIngress(account?: MessagingRelayAccount) {
+  const seen = { handler: null as IngressHandler | null, reconnects: 0, holds: [] as string[] };
+  const ingress = {
+    acquire: (platform: string) => {
+      seen.holds.push(platform);
+      return () => undefined;
+    },
+    state: () => "online",
+    onState: () => () => undefined,
+    handle: (handler: IngressHandler | null) => {
+      seen.handler = handler;
+    },
+    telegram: { available: () => true },
+    reconnect: () => {
+      seen.reconnects += 1;
+    },
+    onDiscordRoutes: () => () => undefined,
+    onLinkedRoutes: () => () => undefined,
+    ...(account ? { relayAccount: () => account } : {}),
+  } as unknown as MessagingIngress;
+  return { ingress, seen };
+}
+
+function fakeLoop(
+  options: { opens?: boolean; platforms?: string[]; directPlatforms?: string[]; ingress?: MessagingIngress } = {},
+) {
   const lives = new Map<string, MessagingLoopLive | null>();
   const restart = new Set<() => void>();
   const calls: unknown[][] = [];
@@ -108,11 +142,16 @@ function fakeLoop(options: { opens?: boolean; platforms?: string[]; directPlatfo
       restart.add(listener);
       return () => restart.delete(listener);
     },
+    ingress: () => options.ingress ?? null,
+    deliver: vi.fn(async (connectionId, delivery) => {
+      calls.push(["deliver", connectionId, delivery.platform]);
+      return { status: 200 as const };
+    }),
   };
   return { loop, lives, calls, restart, host: () => host };
 }
 
-function setup(loopOptions: Parameters<typeof fakeLoop>[0] = {}, statusPath = STATUS_PATH) {
+function setup(loopOptions: Parameters<typeof fakeLoop>[0] = {}, statusPath = STATUS_PATH, ingress?: MessagingIngress) {
   const records = new Map<string, MessagingConnectionRecord>([
     ["direct-1", record("direct-1", "discord")],
     ["relay-1", record("relay-1", "discord")],
@@ -121,7 +160,9 @@ function setup(loopOptions: Parameters<typeof fakeLoop>[0] = {}, statusPath = ST
   const store = {
     connections: () => [...records.values()],
     connection: (id: string) => records.get(id) ?? null,
-    connectionForWorkspace: () => null,
+    connectionForWorkspace: (platform: string, workspaceId: string) =>
+      [...records.values()].find((found) => found.platform === platform && found.workspaceId === workspaceId) ??
+      null,
     updateConnection: (id: string, patch: Partial<MessagingConnectionRecord>) => {
       const found = records.get(id);
       if (found) records.set(id, { ...found, ...patch });
@@ -205,6 +246,7 @@ function setup(loopOptions: Parameters<typeof fakeLoop>[0] = {}, statusPath = ST
     downloadsRoot: "/downloads",
     statusPath,
     direct: port,
+    ...(ingress ? { ingress } : {}),
   });
   return {
     service,
@@ -370,6 +412,50 @@ describe("MessagingService with the Rust loop", () => {
     expect(harness.fake.loop.activity).not.toHaveBeenCalled();
     await Effect.runPromise(harness.service.stop());
     expect(harness.fake.loop.stop).not.toHaveBeenCalled();
+  });
+
+  it("runs the relay connections on the loop's relay ingress", async () => {
+    const account = { host: () => ({ hostId: "h1", signedIn: true }) } as unknown as MessagingRelayAccount;
+    const app = fakeIngress(account);
+    const relay = fakeIngress();
+    const harness = setup({ platforms: ["discord"], ingress: relay.ingress }, STATUS_PATH, app.ingress);
+    await Effect.runPromise(harness.service.start());
+    // The loop got the app's relay account, so it runs the relay connection too.
+    expect(harness.fake.host()?.relay).toBe(account);
+    expect(harness.fake.calls).toContainEqual(["startConnection", "relay-1"]);
+    expect(harness.adapters).toEqual([]);
+    // The deliveries come from the loop's ingress; the service routes them to the loop's connection.
+    expect(app.seen.handler).toBeNull();
+    const handler = relay.seen.handler;
+    expect(handler).not.toBeNull();
+    const delivery = { platform: "discord" as const, delivery: { kind: "removed" as const }, queued: false };
+    expect(await Effect.runPromise(handler?.("relay-1-ws", delivery) ?? Effect.die("no handler"))).toEqual({
+      status: 200,
+    });
+    expect(harness.fake.calls).toContainEqual(["deliver", "relay-1", "discord"]);
+    expect(harness.fake.loop.deliver).toHaveBeenCalledWith("relay-1", delivery);
+    // Unknown workspace: 404, as before.
+    expect(await Effect.runPromise(handler?.("other-ws", delivery) ?? Effect.die("no handler"))).toEqual({
+      status: 404,
+    });
+    // New routes, or the computer woke up: both sockets open again.
+    harness.service.resume();
+    expect(app.seen.reconnects).toBe(1);
+    expect(relay.seen.reconnects).toBe(1);
+    await Effect.runPromise(harness.service.stop());
+    expect(relay.seen.handler).toBeNull();
+  });
+
+  it("keeps the relay connections here when the loop has no relay ingress", async () => {
+    const app = fakeIngress({} as MessagingRelayAccount);
+    const harness = setup({}, STATUS_PATH, app.ingress);
+    await Effect.runPromise(harness.service.start());
+    expect(harness.adapters).toEqual(["relay-1"]);
+    expect(app.seen.handler).not.toBeNull();
+    harness.service.resume();
+    expect(app.seen.reconnects).toBe(1);
+    await Effect.runPromise(harness.service.stop());
+    expect(app.seen.handler).toBeNull();
   });
 
   it("gives the loop the app's threads, agents, credentials and redaction", async () => {

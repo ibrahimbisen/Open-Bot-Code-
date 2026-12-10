@@ -282,8 +282,6 @@ export const CODEBOT_TOOL_DEFINITIONS: readonly CodeBotToolDefinition[] = [
   ...WORKFLOW_TOOL_DEFINITIONS,
   WORKFLOW_ANSWER_TOOL_DEFINITION,
   ...CRM_TOOL_DEFINITIONS,
-  // Velm boards (CODEBOT_VELM with the Rust core, macOS and Windows): none elsewhere. The Rust catalog puts them at the
-  // same place, right after the CRM tools (`crates/runtime/src/tool_catalog.rs`).
   ...velmToolDefinitions(),
   ...MCP_SERVER_TOOL_DEFINITIONS,
   {

@@ -1,24 +1,9 @@
-// The app side of the Rust engines' ports (CODEBOT_RUST_RUNTIME; see crates/runtime/src/host_ports/mod.rs).
-//
-// A Rust engine (turn loop, boot recovery, thread rotation, drain holds) calls its dependencies by name: `dep.method`
-// with JSON arguments, exactly as the TypeScript class calls the same dependency object (the recorders in
-// crates/runtime/tools log the same names). This server answers such a call by calling that object:
-//
-// - the name is a path into the dependency table (`store.database.usage.readTurnTotals`), called with its parent as
-//   `this`;
-// - `{"$client": id}` arguments become the `AgentClient` with that id; a client in an answer becomes `{"$client": id,
-//   provider, readsHistory}`;
-// - `client.method(...)` goes to the client of the engine request (the one that sent the event), or to the last client
-//   a port answered in that request;
-// - a snapshot argument becomes the live cached snapshot (with the Rust copy written into it first), because the TS
-//   dependencies edit the object they get;
-// - an answer that is an Effect is run; a failed one becomes the error text; Maps, Sets and Errors become JSON the way
-//   the recorders wrote them.
+// biome-ignore-all lint/plugin: a port call names its dependency by a path into the app's dependency table, so the table and the JSON arguments stay plain records until the called method gets them.
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the server calls app methods by name with the JSON that a Rust engine sends; each method checks its own input, as when the TypeScript loop calls it.
 import { Cause, Effect } from "effect";
-import type { AgentClient } from "../agent-client";
 import type { HostCall } from "../../main/rust-bridge/runtime";
+import type { AgentClient } from "../agent-client";
 
-/** Stable ids for clients (TS compares clients with `===`; Rust compares their ids). */
 export class ClientIds {
   readonly #ids = new WeakMap<object, string>();
   readonly #clients = new Map<string, WeakRef<AgentClient>>();
@@ -69,26 +54,23 @@ export function isSnapshotJson(value: unknown): value is SnapshotLike {
   );
 }
 
-/** Make `target` equal to `source` without replacing the object (other holders keep seeing it). */
 export function replaceInPlace(target: Record<string, unknown>, source: Record<string, unknown>): void {
   for (const key of Object.keys(target)) if (!(key in source)) delete target[key];
   Object.assign(target, source);
 }
 
-/** Per-request context: the client that sent the event, then the last client a port answered. */
 interface RequestContext {
   client: AgentClient | null;
 }
 
 export interface HostPortServerOptions {
-  /** `dep` -> the dependency object (`store`, `mailbox`, `conversation`, `hooks`, ...). */
   deps: Record<string, unknown>;
   clients: ClientIds;
-  /** Names answered by a function instead of the table (the `$` ports, `usage.collect`, ...). */
   special?: Record<string, (args: unknown[], context: RequestContext) => unknown>;
-  /** The live snapshot for a snapshot argument; without it snapshot arguments stay plain copies. */
   liveSnapshot?: (snapshot: SnapshotLike) => Record<string, unknown> | undefined;
 }
+
+const ENDED_CONTEXT_LIMIT = 4096;
 
 export class HostPortServer {
   readonly #deps: Record<string, unknown>;
@@ -96,6 +78,7 @@ export class HostPortServer {
   readonly #special: Record<string, (args: unknown[], context: RequestContext) => unknown>;
   readonly #liveSnapshot: HostPortServerOptions["liveSnapshot"];
   readonly #contexts = new Map<string, RequestContext>();
+  readonly #ended = new Set<string>();
 
   constructor(options: HostPortServerOptions) {
     this.#deps = options.deps;
@@ -104,13 +87,21 @@ export class HostPortServer {
     this.#liveSnapshot = options.liveSnapshot;
   }
 
-  /** Open the context of one engine request; returns its close function. */
   open(ctx: string, client: AgentClient | null): () => void {
     this.#contexts.set(ctx, { client });
-    return () => this.#contexts.delete(ctx);
+    return () => {
+      this.#contexts.delete(ctx);
+      this.#ended.add(ctx);
+      if (this.#ended.size > ENDED_CONTEXT_LIMIT) {
+        const [oldest] = this.#ended;
+        if (oldest !== undefined) this.#ended.delete(oldest);
+      }
+    };
   }
 
   async handle(call: HostCall): Promise<unknown> {
+    if (call.ctx !== null && this.#ended.has(call.ctx))
+      throw new Error(`The engine request ${call.ctx} has ended, so the app refuses its late port call ${call.name}.`);
     const context = (call.ctx !== null ? this.#contexts.get(call.ctx) : undefined) ?? { client: null };
     const args = call.args.map((arg) => this.#decode(arg));
     const special = this.#special[call.name];
@@ -130,12 +121,12 @@ export class HostPortServer {
       }
     }
     const member = (target as Record<string, unknown>)[method];
-    // A property port (`planContinuation.limit`) is read, not called.
     if (typeof member !== "function") {
       if (member === undefined && !(method in (target as object))) throw new Error(`The app has no port ${call.name}.`);
       return this.encode(member, context);
     }
-    const answer = await settle((member as (...a: unknown[]) => unknown).apply(target, args));
+    const port = member as (...a: unknown[]) => unknown;
+    const answer = await settle(port.apply(target, withDefaults(port, args)));
     return this.encode(answer, context);
   }
 
@@ -143,7 +134,11 @@ export class HostPortServer {
     if (typeof arg !== "object" || arg === null) return arg;
     if (Array.isArray(arg)) return arg.map((item) => this.#decode(item));
     const record = arg as Record<string, unknown>;
-    if (typeof record.$client === "string" && Object.keys(record).length >= 1 && Object.keys(record).every((k) => k === "$client" || k === "provider" || k === "readsHistory")) {
+    if (
+      typeof record.$client === "string" &&
+      Object.keys(record).length >= 1 &&
+      Object.keys(record).every((k) => k === "$client" || k === "provider" || k === "readsHistory")
+    ) {
       const client = this.#clients.get(record.$client);
       if (!client) throw new Error(`The client ${record.$client} is gone.`);
       return client;
@@ -158,7 +153,6 @@ export class HostPortServer {
     return arg;
   }
 
-  /** JSON of an answer, the way the recorders logged answers. */
   encode(value: unknown, context?: RequestContext): unknown {
     if (value === undefined || value === null) return null;
     if (typeof value === "function") return null;
@@ -171,7 +165,8 @@ export class HostPortServer {
         readsHistory: typeof value.readHistory === "function",
       };
     }
-    if (value instanceof Map) return Object.fromEntries([...value].map(([k, v]) => [String(k), this.encode(v, context)]));
+    if (value instanceof Map)
+      return Object.fromEntries([...value].map(([k, v]) => [String(k), this.encode(v, context)]));
     if (value instanceof Set) return [...value].map((v) => this.encode(v, context));
     if (value instanceof Error) return { $error: value.message };
     if (value instanceof Date) return value.toISOString();
@@ -185,7 +180,12 @@ export class HostPortServer {
   }
 }
 
-/** Run an Effect answer; a failure becomes an Error with its message. */
+export function withDefaults(port: (...a: unknown[]) => unknown, args: unknown[]): unknown[] {
+  const declared = port.length;
+  if (declared === 0) return args;
+  return args.map((arg, index) => (index >= declared && arg === null ? undefined : arg));
+}
+
 async function settle(value: unknown): Promise<unknown> {
   if (Effect.isEffect(value)) {
     const exit = await Effect.runPromiseExit(value as Effect.Effect<unknown, unknown>);

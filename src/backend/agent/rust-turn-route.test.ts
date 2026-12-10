@@ -1,4 +1,5 @@
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the test doubles stand in for the Rust runtime and the TS loop.
+// biome-ignore-all lint/plugin: the test doubles answer engine requests by method name with plain records.
 import { Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
 import type { EngineReply, HostCall, HostScopeHandler, TurnProbe, TurnsChanged } from "../../main/rust-bridge/runtime";
@@ -11,7 +12,6 @@ function client(provider = "codex"): AgentClient {
   return { provider, request: () => "answered", on: () => undefined } as unknown as AgentClient;
 }
 
-/** A RustRuntime double: records the engine requests, answers with `replies[method]` (or ok). */
 function fakeRust(options: { initFails?: boolean; parts?: string[] } = {}) {
   const requests: { method: string; params: unknown }[] = [];
   let serve: HostScopeHandler | null = null;
@@ -82,12 +82,10 @@ function fakeRust(options: { initFails?: boolean; parts?: string[] } = {}) {
       return serve({ id: 1, scope: "turns", ...call });
     },
     lose: () => connection?.("lost"),
-    /** A `runtime:turns.changed` event. */
     emitChanged: (payload: TurnsChanged) => changed?.(payload),
   };
 }
 
-/** A TurnLifecycle double: records the calls. */
 function fakeTs() {
   const calls: { method: string; args: unknown[] }[] = [];
   const values: Record<string, unknown> = {
@@ -139,6 +137,7 @@ function deps(options: { channelThreads?: string[]; checkFinish?: (agentId: stri
         ensureSnapshot: () => ({ agentId: "a", threadId: "thr-a", revision: 0, messages: [] }),
         isTaskThread: () => false,
         isRoutineSession: () => false,
+        publishConversation: (...args: unknown[]) => usageCalls.push(["publishConversation", ...args]),
       },
       hooks: {
         inMessagingLane: () => false,
@@ -220,23 +219,26 @@ describe("RustTurnRoute", () => {
       "turn/started",
       "turn/completed",
     ]);
-    expect((sent[0]?.params as { source: { provider: string } }).source.provider).toBe("codex");
+    expect((sent[0]?.params as { source?: { provider?: string } } | undefined)?.source?.provider).toBe("codex");
     expect(calls.filter((c) => c.method === "handleNotification")).toEqual([]);
   });
 
   it("hands an unsupported event, and the rest of its turn, to the TypeScript loop", async () => {
     const { turns, requests, replies, calls } = await route();
     const source = client();
-    replies.handleNotification = (params) => ({ status: "ok", result: null, probe: running("t1", (params.source as { id: string }).id) });
+    replies.handleNotification = (params) => ({
+      status: "ok",
+      result: null,
+      probe: running("t1", (params.source as { id: string }).id),
+    });
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), source));
     replies.handleNotification = () => ({ status: "unsupported", reason: "plan or subagent update" });
     const plan = { method: "turn/plan/updated", params: { threadId: "thr-a", turnId: "t1" } };
     await Effect.runPromise(turns.handleNotification(plan, source));
     await Effect.runPromise(turns.handleNotification(completed("thr-a", "t1"), source));
-    expect(calls.filter((c) => c.method === "handleNotification").map((c) => (c.args[0] as { method: string }).method)).toEqual([
-      "turn/plan/updated",
-      "turn/completed",
-    ]);
+    expect(
+      calls.filter((c) => c.method === "handleNotification").map((c) => (c.args[0] as { method: string }).method),
+    ).toEqual(["turn/plan/updated", "turn/completed"]);
     expect(requests.filter((r) => r.method === "handleNotification")).toHaveLength(2);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(requests.find((r) => r.method === "dropTurn")?.params).toEqual({ turnId: "t1", markEnded: false });
@@ -256,10 +258,13 @@ describe("RustTurnRoute", () => {
     });
     replies.handleNotification = (params) => {
       const id = (params.source as { id: string }).id;
-      return { status: "ok", result: null, probe: { ...running("t1", id), states: { t1: state(id, false) } } as TurnProbe };
+      return {
+        status: "ok",
+        result: null,
+        probe: { ...running("t1", id), states: { t1: state(id, false) } } as TurnProbe,
+      };
     };
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), source));
-    // The engine's reply to the unsupported event shows state it changed before it gave up: not what is handed over.
     replies.handleNotification = (params) => ({
       status: "unsupported",
       reason: "plan or finish-check continuation",
@@ -268,8 +273,10 @@ describe("RustTurnRoute", () => {
     await Effect.runPromise(turns.handleNotification(completed("thr-a", "t1"), source));
     const adopt = calls.find((c) => c.method === "adoptTurn");
     expect(adopt?.args[1]).toBe(source);
-    expect((adopt?.args[0] as { running: { produced: boolean } }).running.produced).toBe(false);
-    expect(calls.map((c) => c.method).indexOf("adoptTurn")).toBeLessThan(calls.map((c) => c.method).indexOf("handleNotification"));
+    expect((adopt?.args[0] as { running?: { produced?: boolean } } | undefined)?.running?.produced).toBe(false);
+    expect(calls.map((c) => c.method).indexOf("adoptTurn")).toBeLessThan(
+      calls.map((c) => c.method).indexOf("handleNotification"),
+    );
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(requests.find((r) => r.method === "dropTurn")?.params).toEqual({ turnId: "t1", markEnded: false });
     expect(turns.turnStartedAt("t1")).toBeNull();
@@ -320,13 +327,32 @@ describe("RustTurnRoute", () => {
     expect(answer).toBe("answered");
   });
 
+  it("publishes a snapshot without a signature when the engine sends null for it", async () => {
+    const { turns, replies, hostCall, usageCalls } = await route();
+    const snapshot = { agentId: "a", threadId: "thr-a", revision: 0, messages: [] };
+    replies.handleNotification = async (params) => {
+      const ctx = params.ctx as string;
+      await hostCall({ ctx, name: "conversation.publishConversation", args: [snapshot, null] });
+      await hostCall({ ctx, name: "conversation.publishConversation", args: [snapshot, "sig"] });
+      return { status: "ok", result: null };
+    };
+    await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
+    const published = usageCalls.filter((entry) => entry[0] === "publishConversation");
+    expect(published.map((entry) => entry[2])).toEqual([undefined, "sig"]);
+    expect(published.map((entry) => entry.length)).toEqual([3, 3]);
+  });
+
   it("reports a failed usage write itself", async () => {
     const { hostCall, usageCalls } = await route();
-    // The usage table double has no startTurn: the write fails.
     await hostCall({
       ctx: null,
       name: "usage.collect",
-      args: [{ id: "a", model: "m" }, { id: "s", provider: "codex", createdAt: "x" }, "turn/started", { turn: { id: "t1" } }],
+      args: [
+        { id: "a", model: "m" },
+        { id: "s", provider: "codex", createdAt: "x" },
+        "turn/started",
+        { turn: { id: "t1" } },
+      ],
     });
     expect(usageCalls[0]?.[0]).toBe("emitError");
     expect(usageCalls[0]?.[1]).toBe("usage_collection_failed");
@@ -334,7 +360,11 @@ describe("RustTurnRoute", () => {
 
   it("runs the no-update requests and failure reports of its turns in the engine", async () => {
     const { turns, replies, requests, calls } = await route();
-    replies.handleNotification = (params) => ({ status: "ok", result: null, probe: running("t1", (params.source as { id: string }).id) });
+    replies.handleNotification = (params) => ({
+      status: "ok",
+      result: null,
+      probe: running("t1", (params.source as { id: string }).id),
+    });
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
     replies.requestNoUpdate = () => ({ status: "ok", result: "quiet", probe: { quietChannel: ["t1"] }, probeSeq: 4 });
     expect(await Effect.runPromise(turns.requestNoUpdate("a", "thr-a", "t1", true))).toBe("quiet");
@@ -347,17 +377,23 @@ describe("RustTurnRoute", () => {
     expect(turns.quietChannelTurn("t1")).toBe(true);
     replies.reportRoutineFailure = () => ({ status: "ok", result: true });
     expect(await Effect.runPromise(turns.reportRoutineFailure("a", "t1", "no inbox"))).toBe(true);
-    expect(requests.find((r) => r.method === "reportRoutineFailure")?.params).toMatchObject({ reason: "no inbox", channelRun: false });
+    expect(requests.find((r) => r.method === "reportRoutineFailure")?.params).toMatchObject({
+      reason: "no inbox",
+      channelRun: false,
+    });
     expect(calls.filter((c) => c.method === "requestNoUpdate" || c.method === "reportRoutineFailure")).toEqual([]);
     expect(turns.handedOver().size).toBe(0);
-    // A turn of the TypeScript loop gets the TypeScript answer.
     expect(await Effect.runPromise(turns.requestNoUpdate("a", "thr-a", "ts-turn"))).toBe("quiet");
     expect(calls.find((c) => c.method === "requestNoUpdate")?.args).toEqual(["a", "thr-a", "ts-turn", false]);
   });
 
   it("fails a no-update request that the engine failed, and hands over one it could not run", async () => {
     const { turns, replies, calls } = await route();
-    replies.handleNotification = (params) => ({ status: "ok", result: null, probe: running("t1", (params.source as { id: string }).id) });
+    replies.handleNotification = (params) => ({
+      status: "ok",
+      result: null,
+      probe: running("t1", (params.source as { id: string }).id),
+    });
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
     replies.requestNoUpdate = () => ({ status: "failed", message: "the mailbox could not be read" });
     const exit = await Effect.runPromiseExit(turns.requestNoUpdate("a", "thr-a", "t1"));
@@ -387,8 +423,11 @@ describe("RustTurnRoute", () => {
     });
     await Effect.runPromise(turns.handleNotification(completed("thr-a", "t-old"), client()));
     expect(requests.filter((r) => r.method === "handleNotification")).toEqual([]);
-    // A turn the engine owns: an event of it that starts a check.
-    replies.handleNotification = (params) => ({ status: "ok", result: null, probe: running("t1", (params.source as { id: string }).id) });
+    replies.handleNotification = (params) => ({
+      status: "ok",
+      result: null,
+      probe: running("t1", (params.source as { id: string }).id),
+    });
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
     replies.handleNotification = () => ({
       status: "ok",
@@ -412,7 +451,11 @@ describe("RustTurnRoute", () => {
     const { turns, replies, requests, emitChanged } = await route({
       checkFinish: () => Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(() => (interrupted = true)))),
     });
-    replies.handleNotification = (params) => ({ status: "ok", result: null, probe: running("t1", (params.source as { id: string }).id) });
+    replies.handleNotification = (params) => ({
+      status: "ok",
+      result: null,
+      probe: running("t1", (params.source as { id: string }).id),
+    });
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
     replies.handleNotification = () => ({
       status: "ok",
@@ -424,8 +467,10 @@ describe("RustTurnRoute", () => {
     await Effect.runPromise(turns.handleNotification(completed("thr-a", "t1"), client()));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(interrupted).toBe(false);
-    // The engine's deadline ended the check.
-    emitChanged({ cause: "check", reply: { status: "ok", result: { pending: false }, probe: { checks: [], ended: ["t1"] }, probeSeq: 4 } });
+    emitChanged({
+      cause: "check",
+      reply: { status: "ok", result: { pending: false }, probe: { checks: [], ended: ["t1"] }, probeSeq: 4 },
+    });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(interrupted).toBe(true);
     expect(turns.hasEnded("t1")).toBe(true);
@@ -441,8 +486,10 @@ describe("RustTurnRoute", () => {
       probeSeq: 1,
     });
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
-    // A timer reply (probe 3) came before the reply of the request (probe 2).
-    emitChanged({ cause: "timer", reply: { status: "ok", result: null, probe: { ended: ["t1"], running: {} }, probeSeq: 3 } });
+    emitChanged({
+      cause: "timer",
+      reply: { status: "ok", result: null, probe: { ended: ["t1"], running: {} }, probeSeq: 3 },
+    });
     replies.handleNotification = () => ({ status: "ok", result: null, probe: { ended: [] }, probeSeq: 2 });
     await Effect.runPromise(turns.handleNotification(completed("thr-a", "t1"), client()));
     expect(turns.hasEnded("t1")).toBe(true);
@@ -487,7 +534,6 @@ describe("RustTurnRoute", () => {
         release = () => resolve({ status: "ok", result: null, probe: { quietChannel: [] }, probeSeq: 2 });
       });
     turns.keepChannelTurnAnswers("t1");
-    // Shown at once, before the engine answers.
     expect(turns.quietChannelTurn("t1")).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(requests.find((r) => r.method === "keepChannelTurnAnswers")?.params).toEqual({ args: ["t1"] });
@@ -495,7 +541,6 @@ describe("RustTurnRoute", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(turns.quietChannelTurn("t1")).toBe(false);
     expect(calls.find((c) => c.method === "keepChannelTurnAnswers")?.args).toEqual(["t1"]);
-    // A turn the engine does not hold: the TypeScript loop answers.
     expect(turns.channelNote("ts-turn", "m0")).toBeUndefined();
     expect(calls.find((c) => c.method === "channelNote")?.args).toEqual(["ts-turn", "m0"]);
   });
@@ -503,21 +548,32 @@ describe("RustTurnRoute", () => {
   it("ends the turns of a closed provider in both loops", async () => {
     const { turns, replies, requests, calls } = await route();
     const source = client();
-    replies.handleNotification = (params) => ({ status: "ok", result: null, probe: running("t1", (params.source as { id: string }).id) });
+    replies.handleNotification = (params) => ({
+      status: "ok",
+      result: null,
+      probe: running("t1", (params.source as { id: string }).id),
+    });
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), source));
-    replies.interruptTurnsOf = () => ({ status: "ok", result: [{ turnId: "t1", kept: false }], probe: { running: {} } });
+    replies.interruptTurnsOf = () => ({
+      status: "ok",
+      result: [{ turnId: "t1", kept: false }],
+      probe: { running: {} },
+    });
     await Effect.runPromise(turns.interruptTurnsOf(source, { keepRecoverable: true }));
     expect(requests.find((r) => r.method === "interruptTurnsOf")?.params).toMatchObject({ keepRecoverable: true });
     expect(calls.find((c) => c.method === "interruptTurnsOf")?.args).toEqual([source, { keepRecoverable: true }]);
     expect(turns.turnStartedAt("t1")).toBeNull();
-    // A client with no Rust turns goes to the TypeScript loop only.
     await Effect.runPromise(turns.interruptTurnsOf(client()));
     expect(requests.filter((r) => r.method === "interruptTurnsOf")).toHaveLength(1);
   });
 
   it("lets the engine settle its orphaned turns, and the TypeScript loop its own", async () => {
     const { turns, replies, requests, calls } = await route();
-    replies.handleNotification = (params) => ({ status: "ok", result: null, probe: running("t1", (params.source as { id: string }).id) });
+    replies.handleNotification = (params) => ({
+      status: "ok",
+      result: null,
+      probe: running("t1", (params.source as { id: string }).id),
+    });
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
     replies.settleOrphanedTurn = () => ({ status: "ok", result: null, probe: { running: {}, ended: ["t1"] } });
     await Effect.runPromise(turns.settleOrphanedTurn("a", "thr-a", "t1", "interrupted"));
@@ -535,7 +591,11 @@ describe("RustTurnRoute", () => {
 
   it("settles on the TypeScript loop when the engine cannot", async () => {
     const { turns, replies, calls } = await route();
-    replies.handleNotification = (params) => ({ status: "ok", result: null, probe: running("t1", (params.source as { id: string }).id) });
+    replies.handleNotification = (params) => ({
+      status: "ok",
+      result: null,
+      probe: running("t1", (params.source as { id: string }).id),
+    });
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
     replies.settleOrphanedTurn = () => ({ status: "unsupported", reason: "x" });
     await Effect.runPromise(turns.settleOrphanedTurn("a", "thr-a", "t1", "failed"));
@@ -566,13 +626,16 @@ describe("RustTurnRoute", () => {
     };
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), parent));
     await Effect.runPromise(turns.handleNotification(started("child-thread", "ct"), child));
-    childId = (requests[2]?.params as { source: { id: string } }).source.id;
-    await Effect.runPromise(turns.handleNotification({ method: "item/started", params: { threadId: "child-thread", turnId: "ct" } }, child));
+    const childSource = (requests[2]?.params as { source?: { id?: string } } | undefined)?.source?.id;
+    expect(childSource).toBeTypeOf("string");
+    childId = childSource ?? "";
+    await Effect.runPromise(
+      turns.handleNotification({ method: "item/started", params: { threadId: "child-thread", turnId: "ct" } }, child),
+    );
     expect(requests.filter((r) => r.method === "handleNotification")).toHaveLength(3);
     expect(calls.filter((c) => c.method === "handleNotification")).toEqual([]);
     expect(turns.codexSubagentParent("child-thread")).toEqual({ agentId: "a", threadId: "thr-a", turnId: "t1" });
     expect(turns.subagentTurns(new Set(["a"]))).toEqual([{ agentId: "a", turnId: "t1", running: 1, since: 7 }]);
-    // While the parent turn runs, its children are not "working children of an ended turn": the TS loop answers.
     turns.workingCodexChildren("a", "t1");
     expect(calls.filter((c) => c.method === "workingCodexChildren")).toHaveLength(1);
     replies.handleNotification = () => ({
@@ -606,7 +669,10 @@ describe("RustTurnRoute", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect([...turns.failedTurns()]).toEqual([["ts-agent", "ts-turn"]]);
     expect(requests.map((r) => r.method)).toContain("acknowledgeFailedTurn");
-    expect(requests.find((r) => r.method === "deliveriesStarting")?.params).toEqual({ deliveryIds: ["d1"], pickedAt: 5 });
+    expect(requests.find((r) => r.method === "deliveriesStarting")?.params).toEqual({
+      deliveryIds: ["d1"],
+      pickedAt: 5,
+    });
     expect(calls.map((c) => c.method)).toEqual(expect.arrayContaining(["acknowledgeFailedTurn", "deliveriesStarting"]));
   });
 
@@ -623,6 +689,39 @@ describe("RustTurnRoute", () => {
     await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), client()));
     expect(requests.filter((r) => r.method === "handleNotification")).toEqual([]);
     expect(calls.filter((c) => c.method === "handleNotification")).toHaveLength(1);
+  });
+
+  it("hands its running turns to the TypeScript loop when an engine request fails", async () => {
+    const { turns, replies, calls, requests } = await route();
+    const source = client();
+    replies.handleNotification = (params) => {
+      const id = (params.source as { id: string }).id;
+      const state = {
+        turnId: "t1",
+        running: { client: { $client: id, provider: "codex" }, agentId: "a", threadId: "thr-a", produced: true },
+        marks: [],
+        values: {},
+        items: [],
+      };
+      return { status: "ok", result: null, probe: { ...running("t1", id), states: { t1: state } } as TurnProbe };
+    };
+    await Effect.runPromise(turns.handleNotification(started("thr-a", "t1"), source));
+    replies.handleNotification = () => {
+      throw Object.assign(new Error("runtime:turns.handleNotification took longer than 30000 ms."), {
+        name: "RustBridgeTimeoutError",
+      });
+    };
+    await Effect.runPromise(turns.handleNotification(completed("thr-a", "t1"), source));
+    const methods = calls.map((c) => c.method);
+    expect(methods.filter((m) => m === "adoptTurn" || m === "handleNotification")).toEqual([
+      "adoptTurn",
+      "handleNotification",
+    ]);
+    expect(calls.find((c) => c.method === "adoptTurn")?.args[1]).toBe(source);
+    expect(turns.handedOver().get("engineFailed")).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(requests.filter((r) => r.method === "dropTurn")).toEqual([]);
+    expect(turns.turnStartedAt("t1")).toBeNull();
   });
 
   it("falls back to TypeScript when the engine request fails", async () => {
