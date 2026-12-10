@@ -61,6 +61,7 @@ pub const GROUP: Group = Group {
         "agent:session-settings:read", // RT-WIRE3-B
         "agent:session-settings:set", // RT-WIRE3-B
         "agent:session-settings:reset", // RT-WIRE3-B
+        "agent:steer-queued-message", // LAST2 (queue_steer)
         // conversation and delivery (RT-WIRE3)
         "agent:read-conversation",
         "agent:send-message",
