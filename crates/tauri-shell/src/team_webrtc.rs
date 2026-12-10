@@ -271,3 +271,31 @@ pub fn team_webrtc_post(app: AppHandle, webview: tauri::Webview, request: Reques
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_calls_exactly_the_guarded_commands() {
+        let page = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/web/src/team-webrtc-page.ts")).unwrap();
+        for command in PAGE_COMMANDS {
+            assert!(page.contains(&format!("invoke(\"{command}\"")), "{command}");
+        }
+        let main = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/main.rs")).unwrap();
+        for command in PAGE_COMMANDS {
+            assert!(main.contains(&format!("team_webrtc::{command},")), "{command} is in the invoke handler");
+        }
+        assert!(main.contains("team_webrtc::guard("));
+    }
+
+    #[test]
+    fn the_hidden_page_and_the_flag_follow_electron() {
+        assert_eq!(LABEL, "team-webrtc");
+        assert!(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/web/team-webrtc.html")).exists());
+        // Off unless CODEBOT_RUST_TEAM_WEBRTC=1 (this test does not set it).
+        if std::env::var("CODEBOT_RUST_TEAM_WEBRTC").is_err() {
+            assert!(!codebot_team_webrtc::enabled());
+        }
+    }
+}

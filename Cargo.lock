@@ -1567,6 +1567,7 @@ dependencies = [
  "codebot-migrate",
  "codebot-os",
  "codebot-runtime",
+ "codebot-team-webrtc",
  "codebot-velm-host",
  "codebot-voice",
  "codebot-workspace",

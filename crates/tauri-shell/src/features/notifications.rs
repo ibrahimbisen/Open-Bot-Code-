@@ -5,6 +5,8 @@
 //! banner shows Finder's name and icon, and a click opens Finder. In a packaged app bundle the shell sets the app's
 //! bundle identifier first, so the banner is the app's and a click brings the app forward, as in Electron.
 //!
+//! The click events (`emit_opened`, `emit_workflow_opened`; payloads tested) are ready; the producers call them from
+//! their click (`codebot_os::notify` has no click callback on macOS and Windows yet).
 //! Not here yet (no producer in the Tauri app): the notifications with a click target (`notifications:opened-event`
 //! for agent replies, requests and threads; `notifications:workflow-opened-event` for routines; machine alerts that
 //! show the main window) and the retained set (`showRetainedNotification`, 50). They come with the agent, workflow
@@ -56,6 +58,47 @@ pub fn in_app_bundle(executable: Option<&std::path::Path>) -> bool {
         && folder.parent().and_then(std::path::Path::parent).and_then(|bundle| bundle.extension()).is_some_and(|extension| extension == "app")
 }
 
+/// `IPC_ENDPOINTS.notifications.opened` / `.workflowOpened`.
+pub const OPENED_CHANNEL: &str = "notifications:opened-event";
+pub const WORKFLOW_OPENED_CHANNEL: &str = "notifications:workflow-opened-event";
+/// `LOCAL_SERVER_ID` (`packages/contracts/src/ipc-team-host.ts`): the server of workflow notifications.
+pub const LOCAL_SERVER_ID: &str = "local";
+
+/// `NotificationOpenedEvent` as the click handlers of `renderer-forwarders.ts` build it: `threadId` is always there
+/// (`null` for channel replies); `channelId` only when it is a non-empty text (`...(content.channelId ? {..} : {})`).
+pub fn opened_payload(server_id: &str, agent_id: &str, thread_id: Option<&str>, channel_id: Option<&str>) -> serde_json::Value {
+    let mut payload = serde_json::json!({ "serverId": server_id, "agentId": agent_id, "threadId": thread_id });
+    if let Some(channel_id) = channel_id.filter(|id| !id.is_empty()) {
+        payload["channelId"] = serde_json::Value::String(channel_id.to_owned());
+    }
+    payload
+}
+
+/// `WorkflowNotificationOpenedEvent` (the server is always the local one).
+pub fn workflow_opened_payload(workflow_id: &str) -> serde_json::Value {
+    serde_json::json!({ "serverId": LOCAL_SERVER_ID, "workflowId": workflow_id })
+}
+
+/// A click on a notification: not without a main window; the window comes forward (`showMainWindow`), then the
+/// renderer hears the event (`sendToRenderer`). Returns false when there is no main window.
+fn open(app: &tauri::AppHandle, channel: &str, payload: serde_json::Value) -> bool {
+    use tauri::Manager;
+    let Some(window) = app.get_webview_window(crate::shell::MAIN_LABEL) else { return false };
+    super::lifecycle::show_main_window(app, &window);
+    super::lifecycle::send_to_window(&window, channel, payload);
+    true
+}
+
+/// The click of an agent reply, request or thread notification.
+pub fn emit_opened(app: &tauri::AppHandle, payload: serde_json::Value) -> bool {
+    open(app, OPENED_CHANNEL, payload)
+}
+
+/// The click of a workflow notification.
+pub fn emit_workflow_opened(app: &tauri::AppHandle, workflow_id: &str) -> bool {
+    open(app, WORKFLOW_OPENED_CHANNEL, workflow_opened_payload(workflow_id))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,5 +118,29 @@ mod tests {
             windows_app_user_model_id(true),
             windows_app_user_model_id(false)
         )));
+    }
+
+    #[test]
+    fn the_opened_payloads_are_the_electron_payloads() {
+        use serde_json::json;
+        // Request / thread click: `threadId` always, `channelId` only when set and not empty.
+        assert_eq!(opened_payload("local", "a1", Some("t1"), None), json!({ "serverId": "local", "agentId": "a1", "threadId": "t1" }));
+        assert_eq!(opened_payload("s", "a1", Some("t1"), Some("")), json!({ "serverId": "s", "agentId": "a1", "threadId": "t1" }));
+        // Channel reply click: `threadId: null`, the channel.
+        assert_eq!(
+            opened_payload("s", "a1", None, Some("c1")),
+            json!({ "serverId": "s", "agentId": "a1", "threadId": null, "channelId": "c1" })
+        );
+        assert_eq!(workflow_opened_payload("w1"), json!({ "serverId": "local", "workflowId": "w1" }));
+        assert_eq!(opened_payload("s", "a", None, None).as_object().unwrap().keys().collect::<Vec<_>>(), ["serverId", "agentId", "threadId"]);
+    }
+
+    #[test]
+    fn the_channels_and_the_server_are_the_contract() {
+        let endpoints = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/contracts/src/ipc-endpoints.ts")).unwrap();
+        assert!(endpoints.contains(&format!("\"{OPENED_CHANNEL}\"")));
+        assert!(endpoints.contains(&format!("\"{WORKFLOW_OPENED_CHANNEL}\"")));
+        let host = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/contracts/src/ipc-team-host.ts")).unwrap();
+        assert!(host.contains(&format!("LOCAL_SERVER_ID = \"{LOCAL_SERVER_ID}\"")));
     }
 }

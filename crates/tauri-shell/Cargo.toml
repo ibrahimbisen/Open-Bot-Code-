@@ -61,6 +61,8 @@ codebot-browser = { path = "../browser" }
 codebot-migrate = { path = "../migrate" }
 # The start loop's recovery: the app's database schema version and a read-only look at `codebot.db`
 # (features/start_attempts.rs); the rusqlite of codebot-db.
+# The hidden page of the team WebRTC transport (src/team_webrtc.rs; off unless CODEBOT_RUST_TEAM_WEBRTC=1).
+codebot-team-webrtc = { path = "../team-webrtc" }
 codebot-db = { path = "../db" }
 rusqlite = { version = "0.43", features = ["bundled"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time", "net"] }

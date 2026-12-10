@@ -48,6 +48,8 @@ mod shell;
 mod test_compat;
 mod test_input;
 mod test_render;
+// The hidden page of the team WebRTC transport and its two commands (off unless CODEBOT_RUST_TEAM_WEBRTC=1).
+mod team_webrtc;
 mod update;
 mod velm;
 mod velm_save;
@@ -495,6 +497,7 @@ fn main() {
             if let Some((dir, source)) = &chosen {
                 tracing::info!(?dir, ?source, "app data folder");
             }
+            team_webrtc::install(&handle);
             // The first-run migration from the Electron app (off unless CODEBOT_TAURI_MIGRATE=1) runs before the core
             // opens the data folder; `start` runs after it.
             // A start loop shows the recovery window first; its Try again goes on with the start (`features::
@@ -502,12 +505,14 @@ fn main() {
             features::start_recovery::gate(&handle, |handle| migration::before_start(handle, user_data_dir(handle), tracked_start))?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(team_webrtc::guard(tauri::generate_handler![
             ipc_invoke,
             velm_save_file,
             spike_report,
             test_render::shell_test_snapshot,
             test_input::shell_test_input,
+            team_webrtc::team_webrtc_port,
+            team_webrtc::team_webrtc_post,
             test_input::shell_test_processes,
             test_input::shell_test_menu,
             test_input::shell_test_window,
@@ -518,7 +523,7 @@ fn main() {
             migration::migration_renderer_backdrop,
             migration::migration_renderer_seeded,
             browser::browser_frames
-        ])
+        ]))
         .build(context)
         .expect("error while building the Tauri shell");
     // Test mode: no Dock icon from the first moment. Set before `run`, so the event loop has it when macOS finishes
@@ -551,6 +556,8 @@ fn main() {
                 core.shutdown();
             }
             // The window place, and the relaunch that a second launch during the quit asked for.
+            // The team WebRTC bridge stops (its hidden page closes).
+            team_webrtc::shutdown(handle);
             features::lifecycle::on_exit(handle);
         }
         // The Dock icon (Electron `activate`): the main window comes back.
