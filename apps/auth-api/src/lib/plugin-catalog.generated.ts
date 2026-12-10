@@ -82,19 +82,19 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "honcho",
       version: "1.0.0",
       featured: false,
-      detailSha256: "644f128f33b1196b2937804d5a44a1174667447881515b235f03a767f03c5ae3",
+      detailSha256: "9f142273f8baf48bf78bb0b94b9a0a18d2e27ed69aecad77502f7adfa0daad1c",
     },
     {
       slug: "hindsight",
       version: "1.0.0",
       featured: false,
-      detailSha256: "8ecc544dca109f960949c8ae554a61fc49246c4fa61d419b139ecbdae1f95b37",
+      detailSha256: "ab5ef9d9b2951d8115a58233925e380dbac86f4af4777f55fb0ab8874fa25e39",
     },
     {
       slug: "mem0",
       version: "1.0.0",
       featured: false,
-      detailSha256: "1e2cdabd40b600c6853d645cba552d619ce92ab196a3c52ad6493ed6f506e0a9",
+      detailSha256: "4f8c8677e6bcec07e30b8118097ca0d59548416da3375bcfe5073cd748a7a092",
     },
     {
       slug: "figma",
@@ -106,7 +106,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "paper",
       version: "1.0.1",
       featured: false,
-      detailSha256: "d15a140eec6ab0a0a6e79e354ccaba88d035435112bdb7a044528b2a4c7a1548",
+      detailSha256: "37852a684dabbcb60e3e4227a2819cfac33a1e5246e5345fced3818c655c825c",
     },
     {
       slug: "higgsfield",
@@ -130,7 +130,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "apple-apps",
       version: "1.1.1",
       featured: false,
-      detailSha256: "f65b7f2d31d489f42dd45f2b888959bd9d90ff6cf1abd9568ecc5fb58cf81b7b",
+      detailSha256: "90866368d0b33b1146ca444624640ca2da213f906272a614f3013254d8334f99",
     },
     {
       slug: "sentry",
@@ -274,7 +274,7 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       slug: "trypost",
       version: "1.0.0",
       featured: false,
-      detailSha256: "872298599d7dedfa1d31e1f83a293a6d992b54a444809546d84e98cea0668765",
+      detailSha256: "144076e498780a4a060cef2171109884520abc6331a4d8f4a3f017b94382a88e",
     },
     {
       slug: "composio",

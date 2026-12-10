@@ -6,9 +6,9 @@
 //!   `protonRun` streams `catalog:password.output` events)
 //! - `os:<method>` -> codebot-os host methods (secrets, notify, idle, launcher, machine load, resource). Launcher output
 //!   arrives as the event `os:launcher`.
-//! - `db:*`, `runtime:*`, `workflows:*` (+ the routine scheduler), `services:*`, `team:*` (+ the egress links,
-//!   `egress_endpoints`), `messaging:*`: see `db_endpoints`, `domain_endpoints`, `routine_scheduler`,
-//!   `messaging_endpoints`.
+//! - `db:*`, `runtime:*`, `workflows:*` (+ the routine scheduler), `services:*` (+ the Bitwarden host
+//!   `services:bw.host.*` with its `services:bw.*` events), `team:*` (+ the egress links, `egress_endpoints`),
+//!   `messaging:*`: see `db_endpoints`, `domain_endpoints`, `routine_scheduler`, `messaging_endpoints`.
 //! - `whatsapp:*` -> codebot-whatsapp (`codebot_whatsapp::host`: the Rust WhatsApp connector of the TypeScript
 //!   messaging service; idle until `whatsapp:init`, main process only).
 //! - `velm:*` -> codebot-velm-host (Velm's board server `velmd` as a supervised child; off unless `CODEBOT_VELM=1`,
@@ -117,6 +117,7 @@ impl Services {
         domain_endpoints::register_runtime(&mut registry, Arc::clone(&main_db));
         domain_endpoints::register_workflows(&mut registry);
         domain_endpoints::register_services(&mut registry);
+        domain_endpoints::register_bitwarden(&mut registry);
         domain_endpoints::register_team(&mut registry);
         let egress = egress_endpoints::EgressChannels::new();
         egress_endpoints::register_egress(&mut registry, Arc::clone(&egress));

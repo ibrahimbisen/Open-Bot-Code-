@@ -7,9 +7,12 @@
 //! allow-list of app IPC channels, never a prefix rule, because some app channels share a prefix with internal helpers
 //! (`workflows:list` is an app channel, `workflows:cron.next` an internal helper; the same for `messaging:`).
 use codebot_bridge::protocol::RpcError;
-use codebot_bridge::server::Registry;
+use codebot_bridge::server::{EventSink, Registry};
 use codebot_runtime::service::RuntimeService;
-use std::sync::Arc;
+use codebot_services::bw_host;
+use serde_json::Value;
+use std::sync::{Arc, Mutex, PoisonError};
+use tokio::sync::{mpsc, oneshot};
 
 /// Name prefixes of core methods that belong to the main process. No core method with one of these prefixes is in
 /// [`RENDERER_METHODS`] (a test checks it). `os:` is whole (secrets, notifications, idle, launcher, resource);
@@ -116,6 +119,67 @@ pub fn register_services(registry: &mut Registry) {
                 .map_err(|e| RpcError::new(e.code, e.message))
         });
     }
+}
+
+/// `services:bw.host.*` (`codebot_services::bw_host::METHODS`): the Bitwarden host of `BitwardenConnectorService`
+/// (session, CLI runs, idle timer, record file), used when `CODEBOT_RUST_SERVICES` is on. The hosts send events at any
+/// time, also from threads of their own (the API key connect, the idle timer): `services:bw.changed`, `services:bw.log`
+/// and `services:bw.keyFileMade` (`bw_host::EVENT_PREFIX`). They go to the event sink of the newest call (the sidecar
+/// has one client) and are main-process only (not in [`RENDERER_EVENTS`]).
+///
+/// One call can block for minutes (each CLI run up to 30 s, an unlock is several runs, a first unlock can download the
+/// CLI), and a `disconnect` must run while another call blocks (it stops that call's CLI run), so each call runs on a
+/// blocking thread of its own. The events that a call sends reach the client before its reply.
+pub fn register_bitwarden(registry: &mut Registry) {
+    let sink: Arc<Mutex<Option<EventSink>>> = Arc::default();
+    let (queue, mut items) = mpsc::unbounded_channel::<BwItem>();
+    let forward = Arc::clone(&sink);
+    // Lives as long as the runtime: the hosts and the handlers keep senders of the queue.
+    tokio::spawn(async move {
+        while let Some(item) = items.recv().await {
+            match item {
+                BwItem::Event(name, payload) => {
+                    let target = forward.lock().unwrap_or_else(PoisonError::into_inner).clone();
+                    if let Some(target) = target {
+                        target.emit(name, payload).await;
+                    }
+                }
+                BwItem::Flush(done) => {
+                    let _ = done.send(());
+                }
+            }
+        }
+    });
+    // Called from any thread, often while the host holds a lock: it only puts the event in the queue.
+    let events = queue.clone();
+    let emitter: bw_host::Emitter = Arc::new(move |name: &str, payload: Value| {
+        let _ = events.send(BwItem::Event(name.to_owned(), payload));
+    });
+    for method in bw_host::METHODS {
+        let (sink, queue, emitter) = (Arc::clone(&sink), queue.clone(), Arc::clone(&emitter));
+        registry.register(method, move |call| {
+            let (sink, queue, emitter) = (Arc::clone(&sink), queue.clone(), Arc::clone(&emitter));
+            async move {
+                *sink.lock().unwrap_or_else(PoisonError::into_inner) = Some(call.events.clone());
+                let (method, params) = (call.method, call.params);
+                let outcome = tokio::task::spawn_blocking(move || bw_host::call(&method, &params, &emitter)).await;
+                // Every event of this call is in the queue before this mark, so it reaches the client first.
+                let (done, forwarded) = oneshot::channel();
+                if queue.send(BwItem::Flush(done)).is_ok() {
+                    let _ = forwarded.await;
+                }
+                outcome
+                    .map_err(|e| RpcError::internal(format!("The Bitwarden task failed: {e}")))?
+                    .map_err(|e| RpcError::new(e.code, e.message))
+            }
+        });
+    }
+}
+
+/// An item of the Bitwarden event queue: an event, or a mark that answers when every item before it is sent.
+enum BwItem {
+    Event(String, Value),
+    Flush(oneshot::Sender<()>),
 }
 
 /// `team:*` (protocol codec, capability registry, auth helpers). Pure functions of JSON; the TypeScript side calls
@@ -292,6 +356,9 @@ mod tests {
             "workflows:scheduler.enqueue",
             "team:egress.frame",
             "team:egress.closed",
+            "services:bw.changed",
+            "services:bw.log",
+            "services:bw.keyFileMade",
         ] {
             assert!(!renderer_may_receive(internal), "{internal}");
         }

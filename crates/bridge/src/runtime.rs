@@ -115,26 +115,136 @@ pub fn arm_watchdog(deadline: Duration, code: i32) {
     }
 }
 
-/// Wait for Ctrl+C or SIGTERM, then cancel `token`.
-pub async fn cancel_on_signal(token: CancellationToken) {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal};
-        let Ok(mut term) = signal(SignalKind::terminate()) else {
-            token.cancelled().await;
-            return;
-        };
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => token.cancel(),
-            _ = term.recv() => token.cancel(),
-            _ = token.cancelled() => {}
+/// The signals that ask the process to stop: SIGTERM (`kill <pid>`), SIGINT (Ctrl+C) and SIGHUP (the terminal closed)
+/// on Unix; Ctrl+C, Ctrl+Break, the console window closing, log off and system shutdown on Windows.
+///
+/// They are caught from the moment [`StopSignals::listen`] returns: from then on such a signal no longer ends the
+/// process at once, and none is lost (one that arrives before [`StopSignals::recv`] waits for it). After a console
+/// close, log off or shutdown event, Windows ends the process after a few seconds (tokio holds the event until then),
+/// so the ordered stop has that long.
+pub struct StopSignals(platform::Signals);
+
+impl StopSignals {
+    /// Starts to catch the stop signals. Must be called inside a tokio runtime that has signals on (`enable_all`).
+    pub fn listen() -> std::io::Result<Self> {
+        platform::Signals::listen().map(Self)
+    }
+
+    /// Waits for the next stop signal and gives its name.
+    pub async fn recv(&mut self) -> &'static str {
+        self.0.recv().await
+    }
+}
+
+#[cfg(unix)]
+mod platform {
+    use tokio::signal::unix::{Signal, SignalKind, signal};
+
+    pub struct Signals {
+        terminate: Signal,
+        interrupt: Signal,
+        hangup: Signal,
+    }
+
+    impl Signals {
+        pub fn listen() -> std::io::Result<Self> {
+            Ok(Self {
+                terminate: signal(SignalKind::terminate())?,
+                interrupt: signal(SignalKind::interrupt())?,
+                hangup: signal(SignalKind::hangup())?,
+            })
+        }
+
+        pub async fn recv(&mut self) -> &'static str {
+            tokio::select! {
+                _ = self.terminate.recv() => "SIGTERM",
+                _ = self.interrupt.recv() => "SIGINT",
+                _ = self.hangup.recv() => "SIGHUP",
+            }
         }
     }
-    #[cfg(not(unix))]
-    {
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => token.cancel(),
-            _ = token.cancelled() => {}
+}
+
+#[cfg(windows)]
+mod platform {
+    use tokio::signal::windows::{
+        CtrlBreak, CtrlC, CtrlClose, CtrlLogoff, CtrlShutdown, ctrl_break, ctrl_c, ctrl_close, ctrl_logoff,
+        ctrl_shutdown,
+    };
+
+    pub struct Signals {
+        c: CtrlC,
+        brk: CtrlBreak,
+        close: CtrlClose,
+        logoff: CtrlLogoff,
+        shutdown: CtrlShutdown,
+    }
+
+    impl Signals {
+        pub fn listen() -> std::io::Result<Self> {
+            Ok(Self {
+                c: ctrl_c()?,
+                brk: ctrl_break()?,
+                close: ctrl_close()?,
+                logoff: ctrl_logoff()?,
+                shutdown: ctrl_shutdown()?,
+            })
+        }
+
+        pub async fn recv(&mut self) -> &'static str {
+            tokio::select! {
+                _ = self.c.recv() => "Ctrl+C",
+                _ = self.brk.recv() => "Ctrl+Break",
+                _ = self.close.recv() => "console close",
+                _ = self.logoff.recv() => "log off",
+                _ = self.shutdown.recv() => "system shutdown",
+            }
+        }
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+mod platform {
+    pub struct Signals;
+
+    impl Signals {
+        pub fn listen() -> std::io::Result<Self> {
+            Ok(Self)
+        }
+
+        pub async fn recv(&mut self) -> &'static str {
+            std::future::pending().await
+        }
+    }
+}
+
+/// A supervisor service: at the first stop signal it cancels `root`, so the process begins its ordered stop (the same
+/// as a `shutdown` request or a closed stdin). It also ends when its own token `service` is cancelled at shutdown.
+pub async fn stop_on_signal(mut signals: StopSignals, service: CancellationToken, root: CancellationToken) {
+    tokio::select! {
+        signal = signals.recv() => {
+            tracing::info!(signal, "stop signal, shutting down");
+            service.cancel();
+            root.cancel();
+        }
+        () = service.cancelled() => {}
+    }
+}
+
+/// Waits for a stop signal ([`StopSignals`]), then cancels `token`. Returns when `token` is cancelled otherwise. Without
+/// signals (they cannot be caught) it only waits for `token`.
+pub async fn cancel_on_signal(token: CancellationToken) {
+    match StopSignals::listen() {
+        Ok(mut signals) => tokio::select! {
+            signal = signals.recv() => {
+                tracing::info!(signal, "stop signal");
+                token.cancel();
+            }
+            () = token.cancelled() => {}
+        },
+        Err(error) => {
+            tracing::warn!(%error, "cannot catch stop signals");
+            token.cancelled().await;
         }
     }
 }

@@ -1,7 +1,7 @@
 //! The process main loop of the `codebot-core` sidecar: serve stdin/stdout, then stop in the order of
 //! `docs/rust-migration/runtime-pattern.md`. The binary lives in crate `codebot-core`, which registers the
 //! service crates (workspace, catalog, os) into the `Registry` this function receives.
-use crate::runtime::{Supervisor, arm_watchdog, cancel_on_signal};
+use crate::runtime::{StopSignals, Supervisor, arm_watchdog, stop_on_signal};
 use crate::server::{ExitReason, Registry, ServerConfig, serve};
 use std::future::Future;
 use std::time::Duration;
@@ -14,11 +14,23 @@ pub fn init_logging() {
         .init();
 }
 
-/// Serves until the client closes stdin, sends `shutdown`, or a signal arrives. `cleanup` runs after requests ended
-/// and before the supervisor stops (stop watchers, kill child processes). Ends the process.
+/// Serves until the client closes stdin, sends `shutdown`, or a stop signal arrives ([`StopSignals`]: SIGTERM, SIGINT,
+/// SIGHUP; on Windows Ctrl+C, Ctrl+Break, console close, log off, shutdown). Each of these stops the same way: running
+/// requests end and get their replies, stdout is flushed, `cleanup` runs (stop watchers, kill child processes), the
+/// supervisor stops, and the process exits with 0. Ends the process.
 pub async fn run<C: Future<Output = ()>>(registry: Registry, cleanup: C) -> ! {
     let mut supervisor = Supervisor::new();
-    supervisor.spawn_service("signals", cancel_on_signal);
+    // The signals are caught from here, before `serve` sends `$/ready`: a client that saw `$/ready` can stop the
+    // process with a signal. A signal cancels the root token (not only the service's own token).
+    match StopSignals::listen() {
+        Ok(signals) => {
+            let root = supervisor.root();
+            supervisor.spawn_service("signals", move |service| stop_on_signal(signals, service, root));
+        }
+        Err(error) => {
+            tracing::warn!(%error, "cannot catch stop signals; only `shutdown` and a closed stdin stop the process")
+        }
+    }
     let reason = serve(BufReader::new(tokio::io::stdin()), tokio::io::stdout(), registry, ServerConfig::default(), supervisor.root()).await;
     tracing::info!(?reason, "shutting down");
     arm_watchdog(Duration::from_secs(8), 70);
