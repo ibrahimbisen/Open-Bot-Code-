@@ -64,13 +64,19 @@ pub fn is_local_development_api(value: &str) -> bool {
     host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1"
 }
 
+/// The JSON after a line prefix, read like `JSON.parse` (the child writes it with `JSON.stringify`, which keeps a lone
+/// UTF-16 surrogate as an escape; it is read as U+FFFD).
+fn json_after(line: &str, prefix: &str) -> Option<Value> {
+    codebot_bridge::line_json::parse_value(line.strip_prefix(prefix)?.as_bytes()).ok()
+}
+
 pub fn parse_ready_line(line: &str) -> Option<Ready> {
-    let ready: Ready = serde_json::from_str(line.strip_prefix(READY_PREFIX)?).ok()?;
+    let ready: Ready = serde_json::from_value(json_after(line, READY_PREFIX)?).ok()?;
     is_local_development_api(&ready.api_url).then_some(ready)
 }
 
 pub fn parse_working_line(line: &str) -> Option<Vec<Value>> {
-    match serde_json::from_str::<Value>(line.strip_prefix(WORKING_PREFIX)?).ok()? {
+    match json_after(line, WORKING_PREFIX)? {
         Value::Array(items) => Some(items),
         _ => None,
     }
@@ -463,6 +469,16 @@ mod tests {
         assert!(!is_local_development_api("https://localhost"));
         assert!(!is_local_development_api("http://localhost.evil.com"));
         assert_eq!(parse_working_line("CODEBOT_LOCAL_SERVER_WORKING [1,2]").unwrap().len(), 2);
+    }
+
+    /// `JSON.stringify` writes a name cut inside an emoji as a lone surrogate escape; `JSON.parse` reads the line, so the
+    /// Rust side reads it too (with U+FFFD) instead of dropping the ready or working line.
+    #[test]
+    fn lines_with_a_lone_surrogate_are_read() {
+        let ready = parse_ready_line(&READY.replace(r#""Home""#, r#""Home \ud83c""#)).unwrap();
+        assert_eq!(ready.server_name, "Home \u{FFFD}");
+        let working = parse_working_line(r#"CODEBOT_LOCAL_SERVER_WORKING [{"title":"Plan \ud83c"}]"#).unwrap();
+        assert_eq!(working, vec![serde_json::json!({"title": "Plan \u{FFFD}"})]);
     }
 
     #[test]
