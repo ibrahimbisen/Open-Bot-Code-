@@ -103,7 +103,33 @@ pub fn resolved_name(name: &str) -> Option<String> {
 
 fn database_zone(name: &str) -> Option<TimeZone> {
     // jiff names `Etc/Unknown` its unknown zone; ICU refuses that name, so it never reaches here from the list.
+    if let Some(db) = macos_latest_database() {
+        if let Ok(tz) = db.get(name) {
+            return Some(tz);
+        }
+    }
     TimeZone::get(name).ok().or_else(|| jiff::tz::TimeZoneDatabase::bundled().get(name).ok())
+}
+
+/// macOS keeps the newest downloaded time zone data in `/var/db/timezone/tz_latest/zoneinfo`; the `zoneinfo` link that
+/// `/usr/share/zoneinfo` follows can point at the older copy shipped with the system (here 2026b, while 2026f is
+/// installed), which gives Morocco and other zones outdated rules. Use the newest copy unless `TZDIR` is set.
+#[cfg(target_os = "macos")]
+fn macos_latest_database() -> Option<&'static jiff::tz::TimeZoneDatabase> {
+    static DB: std::sync::OnceLock<Option<jiff::tz::TimeZoneDatabase>> = std::sync::OnceLock::new();
+    DB.get_or_init(|| {
+        if std::env::var_os("TZDIR").is_some() {
+            return None;
+        }
+        let dir = std::path::Path::new("/var/db/timezone/tz_latest/zoneinfo");
+        dir.is_dir().then(|| jiff::tz::TimeZoneDatabase::from_dir(dir).ok()).flatten()
+    })
+    .as_ref()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn macos_latest_database() -> Option<&'static jiff::tz::TimeZoneDatabase> {
+    None
 }
 
 /// A time zone with the rules of the system database.
