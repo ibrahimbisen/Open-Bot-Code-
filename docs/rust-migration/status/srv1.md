@@ -69,7 +69,8 @@ Run from `$OBC/repo` after `. $OBC/tools/env.sh`:
 ## Handoff (2026-12-10, new session on the new Mac)
 
 Done (commits `d145e9a37`, `020314b98`, `590ae791e`):
-- The first cargo check on this Mac passed. `servers_parity` passes against the new recording (the old `joined #29`
+- The crate compiles on this Mac (shown by the test runs and clippy `--all-targets -D warnings`, clean for
+  codebot-servers and codebot-app-services). `servers_parity` passes against the new recording (the old `joined #29`
   timing differences are gone), and the app-services `refreshServers` doc test passes.
 - New parity replay `servers_files_parity` (see Tests). It passed against Electron on its first run, so the
   attachment cache, file and transfer helpers and `set_agent_notification_level` match. One difference was fixed
@@ -83,9 +84,14 @@ Done (commits `d145e9a37`, `020314b98`, `590ae791e`):
 - Core test `list_and_presence_answer_through_the_core` (`crates/core/src/channels/servers.rs`), not run yet. The
   core did not build in two tries: first `channels/computer_use.rs:361` (E0053), then `agent-host` `analytics.rs:238`
   and `workflow-app` `workflows/engine.rs`, `db.rs`. None of these files are SRV1's.
-- `get-presence`: the double lock in `crates/host/src/ports.rs` is gone (SRV2's fix, one guard now). The core test
-  above checks it through the core once the core compiles.
-- Coverage: `ipc-coverage.ts --check` reports the table as current, and all 30 `servers` requests are TAURI.
+- `get-presence`: checked by reading the source only. The double lock in `crates/host/src/ports.rs` is gone (SRV2's
+  fix, one guard now). The core test above checks it through the core once the core compiles.
+- Coverage: `ipc-coverage.ts --write` regenerated `tauri-ipc.md` (only RT-WIRE3's `agent:session-settings:*` rows
+  changed), and `--check` exits 0. All 30 `servers` requests are TAURI.
+- "Connecting… Reconnecting to Local" in the app: QA-E2E's entry says the app stops at `agent:list-models`
+  (RT-WIRE3), not at `servers:list`.
+- Not compared yet: the hub `agent` event `agent-notification-levels-changed` that a local level change sends
+  (only `changed` is compared).
 
 Next, in order:
 1. When the core compiles, run `$OBC/tools/heavy.sh cargo test -p codebot-core --offline --lib channels::servers`.
