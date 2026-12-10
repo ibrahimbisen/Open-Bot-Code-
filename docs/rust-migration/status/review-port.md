@@ -755,6 +755,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:59 SRV2 `1a621a2f8` Team API account routes (`host/src/api_server.rs:607`-`:628`): the ticket is
+  redeemed by the control plane for this server's id, a host without identity or redeemer answers 401
+  `error.team.signInRequired`, the rate check uses the account email, and joining needs an `inviteToken`. Tests and
+  recorder use a local fake redeemer (`tests/api_server.rs:346`-`:401`, `tools/record-team-api.ts:119`-`:153`).
 - 2026-12-10 04:59 AGENT-TASKS `997755756` test safety: the replay test runs in a `tempfile` folder with its own
   `userData` and `home` (`agent-host/tests/agent_tasks.rs:111`-`:112`, `:445`); the recorder uses `mkdtemp`
   (`tools/record-agent-tasks.ts:770`).
