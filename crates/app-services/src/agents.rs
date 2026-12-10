@@ -1343,6 +1343,19 @@ pub trait AgentService: Send + Sync {
     async fn delete_stored_file(&self, file_id: &str) -> Result<(), ServiceError> {
         not_ready()
     }
+
+    /// The `channelFiles(channelId)` source of the storage scan: `{ attachmentId, messageId }[]` of the files in the
+    /// channel's messages, `None` when the channel does not exist. Not ready: none of the channels (`storage:get-usage`
+    /// of a channel is refused).
+    async fn storage_channel_files(&self, channel_id: &str) -> Result<Option<Vec<Value>>, ServiceError> {
+        not_ready()
+    }
+
+    /// The `workflowFiles()` source of the storage scan (`workflowFileOwners`): `{ attachmentId, workflow: { id, name,
+    /// folder }, createdAt }[]` of the files that workflow runs made. Not ready: none.
+    async fn storage_workflow_files(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
 }
 
 /// `AvatarImageInput` (`packages/contracts`): the picture bytes and their type (`image/png`, `image/jpeg`,

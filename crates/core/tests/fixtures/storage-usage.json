@@ -1,0 +1,2171 @@
+{
+  "tree": {
+    "ws/a1/notes.txt": 100,
+    "ws/a1/src/main.rs": 250,
+    "ws/a2/readme.md": 40,
+    "data/codebot.db": 1000,
+    "data/codebot.db-wal": 30,
+    "data/remote-attachments/x.bin": 11,
+    "data/remote-attachments/sub/y.bin": 22,
+    "data/remote-shared-files/z.txt": 5,
+    "data/logs/main/app.log": 7,
+    "data/logs/main/app.log.1": 8,
+    "data/logs/main/app.log.x": 9,
+    "data/logs/main/keep.txt": 13,
+    "data/logs/agents/a.log": 3,
+    "downloads/d1.bin": 64,
+    "runtimes/r1/bin": 128,
+    "files/att1.png": 500,
+    "files/att2.txt": 20,
+    "files/gen1.png": 300,
+    "files/gen2.txt": 70
+  },
+  "parsers": {
+    "usage": [
+      {
+        "input": null,
+        "error": "Invalid storage request."
+      },
+      {
+        "input": [],
+        "error": "Invalid storage request."
+      },
+      {
+        "input": {},
+        "error": "Invalid storage scope."
+      },
+      {
+        "input": {
+          "scope": "nope"
+        },
+        "error": "Invalid storage scope."
+      },
+      {
+        "input": {
+          "scope": "host"
+        },
+        "ok": {
+          "scope": "host"
+        }
+      },
+      {
+        "input": {
+          "scope": "host",
+          "force": 1
+        },
+        "error": "Invalid storage refresh flag."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "force": true
+        },
+        "ok": {
+          "scope": "host",
+          "force": true
+        }
+      },
+      {
+        "input": {
+          "scope": "agent"
+        },
+        "error": "Invalid storage agent."
+      },
+      {
+        "input": {
+          "scope": "agent",
+          "agentId": "ag1"
+        },
+        "ok": {
+          "scope": "agent",
+          "agentId": "ag1"
+        }
+      },
+      {
+        "input": {
+          "scope": "agent",
+          "agentId": ""
+        },
+        "error": "Invalid storage agent."
+      },
+      {
+        "input": {
+          "scope": "agent",
+          "agentId": null
+        },
+        "error": "Invalid storage agent."
+      },
+      {
+        "input": {
+          "scope": "conversation"
+        },
+        "error": "Invalid storage conversation."
+      },
+      {
+        "input": {
+          "scope": "conversation",
+          "conversationId": "th1"
+        },
+        "ok": {
+          "scope": "conversation",
+          "conversationId": "th1"
+        }
+      },
+      {
+        "input": {
+          "scope": "channel"
+        },
+        "error": "Invalid storage channel."
+      },
+      {
+        "input": {
+          "scope": "channel",
+          "channelId": "ch1"
+        },
+        "ok": {
+          "scope": "channel",
+          "channelId": "ch1"
+        }
+      },
+      {
+        "input": {
+          "scope": "host",
+          "channelId": "ch1"
+        },
+        "error": "Invalid storage channel."
+      },
+      {
+        "input": {
+          "scope": "channel",
+          "channelId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "Invalid storage channel."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": "ag1",
+          "extra": 1
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": "ag1"
+        }
+      }
+    ],
+    "delete": [
+      {
+        "input": null,
+        "error": "Invalid file request."
+      },
+      {
+        "input": {},
+        "error": "Invalid file."
+      },
+      {
+        "input": {
+          "fileId": ""
+        },
+        "error": "Invalid file."
+      },
+      {
+        "input": {
+          "fileId": 4
+        },
+        "error": "Invalid file."
+      },
+      {
+        "input": {
+          "fileId": "f1"
+        },
+        "ok": {
+          "fileId": "f1"
+        }
+      },
+      {
+        "input": {
+          "fileId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "Invalid file."
+      }
+    ],
+    "clear": [
+      {
+        "input": null,
+        "error": "Invalid clear request."
+      },
+      {
+        "input": {},
+        "error": "Invalid storage category."
+      },
+      {
+        "input": {
+          "category": "logs"
+        },
+        "ok": {
+          "category": "logs"
+        }
+      },
+      {
+        "input": {
+          "category": "caches"
+        },
+        "ok": {
+          "category": "caches"
+        }
+      },
+      {
+        "input": {
+          "category": "downloads"
+        },
+        "error": "Invalid storage category."
+      },
+      {
+        "input": {
+          "category": 1
+        },
+        "error": "Invalid storage category."
+      }
+    ],
+    "openFile": [
+      {
+        "input": null,
+        "error": "Invalid file request."
+      },
+      {
+        "input": {},
+        "error": "Invalid file action."
+      },
+      {
+        "input": {
+          "fileId": "a",
+          "action": "save"
+        },
+        "ok": {
+          "fileId": "a",
+          "action": "save"
+        }
+      },
+      {
+        "input": {
+          "fileId": "a",
+          "action": "open"
+        },
+        "ok": {
+          "fileId": "a",
+          "action": "open"
+        }
+      },
+      {
+        "input": {
+          "fileId": "a",
+          "action": "x"
+        },
+        "error": "Invalid file action."
+      },
+      {
+        "input": {
+          "fileId": "",
+          "action": "open"
+        },
+        "error": "Invalid file."
+      }
+    ]
+  },
+  "steps": [
+    {
+      "call": "usage",
+      "input": {
+        "scope": "host",
+        "force": true
+      },
+      "ok": {
+        "scope": "host",
+        "agentId": null,
+        "conversationId": null,
+        "scannedAt": "$NOW",
+        "freeBytes": "$FREE",
+        "breakdown": [
+          {
+            "category": "workspaces",
+            "bytes": 390,
+            "removable": false
+          },
+          {
+            "category": "attachments",
+            "bytes": 520,
+            "removable": false
+          },
+          {
+            "category": "generated",
+            "bytes": 370,
+            "removable": false
+          },
+          {
+            "category": "chats",
+            "bytes": 1030,
+            "removable": false
+          },
+          {
+            "category": "downloads",
+            "bytes": 64,
+            "removable": false
+          },
+          {
+            "category": "caches",
+            "bytes": 38,
+            "removable": true
+          },
+          {
+            "category": "runtimes",
+            "bytes": 128,
+            "removable": false
+          },
+          {
+            "category": "logs",
+            "bytes": 18,
+            "removable": true
+          }
+        ],
+        "agents": [
+          {
+            "agentId": "ag1",
+            "bytes": 1250,
+            "fileCount": 2,
+            "conversationCount": 1
+          },
+          {
+            "agentId": "ag2",
+            "bytes": 650,
+            "fileCount": 2,
+            "conversationCount": 1
+          }
+        ],
+        "conversations": [
+          {
+            "id": "th1",
+            "title": "First",
+            "agentId": "ag1",
+            "bytes": 900,
+            "fileCount": 2,
+            "messageCount": 4
+          },
+          {
+            "id": "th2",
+            "title": "Second",
+            "agentId": "ag2",
+            "bytes": 610,
+            "fileCount": 2,
+            "messageCount": 1
+          }
+        ],
+        "files": [
+          {
+            "id": "att1",
+            "name": "att1.png",
+            "size": 500,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "a1",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "gen1",
+            "name": "gen1.png",
+            "size": 300,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "generated",
+            "agentId": null,
+            "conversation": null,
+            "messageId": null,
+            "createdAt": "2026-01-03T00:00:00.000Z",
+            "status": "available",
+            "deletable": true,
+            "workflow": {
+              "id": "wf1",
+              "name": "Flow",
+              "folder": {
+                "id": "f1",
+                "name": "Folder"
+              }
+            }
+          },
+          {
+            "id": "gen2",
+            "name": "gen2.txt",
+            "size": 70,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "generated",
+            "agentId": null,
+            "conversation": null,
+            "messageId": null,
+            "createdAt": "2026-01-04T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "att2",
+            "name": "att2.txt",
+            "size": 20,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag2",
+            "conversation": {
+              "id": "th2",
+              "title": "Second"
+            },
+            "messageId": "b1",
+            "createdAt": "2026-01-02T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "gone",
+            "name": "gone.txt",
+            "size": 5,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "c1",
+            "createdAt": "2026-01-05T00:00:00.000Z",
+            "status": "missing",
+            "deletable": true
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "call": "usage",
+      "input": {
+        "scope": "host"
+      },
+      "ok": {
+        "scope": "host",
+        "agentId": null,
+        "conversationId": null,
+        "scannedAt": "$NOW",
+        "freeBytes": "$FREE",
+        "breakdown": [
+          {
+            "category": "workspaces",
+            "bytes": 390,
+            "removable": false
+          },
+          {
+            "category": "attachments",
+            "bytes": 520,
+            "removable": false
+          },
+          {
+            "category": "generated",
+            "bytes": 370,
+            "removable": false
+          },
+          {
+            "category": "chats",
+            "bytes": 1030,
+            "removable": false
+          },
+          {
+            "category": "downloads",
+            "bytes": 64,
+            "removable": false
+          },
+          {
+            "category": "caches",
+            "bytes": 38,
+            "removable": true
+          },
+          {
+            "category": "runtimes",
+            "bytes": 128,
+            "removable": false
+          },
+          {
+            "category": "logs",
+            "bytes": 18,
+            "removable": true
+          }
+        ],
+        "agents": [
+          {
+            "agentId": "ag1",
+            "bytes": 1250,
+            "fileCount": 2,
+            "conversationCount": 1
+          },
+          {
+            "agentId": "ag2",
+            "bytes": 650,
+            "fileCount": 2,
+            "conversationCount": 1
+          }
+        ],
+        "conversations": [
+          {
+            "id": "th1",
+            "title": "First",
+            "agentId": "ag1",
+            "bytes": 900,
+            "fileCount": 2,
+            "messageCount": 4
+          },
+          {
+            "id": "th2",
+            "title": "Second",
+            "agentId": "ag2",
+            "bytes": 610,
+            "fileCount": 2,
+            "messageCount": 1
+          }
+        ],
+        "files": [
+          {
+            "id": "att1",
+            "name": "att1.png",
+            "size": 500,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "a1",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "gen1",
+            "name": "gen1.png",
+            "size": 300,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "generated",
+            "agentId": null,
+            "conversation": null,
+            "messageId": null,
+            "createdAt": "2026-01-03T00:00:00.000Z",
+            "status": "available",
+            "deletable": true,
+            "workflow": {
+              "id": "wf1",
+              "name": "Flow",
+              "folder": {
+                "id": "f1",
+                "name": "Folder"
+              }
+            }
+          },
+          {
+            "id": "gen2",
+            "name": "gen2.txt",
+            "size": 70,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "generated",
+            "agentId": null,
+            "conversation": null,
+            "messageId": null,
+            "createdAt": "2026-01-04T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "att2",
+            "name": "att2.txt",
+            "size": 20,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag2",
+            "conversation": {
+              "id": "th2",
+              "title": "Second"
+            },
+            "messageId": "b1",
+            "createdAt": "2026-01-02T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "gone",
+            "name": "gone.txt",
+            "size": 5,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "c1",
+            "createdAt": "2026-01-05T00:00:00.000Z",
+            "status": "missing",
+            "deletable": true
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "call": "usage",
+      "input": {
+        "scope": "agent",
+        "agentId": "ag1",
+        "force": true
+      },
+      "ok": {
+        "scope": "agent",
+        "agentId": "ag1",
+        "conversationId": null,
+        "scannedAt": "$NOW",
+        "freeBytes": "$FREE",
+        "breakdown": [
+          {
+            "category": "workspaces",
+            "bytes": 350,
+            "removable": false
+          },
+          {
+            "category": "attachments",
+            "bytes": 500,
+            "removable": false
+          },
+          {
+            "category": "generated",
+            "bytes": 0,
+            "removable": false
+          },
+          {
+            "category": "chats",
+            "bytes": 400,
+            "removable": false
+          }
+        ],
+        "agents": [
+          {
+            "agentId": "ag1",
+            "bytes": 1250,
+            "fileCount": 2,
+            "conversationCount": 1
+          }
+        ],
+        "conversations": [
+          {
+            "id": "th1",
+            "title": "First",
+            "agentId": "ag1",
+            "bytes": 900,
+            "fileCount": 2,
+            "messageCount": 4
+          }
+        ],
+        "files": [
+          {
+            "id": "att1",
+            "name": "att1.png",
+            "size": 500,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "a1",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "gone",
+            "name": "gone.txt",
+            "size": 5,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "c1",
+            "createdAt": "2026-01-05T00:00:00.000Z",
+            "status": "missing",
+            "deletable": true
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "call": "usage",
+      "input": {
+        "scope": "agent",
+        "agentId": "nobody",
+        "force": true
+      },
+      "error": "The agent does not exist."
+    },
+    {
+      "call": "usage",
+      "input": {
+        "scope": "conversation",
+        "conversationId": "th2",
+        "force": true
+      },
+      "ok": {
+        "scope": "conversation",
+        "agentId": null,
+        "conversationId": "th2",
+        "scannedAt": "$NOW",
+        "freeBytes": "$FREE",
+        "breakdown": [
+          {
+            "category": "attachments",
+            "bytes": 520,
+            "removable": false
+          },
+          {
+            "category": "generated",
+            "bytes": 0,
+            "removable": false
+          },
+          {
+            "category": "chats",
+            "bytes": 90,
+            "removable": false
+          }
+        ],
+        "agents": [],
+        "conversations": [
+          {
+            "id": "th2",
+            "title": "Second",
+            "agentId": "ag2",
+            "bytes": 610,
+            "fileCount": 2,
+            "messageCount": 1
+          }
+        ],
+        "files": [
+          {
+            "id": "att1",
+            "name": "att1.png",
+            "size": 500,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag2",
+            "conversation": {
+              "id": "th2",
+              "title": "Second"
+            },
+            "messageId": "b1",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "att2",
+            "name": "att2.txt",
+            "size": 20,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag2",
+            "conversation": {
+              "id": "th2",
+              "title": "Second"
+            },
+            "messageId": "b1",
+            "createdAt": "2026-01-02T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "call": "usage",
+      "input": {
+        "scope": "channel",
+        "channelId": "ch1",
+        "force": true
+      },
+      "ok": {
+        "scope": "channel",
+        "agentId": null,
+        "conversationId": null,
+        "channelId": "ch1",
+        "scannedAt": "$NOW",
+        "freeBytes": "$FREE",
+        "breakdown": [
+          {
+            "category": "attachments",
+            "bytes": 20,
+            "removable": false
+          },
+          {
+            "category": "generated",
+            "bytes": 70,
+            "removable": false
+          },
+          {
+            "category": "chats",
+            "bytes": 0,
+            "removable": false
+          }
+        ],
+        "agents": [],
+        "conversations": [],
+        "files": [
+          {
+            "id": "gen2",
+            "name": "gen2.txt",
+            "size": 70,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "generated",
+            "agentId": null,
+            "conversation": null,
+            "messageId": "m10",
+            "createdAt": "2026-01-04T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "att2",
+            "name": "att2.txt",
+            "size": 20,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag2",
+            "conversation": null,
+            "messageId": "m9",
+            "createdAt": "2026-01-02T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "call": "usage",
+      "input": {
+        "scope": "channel",
+        "channelId": "nope",
+        "force": true
+      },
+      "error": "Channel not found."
+    },
+    {
+      "call": "delete",
+      "input": {
+        "fileId": "nope"
+      },
+      "error": "The file does not exist or is already deleted.",
+      "after": [
+        "data/codebot.db",
+        "data/codebot.db-wal",
+        "data/logs/agents/a.log",
+        "data/logs/main/app.log",
+        "data/logs/main/app.log.1",
+        "data/logs/main/app.log.x",
+        "data/logs/main/keep.txt",
+        "data/remote-attachments/sub/y.bin",
+        "data/remote-attachments/x.bin",
+        "data/remote-shared-files/z.txt",
+        "downloads/d1.bin",
+        "files/att1.png",
+        "files/att2.txt",
+        "files/gen1.png",
+        "files/gen2.txt",
+        "runtimes/r1/bin",
+        "ws/a1/notes.txt",
+        "ws/a1/src/main.rs",
+        "ws/a2/readme.md"
+      ]
+    },
+    {
+      "call": "delete",
+      "input": {
+        "fileId": "att2"
+      },
+      "ok": null,
+      "after": [
+        "data/codebot.db",
+        "data/codebot.db-wal",
+        "data/logs/agents/a.log",
+        "data/logs/main/app.log",
+        "data/logs/main/app.log.1",
+        "data/logs/main/app.log.x",
+        "data/logs/main/keep.txt",
+        "data/remote-attachments/sub/y.bin",
+        "data/remote-attachments/x.bin",
+        "data/remote-shared-files/z.txt",
+        "downloads/d1.bin",
+        "files/att1.png",
+        "files/att2.txt",
+        "files/gen1.png",
+        "files/gen2.txt",
+        "runtimes/r1/bin",
+        "ws/a1/notes.txt",
+        "ws/a1/src/main.rs",
+        "ws/a2/readme.md"
+      ]
+    },
+    {
+      "call": "usage",
+      "input": {
+        "scope": "host",
+        "force": true
+      },
+      "ok": {
+        "scope": "host",
+        "agentId": null,
+        "conversationId": null,
+        "scannedAt": "$NOW",
+        "freeBytes": "$FREE",
+        "breakdown": [
+          {
+            "category": "workspaces",
+            "bytes": 390,
+            "removable": false
+          },
+          {
+            "category": "attachments",
+            "bytes": 500,
+            "removable": false
+          },
+          {
+            "category": "generated",
+            "bytes": 370,
+            "removable": false
+          },
+          {
+            "category": "chats",
+            "bytes": 1030,
+            "removable": false
+          },
+          {
+            "category": "downloads",
+            "bytes": 64,
+            "removable": false
+          },
+          {
+            "category": "caches",
+            "bytes": 38,
+            "removable": true
+          },
+          {
+            "category": "runtimes",
+            "bytes": 128,
+            "removable": false
+          },
+          {
+            "category": "logs",
+            "bytes": 18,
+            "removable": true
+          }
+        ],
+        "agents": [
+          {
+            "agentId": "ag1",
+            "bytes": 1250,
+            "fileCount": 2,
+            "conversationCount": 1
+          },
+          {
+            "agentId": "ag2",
+            "bytes": 630,
+            "fileCount": 1,
+            "conversationCount": 1
+          }
+        ],
+        "conversations": [
+          {
+            "id": "th1",
+            "title": "First",
+            "agentId": "ag1",
+            "bytes": 900,
+            "fileCount": 2,
+            "messageCount": 4
+          },
+          {
+            "id": "th2",
+            "title": "Second",
+            "agentId": "ag2",
+            "bytes": 590,
+            "fileCount": 1,
+            "messageCount": 1
+          }
+        ],
+        "files": [
+          {
+            "id": "att1",
+            "name": "att1.png",
+            "size": 500,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "a1",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "gen1",
+            "name": "gen1.png",
+            "size": 300,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "generated",
+            "agentId": null,
+            "conversation": null,
+            "messageId": null,
+            "createdAt": "2026-01-03T00:00:00.000Z",
+            "status": "available",
+            "deletable": true,
+            "workflow": {
+              "id": "wf1",
+              "name": "Flow",
+              "folder": {
+                "id": "f1",
+                "name": "Folder"
+              }
+            }
+          },
+          {
+            "id": "gen2",
+            "name": "gen2.txt",
+            "size": 70,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "generated",
+            "agentId": null,
+            "conversation": null,
+            "messageId": null,
+            "createdAt": "2026-01-04T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "gone",
+            "name": "gone.txt",
+            "size": 5,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "c1",
+            "createdAt": "2026-01-05T00:00:00.000Z",
+            "status": "missing",
+            "deletable": true
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "call": "clear",
+      "input": {
+        "category": "logs"
+      },
+      "ok": null,
+      "after": [
+        "data/codebot.db",
+        "data/codebot.db-wal",
+        "data/logs/main/app.log.x",
+        "data/logs/main/keep.txt",
+        "data/remote-attachments/sub/y.bin",
+        "data/remote-attachments/x.bin",
+        "data/remote-shared-files/z.txt",
+        "downloads/d1.bin",
+        "files/att1.png",
+        "files/att2.txt",
+        "files/gen1.png",
+        "files/gen2.txt",
+        "runtimes/r1/bin",
+        "ws/a1/notes.txt",
+        "ws/a1/src/main.rs",
+        "ws/a2/readme.md"
+      ]
+    },
+    {
+      "call": "clear",
+      "input": {
+        "category": "caches"
+      },
+      "ok": null,
+      "after": [
+        "data/codebot.db",
+        "data/codebot.db-wal",
+        "data/logs/main/app.log.x",
+        "data/logs/main/keep.txt",
+        "downloads/d1.bin",
+        "files/att1.png",
+        "files/att2.txt",
+        "files/gen1.png",
+        "files/gen2.txt",
+        "runtimes/r1/bin",
+        "ws/a1/notes.txt",
+        "ws/a1/src/main.rs",
+        "ws/a2/readme.md"
+      ]
+    },
+    {
+      "call": "usage",
+      "input": {
+        "scope": "host",
+        "force": true
+      },
+      "ok": {
+        "scope": "host",
+        "agentId": null,
+        "conversationId": null,
+        "scannedAt": "$NOW",
+        "freeBytes": "$FREE",
+        "breakdown": [
+          {
+            "category": "workspaces",
+            "bytes": 390,
+            "removable": false
+          },
+          {
+            "category": "attachments",
+            "bytes": 500,
+            "removable": false
+          },
+          {
+            "category": "generated",
+            "bytes": 370,
+            "removable": false
+          },
+          {
+            "category": "chats",
+            "bytes": 1030,
+            "removable": false
+          },
+          {
+            "category": "downloads",
+            "bytes": 64,
+            "removable": false
+          },
+          {
+            "category": "caches",
+            "bytes": 0,
+            "removable": true
+          },
+          {
+            "category": "runtimes",
+            "bytes": 128,
+            "removable": false
+          },
+          {
+            "category": "logs",
+            "bytes": 0,
+            "removable": true
+          }
+        ],
+        "agents": [
+          {
+            "agentId": "ag1",
+            "bytes": 1250,
+            "fileCount": 2,
+            "conversationCount": 1
+          },
+          {
+            "agentId": "ag2",
+            "bytes": 630,
+            "fileCount": 1,
+            "conversationCount": 1
+          }
+        ],
+        "conversations": [
+          {
+            "id": "th1",
+            "title": "First",
+            "agentId": "ag1",
+            "bytes": 900,
+            "fileCount": 2,
+            "messageCount": 4
+          },
+          {
+            "id": "th2",
+            "title": "Second",
+            "agentId": "ag2",
+            "bytes": 590,
+            "fileCount": 1,
+            "messageCount": 1
+          }
+        ],
+        "files": [
+          {
+            "id": "att1",
+            "name": "att1.png",
+            "size": 500,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "a1",
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "gen1",
+            "name": "gen1.png",
+            "size": 300,
+            "kind": "image",
+            "mimeType": "image/png",
+            "previewKind": "image",
+            "previewUrl": null,
+            "source": "generated",
+            "agentId": null,
+            "conversation": null,
+            "messageId": null,
+            "createdAt": "2026-01-03T00:00:00.000Z",
+            "status": "available",
+            "deletable": true,
+            "workflow": {
+              "id": "wf1",
+              "name": "Flow",
+              "folder": {
+                "id": "f1",
+                "name": "Folder"
+              }
+            }
+          },
+          {
+            "id": "gen2",
+            "name": "gen2.txt",
+            "size": 70,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "generated",
+            "agentId": null,
+            "conversation": null,
+            "messageId": null,
+            "createdAt": "2026-01-04T00:00:00.000Z",
+            "status": "available",
+            "deletable": true
+          },
+          {
+            "id": "gone",
+            "name": "gone.txt",
+            "size": 5,
+            "kind": "file",
+            "mimeType": "text/plain",
+            "previewKind": "none",
+            "previewUrl": null,
+            "source": "attachment",
+            "agentId": "ag1",
+            "conversation": {
+              "id": "th1",
+              "title": "First"
+            },
+            "messageId": "c1",
+            "createdAt": "2026-01-05T00:00:00.000Z",
+            "status": "missing",
+            "deletable": true
+          }
+        ],
+        "truncated": false
+      }
+    }
+  ],
+  "decoders": {
+    "usage": [
+      {
+        "input": null,
+        "error": "Invalid storage usage."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "input": {
+          "scope": "x",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "error": "Invalid storage scope."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": -1,
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "error": "Invalid free space."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "x",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "error": "Invalid stored file status."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false,
+          "channelId": "c",
+          "extra": 1
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "channelId": "c",
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": "no"
+        },
+        "error": "Invalid storage usage."
+      },
+      {
+        "input": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true,
+              "workflow": {
+                "id": "w",
+                "name": "n",
+                "folder": null
+              }
+            }
+          ],
+          "truncated": false
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true,
+              "workflow": {
+                "id": "w",
+                "name": "n",
+                "folder": null
+              }
+            }
+          ],
+          "truncated": false
+        }
+      }
+    ],
+    "channel": [
+      {
+        "input": null,
+        "error": "Invalid channel storage."
+      },
+      {
+        "input": {
+          "channelId": "c",
+          "scannedAt": "$NOW",
+          "truncated": false,
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ]
+        },
+        "ok": {
+          "scope": "channel",
+          "agentId": null,
+          "conversationId": null,
+          "channelId": "c",
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "input": {
+          "channelId": "",
+          "scannedAt": "$NOW",
+          "truncated": false,
+          "files": []
+        },
+        "error": "Invalid storage channel."
+      },
+      {
+        "input": {
+          "channelId": "c",
+          "scannedAt": "$NOW",
+          "truncated": false,
+          "files": [{}]
+        },
+        "error": "Invalid stored file."
+      }
+    ],
+    "scope": [
+      {
+        "result": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "input": {
+          "scope": "host"
+        },
+        "ok": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "result": {
+          "scope": "host",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "input": {
+          "scope": "agent",
+          "agentId": "a"
+        },
+        "error": "Storage response does not match the request."
+      },
+      {
+        "result": {
+          "scope": "agent",
+          "agentId": "a",
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        },
+        "input": {
+          "scope": "agent",
+          "agentId": "a"
+        },
+        "ok": {
+          "scope": "agent",
+          "agentId": "a",
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false
+        }
+      },
+      {
+        "result": {
+          "scope": "channel",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false,
+          "channelId": "c"
+        },
+        "input": {
+          "scope": "channel",
+          "channelId": "c"
+        },
+        "ok": {
+          "scope": "channel",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false,
+          "channelId": "c"
+        }
+      },
+      {
+        "result": {
+          "scope": "channel",
+          "agentId": null,
+          "conversationId": null,
+          "scannedAt": "$NOW",
+          "freeBytes": "$FREE",
+          "breakdown": [],
+          "agents": [],
+          "conversations": [],
+          "files": [
+            {
+              "id": "f",
+              "name": "f.txt",
+              "size": 1,
+              "kind": "file",
+              "mimeType": "text/plain",
+              "previewKind": "none",
+              "previewUrl": null,
+              "source": "attachment",
+              "agentId": null,
+              "conversation": null,
+              "messageId": null,
+              "createdAt": "t",
+              "status": "available",
+              "deletable": true
+            }
+          ],
+          "truncated": false,
+          "channelId": "c"
+        },
+        "input": {
+          "scope": "channel",
+          "channelId": "d"
+        },
+        "error": "Storage response does not match the request."
+      }
+    ]
+  },
+  "stored": [
+    {
+      "attachment": {
+        "id": "att1",
+        "name": "att1.png",
+        "size": 500,
+        "kind": "image",
+        "mimeType": "image/png",
+        "previewKind": "image",
+        "previewUrl": null
+      },
+      "path": "$ROOT/files/att1.png",
+      "source": "attachment",
+      "messageId": "a1",
+      "agentId": "ag1",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "attachment": {
+        "id": "att2",
+        "name": "att2.txt",
+        "size": 20,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "none",
+        "previewUrl": null
+      },
+      "path": "$ROOT/files/att2.txt",
+      "source": "attachment",
+      "messageId": "b1",
+      "agentId": "ag2",
+      "createdAt": "2026-01-02T00:00:00.000Z"
+    },
+    {
+      "attachment": {
+        "id": "gen1",
+        "name": "gen1.png",
+        "size": 300,
+        "kind": "image",
+        "mimeType": "image/png",
+        "previewKind": "image",
+        "previewUrl": null
+      },
+      "path": "$ROOT/files/gen1.png",
+      "source": "generated",
+      "messageId": null,
+      "createdAt": "2026-01-03T00:00:00.000Z"
+    },
+    {
+      "attachment": {
+        "id": "gen2",
+        "name": "gen2.txt",
+        "size": 70,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "none",
+        "previewUrl": null
+      },
+      "path": "$ROOT/files/gen2.txt",
+      "source": "generated",
+      "messageId": null,
+      "createdAt": "2026-01-04T00:00:00.000Z"
+    },
+    {
+      "attachment": {
+        "id": "gone",
+        "name": "gone.txt",
+        "size": 5,
+        "kind": "file",
+        "mimeType": "text/plain",
+        "previewKind": "none",
+        "previewUrl": null
+      },
+      "path": "$ROOT/files/gone.txt",
+      "source": "attachment",
+      "messageId": "c1",
+      "agentId": "ag1",
+      "createdAt": "2026-01-05T00:00:00.000Z"
+    }
+  ],
+  "agents": [
+    {
+      "id": "ag1",
+      "workspacePath": "$ROOT/ws/a1"
+    },
+    {
+      "id": "ag2",
+      "workspacePath": "$ROOT/ws/a2"
+    }
+  ],
+  "threads": [
+    {
+      "thread_id": "th1",
+      "agent_id": "ag1",
+      "title": "First"
+    },
+    {
+      "thread_id": "th2",
+      "agent_id": "ag2",
+      "title": "Second"
+    }
+  ],
+  "sizes": {
+    "th1": {
+      "message_count": 4,
+      "bytes": 400
+    },
+    "th2": {
+      "message_count": 1,
+      "bytes": 90
+    }
+  },
+  "placements": [
+    {
+      "attachment_id": "th1:a1:att1",
+      "owner_id": "th1:a1",
+      "created_at": "2026-01-01T00:00:10.000Z"
+    },
+    {
+      "attachment_id": "th1:c1:gone",
+      "owner_id": "th1:c1",
+      "created_at": "2026-01-01T00:00:20.000Z"
+    },
+    {
+      "attachment_id": "th2:b1:att1",
+      "owner_id": "th2:b1",
+      "created_at": "2026-01-02T00:00:10.000Z"
+    },
+    {
+      "attachment_id": "th2:b1:att2",
+      "owner_id": "th2:b1",
+      "created_at": "2026-01-02T00:00:11.000Z"
+    }
+  ]
+}

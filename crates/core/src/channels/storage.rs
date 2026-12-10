@@ -7,6 +7,12 @@
 //! `ProviderRuntimeManager`). Not ported yet: the storage scanner (`StorageUsageService`: `storage:get-usage`,
 //! `:delete-file`, `:clear`), `LibraryFoldersService` (`:get-library-folders`, `:change-library-folders`) and
 //! `storage:open-file` (`openAttachmentForServer`).
+pub(crate) mod parse;
+mod library;
+#[cfg(test)]
+mod parity;
+mod library_service;
+mod usage;
 use super::{Context, Group};
 use crate::agent_groups::{Failure, inputs};
 use codebot_app_services::{AppServices, RemoteRequestInit};
@@ -39,17 +45,128 @@ const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
 pub const GROUP: Group = Group {
     name: "storage",
     requests: &[
+        "storage:get-usage",
         "storage:get-disk",
+        "storage:delete-file",
+        "storage:clear",
         "storage:open-location",
         "storage:get-removable-runtimes",
         "storage:remove-removable-runtimes",
     ],
-    remote: &["storage:get-disk"],
+    remote: &[
+        "storage:get-usage",
+        "storage:get-disk",
+        "storage:delete-file",
+        "storage:clear",
+    ],
     events: &[],
     register,
 };
 
+/// The storage scan and the Library folders of the app, one each (`context.shared`).
+struct Storage {
+    usage: Arc<usage::Service>,
+    library: Arc<library_service::Service>,
+}
+
+fn storage(context: &Context) -> Arc<Storage> {
+    context.shared(|context| {
+        let store = Arc::new(library::Store::new(&context.user_data));
+        let sources = usage::Sources {
+            roots: usage::Roots::for_app(&context.user_data, &crate::agent_groups::codebot_root()),
+            db: usage::Sources::app_db(Arc::clone(&context.db)),
+            services: context.services.clone(),
+        };
+        let placed = Arc::clone(&store);
+        let usage = Arc::new(usage::Service::new(sources, move || {
+            placed.snapshot().map(|snapshot| snapshot.placement.keys().cloned().collect()).unwrap_or_default()
+        }));
+        let library = Arc::new(library_service::Service::new(store, Arc::clone(&usage), context.services.clone()));
+        Storage { usage, library }
+    })
+}
+
+/// `STORAGE_CAPABILITY`, `STORAGE_ROUTES`.
+const CAPABILITY: &str = "storage-v1";
+const USAGE_ROUTE: &str = "/v1/storage/usage";
+const DELETE_ROUTE: &str = "/v1/storage/delete-file";
+const CLEAR_ROUTE: &str = "/v1/storage/clear";
+/// `STORAGE_CHANNEL_CAPABILITY`, `STORAGE_CHANNEL_ROUTES.files`.
+const CHANNEL_CAPABILITY: &str = "storage-channel-v1";
+const CHANNEL_ROUTE: &str = "/v1/storage/channel-files";
+const STORAGE_UNSUPPORTED: &str = "Storage is not supported by this server.";
+/// `routeToServer` for a payload: the server, then the parsed payload.
+fn scoped<T>(params: &Value, parse: impl FnOnce(&Value) -> Result<T, String>) -> Result<(String, T), RpcError> {
+    inputs::agent_request(params, parse).map_err(|text| RpcError::from(Failure::plain(text)))
+}
+
+/// `remoteChange(serverId, path, body)`: a change on another server, then its cached attachments are forgotten.
+async fn remote_change(services: &AppServices, server: &str, path: &str, body: Value) -> Result<Value, RpcError> {
+    let servers = services.servers();
+    if !servers.supports_capability(server, CAPABILITY).await {
+        return Err(RpcError::from(Failure::plain(STORAGE_UNSUPPORTED)));
+    }
+    let result = servers.request_decoded(server, path, RemoteRequestInit::post(body), parse::decode_change).await;
+    servers.forget_cached_attachments(server).await;
+    result.map_err(RpcError::from)
+}
+
+async fn get_usage(storage: Arc<Storage>, services: AppServices, params: Value) -> Result<Value, RpcError> {
+    let (server, input) = scoped(&params, parse::parse_get_usage)?;
+    if server == inputs::LOCAL_SERVER_ID {
+        return storage.usage.usage(&input).await.map_err(RpcError::from);
+    }
+    let servers = services.servers();
+    let (capability, route, decode, body): (&str, &str, fn(&Value) -> Result<Value, String>, Value) = if input.scope == "channel" {
+        let mut body = json!({ "channelId": input.channel_id });
+        if let Some(force) = input.force {
+            body["force"] = json!(force);
+        }
+        (CHANNEL_CAPABILITY, CHANNEL_ROUTE, parse::decode_channel_usage, body)
+    } else {
+        (CAPABILITY, USAGE_ROUTE, parse::decode_usage, input.to_value())
+    };
+    if !servers.supports_capability(&server, capability).await {
+        return Ok(Value::Null);
+    }
+    let usage = servers.request_decoded(&server, route, RemoteRequestInit::post(body), decode).await?;
+    parse::assert_scope(usage, &input).map_err(|text| RpcError::from(Failure::plain(text)))
+}
+
+async fn delete_file(storage: Arc<Storage>, services: AppServices, params: Value) -> Result<Value, RpcError> {
+    let (server, file_id) = scoped(&params, parse::parse_delete)?;
+    if server == inputs::LOCAL_SERVER_ID {
+        storage.usage.delete_file(&file_id).await?;
+        storage.library.remove_files(&[file_id]);
+        return Ok(Value::Null);
+    }
+    remote_change(&services, &server, DELETE_ROUTE, json!({ "fileId": file_id })).await
+}
+
+async fn clear(storage: Arc<Storage>, services: AppServices, params: Value) -> Result<Value, RpcError> {
+    let (server, category) = scoped(&params, parse::parse_clear)?;
+    if server == inputs::LOCAL_SERVER_ID {
+        storage.usage.clear(&category).await?;
+        return Ok(Value::Null);
+    }
+    remote_change(&services, &server, CLEAR_ROUTE, json!({ "category": category })).await
+}
+
 fn register(registry: &mut Registry, context: &Context) {
+    let shared = storage(context);
+    macro_rules! scoped_channel {
+        ($name:literal, $handler:ident) => {{
+            let (shared, services) = (Arc::clone(&shared), context.services.clone());
+            registry.register($name, move |call: Call| $handler(Arc::clone(&shared), services.clone(), call.params));
+        }};
+    }
+    scoped_channel!("storage:get-usage", get_usage);
+    scoped_channel!("storage:delete-file", delete_file);
+    scoped_channel!("storage:clear", clear);
+    register_rest(registry, context);
+}
+
+fn register_rest(registry: &mut Registry, context: &Context) {
     let data = context.user_data.clone();
     let services = context.services.clone();
     let disk_services = services.clone();
