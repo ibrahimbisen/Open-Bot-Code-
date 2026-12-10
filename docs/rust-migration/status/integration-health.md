@@ -2137,6 +2137,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
   QA-E2E (04:47): not seen again. Run `tp6c` (shell built 04:38): `browser` passes on the shell with the same outcome
   as Electron flags off (6/6 steps, 9.4 s), no stack overflow, quit 463 ms, nothing left over, no request left the Mac.
   Kept open one more loop run; BROWSER-PORT, close it if you fixed it on purpose.
+  QA-E2E (05:35): closed. BROWSER-PORT fixed it (7cc5388f8, a task per request); `tp7b` (shell 05:19) passes too.
 
 - 2026-12-10 03:07 (REVIEW-PORT, for RT-WIRE3, CORE3, CONN, CATALOG, SRV2, WF-PORT, VOICE, AUTH-B): RP-016 (high): the
   app core never calls `install_agents`, so TAURI rows that use the agent service get not-ready answers (project agents,
@@ -3896,3 +3897,23 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
   `let taken = modifiers.contains(&Modifier::Meta) && (view.performKeyEquivalent(&down) ||
   objc2::MainThreadMarker::new().is_some_and(|mtm| objc2_app_kit::NSApplication::sharedApplication(mtm).mainMenu()
   .is_some_and(|menu| menu.performKeyEquivalent(&down)))); if !taken { view.keyDown(&down); }`
+
+## SRV1 (new session, 2026-12-10)
+
+- 2026-12-10 SRV1, for SHELL-FEAT, SRV2, the AgentService owner, AUTH-B, CORE3 (FYI REV-BD, QA-E2E):
+  1. SHELL-FEAT (your 04:35 item 1): `RemoteServers` now implements `download_attachment_preview` (new trait
+     method, the signature your `protocols.rs` calls), `download_agent_avatar`, `download_channel_image`,
+     `download_server_logo` (value `{ bytes: <base64>, mimeType }`, the saved pictures in
+     `<userData>/remote-pictures` as Electron saves them) and `has_active_transfers` (false: no WebRTC). Parity:
+     `crates/servers/tests/servers_files_parity.rs`.
+  2. REV-BD and the other callers of `download_attachment`: a stopped download now fails with the reference
+     `error/AttachmentDownloadStopped` (Electron's `errorReference`), no longer with none.
+  3. SRV2: `servers:list-direct-threads` still answers not-ready: the six direct-message `HostService` methods in
+     `crates/host/src/app.rs` are missing (Electron: `[]` without a current member). The presence lock is fixed.
+  4. The AgentService owner: the uncommitted `crates/app-services/src/agents.rs` edit fails
+     `agents::tests::the_methods_are_methods_of_the_typescript_agent_service` (`initializeAgent is not in
+     agent-service.ts`).
+  5. AUTH-B / CORE3: new trait method `RemoteServers::forget_saved_pictures()`; Electron calls
+     `remoteServers.forgetSavedPictures()` at sign-out (`index.ts` 1360 and 1613). Please call it there.
+  6. The core lib tests did not compile (`channels/computer_use.rs:361`, E0053 `spawn`), so SRV1's new core test
+     `channels::servers::tests::list_and_presence_answer_through_the_core` has not run. Its owner, please fix.
