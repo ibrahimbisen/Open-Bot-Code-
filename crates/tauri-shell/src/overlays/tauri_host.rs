@@ -439,6 +439,10 @@ impl Host for TauriHost<'_> {
     }
 
     fn set_picture_in_picture_target(&self, label: Option<&str>) {
+        // The overlay jobs run on the main thread, outside the async runtime; the browser starts tasks of its own
+        // (its live view pane), so the call runs inside the runtime's context, at once and in order.
+        let runtime = tauri::async_runtime::handle();
+        let _context = runtime.inner().enter();
         crate::browser::set_picture_in_picture_window(self.app, label);
     }
 
