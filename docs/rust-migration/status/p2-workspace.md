@@ -71,7 +71,8 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
   `${REV:repo:rev}` placeholders). `crates/workspace/tests/conformance.rs` replays all of them.
 
 ## Tauri app channels without Node (manager's task, 2026-12-10)
-Groups: `agentFolders`, `channelFolders`, `macAutomation` (done); `hiddenReload`, `computerUse`, `localServers` (next).
+Groups: `agentFolders`, `channelFolders`, `macAutomation` (done); `hiddenReload` (done, shell part waits for
+SHELL-FEAT); `localServers` (next); `computerUse` moved to WS-B.
 Crate `crates/workspace-app` (lib `codebot_workspace_app`, mine); core group modules
 `crates/core/src/channels/{agent_folders,channel_folders,mac_automation}.rs` (owner WS) with the dependency line in
 `crates/core/Cargo.toml` (CORE3's answer of 02:20). In the Tauri app only (the groups register when the app has a
@@ -102,49 +103,92 @@ data folder); Electron is unchanged.
   locale of `app.getLocale()` (tailored orders such as Swedish "å" differ); the dialog's parent is the main window
   (CORE3's effects), Electron's `getDialogParent` takes the focused chat window when there is one.
 - Waiting for others (until then the channels answer as a not-ready Electron app): RT-WIRE3/REV-THREADS implement
-  `get_channel` and `set_channel_folders` on their agent service; WF-PORT sets the `ProjectContexts` source.
+  `get_channel` and `set_channel_folders` on their agent service. (WF-PORT now sets the `ProjectContexts` source.)
 - Verified 2026-12-10 03:00: `cargo test -p codebot-workspace-app` (29 lib, 3 folder groups, 1 macOS Automation),
   `cargo clippy -p codebot-workspace-app --all-targets -- -D warnings` clean, `cargo test -p codebot-core --lib --
   channels` 17 passed; my Rust files formatted with `max_width=120,use_small_heuristics=Max` (the repo's style).
 
-### Handoff (2026-12-10 03:20, work paused by the manager)
-In progress: `hiddenReload`. Nothing of it is compiled yet; every crate is green.
-- Done: `crates/workspace-app/tools/record-hidden-reload.test.ts` records the Electron code (real
-  `readHiddenReloadPolicy`, `followHiddenReload` on a fake window with fake timers whose firings are logged in order,
-  the `hidden-reload:answer` handler through `ipcMain`) into
-  `crates/tauri-shell/src/ws_groups/fixtures/hidden-reload.json` (127 policy cases with tricky `Number()` texts,
-  26 answer cases, 8 scenarios).
-- Design (not written yet), shell folder `crates/tauri-shell/src/ws_groups/` (CORE3 allowed it and three `main.rs`
-  lines at 02:20: `mod ws_groups;`, `if ws_groups::handles(&channel) { return ws_groups::call(&app, webview.label(),
-  &core, &channel, &args).await; }` before `native::handles`, `ws_groups::start(handle)` in `start`; add them after a
-  fresh read, never rustfmt `main.rs`):
-  - `mod.rs`: `CHANNELS = ["hidden-reload:answer", "shell:process-memory"]`, `handles`, `call`, `start`.
-  - `hidden_reload.rs`: `Policy`, `read_policy(env, packaged)` with a JS `Number()` port (trim JS white space, empty
-    is 0, `Infinity` with sign, `0x`/`0o`/`0b` without sign, else the decimal grammar; Rust `parse` after the
-    grammar check); `Watch` = the state machine of `followHiddenReload` (`check`, `answer`, `answer_timeout`,
-    `shown`, `navigated`, `closed`, `reload_settled`) over a `Facts` trait, effects as the fixture's JSON (numbers as
-    JS prints them); the answer handler (`label == "main"` else "Rejected hidden reload IPC request outside the main
-    window.", then `isHiddenReloadAnswer`: id 1..=128 UTF-16 units, at most 15 known blockers, finite `memoryMb >= 0`,
-    else "Hidden reload answer is invalid."; no watch: ignored, `null`). Replay test: feed each recorded timer firing
-    (`check` at its time, `answer-timeout` k for `request-k`), compare every effect; check that the checks come every
-    `checkMs` and each time limit at ask + `answerMs`.
-  - `process_memory.rs`: `shell:process-memory` = `{ private }` in KB of the calling page's content process (macOS
-    `_webProcessIdentifier` via `with_webview` + `libc::proc_pid_rusage(RUSAGE_INFO_V2).ri_phys_footprint`;
-    Windows WebView2 `ICoreWebView2_20::FrameId` + `ICoreWebView2Environment13::GetProcessExtendedInfos` (renderer
-    whose `AssociatedFrameInfos` hold that frame) + `PrivateUsage`; Linux: error, WebKitGTK names no process).
-  - Shim: `define: { "process.getProcessMemoryInfo": "globalThis.__codebotProcessMemoryInfo" }` in
-    `crates/tauri-shell/web/vite.config.ts`, and `electron-shim.ts` sets that global to invoke
-    `shell:process-memory`; test in `electron-shim.dom.test.ts` (CORE3 allowed both at 02:20).
-  - The watch's driver starts only when the state of others is in (below); until then no request is sent.
-- Open requests (integration-health.md, entry 03:15 WS): SHELL-FEAT `can_reload_main`, `main_page_busy`,
-  `main_page_navigated_at`, `reload_main_in_new_process`; BROWSER-PORT `browser::visible(app)`; CORE3 the shell's
-  `uuid` `v4` and `windows` `Win32_System_ProcessStatus` features, `ipc-coverage.ts` reading `ws_groups/mod.rs`
-  `CHANNELS` and `shell:process-memory` in `EXTRA_CHANNELS` (sent to CORE3 directly too); entry 02:42 WS items 1 to 4.
-- Next, in order: write `ws_groups` as above and its replay test; the shim; run the coverage tool; then
-  `computerUse` (6 requests and `computer-use:highlight-placement`: `src/main/ipc/computer-use-handlers.ts`, the
-  permission help window, app drag, reveal, panes; state from `crates/remote/src/cua.rs`), then `localServers`
-  (`crates/workspace/src/children.rs`, the child is HEADLESS's headless mode, `on_shutdown` with
-  `TEARDOWN_ORDER.localServers`).
+### Handoff (2026-12-10 05:00)
+Done this round (commits 9cfc354cc, 8206de05c, 03d7aff71; every crate green):
+- `hiddenReload`, the window-free part: `crates/workspace-app/src/hidden_reload.rs` (policy with the JS `Number()`
+  and `Math.round` rules, answer check, `Watch` = `followHiddenReload` over a `Host` trait, same log texts and fields).
+  Core re-exports it as `codebot_core::channels::hidden_reload::watch`. `tests/hidden_reload.rs` replays
+  `crates/tauri-shell/src/ws_groups/fixtures/hidden-reload.json` (recorder `tools/record-hidden-reload.test.ts`): 127
+  policies, 26 answers, 8 timer scenarios, every effect in order.
+- `hiddenReload` shell glue `crates/tauri-shell/src/ws_groups/` (`mod.rs` with `CHANNELS`, `hidden_reload.rs` driver
+  on tokio timers, `process_memory.rs` = `shell:process-memory`: macOS `_webProcessIdentifier` + `proc_pid_rusage`
+  footprint, other systems an error; `content_process_id` for SHELL-FEAT). In the build once CORE3 commits its `main.rs`
+  (integration-health.md, WS 04:35). Clippy on the shell with CORE3's `main.rs` (the three lines are in its working copy): no warning in `ws_groups`. SHELL-FEAT's four functions are stand-ins that say
+  "no" (no request is sent, nothing reloads); `browser::visible` is real now. Tauri has no `show`/`restore` events
+  and no `isCurrentlyAudible` (no `audio` blocker).
+- RP-013 `explorer` remote rows: `crates/workspace-app/src/explorer_remote.rs` (input checks in TS order and texts,
+  answer guards and decoders of `explorer-v1`, `reveal` refused, `watch`/`unwatch` null).
+  `codebot_workspace::handlers` sends the 15 scoped channels with a `serverId` other than `"local"` there (installed
+  by `channels/agent_folders.rs`). `tests/explorer_remote.rs` replays 638 steps and 549 decoder samples recorded from
+  the real `explorerIpcHandlers` (`tools/record-explorer-remote.test.ts`). Served only when CORE3 makes
+  `routes_remote` true for them (request WS 04:35).
+- W-12: fixed by WF-PORT (`channels/projects.rs` sets the `ProjectContexts` source); nothing left for WS.
+- `node_path.rs` clippy break: not reproducible; workspace-app clippy clean.
+- `computerUse` moved to WS-B (manager, 04:45); WS notes for them in integration-health.md (WS 04:50).
+
+Next, in order:
+1. After CORE3's `main.rs` lines: run the shell, check `shell:process-memory` from the main page, then the shim
+   (`define` in `web/vite.config.ts`, `electron-shim.ts`, test in `electron-shim.dom.test.ts`).
+2. `localServers` (3 requests): handlers are `requireString` (`name` max 32, `serverId` max 128) then
+   `LocalServers.create/restart/delete`. The Tauri app has no `LocalServers` yet (886 TS lines, starts HEADLESS's
+   child; `crates/local-server` still in staging). Needs a service slot in app-services (CORE3) or a WS port of
+   `LocalServers` on `workspace/children.rs`; decide with HEADLESS/WS-B and CORE3.
+3. Coverage (`ipc-coverage.ts --write`, 05:05: 932 of 995 TAURI): the rows of `hiddenReload` stay PORT until CORE3's `ipc-coverage.ts` reads `ws_groups::CHANNELS`.
+4. Windows `node_spawn` check for `x86_64-pc-windows-msvc`: target not installed here, not run.
+
+Tests (2026-12-10 05:00):
+- `$OBC/tools/heavy.sh cargo test -p codebot-workspace-app --offline`: 31 lib, explorer_remote 3, folder_groups 3,
+  hidden_reload 3, mac_automation 1, all pass.
+- `cargo clippy -p codebot-workspace -p codebot-workspace-app --all-targets --offline -- -D warnings`: clean.
+- `codebot-core` with my changes: compiles, no warning in `agent_folders.rs` or `hidden_reload.rs` (checked in a
+  private copy with the committed `computer_use.rs`, because WS-B's working copy of it did not compile at 04:55).
+- Shell: `cd $OBC/tmp/ws-shellcheck && $OBC/tools/heavy.sh cargo clippy -p
+  codebot-tauri-shell --offline`.
+- Re-record: `node_modules/.bin/vitest run --config crates/workspace-app/tools/vitest.config.ts` (Node 24).
+
+## WS-B: `computerUse` (owner WS-B since 2026-12-10, was WS)
+
+Electron: `src/main/ipc/computer-use-handlers.ts` (6 requests) and the event `computer-use:highlight-placement`.
+My paths: `crates/core/src/channels/computer_use.rs`, `crates/tauri-shell/src/ws_groups/computer_use.rs` (WS keeps
+the rest of `ws_groups/`), this section. Coordination: integration-health.md, 04:41 WS-B.
+
+Reading of the manager's rule "cua supervision through the Rust remote crate, `CODEBOT_RUST_REMOTE` stays off": the
+Tauri app uses `codebot_remote::supervisor::Supervisor` in process (it has no TS runtime to choose); Electron's flag
+and routing are not touched; the answers are those of Electron's default path (the message is the English source text,
+as `renderRustState` gives it). Manager: correct me here if you meant something else.
+
+Split:
+- Core (`channels/computer_use.rs`): `computer-use:get-state`. `ComputerUse::shared(context)` is the one driver of the
+  process, made at the first call (nothing starts the driver at app start; Electron warms it up at start, not ported),
+  with the options of `application-services.ts`, the diagnostics log `logs/remote/cua-driver.log` (1 MiB, then `.1`;
+  token redaction) and the stop at `TEARDOWN_ORDER.cuaDriver` (110.5). Other groups that need the driver (the agent
+  host's MCP config, `mcpServerForProviders`) use `ComputerUse::shared(context).supervisor()`.
+- Shell (`ws_groups/computer_use.rs`, not written yet): `open-permission-pane` (parse: "Unknown macOS permission.";
+  `MAC_PERMISSION_URLS` through the opener; then the help window, a failure only logged "The Computer Use permission
+  steps could not be shown."; then the core's state), `close-permission-help`, `get-permission-app`,
+  `start-permission-app-drag`, `reveal-permission-app`. The sender is the web view label; the help window is label
+  `computer-use-permission-help`, 340 x 322 at the top right of the work area of the display under the cursor
+  (x = right - 340 - 16, y = top + 52), not resizable, on top, no taskbar, page `index.html?mode=..&surface=
+  computer-use-permission-help&permission=<id>` (`&application=sunshine` for Sunshine), shown after it loads unless a
+  newer show or a close came first (the generation rule of `ComputerUsePermissionHelpWindowController`).
+  Needs from CORE3 (the shell's `Cargo.toml`): `objc2-app-kit` features for the file drag (`NSDraggingItem`,
+  `NSDraggingSession`, `NSDraggingSource`, `NSPasteboardItem`) and for the 32 x 32 PNG icon (`NSBitmapImageRep`,
+  `NSImageRep`).
+- Event `computer-use:highlight-placement`: Electron's `ComputerUseHighlightController` (highlight window over the
+  agent's target app, the driver daemon's sessions and windows). No Rust owner: asked the manager to assign it.
+
+Known differences (core): the driver is resolved once (Electron again at each check while it has none); Linux
+`foregroundInput` and the agent display environment are not set; the development bundle id is Electron's
+(`com.github.Electron`), as in `application-services.ts`.
+
+Tests: `cargo test -p codebot-core --lib computer_use` (texts against the TS message file, `renderRustState`, token
+redaction, the log rotation, the state without a driver to start with fakes that panic if a process starts). The real
+driver, the System Settings links and a real drag are never run in tests.
 
 ## Not this stream (checked, not duplicated)
 - Password CLIs: `op` and `pass-cli` are in `crates/catalog/src/password.rs`, `bw` in `crates/services/src/bitwarden.rs`.
