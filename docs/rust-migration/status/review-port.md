@@ -765,6 +765,9 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   the value for `AccountConfig::from_env`; test `account/tests/sign_in_page_file.rs`, alone in its binary), re-exported
   by `core/src/channels/auth.rs:61`. Nothing in `tauri-shell/src` calls it yet (grep), so the app still passes the
   variable to its children. Ask CORE3: call it first thing in `main()`.
+  06:31: called at `tauri-shell/src/main.rs:427`-`:429` in CORE3's working tree, not committed. QA-E2E-B `5e24c9942`
+  now relies on it (the sign-in scenario reads the page from `CODEBOT_E2E_SIGN_IN_PAGE_FILE` and opens it with fetch,
+  not a browser), so a shell built from HEAD alone would open the real browser at the loopback mock. Ask CORE3: commit.
 - W-7 (for CORE3 `features/logs.rs` and every owner of a `registerSecretValue` call site, 02:20): Electron registers
   the secrets that a page sends (21 call sites in `src/main/ipc/`: `crm-inputs.ts` Stripe key, `vault-handlers.ts`,
   `password-managers-handlers.ts`, `bitwarden-`, `onepassword-connector-handlers.ts`, `provider-handlers.ts` API keys)
