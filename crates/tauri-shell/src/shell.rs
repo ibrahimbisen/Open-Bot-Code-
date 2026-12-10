@@ -422,15 +422,16 @@ mod tests {
     }
 
     #[test]
-    fn the_test_script_runs_once_when_the_app_page_has_loaded() {
+    fn the_test_script_runs_on_each_finished_load_of_the_app_page() {
         let page = tauri::Url::parse("tauri://localhost/index.html?mode=mock").unwrap();
         let blank = tauri::Url::parse("about:blank").unwrap();
         let script = PathBuf::from("/tmp/eval.js");
         let hook = EvalOnLoad::new(Some(script.clone()));
         assert_eq!(hook.take_for(PageLoadEvent::Started, &page), None);
         assert_eq!(hook.take_for(PageLoadEvent::Finished, &blank), None);
-        assert_eq!(hook.take_for(PageLoadEvent::Finished, &page), Some(script));
-        assert_eq!(hook.take_for(PageLoadEvent::Finished, &page), None, "a reload does not run it again");
+        assert_eq!(hook.take_for(PageLoadEvent::Finished, &page), Some(script.clone()));
+        assert_eq!(hook.take_for(PageLoadEvent::Started, &page), None);
+        assert_eq!(hook.take_for(PageLoadEvent::Finished, &page), Some(script), "a reload runs it again");
         assert_eq!(EvalOnLoad::new(None).take_for(PageLoadEvent::Finished, &page), None);
     }
 
