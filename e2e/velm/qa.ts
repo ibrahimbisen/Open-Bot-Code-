@@ -19,6 +19,22 @@ export async function check(name: string, run: () => Promise<unknown>): Promise<
   }
 }
 
+/**
+ * The checks that present (7b, 7c) make the page ask for full screen. In the Electron app that once took the hidden
+ * test window into real macOS full screen, which moves the screen of whoever uses the Mac to a new Space (VA,
+ * 2026-12-10). So they run only when asked for, on a Mac nobody is using: `QA_FULLSCREEN=1`.
+ */
+export const fullScreenChecksOn = (env: NodeJS.ProcessEnv = process.env) => env.QA_FULLSCREEN === "1";
+
+/** `check`, but only with `QA_FULLSCREEN=1`; otherwise logged as skipped and left out of the results. */
+export async function fullScreenCheck(name: string, run: () => Promise<unknown>): Promise<boolean> {
+  if (!fullScreenChecksOn()) {
+    log(`SKIP ${name} (asks for full screen; QA_FULLSCREEN=1 runs it)`);
+    return true;
+  }
+  return check(name, run);
+}
+
 export async function waitFor<T>(
   label: string,
   read: () => Promise<T>,

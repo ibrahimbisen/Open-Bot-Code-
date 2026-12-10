@@ -232,7 +232,10 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   (full screen never left). REV-VOBC's 23:10 run had none of this; cause unknown (the run builds the shared working
   tree; load ~45; VA's harness also counts permission answers in the start hook since). The harness now leaves
   native full screen at once with the real `setFullScreen` (the stub made its old guard a no-op; not rerun). Do not run the Electron presentation checks on a Mac someone is using until
-  this is understood: a full-screen window moves the screen to a new Space.
+  this is understood: a full-screen window moves the screen to a new Space. **Since 05:30 both drivers run 7b and 7c
+  only with `QA_FULLSCREEN=1`** (`e2e/velm/qa.ts` `fullScreenCheck`); without it the Electron start hook also answers
+  no to every `fullscreen` permission, and "safety" fails if any page had full screen. Checked: Electron run with the
+  variable unset, 10/10, the 7 checks skipped, no full screen asked or granted (`.codebot-build/velm-qa/va3`).
 - Done in the Tauri run since (velm-qa shell, "The Velm tab in the Tauri shell" below): the `tauri://localhost`
   origin is not `"null"` and Velm embeds; the shim's `velm:*` events and methods work; PNG and SVG exports reach the
   shell's save answer through `velm:save-file` (test mode, no real save panel); request 7 (⌘K, ⌘, and the menu's
@@ -359,7 +362,8 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   exitFullscreen / hide while presenting, 7c ×4, safety, page errors) plus WebGPU, theme following, PNG and SVG
   export, CSP, single instance, search (a hit on the open board brings its words to its find bar, `velm:reveal`), and
   ⌘Q (the page pushes an edit made just before, velmd stops in order, `runtime.json` is gone, no process is left, the
-  board on disk has the edit). A/B switches: `QA_SKIP_SEARCH=1`, `QA_SKIP_SINGLE=1`, `QA_QUIT_CARET=close` (the new
+  board on disk has the edit). 7b and 7c run only with `QA_FULLSCREEN=1` (on a Mac nobody is using). A/B switches: `QA_SKIP_SEARCH=1`,
+  `QA_SKIP_SINGLE=1`, `QA_QUIT_CARET=close` (the new
   frame's name field shut before ⌘Q), `CODEBOT_TAURI_OVERLAYS=0`.
 - Electron (`QA_CORE=<codebot-core> e2e/velm/run.sh <out>`, core built from the HEAD export): 2026-12-10 04:52 (VA,
   `.codebot-build/velm-qa/va2`): 7a ×2, deep link, Local Network Access, memory, 7e ×3, frame, 7b ⇧⌘P pass; the

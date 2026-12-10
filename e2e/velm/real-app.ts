@@ -20,7 +20,19 @@ import { descendants, killTree, processTable } from "../harness/processes";
 import { startEgressProxy } from "../mocks/egress-proxy";
 import { classify } from "../perf/procs";
 import { importSmallBoard } from "../perf/velm-board";
-import { check, log, numbersOf, preferencesOf, results, sleep, text, topMemory, waitFor } from "./qa";
+import {
+  check,
+  fullScreenCheck,
+  fullScreenChecksOn,
+  log,
+  numbersOf,
+  preferencesOf,
+  results,
+  sleep,
+  text,
+  topMemory,
+  waitFor,
+} from "./qa";
 
 const APP_DIR = join(REPO, "out-velm-qa");
 const OUT = process.argv[2] ?? join(REPO, ".codebot-build", "velm-qa", "run");
@@ -33,7 +45,7 @@ const VELMD_SOURCE =
 const CORE_SOURCE = process.env.QA_CORE ?? join(CARGO_TARGET, "debug", "codebot-core");
 mkdirSync(OUT, { recursive: true });
 
-function startHook(launcher: string): string {
+function startHook(launcher: string, allowFullScreen: boolean): string {
   return `(() => {
   process.execPath = ${JSON.stringify(launcher)};
   const { app, BrowserWindow, Notification, session, shell } = require("electron");
@@ -50,12 +62,27 @@ function startHook(launcher: string): string {
     const key = [kind, permission, page, mainFrame === undefined ? "" : mainFrame ? "main" : "sub", answer].join(" ");
     qa.permissions[key] = (qa.permissions[key] ?? 0) + 1;
   };
+  // Without QA_FULLSCREEN=1 no page gets full screen: Electron asks for it as the "fullscreen" permission, and this
+  // answers no before the app's own handler is asked (and when the app sets none). requestFullscreen then rejects.
+  const allowFullScreen = ${JSON.stringify(allowFullScreen)};
+  const refuseFullScreen = (permission, callback, details) => {
+    if (allowFullScreen || permission !== "fullscreen") return false;
+    note("request", permission, details?.requestingUrl, details?.isMainFrame, "refused-by-qa");
+    callback(false);
+    return true;
+  };
   app.whenReady().then(() => {
     const target = session.defaultSession;
     const setRequest = target.setPermissionRequestHandler.bind(target);
     const setCheck = target.setPermissionCheckHandler.bind(target);
-    target.setPermissionRequestHandler = (handler) => setRequest(handler && ((contents, permission, callback, details) =>
-      handler(contents, permission, (granted) => { note("request", permission, details?.requestingUrl, details?.isMainFrame, granted); callback(granted); }, details)));
+    setRequest((contents, permission, callback, details) => {
+      if (!refuseFullScreen(permission, callback, details)) callback(true);
+    });
+    target.setPermissionRequestHandler = (handler) => setRequest((contents, permission, callback, details) => {
+      if (refuseFullScreen(permission, callback, details)) return;
+      if (!handler) return callback(true);
+      handler(contents, permission, (granted) => { note("request", permission, details?.requestingUrl, details?.isMainFrame, granted); callback(granted); }, details);
+    });
     target.setPermissionCheckHandler = (handler) => setCheck(handler && ((contents, permission, origin, details) => {
       const granted = handler(contents, permission, origin, details);
       note("check", permission, details?.requestingUrl ?? origin, details?.isMainFrame, granted);
@@ -344,7 +371,7 @@ async function run(): Promise<void> {
     const inspector = await Inspector.connect(inspectorPort, 120_000, () => running);
     await inspector.send("Runtime.enable");
     await inspector.runWithStartHook(120_000, async () => {
-      await inspector.evaluate(startHook(launcher), false);
+      await inspector.evaluate(startHook(launcher, fullScreenChecksOn()), false);
     });
     inspector.close();
     const targets = await waitFor(
@@ -637,7 +664,7 @@ async function run(): Promise<void> {
       return null;
     });
 
-    await check(
+    await fullScreenCheck(
       "7b: ⇧⌘P presents in real HTML full screen; Esc gives the window back and ends Velm's presentation",
       async () => {
         await backToBoard();
@@ -662,29 +689,32 @@ async function run(): Promise<void> {
       },
     );
 
-    await check("7b: leaving full screen by the window (exitFullscreen) ends Velm's presentation", async () => {
-      await focusBoard();
-      await page.keyboard.press("Meta+Shift+KeyP");
-      await waitFor(
-        "presenting",
-        () => velmState(page),
-        (value) => value.outer.presenting && value.outer.fullscreen !== null,
-        15_000,
-      );
-      // Not awaited in the page: when the window's full screen is stuck, exitFullscreen() never settles.
-      await page.evaluate(() => {
-        void document.exitFullscreen().catch(() => undefined);
-      });
-      const off = await waitFor(
-        "presentation over",
-        () => velmState(page),
-        (value) => !value.outer.presenting && !value.inner?.presentingTab,
-        15_000,
-      );
-      return off.outer;
-    });
+    await fullScreenCheck(
+      "7b: leaving full screen by the window (exitFullscreen) ends Velm's presentation",
+      async () => {
+        await focusBoard();
+        await page.keyboard.press("Meta+Shift+KeyP");
+        await waitFor(
+          "presenting",
+          () => velmState(page),
+          (value) => value.outer.presenting && value.outer.fullscreen !== null,
+          15_000,
+        );
+        // Not awaited in the page: when the window's full screen is stuck, exitFullscreen() never settles.
+        await page.evaluate(() => {
+          void document.exitFullscreen().catch(() => undefined);
+        });
+        const off = await waitFor(
+          "presentation over",
+          () => velmState(page),
+          (value) => !value.outer.presenting && !value.inner?.presentingTab,
+          15_000,
+        );
+        return off.outer;
+      },
+    );
 
-    await check("7c: the header menu lists Velm's commands; Presentation mode presents", async () => {
+    await fullScreenCheck("7c: the header menu lists Velm's commands; Presentation mode presents", async () => {
       const menu = page.getByRole("button", { name: "Velm commands" });
       await menu.click();
       const items = await page.getByRole("menuitem").allTextContents();
@@ -706,7 +736,7 @@ async function run(): Promise<void> {
       return { items, fullscreen: on.outer.fullscreen, popover: on.outer.popoverOpen };
     });
 
-    await check("7c: Keyboard shortcuts, About Velm and Commands open in Velm", async () => {
+    await fullScreenCheck("7c: Keyboard shortcuts, About Velm and Commands open in Velm", async () => {
       const seen: { label: string; dialogs: (string[] | undefined)[]; focus: boolean }[] = [];
       for (const [label, needle] of [
         ["Keyboard shortcuts", "shortcut"],
@@ -736,7 +766,7 @@ async function run(): Promise<void> {
       return seen;
     });
 
-    await check("7c: Documentation opens Velm's documents", async () => {
+    await fullScreenCheck("7c: Documentation opens Velm's documents", async () => {
       await page.getByRole("button", { name: "Velm commands" }).click();
       await page.getByRole("menuitem", { name: "Documentation" }).click();
       const state = await waitFor(
@@ -750,7 +780,7 @@ async function run(): Promise<void> {
       return state.boards.map((entry) => entry?.dialogs);
     });
 
-    await check("7c: Velm settings from the menu opens OBC's settings at Velm", async () => {
+    await fullScreenCheck("7c: Velm settings from the menu opens OBC's settings at Velm", async () => {
       await page.getByRole("button", { name: "Velm commands" }).click();
       await page.getByRole("menuitem", { name: "Velm settings" }).click();
       const state = await waitFor(
@@ -762,7 +792,7 @@ async function run(): Promise<void> {
       return state.outer.velmTabSelected;
     });
 
-    await check("7b: hiding the Velm tab while presenting ends the presentation", async () => {
+    await fullScreenCheck("7b: hiding the Velm tab while presenting ends the presentation", async () => {
       await backToBoard();
       await focusBoard();
       await page.keyboard.press("Meta+Shift+KeyP");
@@ -793,7 +823,12 @@ async function run(): Promise<void> {
     await check("safety: the native window never went full screen", async () => {
       const qa = await readQa(inspectorPort);
       if (qa.windowFullScreen.some((entry) => entry === "enter")) throw new Error(JSON.stringify(qa));
-      return qa;
+      // Without QA_FULLSCREEN=1 no page may even have had full screen, and none was granted.
+      const granted = Object.keys(qa.permissions).filter((key) => /^request fullscreen .* true$/u.test(key));
+      if (!fullScreenChecksOn() && (qa.htmlFullScreen.length > 0 || granted.length > 0)) {
+        throw new Error(JSON.stringify({ htmlFullScreen: qa.htmlFullScreen, granted }));
+      }
+      return { ...qa, fullScreenChecks: fullScreenChecksOn() ? "on" : "off (QA_FULLSCREEN=1 runs them)" };
     });
   } finally {
     await browser?.close().catch(() => undefined);

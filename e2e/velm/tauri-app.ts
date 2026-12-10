@@ -18,7 +18,7 @@ import { REPO } from "../harness/paths";
 import { descendants, killTree, processTable } from "../harness/processes";
 import { startEgressProxy } from "../mocks/egress-proxy";
 import { importSmallBoard } from "../perf/velm-board";
-import { check, log, preferencesOf, results, sleep, text, topMemory, waitFor } from "./qa";
+import { check, fullScreenCheck, log, preferencesOf, results, sleep, text, topMemory, waitFor } from "./qa";
 
 const BUILD = join(REPO, ".codebot-build", "velm-tauri");
 const OUT = resolve(process.argv[2] ?? join(BUILD, "run"));
@@ -1053,7 +1053,7 @@ async function checks(
     return null;
   });
 
-  await check(
+  await fullScreenCheck(
     "7b: ⇧⌘P asks for real full screen with the key press as activation (refused here); the board fills the window; Esc ends it",
     async () => {
       await backToBoard();
@@ -1083,7 +1083,7 @@ async function checks(
     },
   );
 
-  await check("7b: leaving full screen by the window (exitFullscreen) ends Velm's presentation", async () => {
+  await fullScreenCheck("7b: leaving full screen by the window (exitFullscreen) ends Velm's presentation", async () => {
     await focusBoard();
     await page.evaluate(`window.__qa.fullscreen.mode = "fake", window.__qa.fullscreen.calls.length = 0, true`);
     await page.press("p", ["meta", "shift"]);
@@ -1104,7 +1104,7 @@ async function checks(
     return off.outer;
   });
 
-  await check("7c: the header menu lists Velm's commands; Presentation mode presents", async () => {
+  await fullScreenCheck("7c: the header menu lists Velm's commands; Presentation mode presents", async () => {
     await page.click("button", "Velm commands");
     await waitFor(
       "menu",
@@ -1123,7 +1123,7 @@ async function checks(
     return { items, popover: on.outer.popoverOpen, fullscreen: (await fullscreen()).calls.length };
   });
 
-  await check("7c: Keyboard shortcuts, About Velm and Commands open in Velm", async () => {
+  await fullScreenCheck("7c: Keyboard shortcuts, About Velm and Commands open in Velm", async () => {
     const seen: { label: string; dialogs: (string[] | undefined)[]; focus: boolean }[] = [];
     for (const [label, needle] of [
       ["Keyboard shortcuts", "shortcut"],
@@ -1159,7 +1159,7 @@ async function checks(
     return seen;
   });
 
-  await check("7c: Documentation opens Velm's documents", async () => {
+  await fullScreenCheck("7c: Documentation opens Velm's documents", async () => {
     await page.click("button", "Velm commands");
     await waitFor(
       "menu",
@@ -1179,7 +1179,7 @@ async function checks(
     return shown.boards.map((entry) => entry?.dialogs);
   });
 
-  await check("7c: Velm settings from the menu opens OBC's settings at Velm", async () => {
+  await fullScreenCheck("7c: Velm settings from the menu opens OBC's settings at Velm", async () => {
     await page.click("button", "Velm commands");
     await waitFor(
       "menu",
@@ -1337,7 +1337,7 @@ async function checks(
     return { fired, selected: shown.outer.velmTabSelected };
   });
 
-  await check("7b: hiding the Velm tab while presenting ends the presentation", async () => {
+  await fullScreenCheck("7b: hiding the Velm tab while presenting ends the presentation", async () => {
     await backToBoard();
     await focusBoard();
     await page.press("p", ["meta", "shift"]);
