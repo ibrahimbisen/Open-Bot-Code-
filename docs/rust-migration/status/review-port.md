@@ -347,7 +347,10 @@ messaging ports read, `ports.rs:130`, `:135`). Electron's `messaging-credential-
 line or a browser page stays readable in Tauri. Fix: the sink also calls
 `codebot_runtime::redaction::register_secret_value(value, false)`. Test:
 `crates/messaging-app/tests/qa_review_secrets.rs` `rp017_saved_messaging_tokens_are_redacted_in_the_process` (a saved
-credential file, then `MessagingApp::with_stores`, which loads it; the process `redact_text` must hide the token).
+credential file, then `MessagingApp::with_stores`, which loads it; the process `redact_text` must hide the token). Run 04:05: fails as filed (Slack `xoxb-` and Telegram
+`<id>:<35>` tokens are hidden by the built-in patterns anyway, so the test uses a value with no pattern). The same
+sink carries the ingress queue private key (`messaging-app/src/queue_key.rs:45`, `:61`; Electron
+`ingress-queue-key.ts:27` registers it process-wide), so the one fix covers both.
 
 
 Update 2026-12-10 04:11 (CONN, SVC2: Bitwarden; checked against `bitwarden-connector-service.ts`): the connect
