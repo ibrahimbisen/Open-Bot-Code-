@@ -1,36 +1,52 @@
-//! The desktop notification of an agent's reply (`notifyAgentEvent` / `showAgentNotification` of
-//! `src/main/renderer-forwarders.ts`, `desktopAgentEventLevel` of `src/main/desktop-notifications.ts`, and
-//! `notificationForAgentEvent` / `plainPreview` of `packages/team-client/src/agent-notifications.ts`), for the events
-//! of the local server's agents.
+//! The desktop notifications of the agents (`notifyAgentEvent`, `notifyChannelReplies`, `notifyLeftover` and the
+//! bookkeeping of `src/main/renderer-forwarders.ts`; `desktopAgentEventLevel` and the retained set of
+//! `src/main/desktop-notifications.ts`; `agent-notifications.ts` and `channel-notifications.ts` of
+//! `packages/team-client`), for the events of the local server and of the remote servers.
 //!
-//! When it fires (every condition of the TypeScript, in its order):
-//! - the event is a `turn-completed` whose status is `completed` or `failed` (`agentEventCanNotify`), or the
-//!   `thread-turn-completed` of a routine (a plain one is ignored) whose `turn` is such an event;
-//! - not a teammate's turn that completed (`origin: "agent"`), not `quiet`, not `continues` (a turn that goes on);
-//! - desktop notifications are on, the local server is not muted and its level is not `nothing`;
-//! - the app is not focused (`appFocused`: the main window or a chat window), checked when the event comes and again
-//!   after the lookups, because the answer is read in between;
-//! - the agent's own level (else the server's; a hidden agent counts `needs-me` under a server level `all`) is `all`
-//!   (a reply never "needs the user");
-//! - the agent exists and has notifications on (`agent.notifications`).
+//! Where things are: [`content`] (what each kind says, its request key, the levels), [`channel_replies`] (new replies
+//! of the channel list), [`retained`] (the shown notifications: request keys, chats, channels, the limit of 50), and
+//! this file: the pipeline that reads the lookups, checks the level twice (before and after them, as the app may come
+//! forward in between), shows the notification and does the bookkeeping. The texts are the `notification.*` catalog
+//! ([`crate::notification_text`]) in the app's language ([`Ports::language`]).
 //!
-//! Payload: title = the agent's name; body = the plain preview of the redacted reply (140-character summary, at most
-//! 200 characters) when message previews are on, else `notification.finished` (completed) or `notification.failed`
-//! (failed); the click opens `{ serverId: "local", agentId, threadId }` (`notifications:opened-event`).
+//! When each kind fires (every condition of the TypeScript, in its order):
+//! - `turn-completed` `completed`/`failed` (not a teammate's completed turn `origin: "agent"`, not `quiet`, not
+//!   `continues`), the same in the `thread-turn-completed` of a routine (a plain one is ignored), `error` with code
+//!   `delivery_start_failed` and an agent: level `all` for the agent. Body: the plain preview of the answer when
+//!   previews are on, else `notification.finished` / `notification.failed`.
+//! - `prompt`, `approval`, `browser-takeover-requested`: level `all` or `needs-me`; a request key
+//!   `server:agent:kind:requestId` dedupes them (a new one of the key closes the older notification; `agent-input-resolved`,
+//!   `browser-takeover-resolved` and a runtime snapshot that no longer lists the request withdraw it).
+//! - `subagent-failed`: level `all`. `usage-limit-reached`: the server's level (`all` or `needs-me`), no agent check.
+//!   `leftover-reminder`: the server's level is not `nothing`; no click.
+//! - Always: desktop notifications on, the server not muted, its level not `nothing`, the app not focused. A hidden
+//!   agent counts `needs-me` under a server level `all` (only for events that need nobody); the agent's own level
+//!   wins; the agent has notifications on (`agent.notifications`).
+//! - Channel replies: a `channels-changed` event reads the channel list (local store; a remote server that has
+//!   `channel-attention-v1`) and notifies the new settled replies of agents, when the server's level is `all`.
 //!
-//! Not here (other producers of the same pipeline): the notifications for prompts, approvals, browser steps, sub-agent
-//! failures, usage limits and leftover reminders; channel replies (`notifyChannelReplies`); the retained set and the
-//! closing of a chat's notifications when the app comes forward; remote servers; the request-key bookkeeping. The
-//! texts are the English catalog (the shell's workflow notices do the same). The routine's answer is read from the
-//! agent's conversation, not from the task snapshot (`routineTurnAnswer`).
+//! Payload: title = the agent's name (`{agent} in {channel}` for a channel's thread); the click opens
+//! `{ serverId, agentId, threadId, channelId? }` (`notifications:opened-event`).
+//!
+//! Not here: the OS cannot close a notification or tell when it was clicked ([`Ports::close`] does what it can), so
+//! the release of a clicked notification is not seen; the bookkeeping is bounded (50) as in TypeScript. The routine's
+//! answer is read from the agent's conversation, not from the task snapshot (`routineTurnAnswer`).
+mod channel_replies;
+pub mod content;
+pub mod retained;
+
 use crate::host::AgentHost;
-use codebot_app_services::AppServices;
+use crate::notification_text::Translator;
+use async_trait::async_trait;
+use codebot_app_services::{AppServices, RemoteRequestInit};
 use codebot_runtime::js_text::{is_js_space, js_trim, js_trim_end};
+use content::{Channel, Content, Levels, Preview, agent_id as event_agent_id, needs_user, str_of};
+use retained::{Retained, chat_key};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 /// `LOCAL_SERVER_ID`.
 pub const LOCAL_SERVER_ID: &str = "local";
@@ -40,12 +56,14 @@ const ANSWER_LOOKUP_LIMIT: u32 = 20;
 const PREVIEW_LIMIT: usize = 200;
 const SUMMARY_LIMIT: usize = 140;
 const REPLY_READ_LIMIT: usize = 2_000;
-
-/// `notification.finished`, `notification.failed` (`packages/i18n/src/messages/en/notification.ts`).
-pub mod text {
-    pub const FINISHED: &str = "Finished working.";
-    pub const FAILED: &str = "Stopped with an error.";
-}
+/// `CHANNEL_READ_GAP_MS`.
+const CHANNEL_READ_GAP_MS: u64 = 250;
+/// `TEAM_CHANNEL_ATTENTION_CAPABILITY`, `AGENT_HIDDEN_WORK_CAPABILITY`, and the routes (`team-protocol`).
+const CHANNEL_ATTENTION: &str = "channel-attention-v1";
+const HIDDEN_WORK: &str = "agent-hidden-work";
+const AGENTS_ROUTE: &str = "/v1/agents";
+const CHANNELS_ROUTE: &str = "/v1/channels";
+const HIDDEN_ROUTE: &str = "/v1/hidden-agents";
 
 /// `notificationPreference.get()`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,153 +72,515 @@ pub struct Preference {
     pub message_preview: bool,
 }
 
-/// One notification to show: its click sends `opened_payload()` to the renderer.
+/// One notification to show: its click sends `opened_payload()` to the renderer (when `opens`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reply {
     pub title: String,
     pub body: String,
+    pub server_id: String,
     pub agent_id: String,
     pub thread_id: Option<String>,
+    pub channel_id: Option<String>,
+    /// False for a leftover reminder: its notification has no click.
+    pub opens: bool,
 }
 
 impl Reply {
     /// The `NotificationOpenedEvent` of the click.
     pub fn opened_payload(&self) -> Value {
-        json!({ "serverId": LOCAL_SERVER_ID, "agentId": self.agent_id, "threadId": self.thread_id })
+        let mut payload = json!({ "serverId": self.server_id, "agentId": self.agent_id, "threadId": self.thread_id });
+        if let Some(channel) = &self.channel_id {
+            payload["channelId"] = json!(channel);
+        }
+        payload
     }
 }
 
 type Future_<T> = Pin<Box<dyn Future<Output = T>>>;
 
-/// What the app gives the pipeline: its preference, its focus, and the way to show a notification.
+/// What the app gives the pipeline: its preference, language, focus, and the way to show and close a notification.
 #[derive(Clone)]
 pub struct Ports {
     pub preference: Arc<dyn Fn() -> Future_<Preference> + Send + Sync>,
+    /// The app language preference (`"system"` or a language): `LanguageService`.
+    pub language: Arc<dyn Fn() -> String + Send + Sync>,
     /// `appFocused(window)`: a main or chat window has the focus.
     pub app_focused: Arc<dyn Fn() -> bool + Send + Sync>,
-    pub show: Arc<dyn Fn(Reply) + Send + Sync>,
+    /// Shows a notification and gives its number (for [`Ports::close`]).
+    pub show: Arc<dyn Fn(Reply) -> u64 + Send + Sync>,
+    /// `closeRetainedNotification`: takes a shown notification away.
+    pub close: Arc<dyn Fn(u64) + Send + Sync>,
 }
 
-/// Watches the host's events (after the listeners, as `forwardAgentEvent`'s `notifyAgentEvent`).
-pub fn install(host: &Arc<AgentHost>, ports: Ports) {
+/// What only the local host can read (`getHostService()`).
+#[async_trait(?Send)]
+pub trait Local {
+    /// `channelForThread(threadId)`.
+    fn channel_for_thread(&self, thread_id: &str) -> Option<Channel>;
+    /// `listChannels()`.
+    async fn list_channels(&self) -> Option<Vec<Value>>;
+}
+
+struct HostLocal(Arc<AgentHost>);
+
+#[async_trait(?Send)]
+impl Local for HostLocal {
+    fn channel_for_thread(&self, thread_id: &str) -> Option<Channel> {
+        let store = crate::channels::store::store(&self.0);
+        let id = store.channel_for_thread(thread_id).ok().flatten()?;
+        let name = store.channel(&id).ok()?.get("name")?.as_str()?.to_owned();
+        Some(Channel { id, name })
+    }
+
+    async fn list_channels(&self) -> Option<Vec<Value>> {
+        let actor = crate::identity::channel_actor(&self.0).await.ok()?;
+        crate::channels::store::store(&self.0).list(actor.get("id")?.as_str()?, true).ok()
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The kinds of event the pipeline looks at (the rest is dropped before any work).
+fn relevant(event: &Value) -> bool {
+    matches!(
+        str_of(event, "type"),
+        Some(
+            "prompt"
+                | "approval"
+                | "browser-takeover-requested"
+                | "browser-takeover-resolved"
+                | "agent-input-resolved"
+                | "turn-completed"
+                | "thread-turn-completed"
+                | "error"
+                | "subagent-failed"
+                | "usage-limit-reached"
+                | "leftover-reminder"
+                | "channels-changed"
+        )
+    )
+}
+
+/// Watches the host's events of the local server and the events of the remote servers (after the listeners, as
+/// `forwardAgentEvent`'s `notifyAgentEvent`).
+pub fn install(host: &Arc<AgentHost>, ports: Ports) -> Arc<Pipeline> {
+    let pipeline = Pipeline::new(ports);
+    let local = Arc::clone(&pipeline);
     host.observe_events_after(move |host, event| {
-        if consider(event).is_none() {
+        if !relevant(event) {
             return;
         }
-        let (services, event, ports) = (host.services().clone(), event.clone(), ports.clone());
-        host.spawn(move |_| async move {
-            if let Some(reply) = notify(&services, &event, &ports).await {
-                (ports.show)(reply);
-            }
+        let (event, pipeline) = (event.clone(), Arc::clone(&local));
+        host.spawn(move |host| async move {
+            let services = host.services().clone();
+            pipeline.dispatch(&services, Some(&HostLocal(host)), LOCAL_SERVER_ID, &event).await;
         });
     });
-}
-
-/// The `turn-completed` event to notify for, and whether it came from a routine (`thread-turn-completed`): the checks
-/// of `notifyAgentEvent` before any lookup.
-fn consider(received: &Value) -> Option<(&Value, bool)> {
-    let kind = received.get("type").and_then(Value::as_str)?;
-    let (event, routine) = match kind {
-        "thread-turn-completed" => {
-            if received.get("routine").and_then(Value::as_bool) != Some(true) {
-                return None;
+    // The remote servers: `remoteServers.on("agent", ...)` and `on("receivedRuntimeSnapshot", ...)`.
+    let (remote, weak): (_, Weak<AgentHost>) = (Arc::clone(&pipeline), Arc::downgrade(host));
+    host.services()
+        .server_events()
+        .subscribe(move |name, args| {
+            let Some(host) = weak.upgrade() else { return };
+            let server_id = args.get(0).and_then(Value::as_str).unwrap_or_default().to_owned();
+            if server_id == LOCAL_SERVER_ID {
+                return;
             }
-            (received.get("turn")?, true)
+            match name {
+                "agent" => {
+                    let Some(event) = args.get(1).filter(|event| relevant(event)).cloned() else { return };
+                    let pipeline = Arc::clone(&remote);
+                    host.spawn(move |host| async move {
+                        let services = host.services().clone();
+                        pipeline.dispatch(&services, None, &server_id, &event).await;
+                    });
+                }
+                "receivedRuntimeSnapshot" => {
+                    if let Some(snapshot) = args.get(1) {
+                        remote.withdraw_settled(&server_id, snapshot);
+                    }
+                }
+                _ => {}
+            }
+        })
+        .keep();
+    pipeline
+}
+
+/// The pipeline: the ports and the bookkeeping of what is shown.
+pub struct Pipeline {
+    ports: Ports,
+    state: Mutex<Retained>,
+    /// `remoteAgents`: the last agent list of each remote server.
+    remote_agents: Mutex<HashMap<String, Vec<Value>>>,
+    /// `channelLists`, `channelReads`.
+    channel_lists: Mutex<HashMap<String, Vec<Value>>>,
+    channel_reads: Mutex<HashMap<String, bool>>,
+}
+
+impl Pipeline {
+    pub fn new(ports: Ports) -> Arc<Self> {
+        Arc::new(Self {
+            ports,
+            state: Mutex::default(),
+            remote_agents: Mutex::default(),
+            channel_lists: Mutex::default(),
+            channel_reads: Mutex::default(),
+        })
+    }
+
+    fn translator(&self) -> Translator {
+        Translator::for_language(&(self.ports.language)(), "en")
+    }
+
+    fn close_all(&self, ids: impl IntoIterator<Item = u64>) {
+        for id in ids {
+            (self.ports.close)(id);
         }
-        "turn-completed" => (received, false),
-        _ => return None,
-    };
-    if event.get("type").and_then(Value::as_str) != Some("turn-completed") {
-        return None;
     }
-    let status = event.get("status").and_then(Value::as_str)?;
-    // `teammateTurnCompleted(received)`: only a bare event can be one.
-    if !routine && status == "completed" && event.get("origin").and_then(Value::as_str) == Some("agent") {
-        return None;
-    }
-    // `agentEventCanNotify`, then `subject`: `quiet` and `continues` give no notification.
-    if status != "completed" && status != "failed" {
-        return None;
-    }
-    if event.get("quiet").is_some() || event.get("continues").is_some() {
-        return None;
-    }
-    Some((event, routine))
-}
 
-/// `ServerNotificationLevel`.
-type Levels = HashMap<String, String>;
+    /// `closeChatNotifications(serverId, chat)`: the app has come forward to a chat: its notifications go.
+    pub fn close_chat(&self, server_id: &str, agent_id: Option<&str>, channel_id: Option<&str>) {
+        let focused = (self.ports.app_focused)();
+        let ids = lock(&self.state).close_chat(&chat_key(server_id, agent_id, channel_id), focused);
+        self.close_all(ids);
+    }
 
-/// `desktopAgentEventLevel` for a reply: the level of the agent's notification, `Some("all")` or nothing.
-fn reply_level(
-    server: &Value,
-    enabled: bool,
-    agent_id: &str,
-    agent_levels: &Levels,
-    hidden: &HashSet<String>,
-) -> Option<&'static str> {
-    let level = server.get("notificationLevel").and_then(Value::as_str).unwrap_or("nothing");
-    if !enabled || server.get("notificationsMuted").and_then(Value::as_bool) == Some(true) || level == "nothing" {
-        return None;
+    /// `withdrawSettledNotifications(serverId, snapshot)`.
+    pub fn withdraw_settled(&self, server_id: &str, snapshot: &Value) {
+        let ids = lock(&self.state).withdraw_settled(server_id, snapshot);
+        self.close_all(ids);
     }
-    // `agentNotificationLevel(serverLevel, agentLevels, agentId, hidden)`.
-    let own = agent_levels.get(agent_id).map(String::as_str);
-    let agent = match own {
-        Some(own) => own,
-        None if hidden.contains(agent_id) && level == "all" => "needs-me",
-        None => level,
-    };
-    (agent == "all").then_some("all")
-}
 
-/// `notifyAgentEvent` for the local server: the notification of the event, or none.
-pub async fn notify(services: &AppServices, received: &Value, ports: &Ports) -> Option<Reply> {
-    let (event, routine) = consider(received)?;
-    let agent_id = event.get("agentId").and_then(Value::as_str)?;
-    let preference = (ports.preference)().await;
-    let servers = services.servers().list().await;
-    let server = servers.iter().find(|server| server.get("id").and_then(Value::as_str) == Some(LOCAL_SERVER_ID))?;
-    let focused = || (ports.app_focused)();
-    // `notifyLevel(mostOpen)`: the agent counts as `all`, no hidden agents yet.
-    let open = HashMap::from([(agent_id.to_owned(), "all".to_owned())]);
-    if focused() || reply_level(server, preference.desktop_notifications, agent_id, &open, &HashSet::new()).is_none() {
-        return None;
+    /// An event of a server: its notification, the channel list it changed.
+    pub async fn dispatch(&self, services: &AppServices, local: Option<&dyn Local>, server_id: &str, event: &Value) {
+        self.handle(services, local, server_id, event).await;
+        if str_of(event, "type") == Some("channels-changed") {
+            self.refresh_channels(services, local, server_id).await;
+        }
     }
-    let status = event.get("status").and_then(Value::as_str)?;
-    let turn_id = event.get("turnId").and_then(Value::as_str).unwrap_or_default();
-    let preview = preference.message_preview;
-    let answer = if preview && status == "completed" { turn_answer(services, agent_id, turn_id).await } else { None };
-    let agents = services.agents().list_agents().await.unwrap_or_default();
-    let levels = agent_levels(services).await;
-    let hidden = hidden_agents(services).await;
-    // The second `notifyLevel(levels, hidden)`: the window may have come forward while the answer was read.
-    let preference = (ports.preference)().await;
-    let servers = services.servers().list().await;
-    let server = servers.iter().find(|server| server.get("id").and_then(Value::as_str) == Some(LOCAL_SERVER_ID))?;
-    if focused() {
-        return None;
+
+    async fn server(&self, services: &AppServices, server_id: &str) -> Option<Value> {
+        services.servers().list().await.into_iter().find(|server| str_of(server, "id") == Some(server_id))
     }
-    reply_level(server, preference.desktop_notifications, agent_id, &levels, &hidden)?;
-    let agent = agents.iter().find(|agent| agent.get("id").and_then(Value::as_str) == Some(agent_id))?;
-    if !agent.get("notifications").is_some_and(|on| on.as_bool().unwrap_or(false)) {
-        return None;
+
+    /// `notifyLevel(agentLevels, hiddenAgentIds)`: the focus, the preference and the server, read now.
+    async fn level(
+        &self,
+        services: &AppServices,
+        server_id: &str,
+        event: &Value,
+        levels: Option<&Levels>,
+        hidden: Option<&HashSet<String>>,
+    ) -> Option<&'static str> {
+        if (self.ports.app_focused)() {
+            return None;
+        }
+        let enabled = (self.ports.preference)().await.desktop_notifications;
+        let server = self.server(services, server_id).await?;
+        content::event_level(event, &server, enabled, levels, hidden)
     }
-    let preview = preview && preference.message_preview;
-    let body = match status {
-        "completed" => preview
-            .then(|| answer.and_then(|answer| plain_preview(&redact_slice(&answer))))
+
+    /// `notifyAgentEvent(serverId, received)`.
+    pub async fn handle(&self, services: &AppServices, local: Option<&dyn Local>, server_id: &str, received: &Value) {
+        let kind = str_of(received, "type");
+        if kind == Some("leftover-reminder") {
+            return self.leftover(services, server_id, received).await;
+        }
+        if matches!(kind, Some("agent-input-resolved" | "browser-takeover-resolved")) {
+            if let Some(key) = content::request_key(server_id, received) {
+                let id = lock(&self.state).withdraw_request(&key);
+                self.close_all(id);
+            }
+        }
+        let (event, routine_task) = if kind == Some("thread-turn-completed") {
+            if received.get("routine").and_then(Value::as_bool) != Some(true) {
+                return;
+            }
+            let Some(turn) = received.get("turn") else { return };
+            (turn, str_of(received, "taskId"))
+        } else {
+            (received, None)
+        };
+        // `teammateTurnCompleted(received)`: only a bare event can be one.
+        if kind == Some("turn-completed") && str_of(received, "status") == Some("completed") && str_of(received, "origin") == Some("agent") {
+            return;
+        }
+        let event_kind = str_of(event, "type");
+        if !content::can_notify(event) && !matches!(event_kind, Some("usage-limit-reached" | "subagent-failed")) {
+            return;
+        }
+        let usage = event_kind == Some("usage-limit-reached");
+        let most_open: Option<Levels> =
+            (!usage).then(|| event_agent_id(event)).flatten().map(|agent| Levels::from([(agent.to_owned(), "all".to_owned())]));
+        if self.level(services, server_id, event, most_open.as_ref(), None).await.is_none() {
+            return;
+        }
+        match content::request_key(server_id, event) {
+            None => self.show_agent(services, local, server_id, event, None, routine_task).await,
+            Some(key) => {
+                lock(&self.state).begin_request(&key);
+                self.show_agent(services, local, server_id, event, Some(&key), None).await;
+                lock(&self.state).finish_request(&key);
+            }
+        }
+    }
+
+    async fn show_agent(
+        &self,
+        services: &AppServices,
+        local: Option<&dyn Local>,
+        server_id: &str,
+        event: &Value,
+        request_key: Option<&str>,
+        routine_task: Option<&str>,
+    ) {
+        let t = self.translator();
+        let preview = (self.ports.preference)().await.message_preview;
+        let usage = str_of(event, "type") == Some("usage-limit-reached");
+        let finished = str_of(event, "type") == Some("turn-completed") && str_of(event, "status") == Some("completed");
+        let answer = match (preview && finished, str_of(event, "agentId")) {
+            (true, Some(agent)) => turn_answer(services, server_id, agent, str_of(event, "turnId").unwrap_or_default()).await,
+            _ => None,
+        };
+        let agents = self.agents(services, server_id).await;
+        let channel = self.event_channel(services, local, server_id, event).await;
+        let levels = self.agent_levels(services, server_id).await;
+        let open = self.level(services, server_id, event, Some(&levels), None).await;
+        let level = if open == Some("all") && !usage && !needs_user(event) {
+            let hidden = self.hidden_agents(services, server_id).await;
+            self.level(services, server_id, event, Some(&levels), Some(&hidden)).await
+        } else {
+            open
+        };
+        let preview_now = preview && (self.ports.preference)().await.message_preview;
+        let shown: Option<Content> = level.and_then(|level| {
+            if usage {
+                content::for_usage_limit(event, &agents, &t, &now(), level)
+            } else {
+                let preview = preview_now.then_some(Preview { reply: answer });
+                content::for_agent_event(event, &agents, &t, level, preview.as_ref(), channel.as_ref())
+            }
+        });
+        let Some(shown) = shown else { return };
+        if request_key.is_some_and(|key| !lock(&self.state).has_request(key)) {
+            return;
+        }
+        let reply = Reply {
+            title: shown.title.clone(),
+            body: shown.body.clone(),
+            server_id: server_id.to_owned(),
+            agent_id: shown.agent_id.clone(),
+            thread_id: shown.thread_id.clone(),
+            channel_id: shown.channel_id.clone(),
+            opens: true,
+        };
+        let id = (self.ports.show)(reply);
+        let own_thread =
+            agents.iter().find(|agent| str_of(agent, "id") == Some(shown.agent_id.as_str())).and_then(|agent| str_of(agent, "threadId"));
+        let mut state = lock(&self.state);
+        let previous = match request_key {
+            Some(key) => state.attach_request(key, id),
+            None => {
+                state.retain(id);
+                None
+            }
+        };
+        if shown.channel_id.is_some() {
+            state.track_chat(&chat_key(server_id, None, shown.channel_id.as_deref()), id);
+        } else if routine_task.is_none() && own_thread.is_none_or(|own| Some(own) == shown.thread_id.as_deref()) {
+            state.track_chat(&chat_key(server_id, Some(&shown.agent_id), None), id);
+        }
+        drop(state);
+        self.close_all(previous);
+    }
+
+    /// `notifyLeftover(serverId, event)`: no click, no bookkeeping but the retained set.
+    async fn leftover(&self, services: &AppServices, server_id: &str, event: &Value) {
+        let enabled = (self.ports.preference)().await.desktop_notifications;
+        let Some(server) = self.server(services, server_id).await else { return };
+        let level = str_of(&server, "notificationLevel").unwrap_or("nothing");
+        if !enabled || server.get("notificationsMuted").and_then(Value::as_bool) == Some(true) || level == "nothing" {
+            return;
+        }
+        let (title, body) = content::for_leftover(event, &self.translator(), &now());
+        let id = (self.ports.show)(Reply {
+            title,
+            body,
+            server_id: server_id.to_owned(),
+            agent_id: String::new(),
+            thread_id: None,
+            channel_id: None,
+            opens: false,
+        });
+        lock(&self.state).retain(id);
+    }
+
+    /// `notificationAgents(serverId)`.
+    async fn agents(&self, services: &AppServices, server_id: &str) -> Vec<Value> {
+        if server_id == LOCAL_SERVER_ID {
+            return services.agents().list_agents().await.unwrap_or_default();
+        }
+        match services.servers().request(server_id, AGENTS_ROUTE, RemoteRequestInit::default()).await {
+            Ok(list) => {
+                let agents = list_of(&list, "agents");
+                lock(&self.remote_agents).insert(server_id.to_owned(), agents.clone());
+                agents
+            }
+            Err(_) => lock(&self.remote_agents).get(server_id).cloned().unwrap_or_default(),
+        }
+    }
+
+    /// `agentNotificationLevels(serverId)`.
+    async fn agent_levels(&self, services: &AppServices, server_id: &str) -> Levels {
+        let snapshot = services.servers().notification_levels(server_id).await.unwrap_or(Value::Null);
+        snapshot
+            .get("agents")
+            .and_then(Value::as_array)
+            .into_iter()
             .flatten()
-            .unwrap_or_else(|| text::FINISHED.to_owned()),
-        _ => text::FAILED.to_owned(),
-    };
-    let thread_id = event.get("threadId").and_then(Value::as_str).map(str::to_owned);
-    let _ = routine;
-    Some(Reply {
-        title: agent.get("name").and_then(Value::as_str).unwrap_or_default().to_owned(),
-        body,
-        agent_id: agent_id.to_owned(),
-        thread_id,
-    })
+            .filter_map(|row| Some((row.get("agentId")?.as_str()?.to_owned(), row.get("level")?.as_str()?.to_owned())))
+            .collect()
+    }
+
+    /// `userHiddenAgentIds(serverId)`.
+    async fn hidden_agents(&self, services: &AppServices, server_id: &str) -> HashSet<String> {
+        let snapshot = if server_id == LOCAL_SERVER_ID {
+            services.agents().list_hidden_agents().await.unwrap_or(Value::Null)
+        } else if services.servers().supports_capability(server_id, HIDDEN_WORK).await {
+            services.servers().request(server_id, HIDDEN_ROUTE, RemoteRequestInit::post(json!({}))).await.unwrap_or(Value::Null)
+        } else {
+            Value::Null
+        };
+        snapshot
+            .get("agents")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|row| row.get("agentId")?.as_str().map(str::to_owned))
+            .collect()
+    }
+
+    /// `eventChannel(serverId, event)`.
+    async fn event_channel(&self, services: &AppServices, local: Option<&dyn Local>, server_id: &str, event: &Value) -> Option<Channel> {
+        let thread = content::request_thread(event)?;
+        if server_id == LOCAL_SERVER_ID {
+            return local?.channel_for_thread(thread);
+        }
+        let cached = lock(&self.channel_lists).get(server_id).and_then(|list| channel_replies::channel_for_thread(list, thread));
+        if cached.is_some() {
+            return cached;
+        }
+        let channels = self.read_channels(services, local, server_id).await?;
+        channel_replies::channel_for_thread(&channels, thread)
+    }
+
+    /// `readChannels(serverId)`.
+    async fn read_channels(&self, services: &AppServices, local: Option<&dyn Local>, server_id: &str) -> Option<Vec<Value>> {
+        if server_id == LOCAL_SERVER_ID {
+            return local?.list_channels().await;
+        }
+        if !services.servers().supports_capability(server_id, CHANNEL_ATTENTION).await {
+            return None;
+        }
+        let list = services.servers().request(server_id, CHANNELS_ROUTE, RemoteRequestInit::default()).await.ok()?;
+        Some(list_of(&list, "channels"))
+    }
+
+    /// `replyLevel(serverId)`: the server's level when desktop notifications are on and it is not muted.
+    async fn reply_level(&self, services: &AppServices, server_id: &str) -> Option<String> {
+        let enabled = (self.ports.preference)().await.desktop_notifications;
+        let server = self.server(services, server_id).await?;
+        if !enabled || server.get("notificationsMuted").and_then(Value::as_bool) == Some(true) {
+            return None;
+        }
+        Some(str_of(&server, "notificationLevel").unwrap_or("nothing").to_owned())
+    }
+
+    /// `refreshChannels(serverId)`: reads the list again, one read at a time, 250 ms apart.
+    pub async fn refresh_channels(&self, services: &AppServices, local: Option<&dyn Local>, server_id: &str) {
+        if self.reply_level(services, server_id).await.as_deref() != Some("all") {
+            lock(&self.channel_lists).remove(server_id);
+            return;
+        }
+        {
+            let mut reads = lock(&self.channel_reads);
+            if let Some(again) = reads.get_mut(server_id) {
+                *again = true;
+                return;
+            }
+            reads.insert(server_id.to_owned(), false);
+        }
+        loop {
+            lock(&self.channel_reads).insert(server_id.to_owned(), false);
+            let started = std::time::Instant::now();
+            if let Some(next) = self.read_channels(services, local, server_id).await {
+                self.notify_channel_replies(services, server_id, next).await;
+            }
+            let again = lock(&self.channel_reads).get(server_id).copied().unwrap_or(false);
+            let gap = std::time::Duration::from_millis(CHANNEL_READ_GAP_MS).saturating_sub(started.elapsed());
+            if again && !gap.is_zero() {
+                tokio::time::sleep(gap).await;
+            }
+            if !lock(&self.channel_reads).get(server_id).copied().unwrap_or(false) {
+                break;
+            }
+        }
+        lock(&self.channel_reads).remove(server_id);
+    }
+
+    /// `notifyChannelReplies(serverId, next)`.
+    async fn notify_channel_replies(&self, services: &AppServices, server_id: &str, next: Vec<Value>) {
+        let previous = lock(&self.channel_lists).insert(server_id.to_owned(), next.clone());
+        let Some(previous) = previous else { return };
+        let level = || async {
+            if (self.ports.app_focused)() { None } else { self.reply_level(services, server_id).await }
+        };
+        if level().await.as_deref() != Some("all") || channel_replies::new_replies(Some(&previous), &next).is_empty() {
+            return;
+        }
+        let agents = self.agents(services, server_id).await;
+        let levels = self.agent_levels(services, server_id).await;
+        let Some(current) = level().await else { return };
+        let preview = (self.ports.preference)().await.message_preview;
+        let redact = |text: &str| codebot_runtime::redaction::redact_text(text);
+        let replies = channel_replies::notifications(
+            Some(&previous),
+            &next,
+            &agents,
+            &self.translator(),
+            &current,
+            &levels,
+            preview.then_some(&redact as &dyn Fn(&str) -> String),
+        );
+        for reply in replies {
+            let id = (self.ports.show)(Reply {
+                title: reply.title,
+                body: reply.body,
+                server_id: server_id.to_owned(),
+                agent_id: reply.agent_id,
+                thread_id: None,
+                channel_id: Some(reply.channel_id.clone()),
+                opens: true,
+            });
+            let mut state = lock(&self.state);
+            let previous = state.replace_channel(&format!("{server_id}\n{}", reply.channel_id), id);
+            state.track_chat(&chat_key(server_id, None, Some(&reply.channel_id)), id);
+            drop(state);
+            self.close_all(previous);
+        }
+    }
+}
+
+fn now() -> jiff::civil::DateTime {
+    jiff::tz::TimeZone::system().to_datetime(jiff::Timestamp::now())
+}
+
+/// A list the remote server answered: the array, or the array of `key`.
+fn list_of(value: &Value, key: &str) -> Vec<Value> {
+    value.as_array().or_else(|| value.get(key).and_then(Value::as_array)).cloned().unwrap_or_default()
 }
 
 /// `redact(reply).slice(0, REPLY_READ_LIMIT)`.
@@ -209,10 +589,10 @@ fn redact_slice(reply: &str) -> String {
 }
 
 /// `turnAnswer` / `routineTurnAnswer`: the newest answer of the turn, unless it is the "no update" marker.
-async fn turn_answer(services: &AppServices, agent_id: &str, turn_id: &str) -> Option<String> {
+async fn turn_answer(services: &AppServices, server_id: &str, agent_id: &str, turn_id: &str) -> Option<String> {
     let page = services
         .servers()
-        .read_agent_conversation_page(agent_id, json!({ "type": "latest" }), ANSWER_LOOKUP_LIMIT, LOCAL_SERVER_ID)
+        .read_agent_conversation_page(agent_id, json!({ "type": "latest" }), ANSWER_LOOKUP_LIMIT, server_id)
         .await
         .ok()?;
     let messages = page.get("messages")?.as_array()?;
@@ -231,30 +611,6 @@ fn latest_turn_answer(messages: &[Value], turn_id: &str) -> Option<String> {
             && !js_trim(text).is_empty();
         answer.then(|| text.to_owned())
     })
-}
-
-/// `ownAgentNotificationLevels()`: the agents' own levels of the local server.
-async fn agent_levels(services: &AppServices) -> Levels {
-    let snapshot = services.servers().notification_levels(LOCAL_SERVER_ID).await.unwrap_or(Value::Null);
-    snapshot
-        .get("agents")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|row| Some((row.get("agentId")?.as_str()?.to_owned(), row.get("level")?.as_str()?.to_owned())))
-        .collect()
-}
-
-/// `userHiddenAgentIds(LOCAL_SERVER_ID)`.
-async fn hidden_agents(services: &AppServices) -> HashSet<String> {
-    let snapshot = services.agents().list_hidden_agents().await.unwrap_or(Value::Null);
-    snapshot
-        .get("agents")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|row| row.get("agentId")?.as_str().map(str::to_owned))
-        .collect()
 }
 
 // ---------------------------------------------------------------------------------------------------------------

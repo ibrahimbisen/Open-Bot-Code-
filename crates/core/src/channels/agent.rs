@@ -162,8 +162,11 @@ pub use codebot_agent_host::reply_notifications;
 
 /// Starts the desktop notifications of agent replies (`notifyAgentEvent`): the shell gives the preference, the focus
 /// and the way to show a notification (`codebot_agent_host::reply_notifications`).
-pub fn watch_replies(context: &Context, ports: codebot_agent_host::reply_notifications::Ports) {
-    codebot_agent_host::reply_notifications::install(&host(context), ports);
+pub fn watch_replies(
+    context: &Context,
+    ports: codebot_agent_host::reply_notifications::Ports,
+) -> Arc<codebot_agent_host::reply_notifications::Pipeline> {
+    codebot_agent_host::reply_notifications::install(&host(context), ports)
 }
 
 fn config(context: &Context) -> AgentHostConfig {
