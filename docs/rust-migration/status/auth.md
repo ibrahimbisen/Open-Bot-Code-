@@ -97,7 +97,7 @@ tokens, tickets and keys are left out of every log line.
 
 ## Handoff (2026-12-10 04:10, second session)
 
-Done in this session (commits `0d9939403` and the next `rust: auth:` commit):
+Done in this session (commits `0d9939403`, `c9ee8e8a6` and the `rust: auth: core test` commit):
 - The shared `CentralAuth` (`crates/account/src/service.rs`) now overrides the trait methods that other streams added
   after 02:22: the webhook route register and revoke (SRV2), and the relay routes, Slack, Discord and Telegram links
   (MSG3). Before, these answered `error.auth.hostCredentialUnavailable` even when signed in.
@@ -109,22 +109,22 @@ Done in this session (commits `0d9939403` and the next `rust: auth:` commit):
   `auth:get-state` (`channels/auth.rs`).
 - Checked: every public `CentralAuthManager` method has a Rust counterpart, and every handler of
   `account-handlers.ts` has its channel with the same payload checks. The retry timers and their constants match.
-  `port-auth` passed 6/6 in e2e (`e2e.md`).
+  `port-auth` passed 6/6 in an earlier QA-E2E run (`e2e.md`), not rerun here.
 
 Test commands (through `$OBC/tools/heavy.sh`):
 - `cargo test -p codebot-account --offline`: 35 unit, 21 `central_auth`, 4 `rpc`, all pass (04:55).
 - `cargo clippy -p codebot-account --all-targets --offline -- -D warnings`: clean.
 - `cargo test -p codebot-app-services --offline`: the account tests pass; 1 failure that is not AUTH's
   (`agents::tests::the_methods_are_methods_of_the_typescript_agent_service`: `initializeAgent`).
-- `cargo test -p codebot-core --offline --lib -- channels::auth channels::tests`: NOT run yet. At 04:44 and 04:50
-  the core test build was red in other streams' files (`local_model_servers/inputs.rs`, then WS's
-  `computer_use.rs`). The new core test in `channels/auth.rs` has not compiled yet.
+- `cargo test -p codebot-core --offline --lib -- channels::auth channels::tests`: 12 pass, including both
+  `channels::auth::tests` (05:40).
 
 Next steps, in order:
 1. When a stream asks, add the remaining inherent methods to the shared trait: pushes, `relay_fetch`,
    `download_as_host`, `verify_remote_session_ticket`, remote sessions and hosts, invite preview and accept, the
    transferred owner session.
-2. Rerun `port-auth` in Tauri mode after the core builds again (data folder `$OBC/data/auth/`).
+2. Rerun `port-auth` in Tauri mode (data folder `$OBC/data/auth/`). The 6/6 in `e2e.md` is QA-E2E's earlier run,
+   not a run after this session's changes.
 
 ## Handoff (2026-12-10, wrap-up, first session)
 

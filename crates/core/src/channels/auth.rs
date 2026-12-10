@@ -110,3 +110,89 @@ fn register(registry: &mut Registry, context: &Context) {
     context.on_shutdown(PROFILE_REFRESH_TEARDOWN_ORDER, "account profile refresh", move || async move { refresh.stop() });
     context.on_shutdown(TEARDOWN_ORDER, "the account runtime", move || async move { account.stop().await });
 }
+
+#[cfg(test)]
+mod tests {
+    //! The account in the app's core: the renderer's first `auth:get-state` (the app leaves "Connecting…" on it) is
+    //! answered over the line protocol by the installed account, the same one the other groups read from
+    //! `services.account()`, and each state change reaches `account_events()` before `auth:event` reaches the windows.
+    use super::GROUP;
+    use crate::{Services, ServicesConfig};
+    use codebot_bridge::server::{ServerConfig, serve};
+    use serde_json::{Value, json};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio_util::sync::CancellationToken;
+
+    async fn next<R: tokio::io::AsyncBufRead + Unpin>(lines: &mut tokio::io::Lines<R>) -> Value {
+        let line = tokio::time::timeout(Duration::from_secs(10), lines.next_line()).await.expect("timeout").unwrap().expect("closed");
+        serde_json::from_str(&line).unwrap()
+    }
+
+    #[test]
+    fn the_lists_are_those_of_the_account_crate() {
+        assert_eq!(GROUP.requests, codebot_account::rpc::RENDERER_METHODS);
+        assert_eq!(GROUP.events, codebot_account::rpc::RENDERER_EVENTS);
+    }
+
+    #[tokio::test]
+    async fn the_first_get_state_is_answered_by_the_shared_account() {
+        if std::env::var_os(codebot_account::settings::ENVIRONMENT_VARIABLE).is_some() {
+            return; // A fixed account service address: not this test's case (no service is called here).
+        }
+        let folder = tempfile::tempdir().unwrap();
+        let order = Arc::new(Mutex::new(Vec::<String>::new()));
+        let windows = Arc::clone(&order);
+        let mut config = ServicesConfig::with_shared_folders(Vec::new()).with_user_data(folder.path().to_path_buf());
+        config.app_events = Some(Arc::new(move |event: String, payload: Value| {
+            if event == "auth:event" {
+                windows.lock().unwrap().push(format!("window {payload}"));
+            }
+        }));
+        let services = Services::register_with(config);
+        let hub = Arc::clone(&order);
+        let _changed = services.background.services.account_events().subscribe(move |name, args| {
+            if name == "changed" {
+                hub.lock().unwrap().push(format!("{name} {}", args[0]));
+            }
+        });
+        let shared = services.background.services.account();
+
+        let (client, server_side) = tokio::io::duplex(1 << 16);
+        let (read, write) = tokio::io::split(server_side);
+        let stop = CancellationToken::new();
+        let server = tokio::spawn(serve(BufReader::new(read), write, services.registry, ServerConfig::default(), stop.clone()));
+        let (client_read, mut client_write) = tokio::io::split(client);
+        let mut lines = BufReader::new(client_read).lines();
+        assert_eq!(next(&mut lines).await["event"], "$/ready");
+        let mut state = Value::Null;
+        for id in 1..=50 {
+            let frame = json!({ "id": id, "method": "auth:get-state", "params": null });
+            client_write.write_all(format!("{frame}\n").as_bytes()).await.unwrap();
+            let reply = next(&mut lines).await;
+            assert_eq!(reply["id"], id, "{reply}");
+            state = reply["result"].clone();
+            if state["status"] != "loading" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        // No account service address (Electron's `account-service-settings.ts`): signed out, nothing is fetched.
+        assert_eq!(state, json!({ "status": "signed_out" }));
+        assert_eq!(shared.get_state().await.unwrap(), state, "services.account() is the installed account");
+        assert!(!shared.has_session().await);
+        let frame = json!({ "id": 99, "method": "auth:get-service-settings", "params": null });
+        client_write.write_all(format!("{frame}\n").as_bytes()).await.unwrap();
+        let reply = next(&mut lines).await;
+        assert_eq!(reply["result"], json!({ "url": null, "fixedByEnvironment": false }), "{reply}");
+        assert_eq!(
+            *order.lock().unwrap(),
+            [r#"changed {"status":"signed_out"}"#.to_owned(), r#"window {"status":"signed_out"}"#.to_owned()],
+            "forwardCentralAuth: the services first, then the windows"
+        );
+        stop.cancel();
+        let _ = server.await;
+        services.background.shutdown().await;
+    }
+}
