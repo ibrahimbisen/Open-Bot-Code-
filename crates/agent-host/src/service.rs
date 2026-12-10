@@ -60,6 +60,31 @@ impl AgentService for AgentHost {
             .await?)
     }
 
+    /// The `channelFiles(channelId)` source of the storage scan: the files of the channel's messages, `None` for a
+    /// channel that does not exist.
+    async fn storage_channel_files(&self, channel_id: &str) -> Result<Option<Vec<Value>>, ServiceError> {
+        let channel_id = channel_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move { crate::storage_files::channel_files(&host, &channel_id) }).await?)
+    }
+
+    /// The `workflowFiles()` source of the storage scan (`workflowFileOwners`).
+    async fn storage_workflow_files(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::storage_files::workflow_files(&host) }).await?)
+    }
+
+    /// `listMemories(agentId)` (`AgentMemories.list`): the agent's memories, refused for an unknown agent.
+    async fn list_memories(&self, agent_id: &str) -> Result<Vec<Value>, ServiceError> {
+        let agent_id = agent_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move {
+            let list = host
+                .memories()
+                .with(&host, |memories| memories.list(&agent_id))
+                .map_err(|error| AgentError::new(error.message))?;
+            list.iter().map(|memory| serde_json::to_value(memory).map_err(|error| AgentError::new(error.to_string()))).collect()
+        })
+        .await?)
+    }
+
     // ---------- start (BOOT) ----------
 
     /// `setPreferredProvider(provider, model)`: `#providers.setPreferredProvider(provider, #initialized, model)`.

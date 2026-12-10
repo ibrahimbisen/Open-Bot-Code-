@@ -50,6 +50,8 @@ pub mod lifecycle;
 pub mod live_voice;
 pub mod memories;
 pub mod pins;
+// STORAGE-3: the channel and workflow file sources of the storage scan.
+pub mod storage_files;
 pub mod mailbox;
 pub mod ports;
 pub mod profile;
@@ -170,6 +172,7 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
     attention::register_ports(host, "turns");
     // The stages of `#emit` (`channels.event`, `messaging.event`, `tasks.event`), the task hook of the turn route and
     // the task, channel, lane and wait ports of the turn engine (AGENT-TASKS).
+    channels::events::install(host);
     threads::install(host);
     threads::register_ports(host, "turns");
     // The agent store's ports (`store.*`) and `hooks.listAgents` of the turn engine (AGENT-STORE).
