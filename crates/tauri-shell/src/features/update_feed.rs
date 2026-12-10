@@ -351,10 +351,21 @@ mod tests {
         let updater = &config["plugins"]["updater"];
         let release = file_url(RELEASE_FEED_URL, TAURI_MANIFEST).unwrap();
         assert_eq!(updater["endpoints"], json!([release.as_str()]));
-        // http is checked by `parse` (own network only), as in Electron; the plugin must not refuse it.
-        assert_eq!(updater["dangerousInsecureTransportProtocol"], json!(true));
+        // The release feed is https: the plugin must refuse http (no insecure transport in a release).
+        assert!(updater.get("dangerousInsecureTransportProtocol").is_none());
         // `quitAndInstall(false, true)`: the installer shows its progress and starts the app again.
         assert_eq!(updater["windows"]["installMode"], json!("passive"));
+    }
+
+    #[test]
+    fn the_release_config_never_uses_the_spike_identifier() {
+        for file in ["tauri.release.conf.json", "tauri.updater.conf.json", "tauri.velm.conf.json"] {
+            let text = std::fs::read_to_string(format!("{}/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+            assert!(!text.contains("tauri-spike"), "{file}");
+        }
+        let release = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tauri.release.conf.json")).unwrap();
+        let release: Value = serde_json::from_str(&release).unwrap();
+        assert_eq!(release["identifier"], json!("app.codebot.desktop"));
     }
 
     #[test]
