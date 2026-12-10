@@ -167,7 +167,13 @@ Done:
   started at register, stop at 85, relay socket closed at 86, the GitHub relay stopped at 85.5. Dependency line in
   `crates/core/Cargo.toml` (and `codebot-messaging-app` in the `codebot-core` deps of Cargo.lock): in the work tree,
   NOT committed by me (both files carry other streams' uncommitted lines; CORE3 or the next committer of those files
-  takes it). Core `cargo test --lib channels::`: the messaging test passes (the one failure is `channels::app` fonts).
+  takes it). Core `cargo test --lib channels::`: `the_channels_are_those_of_the_messaging_app_crate` passes (the one
+  failure is `channels::app` fonts). NOT RUN yet: `the_launch_calls_answer_over_the_app_database` (the overviews and
+  `get-direct-mode` through the registry over the real `codebot.db`); at 05:05 the core tests did not build because of
+  another stream's `channels/computer_use.rs:361` (mid-edit). Run: `heavy.sh cargo test -p codebot-core --offline --lib
+  channels::messaging`.
+- `RoutineOutbound` blocks on the runtime: safe, `routine-results:*` and the sweep run on `spawn_blocking` threads.
+- `codebot-messaging --features db,keyring`: 195 tests pass. `codebot-messaging-app`: 46 pass, clippy clean.
 - Relay account: the routes, unlinks and Telegram link call the `CentralAuth` methods
   `issue_{webhook,github,slack,discord,telegram}_route`, `unlink_{slack_workspace,discord_guild,telegram_chat}`,
   `create_telegram_link` (AUTH serves them since `0d9939403`).

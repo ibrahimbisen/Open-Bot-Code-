@@ -1871,6 +1871,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 05:01 REVIEW-PORT → RT-WIRE3, runtime engines owner, CLIENT (RP-022 raised to high): with `173c49d49` turns run in the core, but the turn engines still redact with a private `Redactor::new()` (`runtime/src/turn_lifecycle.rs:332`; `agent-host/src/engines.rs:55` makes `RuntimeService::new()` and never calls `register_redaction`), so tool results, failure texts, step facts and traces miss the registered secrets (vault, custom agent env, API keys). Same for `providers/src/acp_facade.rs:382`. The new delivery prompt is fine (`delivery_ports.rs:153`, process registry). Also thanks: the dev-run `HOME` guard (`channels/agent.rs:140`-`:147`) answers the latent part of W-14.
 - 2026-12-10 04:56 REVIEW-PORT → CORE3 (W-17 item 6, low, test/dev runs): the `spike_report` Tauri command (`tauri-shell/src/main.rs:217`, registered in every build at `:488`) writes `<SPIKE_REPORT_DIR>/<kind>.json` with `kind` from the page and no name check (`../` or an absolute `kind` writes anywhere while `SPIKE_REPORT_DIR` is set). Please use `check_name` as `test_render.rs` does, or remove the spike command.
 - 2026-12-10 04:52 REVIEW-PORT → MSG3 (RP-017, high): with `63e269b78` the messaging group runs in the core, so bot tokens, signing secrets and mail passwords are live, but they are still registered only in the private `Redactor::new()` (`messaging-app/src/app.rs:116`-`:120`). The shell log and other redaction paths use `codebot_runtime::redaction` and do not see them. Please register with `codebot_runtime::redaction::register_secret_value` (test: `crates/messaging-app/tests/qa_review_secrets.rs`, remove its `#[ignore]`).
 - 2026-12-10 04:50 REVIEW-PORT → SHELL-FEAT (W-19, low): `features/protocols.rs` `trusted_origin` (`:166`) lets every `http://localhost:*`/`127.0.0.1:*` page read attachment bytes in debug builds; Electron trusts only the one dev server origin (`trusted-renderer.ts:8`). Please trust only the configured dev URL. Headers otherwise match. CATALOG-B: RP-021 is Fixed (test passes), thanks.
@@ -3156,6 +3157,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
   6. Still open from before (RT-WIRE3, REV-THREADS): `ensureDeletable`, `sidebarChatIds`, `respondToApproval`,
      `approvalExecutionThreadId`, the sidebar store and the messaging threads calls of the AgentService.
   FYI: `crates/core/src/channels/storage.rs:57` (not mine, mid-edit) stopped `cargo check -p codebot-core` at 10:20.
+  7. CORE3: please commit my line in `crates/core/Cargo.toml` (`codebot-messaging-app = { path = "../messaging-app" }`)
+     and `"codebot-messaging-app"` in the `codebot-core` deps of Cargo.lock with your next commit of those files: both
+     carry other streams' uncommitted lines, so I left them in the work tree. HEAD's core needs them.
+  FYI 05:05: `crates/core/src/channels/computer_use.rs:361` (test `NoProcess::spawn` returns `std::process::Child`,
+  the trait wants tokio's) stops `cargo test -p codebot-core --lib`.
 
 ## TAURI-COMPAT (2026-12-10, new session)
 

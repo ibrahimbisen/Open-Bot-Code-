@@ -8,6 +8,10 @@
 //!
 //! The relay socket is the app's one signal ingress: the host events take its webhook part with [`webhook_ingress`].
 //!
+//! Only an app without a TypeScript main process (the Tauri shell) registers the channel groups (a core with a data
+//! folder); the sidecar of the Electron app never starts this service, so the TypeScript `MessagingService` and this
+//! one never run side by side.
+//!
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
 use super::{Context, Group, SECRET_STORAGE_UNAVAILABLE};
 use codebot_bridge::server::Registry;
@@ -267,6 +271,56 @@ impl WebhookIngress for RelayWebhooks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use codebot_bridge::server::{ServerConfig, serve};
+    use serde_json::json;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    /// The app's launch calls of the messaging pages, through the core's registry over the app's real database (a
+    /// new data folder): every overview answers an empty list, direct mode is on, and the core stops.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_launch_calls_answer_over_the_app_database() {
+        crate::channels::use_test_keys(None);
+        let data = tempfile::tempdir().unwrap();
+        let config = crate::ServicesConfig::with_shared_folders(vec![]).with_user_data(data.path().to_path_buf());
+        let services = crate::Services::register_with(config);
+        let background = services.background.clone();
+        let (client, server_side) = tokio::io::duplex(1 << 16);
+        let (read, write) = tokio::io::split(server_side);
+        let cancel = tokio_util::sync::CancellationToken::new();
+        tokio::spawn(serve(BufReader::new(read), write, services.registry, ServerConfig::default(), cancel));
+        let (client_read, mut client_write) = tokio::io::split(client);
+        let mut lines = BufReader::new(client_read).lines();
+        let calls = [
+            "messaging:get-slack-overview",
+            "messaging:get-discord-overview",
+            "messaging:get-telegram-overview",
+            "messaging:get-whatsapp-overview",
+            "messaging:get-direct-mode",
+        ];
+        let mut answers = Vec::new();
+        for (id, method) in calls.iter().enumerate() {
+            let request = json!({ "id": id, "method": method, "params": null });
+            client_write.write_all(format!("{request}\n").as_bytes()).await.unwrap();
+            let answer = loop {
+                let line = tokio::time::timeout(Duration::from_secs(10), lines.next_line())
+                    .await
+                    .unwrap_or_else(|_| panic!("{method} answers within 10 s"))
+                    .unwrap()
+                    .unwrap();
+                let message: Value = serde_json::from_str(&line).unwrap();
+                if message["id"] == json!(id) {
+                    break message;
+                }
+            };
+            answers.push(answer);
+        }
+        tokio::time::timeout(Duration::from_secs(15), background.shutdown()).await.expect("the background stops");
+        for answer in &answers[..3] {
+            assert_eq!(answer["result"], json!({ "connections": [] }), "{answer}");
+        }
+        assert!(answers[3].get("result").is_some(), "{}", answers[3]);
+        assert_eq!(answers[4]["result"], json!({ "available": true }), "{}", answers[4]);
+    }
 
     #[test]
     fn the_channels_are_those_of_the_messaging_app_crate() {
