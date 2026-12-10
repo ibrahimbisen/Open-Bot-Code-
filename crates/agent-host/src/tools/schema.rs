@@ -7,6 +7,8 @@
 //! - A check issue (`too_small`, `too_big`, `invalid_format`, `custom`) lets the next checks run; any other issue
 //!   (`invalid_type`, `invalid_value`, `invalid_union`, `unrecognized_keys`) aborts them: a `.refine` runs only when
 //!   no aborting issue came before it in the same schema.
+//! - An array longer than its `.max()` gets only its `too_big` issue, which aborts (zod 4.6 `capSize`); its items are
+//!   not parsed.
 //! - A union whose options all fail, with exactly one option that did not abort, gives that option's issues; else one
 //!   `invalid_union` issue (`Invalid input`) with the issues of every option.
 //!
@@ -286,9 +288,13 @@ pub fn js_trim(text: &str) -> &str {
     text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
 }
 
-/// zod's `aborted`: an issue that is not a check issue.
+/// zod's `aborted`: an issue that is not a check issue, or an array's `too_big` (zod 4.6 `capSize` sets
+/// `continue = false` on it).
 fn aborted(issues: &[Issue]) -> bool {
-    issues.iter().any(|found| !matches!(found.code, Code::TooSmall | Code::TooBig | Code::InvalidFormat))
+    issues.iter().any(|found| {
+        !matches!(found.code, Code::TooSmall | Code::TooBig | Code::InvalidFormat)
+            || (found.code == Code::TooBig && found.fields.iter().any(|(key, value)| *key == "origin" && value == "array"))
+    })
 }
 
 fn issue(path: &[Seg], code: Code, message: &str, fields: Vec<(&'static str, Value)>) -> Issue {

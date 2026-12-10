@@ -150,8 +150,19 @@ pub fn register_ports(host: &Arc<AgentHost>) {
         ports.answer(SCOPE, "sidebar.mutate", move |request| {
             let host = with_host()?;
             let action = crate::admin::inputs::parse_sidebar_layout_action(request.arg(0)).map_err(|error| error.message)?;
-            // `knownIds` is `ids.agents` and `ids.channels`: the chat ids that `sidebarChatIds()` lists on this host.
-            crate::admin::mutate_sidebar_layout(&host, &action).map_err(|error| error.message)
+            // `sidebarLayout.mutate(action, new Set(knownIds))`, then the store's `changed` event (index.ts: to the
+            // window only, `forwardAgentEvent`).
+            let known: Vec<String> = request
+                .arg(1)
+                .as_array()
+                .map(|ids| ids.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                .unwrap_or_default();
+            let (layout, changed) =
+                crate::admin::with_layout(&host, |store| store.mutate(&action, &known)).map_err(|error| error.message)?;
+            if changed {
+                host.forward_agent_event(json!({ "type": "sidebar-layout-changed", "layout": layout }));
+            }
+            Ok(layout)
         });
     }
     // The Rust host has no channel service yet (AGENT-TASKS): it knows no channel, as `lifecycle::sidebar_chat_ids`.
