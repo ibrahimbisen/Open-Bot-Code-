@@ -27,7 +27,7 @@ pub mod sign_in;
 pub mod texts;
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use async_trait::async_trait;
 use codebot_bridge::server::{Call, EventSink, Registry};
@@ -46,6 +46,31 @@ use crate::settings::SettingsStore;
 /// `CODEBOT_E2E_SIGN_IN_PAGE_FILE`: in a build that is not packaged the sign-in page address goes to this file, not
 /// to the browser.
 pub const SIGN_IN_PAGE_FILE_VARIABLE: &str = "CODEBOT_E2E_SIGN_IN_PAGE_FILE";
+
+/// The value of [`SIGN_IN_PAGE_FILE_VARIABLE`] once [`take_sign_in_page_file`] took it out of the environment.
+static TAKEN_SIGN_IN_PAGE_FILE: OnceLock<Option<PathBuf>> = OnceLock::new();
+
+/// Electron's `signInPageOpener`: reads [`SIGN_IN_PAGE_FILE_VARIABLE`] and deletes it from the environment, so that
+/// child processes (agents, tools, local servers) do not get it. [`AccountConfig::from_env`] then uses the value taken
+/// here. The app's `main()` calls it while the process has one thread (changing the environment is not sound once
+/// other threads may read it); without that call (the sidecar, tests) the variable is read and stays.
+#[allow(unsafe_code)]
+pub fn take_sign_in_page_file() {
+    let value = std::env::var_os(SIGN_IN_PAGE_FILE_VARIABLE);
+    if value.is_some() {
+        // SAFETY: called from `main()` before any other thread starts (see above), so nothing reads the environment
+        // at the same time.
+        unsafe { std::env::remove_var(SIGN_IN_PAGE_FILE_VARIABLE) };
+    }
+    let _ = TAKEN_SIGN_IN_PAGE_FILE.set(value.filter(|v| !v.is_empty()).map(PathBuf::from));
+}
+
+fn sign_in_page_file_from_env() -> Option<PathBuf> {
+    match TAKEN_SIGN_IN_PAGE_FILE.get() {
+        Some(taken) => taken.clone(),
+        None => std::env::var_os(SIGN_IN_PAGE_FILE_VARIABLE).filter(|v| !v.is_empty()).map(PathBuf::from),
+    }
+}
 
 /// What [`Account::new`] needs.
 pub struct AccountConfig {
@@ -72,7 +97,7 @@ impl AccountConfig {
         let mut config = Self::new(user_data);
         config.environment_url = std::env::var(settings::ENVIRONMENT_VARIABLE).ok();
         if !packaged {
-            config.sign_in_page_file = std::env::var_os(SIGN_IN_PAGE_FILE_VARIABLE).filter(|v| !v.is_empty()).map(PathBuf::from);
+            config.sign_in_page_file = sign_in_page_file_from_env();
         }
         config
     }

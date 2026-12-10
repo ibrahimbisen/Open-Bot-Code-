@@ -56,6 +56,10 @@ pub const GROUP: Group = Group {
     register,
 };
 
+/// Electron's `signInPageOpener` deletes `CODEBOT_E2E_SIGN_IN_PAGE_FILE` after reading it (child processes do not get
+/// it). The shell's `main()` calls this while the process has one thread; the account then uses the value taken.
+pub use codebot_account::take_sign_in_page_file;
+
 /// `TEARDOWN_ORDER.centralAuth` of `src/main/application-services.ts`.
 const TEARDOWN_ORDER: f64 = 115.0;
 
