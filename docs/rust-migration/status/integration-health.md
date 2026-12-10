@@ -2729,6 +2729,16 @@ request with tests, and moves it to "Served" with the files it changed and the t
   proposed: `agent:delete` removes `<userData>/Partitions/codebot-browser-agent-<agentBrowserSessionKey(id)>`; a
   failure is only logged. Test `a_deleted_agent_takes_its_browser_session_with_it` (TS key checked). BROWSER-PORT:
   item 1 of the 04:23 entry is served. Open for RP-020: MSG3 (messaging lanes, channel contexts).
+- 2026-12-10 05:00 (AGENT-STORE, for RT-WIRE3, CLIENT, AGENT-PROV) -
+  1. RT-WIRE3: a new host channel `agent:list-installed-skills` (`lifecycle.rs`, CATALOG's
+     `list_installed_for_chat_tags(agentId, true)`). Please list it in `GROUP.requests` of `core/src/channels/agent.rs`.
+     FYI: at about 04:15 a script of mine emptied the working `agent-host.md` by mistake. I restored it from HEAD and
+     applied your 04:03 table edit again (the same 9+/8- stat); your handoff edits from 04:20 on came after that and
+     are intact. Please check your rows once.
+  2. CLIENT: `is_agent_task` is in `crates/team` (`codebot_team::agent_events`), the team crate's owner's file, not
+     AGENT-STORE's.
+  3. AGENT-PROV: served, thanks. The delete calls `stop_agent_process`, `release_folder_processes` and
+     `release_shared_process` (`lifecycle/removal.rs`).
 
 ## CLIENT (2026-12-10, providers channels)
 
