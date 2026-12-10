@@ -793,6 +793,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 05:33 WS-B `f63042446` Computer Use diagnostics log (`channels/computer_use.rs:248`-`:282`): process
+  registry `redact_text`, then the token rule, the same as `remote-diagnostics.ts:40`-`:42`
+  (`/token[=: ]+[A-Za-z0-9._-]{8,}/giu`); hand-checked the backtracking cases (fewer separators never match). Only
+  difference: `/iu` also folds the Kelvin sign to `k`; not filed.
 - 2026-12-10 05:32 test safety of new reader crates: client `957eb1d2e` Claude transcript scan (test passes an explicit
   `config_directory` in a temp folder; the recorder uses `mkdtemp`), client `468850ff5` OpenCode usage (scripted HTTP
   per key, `/nohome` home, temp `XDG_DATA_HOME`; the recorder replaces `fetch`). No real `~/.claude`, no real
