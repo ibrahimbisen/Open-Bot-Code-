@@ -156,7 +156,8 @@ mod tests {
         assert_eq!(error(br#"{"id":1}"#).id, Some(Id::Num(1)));
         assert_eq!(error(br#"{"id":"x","method":5}"#).id, Some(Id::Str("x".into())));
         // Not an object (also not an array read as a tuple), or an id that cannot be one: no id.
-        for frame in [&br#"[1]"#[..], br#"[1,"echo",{}]"#, b"7", br#"{"id":-1,"method":"ping"}"#, br#"{"id":1.5,"method":"ping"}"#, br#"{"id":[1],"method":"ping"}"#] {
+        let frames: [&[u8]; 6] = [br#"[1]"#, br#"[1,"echo",{}]"#, b"7", br#"{"id":-1,"method":"ping"}"#, br#"{"id":1.5,"method":"ping"}"#, br#"{"id":[1],"method":"ping"}"#];
+        for frame in frames {
             assert_eq!(error(frame).error.code, code::INVALID_REQUEST, "{}", String::from_utf8_lossy(frame));
             assert_eq!(error(frame).id, None, "{}", String::from_utf8_lossy(frame));
         }

@@ -51,7 +51,15 @@ async fn run() {
             continue;
         }
         let out = out_tx.clone();
-        match serde_json::from_str::<Request>(&line) {
+        // `JSON.stringify` writes a lone UTF-16 surrogate (text cut inside an emoji) as an escape that `JSON.parse` reads;
+        // it is read as U+FFFD. A line that is still not a request is answered with its id when it shows one (the id is
+        // the first key the TS side writes), so the TS call fails now instead of at its time limit.
+        let parsed = codebot_line_json::parse_value(line.as_bytes());
+        let id = match &parsed {
+            Ok(value) => value.get("id").cloned().unwrap_or(serde_json::Value::Null),
+            Err(_) => codebot_line_json::leading_id(line.as_bytes()).unwrap_or(serde_json::Value::Null),
+        };
+        match parsed.and_then(serde_json::from_value::<Request>) {
             Ok(request) => {
                 let host = host.clone();
                 let id = request.id.clone();
@@ -66,7 +74,7 @@ async fn run() {
                 });
             }
             Err(error) => {
-                let reply = json!({ "id": null, "ok": false, "error": { "code": "INVALID_REQUEST", "message": error.to_string() } });
+                let reply = json!({ "id": id, "ok": false, "error": { "code": "INVALID_REQUEST", "message": error.to_string() } });
                 let _ = out.send(reply.to_string()).await;
             }
         }

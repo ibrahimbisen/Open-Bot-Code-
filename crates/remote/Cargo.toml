@@ -23,6 +23,8 @@ tokio-util = { version = "0.7", features = ["rt"] }
 serde = { version = "1", features = ["derive"] }
 # preserve_order: JS objects keep insertion order; float_roundtrip: JSON.parse rounds numbers exactly (both already used by `team`).
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+# REV-RT: request lines from `JSON.stringify` with a lone UTF-16 surrogate escape are read like `JSON.parse` reads them.
+codebot-line-json = { path = "../line-json" }
 thiserror = "2"
 sha2 = "0.10"
 rand = "0.9"

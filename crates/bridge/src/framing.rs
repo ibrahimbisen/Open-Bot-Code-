@@ -4,17 +4,22 @@
 //! so one bad frame does not end the connection and memory use stays bounded.
 use tokio::io::{AsyncBufRead, AsyncBufReadExt};
 
+/// How many bytes of a line over the limit are kept (see [`Frame::TooLong`]).
+pub const HEAD_BYTES: usize = 64;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Frame {
     /// One line without the newline (and without a trailing `\r`).
     Line(Vec<u8>),
-    /// A line over the limit. `skipped` is how many bytes were dropped.
-    TooLong { skipped: usize },
+    /// A line over the limit. `skipped` is how many bytes were dropped; `head` keeps the first [`HEAD_BYTES`] of them,
+    /// enough to read the request id that `JSON.stringify` writes first.
+    TooLong { skipped: usize, head: Vec<u8> },
     Eof,
 }
 
 pub async fn read_frame<R: AsyncBufRead + Unpin>(reader: &mut R, max: usize) -> std::io::Result<Frame> {
     let mut line: Vec<u8> = Vec::new();
+    let mut head: Vec<u8> = Vec::new();
     let mut total = 0usize;
     let mut overflow = false;
     loop {
@@ -23,7 +28,7 @@ pub async fn read_frame<R: AsyncBufRead + Unpin>(reader: &mut R, max: usize) -> 
             if available.is_empty() {
                 // End of input. Keep a final line that has no newline.
                 return Ok(if overflow {
-                    Frame::TooLong { skipped: total }
+                    Frame::TooLong { skipped: total, head }
                 } else if line.is_empty() {
                     Frame::Eof
                 } else {
@@ -33,19 +38,23 @@ pub async fn read_frame<R: AsyncBufRead + Unpin>(reader: &mut R, max: usize) -> 
             let newline = available.iter().position(|b| *b == b'\n');
             let take = newline.unwrap_or(available.len());
             total += take;
-            if !overflow {
-                if line.len() + take > max {
-                    overflow = true;
-                    line = Vec::new();
-                } else {
-                    line.extend_from_slice(&available[..take]);
-                }
+            if overflow {
+                let room = HEAD_BYTES.saturating_sub(head.len());
+                head.extend_from_slice(&available[..take.min(room)]);
+            } else if line.len() + take > max {
+                overflow = true;
+                head = line[..line.len().min(HEAD_BYTES)].to_vec();
+                line = Vec::new();
+                let room = HEAD_BYTES - head.len();
+                head.extend_from_slice(&available[..take.min(room)]);
+            } else {
+                line.extend_from_slice(&available[..take]);
             }
             (newline.map_or(take, |n| n + 1), newline.is_some())
         };
         reader.consume(consumed);
         if done {
-            return Ok(if overflow { Frame::TooLong { skipped: total } } else { Frame::Line(strip_cr(line)) });
+            return Ok(if overflow { Frame::TooLong { skipped: total, head } } else { Frame::Line(strip_cr(line)) });
         }
     }
 }
@@ -90,7 +99,7 @@ mod tests {
     #[tokio::test]
     async fn skips_a_long_line_and_continues() {
         let got = frames(b"0123456789\nok\n", 4, 3).await;
-        assert_eq!(got, vec![Frame::TooLong { skipped: 10 }, Frame::Line(b"ok".to_vec()), Frame::Eof]);
+        assert_eq!(got, vec![Frame::TooLong { skipped: 10, head: b"0123456789".to_vec() }, Frame::Line(b"ok".to_vec()), Frame::Eof]);
     }
 
     #[tokio::test]
@@ -102,6 +111,25 @@ mod tests {
     #[tokio::test]
     async fn a_line_at_the_limit_is_accepted() {
         let got = frames(b"abcd\nabcde\n", 4, 64).await;
-        assert_eq!(got, vec![Frame::Line(b"abcd".to_vec()), Frame::TooLong { skipped: 5 }, Frame::Eof]);
+        assert_eq!(got, vec![Frame::Line(b"abcd".to_vec()), Frame::TooLong { skipped: 5, head: b"abcde".to_vec() }, Frame::Eof]);
+    }
+
+    #[tokio::test]
+    async fn a_long_line_keeps_its_first_bytes() {
+        let mut input = br#"{"id":42,"method":"echo","params":""#.to_vec();
+        input.extend(std::iter::repeat_n(b'x', 1000));
+        input.extend_from_slice(b""}
+next
+");
+        for capacity in [1, 7, 64, 4096] {
+            let got = frames(&input, 100, capacity).await;
+            let Frame::TooLong { skipped, head } = &got[0] else { panic!("{got:?}") };
+            assert_eq!(*skipped, input.len() - 6, "capacity {capacity}");
+            assert_eq!(head.as_slice(), &input[..HEAD_BYTES], "capacity {capacity}");
+            assert_eq!(got[1], Frame::Line(b"next".to_vec()));
+        }
+        // A last line over the limit without a newline keeps its head too.
+        let got = frames(b"0123456789", 4, 3).await;
+        assert_eq!(got, vec![Frame::TooLong { skipped: 10, head: b"0123456789".to_vec() }, Frame::Eof]);
     }
 }

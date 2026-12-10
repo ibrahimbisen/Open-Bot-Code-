@@ -3,6 +3,7 @@
 //! Modules:
 //! - `protocol`: message types and error codes.
 //! - `framing`: newline-delimited frames with a size limit.
+//! - `line_json`: lenient reading of lines that JavaScript wrote (lone UTF-16 surrogates, the request id of a bad line).
 //! - `runtime`: the tokio runtime pattern (see `docs/rust-migration/runtime-pattern.md`).
 //! - `server`: request routing, cancellation, backpressure, shutdown.
 //! - `sidecar`: the process main loop shared by the `codebot-core` binary (crate `codebot-core`).
@@ -11,6 +12,8 @@
 pub mod conformance;
 pub mod framing;
 pub mod handlers;
+/// Lenient reading of lines that JavaScript wrote (crate `codebot-line-json`).
+pub use codebot_line_json as line_json;
 pub mod protocol;
 pub mod runtime;
 pub mod server;

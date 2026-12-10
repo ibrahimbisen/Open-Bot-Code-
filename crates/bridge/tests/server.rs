@@ -126,9 +126,34 @@ async fn oversized_frames_are_rejected_and_the_stream_continues() {
     let mut h = start(Registry::with_builtin(), config).await;
     let big = format!("{{\"id\":1,\"method\":\"echo\",\"params\":\"{}\"}}\n", "x".repeat(500));
     h.write.write_all(big.as_bytes()).await.unwrap();
-    assert_eq!(h.recv().await["error"]["code"], -32002);
+    let r = h.recv().await;
+    assert_eq!(r["error"]["code"], -32002);
+    // The id is read from the first bytes, so the TS request is settled now (not at its time limit).
+    assert_eq!(r["id"], 1);
+    let big = format!("{{\"method\":\"echo\",\"params\":\"{}\"}}\n", "x".repeat(500));
+    h.write.write_all(big.as_bytes()).await.unwrap();
+    assert_eq!(h.recv().await["id"], Value::Null);
     h.send(json!({"id":2,"method":"ping"})).await;
     assert_eq!(h.recv().await["id"], 2);
+}
+
+/// What V8 writes for a string cut inside an emoji (`"🎉".slice(0, 1)`): the frame is read with U+FFFD (QA-RT bug #6),
+/// and a frame that is still not JSON or has a wrong shape is answered with its id.
+#[tokio::test]
+async fn lone_surrogates_and_bad_frames_keep_their_id() {
+    let mut h = start(Registry::with_builtin(), ServerConfig::default()).await;
+    h.write.write_all(b"{\"id\":1,\"method\":\"echo\",\"params\":{\"text\":\"Plan \\ud83c\",\"\\udc00\":\"\\ud83c\\udf89\"}}\n").await.unwrap();
+    let r = h.recv().await;
+    assert_eq!(r["id"], 1, "{r}");
+    assert_eq!(r["result"], json!({"text": "Plan \u{FFFD}", "\u{FFFD}": "🎉"}));
+    h.write.write_all(b"{\"id\":2,\"method\":\"echo\",\"params\":{\"text\":\n").await.unwrap();
+    let r = h.recv().await;
+    assert_eq!((r["id"].clone(), r["error"]["code"].clone()), (json!(2), json!(-32700)), "{r}");
+    h.send(json!({"id":3,"method":7})).await;
+    let r = h.recv().await;
+    assert_eq!((r["id"].clone(), r["error"]["code"].clone()), (json!(3), json!(-32600)), "{r}");
+    h.send(json!({"id":4,"method":"ping"})).await;
+    assert_eq!(h.recv().await["result"]["pong"], true);
 }
 
 #[tokio::test]

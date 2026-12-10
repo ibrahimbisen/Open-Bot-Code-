@@ -7,7 +7,7 @@
 //! Shutdown order: stop reading, cancel running requests, wait (with a time limit),
 //! drop the queue, flush the writer, return.
 use crate::framing::{Frame, read_frame};
-use crate::protocol::{Id, Incoming, Outgoing, PROTOCOL_VERSION, RpcError, code, encode, parse_incoming};
+use crate::protocol::{BadFrame, Id, Incoming, Outgoing, PROTOCOL_VERSION, RpcError, code, encode, leading_id, parse_incoming};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::future::Future;
@@ -157,9 +157,10 @@ where
                 break ExitReason::ReadError;
             }
             Ok(Frame::Eof) => break ExitReason::InputClosed,
-            Ok(Frame::TooLong { skipped }) => {
+            Ok(Frame::TooLong { skipped, head }) => {
+                // The id comes first in a request from `JSON.stringify`, so the caller learns which request failed.
                 let error = RpcError::new(code::FRAME_TOO_LARGE, format!("The frame is {skipped} bytes, over the {} byte limit.", config.max_frame_bytes));
-                let _ = out_tx.send(Outgoing::Error { id: None, error }).await;
+                let _ = out_tx.send(Outgoing::Error { id: leading_id(&head), error }).await;
                 continue;
             }
             Ok(Frame::Line(line)) => line,
@@ -169,8 +170,8 @@ where
         }
         let incoming = match parse_incoming(&line) {
             Ok(incoming) => incoming,
-            Err(error) => {
-                let _ = out_tx.send(Outgoing::Error { id: None, error }).await;
+            Err(BadFrame { id, error }) => {
+                let _ = out_tx.send(Outgoing::Error { id, error }).await;
                 continue;
             }
         };

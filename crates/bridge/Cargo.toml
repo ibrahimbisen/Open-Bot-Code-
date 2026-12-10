@@ -16,6 +16,9 @@ serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
 
+# REV-RT: request lines from `JSON.stringify` with a lone UTF-16 surrogate (QA-RT bug #6), shared with other line readers.
+codebot-line-json = { path = "../line-json" }
+
 [dev-dependencies]
 codebot-contracts = { path = "../contracts" }
 

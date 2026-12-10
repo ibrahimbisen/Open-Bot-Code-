@@ -1,17 +1,19 @@
-//! Lines of JSON that a JavaScript peer wrote with `JSON.stringify` (the TypeScript main process writes each request as
-//! `{"id":N,"method":"...","params":...}`).
+//! Lines of JSON that a JavaScript peer wrote with `JSON.stringify` (the TypeScript main process, a Node CLI such as
+//! Claude Code or an ACP agent) or a Python peer with `json.dumps`, read the way `JSON.parse` reads them.
 //!
 //! A JS string can hold a lone UTF-16 surrogate: text cut inside an emoji with `.slice` keeps one half of it.
-//! `JSON.stringify` writes that half as the escape `\udXXX` (ES2019 well-formed `JSON.stringify`), and `JSON.parse` reads
-//! it back. serde_json refuses it ("lone leading surrogate in hex escape"), so a strict reader would drop the whole
-//! line. Here a refused line is read again with U+FFFD in place of each lone surrogate escape: the nearest Rust string
-//! to that JS string (`String::from_utf16_lossy` gives the same, and so does a UTF-8 write of the JS string, for
-//! example `node:sqlite` storing it). Bytes that are not UTF-8 (never written by `JSON.stringify`) become U+FFFD too.
+//! `JSON.stringify` writes that half as the escape `\udXXX` (ES2019 well-formed `JSON.stringify`; `json.dumps` does the
+//! same for a Python string that holds one), and `JSON.parse` reads it back. serde_json refuses it ("lone leading
+//! surrogate in hex escape"), so a strict reader would drop the whole line. Here a refused line is read again with
+//! U+FFFD in place of each lone surrogate escape: the nearest Rust string to that JS string (`String::from_utf16_lossy`
+//! gives the same, and so does a UTF-8 write of the JS string, for example `node:sqlite` storing it). Bytes that are not
+//! UTF-8 become U+FFFD too, as a Node `utf8` stream decodes them.
 //!
 //! A line that is still not JSON can name the request it belonged to: [`leading_id`] reads the id at the start of the
-//! line, where the TS side always writes it, so the answer can carry it and the caller does not wait for its time limit.
+//! line, where the TS side writes it, so the answer can carry it and the caller does not wait for its time limit.
 //!
-//! The same rules as `codebot_db::line_json` and `codebot_browser::line_json` (those crates do not depend on this one).
+//! The same rules as `codebot_db::line_json` and `codebot_browser::line_json` (REV-BD), which came first; this crate
+//! depends on serde_json only, so every reader can share it.
 use serde_json::Value;
 
 /// The JSON value of one line. A line that serde_json refuses is read again with every lone surrogate escape (and every
@@ -29,6 +31,14 @@ pub fn parse_value(line: &[u8]) -> Result<Value, serde_json::Error> {
             Err(first)
         }
     }
+}
+
+/// One line of input as text, without its line ending (`\n` or `\r\n`): bytes that are not UTF-8 become U+FFFD, as a
+/// Node `utf8` stream decodes them, so a reader does not stop at them.
+pub fn line_text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
+    let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
+    String::from_utf8_lossy(bytes)
 }
 
 fn hex4(bytes: &[u8], at: usize) -> Option<u32> {
@@ -159,6 +169,15 @@ mod tests {
         // A line that is broken for another reason keeps the first error.
         let error = parse_value(b"{\"a\":\"\xff\"").unwrap_err();
         assert!(error.is_eof() || error.is_syntax(), "{error}");
+    }
+
+    #[test]
+    fn line_text_drops_the_ending_and_replaces_bad_bytes() {
+        assert_eq!(line_text(b"{\"a\":1}\n"), "{\"a\":1}");
+        assert_eq!(line_text(b"{\"a\":1}\r\n"), "{\"a\":1}");
+        assert_eq!(line_text(b"x\xffy"), "x\u{FFFD}y");
+        assert_eq!(line_text(b"\r"), "");
+        assert_eq!(line_text(b""), "");
     }
 
     #[test]

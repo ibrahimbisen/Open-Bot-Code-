@@ -1,0 +1,17 @@
+[package]
+name = "codebot-line-json"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Lines of JSON that JavaScript (JSON.stringify) or Python (json.dumps) wrote: lone UTF-16 surrogates read as U+FFFD, the request id of a bad line"
+
+[lints]
+workspace = true
+
+[lib]
+name = "codebot_line_json"
+path = "src/lib.rs"
+
+[dependencies]
+serde_json = "1"
