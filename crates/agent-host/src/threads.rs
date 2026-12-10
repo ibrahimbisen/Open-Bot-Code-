@@ -58,6 +58,11 @@ impl Clock {
         *lock(&self.manual) = Some(ManualClock { now_ms, prefix: prefix.to_string(), ids: 0, timers: Vec::new() });
     }
 
+    /// Tests: how many ids the manual clock gave (0 when it is not manual); a test that opens a new host carries it on.
+    pub fn ids_given(&self) -> u64 {
+        lock(&self.manual).as_ref().map_or(0, |manual| manual.ids)
+    }
+
     /// Tests: fires the first waiting timer that is due at `until_ms` (the earliest; of equal times the first set) and
     /// moves the clock to its time, as a fake `setTimeout` does. A timer whose wait was dropped (`clearTimeout`) is
     /// skipped. False when no timer is due.

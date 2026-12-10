@@ -14,8 +14,8 @@
 // `runCauseEffect` throws the cause) and the agent events that the step sent, in order.
 //
 // Faked in this process only: `Date` and `setTimeout` (a fake clock; "advance" fires the due timers in due order) and,
-// after the agents are made, `randomUUID` (t1, t2, ...). Agent ids are real UUIDs: both sides write them as <uuid:n>
-// (n in the order of first appearance).
+// after the agents are made, `randomUUID` (t1, t2, ...) except in the harness steps (`HARNESS_OPS`). Agent ids are
+// real UUIDs: both sides write them as <uuid:n> (n in the order of first appearance).
 // Run from the repo root:  ~/Developer/heavy-lock.sh ~/.bun/bin/bun crates/agent-host/tools/record-agent-tasks.ts
 import { mock } from "bun:test";
 import * as realCrypto from "node:crypto";
@@ -32,6 +32,7 @@ mkdirSync(out, { recursive: true });
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v ?? null));
 
 let fakeIds = false;
+const HARNESS_OPS = new Set(["ensureThread", "seed", "setActiveTurn", "restart"]);
 let uuids = 0;
 const realRandomUUID = realCrypto.randomUUID.bind(realCrypto);
 const realExports = { ...realCrypto };
@@ -58,7 +59,21 @@ let seq = 0;
 let timers: { seq: number; due: number; fn: () => void; cleared: boolean }[] = [];
 (globalThis as any).setTimeout = (fn: () => void, ms?: number) => {
   const delay = typeof ms === "number" && ms >= 1 && ms <= 2147483647 ? ms : 1;
-  const timer = { seq: ++seq, due: now + delay, fn, cleared: false, unref() { return timer; }, ref() { return timer; }, hasRef() { return false; } };
+  const timer = {
+    seq: ++seq,
+    due: now + delay,
+    fn,
+    cleared: false,
+    unref() {
+      return timer;
+    },
+    ref() {
+      return timer;
+    },
+    hasRef() {
+      return false;
+    },
+  };
   timers.push(timer);
   return timer;
 };
@@ -119,7 +134,11 @@ const emptyMailbox: any = {
 };
 
 type Step = { op: string; args?: any[]; save?: string; key?: string };
-type Scenario = { name: string; agents: { save: string; name: string; update?: Record<string, unknown> }[]; steps: Step[] };
+type Scenario = {
+  name: string;
+  agents: { save: string; name: string; update?: Record<string, unknown> }[];
+  steps: Step[];
+};
 
 const msg = (id: string, author: string, text: string, more: Record<string, unknown> = {}) => ({
   id,
@@ -206,22 +225,85 @@ const scenarios: Scenario[] = [
     steps: [
       { op: "create", args: ["${a1}", "Watch events", "user"], save: "t1" },
       { op: "event", args: [{ type: "turn-started", agentId: "${a1}", threadId: "${thread:t1}", turnId: "turn-1" }] },
-      { op: "event", args: [{ type: "turn-progress", agentId: "${a1}", threadId: "${thread:t1}", turnId: "turn-1", detail: "Reading files" }] },
-      { op: "event", args: [{ type: "turn-progress", agentId: "${a1}", threadId: "${thread:t1}", turnId: "turn-1", detail: "p".repeat(600) }] },
+      {
+        op: "event",
+        args: [
+          {
+            type: "turn-progress",
+            agentId: "${a1}",
+            threadId: "${thread:t1}",
+            turnId: "turn-1",
+            detail: "Reading files",
+          },
+        ],
+      },
+      {
+        op: "event",
+        args: [
+          {
+            type: "turn-progress",
+            agentId: "${a1}",
+            threadId: "${thread:t1}",
+            turnId: "turn-1",
+            detail: "p".repeat(600),
+          },
+        ],
+      },
       { op: "advance", args: [100] },
       { op: "advance", args: [100] },
       { op: "setActiveTurn", args: ["${a1}", "${t1}", "turn-1"] },
-      { op: "event", args: [{ type: "turn-progress", agentId: "${a1}", threadId: "${thread:t1}", turnId: "turn-1", detail: "Writing" }] },
+      {
+        op: "event",
+        args: [
+          { type: "turn-progress", agentId: "${a1}", threadId: "${thread:t1}", turnId: "turn-1", detail: "Writing" },
+        ],
+      },
       { op: "list", args: ["${a1}"] },
       { op: "advance", args: [200] },
-      { op: "event", args: [{ type: "conversation-delta", agentId: "${a1}", threadId: "${thread:t1}", revision: 3, messageId: "m1", delta: "Hi" }] },
-      { op: "event", args: [{ type: "conversation-delta", agentId: "${a1}", threadId: "not-a-task", revision: 3, messageId: "m1", delta: "Hi" }] },
+      {
+        op: "event",
+        args: [
+          {
+            type: "conversation-delta",
+            agentId: "${a1}",
+            threadId: "${thread:t1}",
+            revision: 3,
+            messageId: "m1",
+            delta: "Hi",
+          },
+        ],
+      },
+      {
+        op: "event",
+        args: [
+          {
+            type: "conversation-delta",
+            agentId: "${a1}",
+            threadId: "not-a-task",
+            revision: 3,
+            messageId: "m1",
+            delta: "Hi",
+          },
+        ],
+      },
       { op: "event", args: [{ type: "queue-changed", snapshot: { agentId: "${a1}", deliveries: [] } }] },
       { op: "awaitTurnEnd", args: ["${t1}", 15000], key: "w1" },
       { op: "awaitTurnEnd", args: ["${t1}", 15000], key: "w2" },
       { op: "advance", args: [5000] },
       { op: "setActiveTurn", args: ["${a1}", "${t1}", null] },
-      { op: "event", args: [{ type: "turn-completed", agentId: "${a1}", threadId: "${thread:t1}", turnId: "turn-1", status: "failed", origin: "user" }] },
+      {
+        op: "event",
+        args: [
+          {
+            type: "turn-completed",
+            agentId: "${a1}",
+            threadId: "${thread:t1}",
+            turnId: "turn-1",
+            status: "failed",
+            origin: "user",
+          },
+        ],
+      },
       { op: "await", args: ["w1"] },
       { op: "await", args: ["w2"] },
       { op: "list", args: ["${a1}"] },
@@ -229,8 +311,34 @@ const scenarios: Scenario[] = [
       { op: "advance", args: [15000] },
       { op: "await", args: ["w3"] },
       { op: "event", args: [{ type: "turn-started", agentId: "${a1}", threadId: "${thread:t1}", turnId: "turn-2" }] },
-      { op: "event", args: [{ type: "turn-completed", agentId: "${a1}", threadId: "${thread:t1}", turnId: "turn-2", status: "completed", origin: "user", quiet: true }] },
-      { op: "event", args: [{ type: "turn-completed", agentId: "${a1}", threadId: "${thread:t1}", turnId: "turn-3", status: "interrupted", origin: "user", continues: true }] },
+      {
+        op: "event",
+        args: [
+          {
+            type: "turn-completed",
+            agentId: "${a1}",
+            threadId: "${thread:t1}",
+            turnId: "turn-2",
+            status: "completed",
+            origin: "user",
+            quiet: true,
+          },
+        ],
+      },
+      {
+        op: "event",
+        args: [
+          {
+            type: "turn-completed",
+            agentId: "${a1}",
+            threadId: "${thread:t1}",
+            turnId: "turn-3",
+            status: "interrupted",
+            origin: "user",
+            continues: true,
+          },
+        ],
+      },
       { op: "list", args: ["${a1}"] },
       { op: "awaitTurnEnd", args: ["${t1}", 15000], key: "w4" },
       { op: "delete", args: ["${a1}", "${t1}"] },
@@ -245,12 +353,29 @@ const scenarios: Scenario[] = [
       { op: "ensureThread", args: ["${a1}"] },
       {
         op: "seed",
-        args: ["${a1}", null, [msg("m1", "user", "Plan a trip to Rome"), msg("m2", "assistant", "Here is a plan", { reaction: "\u{1F44D}", replyToMessageId: "m1" }), msg("m3", "user", "Make it shorter")]],
+        args: [
+          "${a1}",
+          null,
+          [
+            msg("m1", "user", "Plan a trip to Rome"),
+            msg("m2", "assistant", "Here is a plan", { reaction: "\u{1F44D}", replyToMessageId: "m1" }),
+            msg("m3", "user", "Make it shorter"),
+          ],
+        ],
       },
       { op: "create", args: ["${a1}", "Side work", "user"], save: "t1" },
       {
         op: "seed",
-        args: ["${a1}", "${t1}", [msg("s1", "user", "Side work"), msg("s2", "assistant", "Done"), msg("s3", "user", "More"), msg("s4", "assistant", "Done again")]],
+        args: [
+          "${a1}",
+          "${t1}",
+          [
+            msg("s1", "user", "Side work"),
+            msg("s2", "assistant", "Done"),
+            msg("s3", "user", "More"),
+            msg("s4", "assistant", "Done again"),
+          ],
+        ],
       },
       { op: "readPage", args: [{ agentId: "${a1}", taskId: "${t1}", beforeMessageId: "s4", limit: 2 }] },
       { op: "readPage", args: [{ agentId: "${a1}", taskId: "${t1}", beforeMessageId: "s2", limit: 0 }] },
@@ -282,17 +407,82 @@ const scenarios: Scenario[] = [
     name: "tools",
     agents: [{ save: "a1", name: "Ada" }],
     steps: [
-      { op: "tool", args: [{ tool: "start_task", turnId: "turn-1", callId: "c1", arguments: { title: " ", brief: "x" } }, { agentId: "${a1}", inExecutionThread: false, requesterIds: [] }] },
-      { op: "tool", args: [{ tool: "start_task", turnId: "turn-1", callId: "c1", arguments: { title: "A", brief: "x", extra: 1 } }, { agentId: "${a1}", inExecutionThread: false, requesterIds: [] }] },
-      { op: "tool", args: [{ tool: "start_task", turnId: "turn-1", callId: "c1", arguments: { title: "A", brief: "x" } }, { agentId: "${a1}", inExecutionThread: true, requesterIds: [] }] },
-      { op: "tool", args: [{ tool: "start_task", turnId: "turn-1", callId: "c1", arguments: { title: "Research", brief: "Find three sources" } }, { agentId: "${a1}", inExecutionThread: false, requesterIds: ["p1"] }] },
+      {
+        op: "tool",
+        args: [
+          { tool: "start_task", turnId: "turn-1", callId: "c1", arguments: { title: " ", brief: "x" } },
+          { agentId: "${a1}", inExecutionThread: false, requesterIds: [] },
+        ],
+      },
+      {
+        op: "tool",
+        args: [
+          { tool: "start_task", turnId: "turn-1", callId: "c1", arguments: { title: "A", brief: "x", extra: 1 } },
+          { agentId: "${a1}", inExecutionThread: false, requesterIds: [] },
+        ],
+      },
+      {
+        op: "tool",
+        args: [
+          { tool: "start_task", turnId: "turn-1", callId: "c1", arguments: { title: "A", brief: "x" } },
+          { agentId: "${a1}", inExecutionThread: true, requesterIds: [] },
+        ],
+      },
+      {
+        op: "tool",
+        args: [
+          {
+            tool: "start_task",
+            turnId: "turn-1",
+            callId: "c1",
+            arguments: { title: "Research", brief: "Find three sources" },
+          },
+          { agentId: "${a1}", inExecutionThread: false, requesterIds: ["p1"] },
+        ],
+      },
       { op: "list", args: ["${a1}"] },
-      { op: "tool", args: [{ tool: "message_task", turnId: "turn-1", callId: "c2", arguments: { taskId: "missing", text: "More" } }, { agentId: "${a1}", inExecutionThread: false, requesterIds: [] }] },
-      { op: "tool", args: [{ tool: "message_task", turnId: "turn-1", callId: "c2", arguments: { taskId: "x" } }, { agentId: "${a1}", inExecutionThread: false, requesterIds: [] }] },
-      { op: "tool", args: [{ tool: "close_task", turnId: "turn-1", callId: "c3", arguments: { taskId: "missing" } }, { agentId: "${a1}", inExecutionThread: false, requesterIds: [] }] },
-      { op: "tool", args: [{ tool: "close_task", turnId: "turn-1", callId: "c3", arguments: {} }, { agentId: "${a1}", inExecutionThread: false, requesterIds: [] }] },
-      { op: "tool", args: [{ tool: "close_task", turnId: "turn-1", callId: "c3", arguments: { taskId: "x" } }, { agentId: "${a1}", inExecutionThread: true, requesterIds: [] }] },
-      { op: "tool", args: [{ tool: "other_tool", turnId: "turn-1", callId: "c4", arguments: {} }, { agentId: "${a1}", inExecutionThread: false, requesterIds: [] }] },
+      {
+        op: "tool",
+        args: [
+          { tool: "message_task", turnId: "turn-1", callId: "c2", arguments: { taskId: "missing", text: "More" } },
+          { agentId: "${a1}", inExecutionThread: false, requesterIds: [] },
+        ],
+      },
+      {
+        op: "tool",
+        args: [
+          { tool: "message_task", turnId: "turn-1", callId: "c2", arguments: { taskId: "x" } },
+          { agentId: "${a1}", inExecutionThread: false, requesterIds: [] },
+        ],
+      },
+      {
+        op: "tool",
+        args: [
+          { tool: "close_task", turnId: "turn-1", callId: "c3", arguments: { taskId: "missing" } },
+          { agentId: "${a1}", inExecutionThread: false, requesterIds: [] },
+        ],
+      },
+      {
+        op: "tool",
+        args: [
+          { tool: "close_task", turnId: "turn-1", callId: "c3", arguments: {} },
+          { agentId: "${a1}", inExecutionThread: false, requesterIds: [] },
+        ],
+      },
+      {
+        op: "tool",
+        args: [
+          { tool: "close_task", turnId: "turn-1", callId: "c3", arguments: { taskId: "x" } },
+          { agentId: "${a1}", inExecutionThread: true, requesterIds: [] },
+        ],
+      },
+      {
+        op: "tool",
+        args: [
+          { tool: "other_tool", turnId: "turn-1", callId: "c4", arguments: {} },
+          { agentId: "${a1}", inExecutionThread: false, requesterIds: [] },
+        ],
+      },
     ],
   },
   {
@@ -303,9 +493,48 @@ const scenarios: Scenario[] = [
     ],
     steps: [
       { op: "waits.list", args: ["${a1}"] },
-      { op: "waits.insert", args: [{ waitId: "w1", agentId: "${a1}", request: "d1", text: "Tell me when it rains", note: "Rain check", routineId: null, createdAt: "2025-12-06T05:46:40.000Z" }] },
-      { op: "waits.insert", args: [{ waitId: "w2", agentId: "${a1}", request: "d2", text: "Ping me", note: "Ping", routineId: null, createdAt: "2025-12-06T05:46:41.000Z" }] },
-      { op: "waits.insert", args: [{ waitId: "w3", agentId: "${a2}", request: "d3", text: "Later", note: "Later", routineId: null, createdAt: "2025-12-06T05:46:39.000Z" }] },
+      {
+        op: "waits.insert",
+        args: [
+          {
+            waitId: "w1",
+            agentId: "${a1}",
+            request: "d1",
+            text: "Tell me when it rains",
+            note: "Rain check",
+            routineId: null,
+            createdAt: "2025-12-06T05:46:40.000Z",
+          },
+        ],
+      },
+      {
+        op: "waits.insert",
+        args: [
+          {
+            waitId: "w2",
+            agentId: "${a1}",
+            request: "d2",
+            text: "Ping me",
+            note: "Ping",
+            routineId: null,
+            createdAt: "2025-12-06T05:46:41.000Z",
+          },
+        ],
+      },
+      {
+        op: "waits.insert",
+        args: [
+          {
+            waitId: "w3",
+            agentId: "${a2}",
+            request: "d3",
+            text: "Later",
+            note: "Later",
+            routineId: null,
+            createdAt: "2025-12-06T05:46:39.000Z",
+          },
+        ],
+      },
       { op: "waits.list", args: ["${a1}"] },
       { op: "waits.hasOpenWait", args: ["${a1}", ["d2"]] },
       { op: "waits.hasOpenWait", args: ["${a1}", ["d9"]] },
@@ -318,16 +547,76 @@ const scenarios: Scenario[] = [
       { op: "waits.cancel", args: ["${a1}", "w2"] },
       { op: "waits.cancel", args: ["${a1}", "w2"] },
       { op: "waits.cancel", args: ["${a2}", "w1"] },
-      { op: "waits.tool", args: [{ tool: "list_waits", turnId: "turn-1", callId: "c1" }, { agentId: "${a1}", inExecutionThread: false }] },
-      { op: "waits.tool", args: [{ tool: "list_waits", turnId: "turn-1", callId: "c1", arguments: { agentId: "${a2}" } }, { agentId: "${a1}", inExecutionThread: false }] },
-      { op: "waits.tool", args: [{ tool: "list_waits", turnId: "turn-1", callId: "c1", arguments: { agentId: "nobody" } }, { agentId: "${a1}", inExecutionThread: false }] },
-      { op: "waits.tool", args: [{ tool: "await_event", turnId: "turn-1", callId: "c2", arguments: { note: "Wait for rain" } }, { agentId: "${a1}", inExecutionThread: false }] },
-      { op: "waits.tool", args: [{ tool: "await_event", turnId: "turn-1", callId: "c2", arguments: { note: " " } }, { agentId: "${a1}", inExecutionThread: false }] },
-      { op: "waits.tool", args: [{ tool: "await_event", turnId: "turn-1", callId: "c2", arguments: { note: "x" } }, { agentId: "${a1}", inExecutionThread: true }] },
-      { op: "waits.tool", args: [{ tool: "close_wait", turnId: "turn-1", callId: "c3", arguments: { waitId: "w1" } }, { agentId: "${a1}", inExecutionThread: false }] },
-      { op: "waits.tool", args: [{ tool: "close_wait", turnId: "turn-1", callId: "c3", arguments: { waitId: "w1" } }, { agentId: "${a1}", inExecutionThread: false }] },
-      { op: "waits.tool", args: [{ tool: "close_wait", turnId: "turn-1", callId: "c3", arguments: {} }, { agentId: "${a1}", inExecutionThread: false }] },
-      { op: "waits.tool", args: [{ tool: "other", turnId: "turn-1", callId: "c4", arguments: {} }, { agentId: "${a1}", inExecutionThread: false }] },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "list_waits", turnId: "turn-1", callId: "c1" },
+          { agentId: "${a1}", inExecutionThread: false },
+        ],
+      },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "list_waits", turnId: "turn-1", callId: "c1", arguments: { agentId: "${a2}" } },
+          { agentId: "${a1}", inExecutionThread: false },
+        ],
+      },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "list_waits", turnId: "turn-1", callId: "c1", arguments: { agentId: "nobody" } },
+          { agentId: "${a1}", inExecutionThread: false },
+        ],
+      },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "await_event", turnId: "turn-1", callId: "c2", arguments: { note: "Wait for rain" } },
+          { agentId: "${a1}", inExecutionThread: false },
+        ],
+      },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "await_event", turnId: "turn-1", callId: "c2", arguments: { note: " " } },
+          { agentId: "${a1}", inExecutionThread: false },
+        ],
+      },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "await_event", turnId: "turn-1", callId: "c2", arguments: { note: "x" } },
+          { agentId: "${a1}", inExecutionThread: true },
+        ],
+      },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "close_wait", turnId: "turn-1", callId: "c3", arguments: { waitId: "w1" } },
+          { agentId: "${a1}", inExecutionThread: false },
+        ],
+      },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "close_wait", turnId: "turn-1", callId: "c3", arguments: { waitId: "w1" } },
+          { agentId: "${a1}", inExecutionThread: false },
+        ],
+      },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "close_wait", turnId: "turn-1", callId: "c3", arguments: {} },
+          { agentId: "${a1}", inExecutionThread: false },
+        ],
+      },
+      {
+        op: "waits.tool",
+        args: [
+          { tool: "other", turnId: "turn-1", callId: "c4", arguments: {} },
+          { agentId: "${a1}", inExecutionThread: false },
+        ],
+      },
       { op: "waits.list", args: ["${a1}"] },
     ],
   },
@@ -350,8 +639,24 @@ const scenarios: Scenario[] = [
             msg("m1", "user", "  Remember the code word  ", { senderMember: { id: "p1", name: "N".repeat(120) } }),
             msg("m2", "assistant", "  ", {
               attachments: [
-                { id: "f1", name: "plan.pdf", size: 1, kind: "file", mimeType: "application/pdf", previewKind: "pdf", previewUrl: null },
-                { id: "f2", name: "map.png", size: 1, kind: "image", mimeType: "image/png", previewKind: "image", previewUrl: null },
+                {
+                  id: "f1",
+                  name: "plan.pdf",
+                  size: 1,
+                  kind: "file",
+                  mimeType: "application/pdf",
+                  previewKind: "pdf",
+                  previewUrl: null,
+                },
+                {
+                  id: "f2",
+                  name: "map.png",
+                  size: 1,
+                  kind: "image",
+                  mimeType: "image/png",
+                  previewKind: "image",
+                  previewUrl: null,
+                },
               ],
             }),
             msg("m3", "system", "System note"),
@@ -396,7 +701,14 @@ const scenarios: Scenario[] = [
     agents: [{ save: "a1", name: "Ada" }],
     steps: [
       { op: "create", args: ["${a1}", "Many", "user"], save: "t1" },
-      { op: "seed", args: ["${a1}", "${t1}", Array.from({ length: 52 }, (_, i) => msg(`p${i + 1}`, i % 2 ? "assistant" : "user", `Line ${i + 1}`))] },
+      {
+        op: "seed",
+        args: [
+          "${a1}",
+          "${t1}",
+          Array.from({ length: 52 }, (_, i) => msg(`p${i + 1}`, i % 2 ? "assistant" : "user", `Line ${i + 1}`)),
+        ],
+      },
       { op: "pins.setMany", args: ["${a1}", "${t1}", "p", 50] },
       { op: "pins.set", args: [{ agentId: "${a1}", taskId: "${t1}", messageId: "p51", pinned: true }] },
       { op: "pins.setByAgent", args: ["${a1}", "${thread:t1}", "p52", true] },
@@ -513,11 +825,17 @@ async function runScenario(scenario: Scenario) {
         isSideThread: (agentId: string, taskId: string) => tasks.isSideThread(agentId, taskId),
       },
     });
-    pins = new MessagePins({ store, tasks, changed: (agentId: string) => emit({ type: "message-pins-changed", agentId }) });
+    pins = new MessagePins({
+      store,
+      tasks,
+      changed: (agentId: string) => emit({ type: "message-pins-changed", agentId }),
+    });
   };
   await open();
   for (const agent of scenario.agents) {
-    const created = await runCauseEffect(store.createAgent({ name: agent.name, description: "", avatarSeed: "seed-1", avatarHue: null }));
+    const created = await runCauseEffect(
+      store.createAgent({ name: agent.name, description: "", avatarSeed: "seed-1", avatarHue: null }),
+    );
     vars[agent.save] = created.id;
     if (agent.update) await runCauseEffect(store.updateAgent({ agentId: created.id, ...agent.update }));
   }
@@ -575,16 +893,34 @@ async function runScenario(scenario: Scenario) {
     if (!cursor) return none(false);
     const page = db.readConversationPage(input.agentId, threadId, { type: "before", cursor }, input.limit, {});
     return {
-      conversation: { agentId: input.agentId, threadId, activeTurnId: page.activeTurnId, revision: page.revision, messages: page.messages },
+      conversation: {
+        agentId: input.agentId,
+        threadId,
+        activeTurnId: page.activeTurnId,
+        revision: page.revision,
+        messages: page.messages,
+      },
       hasOlder: page.pageInfo.hasOlder,
     };
   };
   const readTaskAround = (input: any) => {
     const { threadId } = tasks.require(input.agentId, input.taskId);
-    const page = db.readConversationPage(input.agentId, threadId, { type: "around", messageId: input.messageId }, input.limit, {});
+    const page = db.readConversationPage(
+      input.agentId,
+      threadId,
+      { type: "around", messageId: input.messageId },
+      input.limit,
+      {},
+    );
     const last = page.messages.at(-1);
     return {
-      conversation: { agentId: input.agentId, threadId, activeTurnId: page.activeTurnId, revision: page.revision, messages: page.messages },
+      conversation: {
+        agentId: input.agentId,
+        threadId,
+        activeTurnId: page.activeTurnId,
+        revision: page.revision,
+        messages: page.messages,
+      },
       hasOlder: page.pageInfo.hasOlder,
       hasNewer: last ? db.conversationHasAfter(threadId, last.id, {}) : false,
     };
@@ -602,11 +938,23 @@ async function runScenario(scenario: Scenario) {
       });
     }
     if (Array.isArray(value)) return value.map(expand);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, expand(v)]));
+    if (value && typeof value === "object")
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, expand(v)]));
     return value;
   };
 
+  // The harness steps (TS code that the Rust side does its own way) take real ids, so that the ids of the ported code
+  // (t1, t2, ...) count the same on both sides.
   const run = async (op: string, args: any[], key?: string): Promise<unknown> => {
+    if (!HARNESS_OPS.has(op) || !fakeIds) return runPorted(op, args, key);
+    fakeIds = false;
+    try {
+      return await runPorted(op, args, key);
+    } finally {
+      fakeIds = true;
+    }
+  };
+  const runPorted = async (op: string, args: any[], key?: string): Promise<unknown> => {
     switch (op) {
       case "list":
         return tasks.snapshot(args[0]);
@@ -663,7 +1011,13 @@ async function runScenario(scenario: Scenario) {
         return null;
       case "seed": {
         const threadId = args[1] ? threads.task(args[1]).threadId : store.get(args[0]).threadId;
-        db.persistConversationChanges({ agentId: args[0], threadId, activeTurnId: null, changedMessages: args[2], eventType: "test.seed" });
+        db.persistConversationChanges({
+          agentId: args[0],
+          threadId,
+          activeTurnId: null,
+          changedMessages: args[2],
+          eventType: "test.seed",
+        });
         return null;
       }
       case "readPage":
@@ -700,7 +1054,9 @@ async function runScenario(scenario: Scenario) {
       case "advance": {
         const target = now + args[0];
         for (;;) {
-          const due = timers.filter((t) => !t.cleared && t.due <= target).sort((a, b) => a.due - b.due || a.seq - b.seq)[0];
+          const due = timers
+            .filter((t) => !t.cleared && t.due <= target)
+            .sort((a, b) => a.due - b.due || a.seq - b.seq)[0];
           if (!due) break;
           due.cleared = true;
           now = Math.max(now, due.due);
@@ -718,7 +1074,9 @@ async function runScenario(scenario: Scenario) {
       case "waits.insert": {
         const w = args[0];
         db.connection
-          .prepare("INSERT INTO agent_waits (wait_id, agent_id, request_delivery_id, request_text, note, routine_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+          .prepare(
+            "INSERT INTO agent_waits (wait_id, agent_id, request_delivery_id, request_text, note, routine_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+          )
           .run(w.waitId, w.agentId, w.request, w.text, w.note, w.routineId, w.createdAt);
         return null;
       }
@@ -726,7 +1084,11 @@ async function runScenario(scenario: Scenario) {
         const [agentId, deliveryIds] = args;
         return waits
           .list(agentId)
-          .waits.some((wait: any) => deliveryIds.includes(wait.requestMessageId) || (wait.wakeDeliveryId !== null && deliveryIds.includes(wait.wakeDeliveryId)));
+          .waits.some(
+            (wait: any) =>
+              deliveryIds.includes(wait.requestMessageId) ||
+              (wait.wakeDeliveryId !== null && deliveryIds.includes(wait.wakeDeliveryId)),
+          );
       }
       case "waits.markWoken":
         waits.markWoken(args[0], args[1], args[2]);
@@ -746,19 +1108,29 @@ async function runScenario(scenario: Scenario) {
         return pins.list(args[0]);
       case "pins.set":
         return await runMessagePin(
-          pins.set(args[0], { kind: "person", sender: null }).pipe(Effect.mapError((failure: any) => (failure?._tag === "MessagePinRefused" ? failure : { cause: failure.cause }))),
+          pins
+            .set(args[0], { kind: "person", sender: null })
+            .pipe(
+              Effect.mapError((failure: any) =>
+                failure?._tag === "MessagePinRefused" ? failure : { cause: failure.cause },
+              ),
+            ),
         );
       case "pins.setMany": {
         const [agentId, taskId, prefix, count] = args;
         let last: any = null;
         for (let i = 1; i <= count; i++) {
           now += 1000;
-          last = await runMessagePin(pins.set({ agentId, taskId, messageId: `${prefix}${i}`, pinned: true }, { kind: "person", sender: null }));
+          last = await runMessagePin(
+            pins.set({ agentId, taskId, messageId: `${prefix}${i}`, pinned: true }, { kind: "person", sender: null }),
+          );
         }
         return { count: last.pins.length, first: last.pins[0], last: last.pins.at(-1) };
       }
       case "pins.setByAgent":
-        return await runCauseEffect(pins.setByAgent({ agentId: args[0], threadId: args[1], messageId: args[2], pinned: args[3] }));
+        return await runCauseEffect(
+          pins.setByAgent({ agentId: args[0], threadId: args[1], messageId: args[2], pinned: args[3] }),
+        );
       case "pins.findByQuote":
         return pins.findByQuote(args[0], args[1], args[2], { exclude: new Set(args[3]), pinned: args[4] });
       case "restart":

@@ -506,8 +506,9 @@ async fn branch_copy(
     .map_err(storage)
 }
 
-/// `copyBranchMessages(messages, files)` of agent-thread-store.ts: new message ids, without the delivery, the reactions
-/// and the reply link, with the staged copies of the files.
+/// `copyBranchMessages(messages, files)` of agent-thread-store.ts: new message ids, without the delivery and the
+/// reactions, the reply link moved to the new id of a copied message (dropped otherwise), with the staged copies of the
+/// files.
 pub fn copy_branch_messages(clock: &crate::threads::Clock, messages: &[Value], files: &[(String, Value)]) -> Vec<Value> {
     let ids: Vec<(String, String)> = messages
         .iter()
@@ -542,6 +543,10 @@ pub fn copy_branch_messages(clock: &crate::threads::Clock, messages: &[Value], f
                         copy.insert(key.clone(), value.clone());
                     }
                 }
+            }
+            let reply_to = object.get("replyToMessageId").and_then(Value::as_str).filter(|id| !id.is_empty());
+            if let Some(reply_to) = reply_to.and_then(new_id) {
+                copy.insert("replyToMessageId".into(), json!(reply_to));
             }
             Value::Object(copy)
         })
