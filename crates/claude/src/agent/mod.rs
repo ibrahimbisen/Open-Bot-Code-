@@ -1,4 +1,5 @@
 mod probe;
+mod stored_sign_in;
 pub mod options;
 pub mod query;
 pub mod texts;

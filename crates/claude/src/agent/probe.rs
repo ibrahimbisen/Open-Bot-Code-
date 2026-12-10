@@ -1,8 +1,8 @@
 //! The checks that ask the Claude CLI before any thread exists: `account/read` (`#readAccountEffect`,
 //! `#readAuthStatusEffect`, `#billsOwnApiKey`) and `model/list` (`#listModelsEffect`, `#probeOptionsEffect`).
 //!
-//! Not ported: the stored sign-in fast path (`readClaudeStoredSignIn`) that reads the macOS Keychain. The answer of
-//! `claude auth status --json` is the same, so the sign-in is always read from the CLI.
+//! The stored sign-in fast path (`readClaudeStoredSignIn`, the macOS Keychain) is ported in `stored_sign_in.rs`
+//! behind a trait seam. TS has no caller of it, so `account/read` asks the CLI (`claude auth status --json`).
 
 use super::options::{self, CODEBOT_CLAUDE_CLIENT, env_get, env_set};
 use super::{ClaudeAgentClient, ClaudeFailure, other};
