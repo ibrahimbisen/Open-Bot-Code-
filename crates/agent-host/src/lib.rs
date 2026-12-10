@@ -17,7 +17,7 @@
 //! [`identity`], [`files`], `ports::threads`).
 pub mod admin;
 pub mod analytics; // RT-WIRE3-B
-// pub mod session_settings; // RT-WIRE3-B (on after its compile check)
+pub mod session_settings;
 pub mod agent_thread;
 pub mod attention;
 pub mod background_processes;
@@ -91,7 +91,7 @@ const AGENT_MODULES: &[&[&str]] = &[
     admin::METHODS,
     mailbox::channels::METHODS,
     analytics::METHODS, // RT-WIRE3-B
-    // session_settings::METHODS, // RT-WIRE3-B
+    session_settings::METHODS,
 ];
 
 /// Every app channel that the host answers.
@@ -208,7 +208,7 @@ pub fn register_agent(registry: &mut Registry, host: &Arc<AgentHost>) {
     admin::register(registry, host);
     mailbox::channels::register(registry, host);
     analytics::register(registry, host); // RT-WIRE3-B
-    // session_settings::register(registry, host); // RT-WIRE3-B
+    session_settings::register(registry, host);
 }
 
 /// Registers the channels of [`background_process_methods`] (the core's `backgroundProcesses` group).

@@ -44,9 +44,9 @@ pub const GROUP: Group = Group {
         // analytics (RT-WIRE3-B)
         "agent:get-analytics", // RT-WIRE3-B
         "agent:get-usage", // BOOT
-        // "agent:session-settings:read", // RT-WIRE3-B
-        // "agent:session-settings:set", // RT-WIRE3-B
-        // "agent:session-settings:reset", // RT-WIRE3-B
+        "agent:session-settings:read", // RT-WIRE3-B
+        "agent:session-settings:set", // RT-WIRE3-B
+        "agent:session-settings:reset", // RT-WIRE3-B
         // conversation and delivery (RT-WIRE3)
         "agent:read-conversation",
         "agent:send-message",
