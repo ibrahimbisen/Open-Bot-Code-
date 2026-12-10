@@ -139,10 +139,12 @@ fn write_graph(conn: &Connection, workflow_id: &str, plan: &Value, now: &str) ->
     }
     for trigger in &triggers {
         let node_id = s(trigger, "nodeId");
-        if let Some(before) = existing.iter().find(|r| s(r, "node_id") == node_id) {
-            if before["kind"] == trigger["kind"] && before["schedule_json"] == trigger["scheduleJson"] && before["timezone"] == trigger["timezone"] {
-                continue;
-            }
+        if let Some(before) = existing.iter().find(|r| s(r, "node_id") == node_id)
+            && before["kind"] == trigger["kind"]
+            && before["schedule_json"] == trigger["scheduleJson"]
+            && before["timezone"] == trigger["timezone"]
+        {
+            continue;
         }
         conn.execute(
             "INSERT INTO workflow_triggers (workflow_id, node_id, kind, timezone, schedule_json, next_due_at, updated_at)

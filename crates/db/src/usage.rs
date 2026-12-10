@@ -384,6 +384,7 @@ impl AgentUsage<'_> {
     }
 
     /// `recordUsageMessage`'s statement (the caller has already decided the message counts).
+    #[allow(clippy::too_many_arguments)] // the columns of one row
     pub fn record_usage_message(&self, agent_id: &str, message_id: &str, turn_id: &str, provider: &str, model: &str, kind: &str, created_at: &str) -> Result<()> {
         self.db.connection().execute(
             "INSERT OR IGNORE INTO agent_usage_activity

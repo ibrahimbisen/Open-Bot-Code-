@@ -304,7 +304,7 @@ pub fn replace_mailbox_state(db: &CodeBotDb, input: &Value) -> Result<bool> {
             &keys(list(&state, "reactions"), &|r| reaction_key(r).to_vec()),
             "1",
         )?;
-        let kept: std::collections::HashSet<String> = attachments.iter().map(|a| row_key(&[a.0.clone()])).collect();
+        let kept: std::collections::HashSet<String> = attachments.iter().map(|a| row_key(std::slice::from_ref(&a.0))).collect();
         delete_rows_not_in(conn, "projection_attachments", &["attachment_id"], &kept, "owner_kind IN ('mailbox-message', 'draft', 'generated')")?;
         for message in list(&state, "messages") {
             write_message(conn, message, sequence)?;

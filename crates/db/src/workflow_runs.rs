@@ -320,7 +320,7 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
                 )
                 .optional()?;
             if let Some(step_id) = existing {
-                return Ok(step_by_id(conn, &step_id)?);
+                return step_by_id(conn, &step_id);
             }
             let run_id = opt(input, "runId");
             let attempt: i64 = match run_id {
@@ -360,7 +360,7 @@ pub fn call(db: &CodeBotDb, op: &str, input: &Value) -> Result<Value> {
                     now
                 ],
             )?;
-            Ok(step_by_id(conn, s(input, "stepId"))?)
+            step_by_id(conn, s(input, "stepId"))
         }),
         other => Err(DbError::Message(format!("Unknown method db:workflows.{other}"))),
     }

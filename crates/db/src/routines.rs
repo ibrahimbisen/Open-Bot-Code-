@@ -600,7 +600,7 @@ impl<'a> RoutineStore<'a> {
         let mut rows = statement.query([])?;
         while let Some(row) = rows.next()? {
             let owner: String = row.get(1)?;
-            if !excluded.iter().any(|e| *e == owner) {
+            if !excluded.contains(&owner) {
                 return Ok(Some(row.get(0)?));
             }
         }
@@ -1006,6 +1006,8 @@ impl<'a> RoutineStore<'a> {
                 if was_webhook {
                     self.revoke_webhooks(&[id.to_string()], false, now)?;
                 }
+                // The JSON texts are compared (as TS compares `JSON.stringify` output), not the values.
+                #[allow(clippy::cmp_owned)]
                 let unchanged = current.as_ref().is_some_and(|c| {
                     c["trigger"]["kind"].as_str() == Some("schedule")
                         && c["timezone"].as_str() == input["timezone"].as_str()
@@ -1215,7 +1217,8 @@ impl<'a> RoutineStore<'a> {
         let timezone = s(routine, "timezone");
         let (due_ms, scheduled_ms) = (ms(due)?, ms(scheduled_for)?);
         let missed = flows::missed_occurrences(schedule_value, timezone, due_ms, scheduled_ms).map_err(sched)?;
-        let latest: Option<(String, Option<String>, String, Option<String>, Option<i64>, String, Option<String>)> = self
+        type Latest = (String, Option<String>, String, Option<String>, Option<i64>, String, Option<String>);
+        let latest: Option<Latest> = self
             .db
             .connection()
             .query_row(
@@ -1564,7 +1567,7 @@ pub fn delete_channel(db: &CodeBotDb, input: &Value) -> Result<()> {
         }
         conn.execute("DELETE FROM projection_channels WHERE channel_id = ?", [channel_id])?;
         for thread_id in &thread_ids {
-            delete_history(conn, "thread", &[thread_id.clone()])?;
+            delete_history(conn, "thread", std::slice::from_ref(thread_id))?;
             conn.execute(
                 "DELETE FROM projection_attachments WHERE owner_kind = 'thread-message' AND owner_id >= ? AND owner_id < ?",
                 rusqlite::params![format!("{thread_id}:"), format!("{thread_id};")],

@@ -1001,7 +1001,8 @@ pub fn search_conversation_messages(conn: &Connection, query: &str, agent_id: Op
            ORDER BY page.created_at DESC, page.ordinal DESC, page.message_id DESC"
     );
     let mut statement = conn.prepare(&sql)?;
-    let rows: Vec<(i64, Option<String>, Option<String>, Option<String>)> =
+    type Row = (i64, Option<String>, Option<String>, Option<String>);
+    let rows: Vec<Row> =
         statement.query_map(params_from_iter(args), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<std::result::Result<_, _>>()?;
     let total = rows.first().map_or(0, |r| r.0);
     let mut results = Vec::new();

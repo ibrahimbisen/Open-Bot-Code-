@@ -161,7 +161,7 @@ fn history_files_save_and_trim_oldest_first() {
     entry(&main, "m2", "t1", "a", "2026-10-01T10:01:00.000Z", &json!([file("f3", 500, Some("/p/3"))]).to_string());
     // An entry that is not a valid file is dropped by the rewrite, like `decodeFiles`.
     entry(&main, "m3", "t1", "a", "2026-10-01T10:02:00.000Z", r#"[{"id":"x","path":"/p/bad"}, {"id":"f4","name":"n","mimeType":"m","size":300,"url":"u","path":"/p/4"}]"#);
-    assert_eq!(q(&main, "hFiles", json!(["c1", "chan", "m1"]))["files_json"].as_str().unwrap().contains("/p/1"), true);
+    assert!(q(&main, "hFiles", json!(["c1", "chan", "m1"]))["files_json"].as_str().unwrap().contains("/p/1"));
     // 600 + 500 + 300 = 1400 bytes saved. Limit 700: m1 goes (800 left), then m2 (300 left).
     let removed = call(&main, "historyTrimFiles", json!({ "connectionId": "c1", "maxBytes": 700 }));
     assert_eq!(removed, json!(["/p/1", "/p/3"]));

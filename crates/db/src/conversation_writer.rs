@@ -178,6 +178,7 @@ fn next_ordinal(conn: &Connection, thread_id: &str) -> Result<i64> {
     )?)
 }
 
+#[allow(clippy::too_many_arguments)] // the columns of one row
 fn insert_activity(conn: &Connection, id: &str, thread_id: &str, turn: &Value, event_type: &str, payload: &Value, created_at: &str, sequence: i64) -> Result<()> {
     conn.prepare_cached(
         "INSERT INTO projection_thread_activities
@@ -405,7 +406,8 @@ pub fn persist_streaming_message(db: &CodeBotDb, input: &Value) -> Result<i64> {
         db.streamed_events.borrow_mut().set(key, sequence);
         let id = vec![message_id.to_string()];
         let before = tm::read_order_inputs(conn, thread_id, &id)?;
-        let stored: Option<(i64, Option<String>, String, Option<String>, String)> = conn
+        type Stored = (i64, Option<String>, String, Option<String>, String);
+        let stored: Option<Stored> = conn
             .prepare_cached(
                 "SELECT ordinal, turn_id, author, item_type, created_at FROM projection_thread_messages
          WHERE thread_id = ? AND message_id = ?",

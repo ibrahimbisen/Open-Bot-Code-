@@ -409,7 +409,7 @@ fn clear_agent_contexts(db: &CodeBotDb, input: &Value) -> Result<Value> {
                 .query_row("SELECT title, created_at FROM projection_threads WHERE thread_id = ?", [thread_id], |r| Ok((r.get(0)?, r.get(1)?)))
                 .optional()?;
             let (Some(channel), Some((title, created))) = (channel, thread) else { continue };
-            delete_history(conn, "thread", &[thread_id.clone()])?;
+            delete_history(conn, "thread", std::slice::from_ref(thread_id))?;
             conn.execute(
                 "DELETE FROM projection_attachments WHERE owner_kind = 'thread-message' AND owner_id >= ? AND owner_id < ?",
                 params![format!("{thread_id}:"), format!("{thread_id};")],

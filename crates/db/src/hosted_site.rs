@@ -113,7 +113,7 @@ fn marker(action: &str, status: &str, operation_id: &str, text: &str) -> Option<
     Some(event)
 }
 
-fn non_empty_string<'a>(v: Option<&'a Value>) -> Option<&'a str> {
+fn non_empty_string(v: Option<&Value>) -> Option<&str> {
     v.and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
