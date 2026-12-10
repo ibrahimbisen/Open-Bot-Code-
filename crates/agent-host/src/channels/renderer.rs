@@ -18,8 +18,9 @@ pub const CLEAR_CONTEXT: &str = "agent:channels:clear-context";
 pub const DELETE_HISTORY: &str = "agent:channels:delete-history";
 
 pub const DELETE: &str = "agent:channels:delete";
+pub const LIST: &str = "agent:channels:list";
 
-pub const METHODS: &[&str] = &[READ, DELETE, DELETE_MESSAGE, SET_IMAGE, CLEAR_CONTEXT, DELETE_HISTORY];
+pub const METHODS: &[&str] = &[READ, LIST, DELETE, DELETE_MESSAGE, SET_IMAGE, CLEAR_CONTEXT, DELETE_HISTORY];
 
 /// `INPUT_LIMITS.identifier`.
 const IDENTIFIER_LIMIT: usize = 128;
@@ -96,6 +97,21 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
         }
     });
     // `service.deleteChannel(channelId)`.
+    // `service.channels.store.list(host.channelActor().id, true)` (`scopedQueryHandler`: the payload is not read).
+    let list_host = Arc::clone(host);
+    registry.register(LIST, move |call| {
+        let host = Arc::clone(&list_host);
+        async move {
+            host.remember(&call);
+            let summaries = host
+                .run(move |host| async move {
+                    let person = crate::identity::channel_actor(&host).await?;
+                    super::store::store(&host).list(person["id"].as_str().unwrap_or_default(), true)
+                })
+                .await??;
+            Ok(Value::Array(summaries))
+        }
+    });
     let channel_delete_host = Arc::clone(host);
     registry.register(DELETE, move |call| {
         let host = Arc::clone(&channel_delete_host);

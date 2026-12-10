@@ -259,6 +259,7 @@ fn run_op(host: &AgentHost, hooks: &Mutex<Hooks>, op: &str, args: &[Value]) -> A
             let hooks = PageHooks { usage_limited: &usage_limited, channel_turn_limit: &channel_turn_limit };
             page_with(host, text(args, 0), number(args, 1), &hooks)
         }
+        "list" => channels.list(text(args, 0), arg(args, 1) == &json!(true)).map(Value::Array),
         "ids" => Ok(json!(channels.ids()?)),
         "archivedIds" => {
             let mut ids: Vec<String> = channels.archived_ids()?.into_iter().collect();

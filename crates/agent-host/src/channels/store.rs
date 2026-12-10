@@ -4,7 +4,7 @@
 //!
 //! Ported: the reads, the pages, the contexts (`context` makes one), `acceptContext`, `resetContextsForSession`,
 //! `clearAgentContexts`, the summaries, the reads of members (`markRead`, `adoptReads`) and `delete`; the change writes
-//! are in `channels/writes.rs`. Not yet: `list` (it needs `markdownPreviewText`), `memberFolders` and `rebuild`.
+//! are in `channels/writes.rs`. `list` is in `channels/list.rs` over `channels/markdown`. Not yet: `memberFolders` and `rebuild`.
 //!
 //! The TS store keeps caches of the unread and task counts and of the member folders; they only save reads, so this
 //! store reads each time. Every function runs on the agent thread (the TS store is synchronous).
@@ -125,9 +125,19 @@ impl ChannelStore<'_> {
     }
 
     /// One catalogue statement (`db:channels.q`), all rows.
+    pub(super) fn all_rows(&self, op: &str, args: Vec<Value>) -> AgentResult<Vec<Value>> {
+        self.all(op, args)
+    }
+
+    /// One catalogue statement (`db:channels.q`), all rows.
     fn all(&self, op: &str, args: Vec<Value>) -> AgentResult<Vec<Value>> {
         let rows = self.db(|db| codebot_db::channels::call(db, "q", &json!({ "op": op, "args": args })))?;
         Ok(rows.as_array().cloned().unwrap_or_default())
+    }
+
+    /// One catalogue statement (`db:channels.q`), the first row.
+    pub(super) fn get_row(&self, op: &str, args: Vec<Value>) -> AgentResult<Option<Value>> {
+        self.get(op, args)
     }
 
     /// One catalogue statement (`db:channels.q`), the first row.

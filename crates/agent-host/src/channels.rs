@@ -36,6 +36,7 @@ pub mod dispatch_hooks;
 pub mod history;
 pub mod hooks;
 pub mod images;
+pub mod list;
 pub mod interrupt;
 pub mod markdown;
 pub mod renderer;

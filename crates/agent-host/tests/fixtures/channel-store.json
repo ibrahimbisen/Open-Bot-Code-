@@ -18278,6 +18278,1377 @@
           "receipts": []
         }
       ]
+    },
+    {
+      "name": "list",
+      "steps": [
+        {
+          "op": "sql",
+          "args": [
+            "INSERT INTO projection_channels (channel_id, channel_json) VALUES ('c1', '{\"id\":\"c1\",\"name\":\"channel-c1\",\"title\":\"  General  \",\"instructions\":\"\",\"members\":[{\"agentId\":\"a1\"},{\"agentId\":\"a2\"}],\"leadAgentId\":\"a1\",\"archived\":false,\"revision\":3,\"createdAt\":\"2026-01-01T00:00:00.000Z\"}');\nINSERT INTO projection_channels (channel_id, channel_json) VALUES ('c2', '{\"id\":\"c2\",\"name\":\"channel-c2\",\"title\":\"\",\"instructions\":\"\",\"members\":[{\"agentId\":\"a1\"}],\"leadAgentId\":null,\"archived\":true,\"revision\":3,\"createdAt\":\"2026-01-01T00:00:00.000Z\"}');\nINSERT INTO projection_channels (channel_id, channel_json) VALUES ('c3', '{\"id\":\"c3\",\"name\":\"channel-c3\",\"title\":\"Third\",\"instructions\":\"\",\"members\":[{\"agentId\":\"a1\"},{\"agentId\":\"a2\"}],\"leadAgentId\":\"a1\",\"archived\":false,\"revision\":3,\"createdAt\":\"2026-01-01T00:00:00.000Z\",\"icon\":{\"name\":\"Bad Icon\",\"hue\":10},\"browser\":{\"kind\":\"agent\",\"agentId\":\"a9\"}}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', 'm1', 1, '{\"id\":\"m1\",\"channelId\":\"c1\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m1\",\"author\":\"user\",\"text\":\"text of m1\",\"createdAt\":\"2026-01-01T00:01:00.000Z\",\"status\":\"completed\"}}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', 'm2', 2, '{\"id\":\"m2\",\"channelId\":\"c1\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m2\",\"author\":\"user\",\"text\":\"text of m2\",\"createdAt\":\"2026-01-01T00:02:00.000Z\",\"status\":\"completed\"}}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', 'm3', 3, '{\"id\":\"m3\",\"channelId\":\"c1\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m3\",\"author\":\"user\",\"text\":\"text of m3\",\"createdAt\":\"2026-01-01T00:03:00.000Z\",\"status\":\"completed\",\"itemType\":\"commentary\"}}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', 'm4', 4, '{\"id\":\"m4\",\"channelId\":\"c1\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m4\",\"author\":\"user\",\"text\":\"text of m4\",\"createdAt\":\"2026-01-01T00:04:00.000Z\",\"status\":\"completed\"},\"deleted\":true}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', 'm5', 5, '{\"id\":\"m5\",\"channelId\":\"c1\",\"sequence\":5,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m5\",\"author\":\"user\",\"text\":\"text of m5\",\"createdAt\":\"2026-01-01T00:05:00.000Z\",\"status\":\"completed\"}}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c1', 'context-reset-1', 6, '{\"id\":\"context-reset-1\",\"channelId\":\"c1\",\"sequence\":6,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"context-reset-1\",\"author\":\"system\",\"text\":\"text of context-reset-1\",\"createdAt\":\"2026-01-01T00:06:00.000Z\",\"status\":\"completed\",\"itemType\":\"context-reset\",\"source\":\"system\"}}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c2', 'n1', 1, '{\"id\":\"n1\",\"channelId\":\"c2\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n1\",\"author\":\"user\",\"text\":\"text of n1\",\"createdAt\":\"2026-01-01T00:01:00.000Z\",\"status\":\"completed\"}}');\nINSERT INTO projection_channel_tasks (task_id, channel_id, task_json) VALUES ('t1', 'c1', '{\"id\":\"t1\",\"channelId\":\"c1\",\"rootTaskId\":\"t1\",\"parentTaskId\":null,\"ownerAgentId\":\"a2\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}');\nINSERT INTO projection_channel_tasks (task_id, channel_id, task_json) VALUES ('t2', 'c1', '{\"id\":\"t2\",\"channelId\":\"c1\",\"rootTaskId\":\"t2\",\"parentTaskId\":null,\"ownerAgentId\":null,\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t2\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[\"t1\",\"t3\"],\"resources\":[\"host\"],\"state\":\"waiting\",\"revision\":1,\"assignmentCount\":0,\"error\":null}');\nINSERT INTO projection_channel_tasks (task_id, channel_id, task_json) VALUES ('t3', 'c1', '{\"id\":\"t3\",\"channelId\":\"c1\",\"rootTaskId\":\"t3\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t3\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"running\",\"revision\":1,\"assignmentCount\":0,\"error\":null}');\nINSERT INTO projection_channel_tasks (task_id, channel_id, task_json) VALUES ('u1', 'c2', '{\"id\":\"u1\",\"channelId\":\"c2\",\"rootTaskId\":\"u1\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do u1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}');\nINSERT INTO projection_channel_assignments (assignment_id, channel_id, task_id, delivery_id, assignment_json) VALUES ('as1', 'c1', 't3', 'd1', '{\"id\":\"as1\",\"channelId\":\"c1\",\"taskId\":\"t3\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d1\",\"turnId\":null,\"state\":\"running\"}');\nINSERT INTO projection_channel_assignments (assignment_id, channel_id, task_id, delivery_id, assignment_json) VALUES ('as2', 'c1', 't2', NULL, '{\"id\":\"as2\",\"channelId\":\"c1\",\"taskId\":\"t2\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[\"t1\",\"t3\"],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":null,\"turnId\":null,\"state\":\"completed\"}');\nINSERT INTO projection_channel_assignments (assignment_id, channel_id, task_id, delivery_id, assignment_json) VALUES ('as3', 'c1', 't1', 'd3', '{\"id\":\"as3\",\"channelId\":\"c1\",\"taskId\":\"t1\",\"agentId\":\"a2\",\"taskRevision\":1,\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d3\",\"turnId\":null,\"state\":\"queued\"}');\nINSERT INTO projection_channel_assignments (assignment_id, channel_id, task_id, delivery_id, assignment_json) VALUES ('bs1', 'c2', 'u1', 'e1', '{\"id\":\"bs1\",\"channelId\":\"c2\",\"taskId\":\"u1\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"e1\",\"turnId\":null,\"state\":\"starting\"}');"
+          ],
+          "result": null,
+          "events": [],
+          "receipts": [],
+          "tables": {
+            "channels": [["c1"], ["c2"], ["c3"]],
+            "contexts": [],
+            "reads": [],
+            "summaries": [],
+            "threads": [],
+            "messages": [["c1", 6], ["c2", 1]],
+            "messageRows": [
+              [
+                "c1",
+                "m1",
+                1,
+                "{\"id\":\"m1\",\"channelId\":\"c1\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m1\",\"author\":\"user\",\"text\":\"text of m1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m2",
+                2,
+                "{\"id\":\"m2\",\"channelId\":\"c1\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m2\",\"author\":\"user\",\"text\":\"text of m2\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m3",
+                3,
+                "{\"id\":\"m3\",\"channelId\":\"c1\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m3\",\"author\":\"user\",\"text\":\"text of m3\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"commentary\"}}"
+              ],
+              [
+                "c1",
+                "m4",
+                4,
+                "{\"id\":\"m4\",\"channelId\":\"c1\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m4\",\"author\":\"user\",\"text\":\"text of m4\",\"createdAt\":\"<time>\",\"status\":\"completed\"},\"deleted\":true}"
+              ],
+              [
+                "c1",
+                "m5",
+                5,
+                "{\"id\":\"m5\",\"channelId\":\"c1\",\"sequence\":5,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m5\",\"author\":\"user\",\"text\":\"text of m5\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "context-reset-1",
+                6,
+                "{\"id\":\"context-reset-1\",\"channelId\":\"c1\",\"sequence\":6,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"context-reset-1\",\"author\":\"system\",\"text\":\"text of context-reset-1\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"context-reset\",\"source\":\"system\"}}"
+              ],
+              [
+                "c2",
+                "n1",
+                1,
+                "{\"id\":\"n1\",\"channelId\":\"c2\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n1\",\"author\":\"user\",\"text\":\"text of n1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ]
+            ],
+            "taskRows": [
+              [
+                "t1",
+                "c1",
+                "{\"id\":\"t1\",\"channelId\":\"c1\",\"rootTaskId\":\"t1\",\"parentTaskId\":null,\"ownerAgentId\":\"a2\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t2",
+                "c1",
+                "{\"id\":\"t2\",\"channelId\":\"c1\",\"rootTaskId\":\"t2\",\"parentTaskId\":null,\"ownerAgentId\":null,\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t2\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[\"t1\",\"t3\"],\"resources\":[\"host\"],\"state\":\"waiting\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t3",
+                "c1",
+                "{\"id\":\"t3\",\"channelId\":\"c1\",\"rootTaskId\":\"t3\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t3\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"running\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "u1",
+                "c2",
+                "{\"id\":\"u1\",\"channelId\":\"c2\",\"rootTaskId\":\"u1\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do u1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ]
+            ],
+            "assignmentRows": [
+              [
+                "as1",
+                "c1",
+                "t3",
+                "d1",
+                "{\"id\":\"as1\",\"channelId\":\"c1\",\"taskId\":\"t3\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d1\",\"turnId\":null,\"state\":\"running\"}"
+              ],
+              [
+                "as2",
+                "c1",
+                "t2",
+                null,
+                "{\"id\":\"as2\",\"channelId\":\"c1\",\"taskId\":\"t2\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[\"t1\",\"t3\"],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":null,\"turnId\":null,\"state\":\"completed\"}"
+              ],
+              [
+                "as3",
+                "c1",
+                "t1",
+                "d3",
+                "{\"id\":\"as3\",\"channelId\":\"c1\",\"taskId\":\"t1\",\"agentId\":\"a2\",\"taskRevision\":1,\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d3\",\"turnId\":null,\"state\":\"queued\"}"
+              ],
+              [
+                "bs1",
+                "c2",
+                "u1",
+                "e1",
+                "{\"id\":\"bs1\",\"channelId\":\"c2\",\"taskId\":\"u1\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"e1\",\"turnId\":null,\"state\":\"starting\"}"
+              ]
+            ]
+          }
+        },
+        {
+          "op": "sql",
+          "args": [
+            "INSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c3', 'p1', 1, '{\"id\":\"p1\",\"channelId\":\"c3\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p1\",\"author\":\"user\",\"text\":\"\",\"createdAt\":\"2026-01-01T00:01:00.000Z\",\"status\":\"completed\"}}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c3', 'p2', 2, '{\"id\":\"p2\",\"channelId\":\"c3\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a9\",\"name\":\"Nine\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p2\",\"author\":\"user\",\"text\":\"**Bold** and _it_ with [a link](http://x.co) and `code`\\n\\n- item one\\n- [ ] task two\\n\\n> quoted\",\"createdAt\":\"2026-01-01T00:02:00.000Z\",\"status\":\"completed\"}}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c3', 'p3', 3, '{\"id\":\"p3\",\"channelId\":\"c3\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p3\",\"author\":\"user\",\"text\":\"plan text\",\"createdAt\":\"2026-01-01T00:03:00.000Z\",\"status\":\"completed\",\"itemType\":\"plan\"}}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c3', 'p4', 4, '{\"id\":\"p4\",\"channelId\":\"c3\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p4\",\"author\":\"user\",\"text\":\"deleted\",\"createdAt\":\"2026-01-01T00:04:00.000Z\",\"status\":\"completed\"},\"deleted\":true}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c2', 'n2', 2, '{\"id\":\"n2\",\"channelId\":\"c2\",\"sequence\":2,\"author\":{\"kind\":\"member\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n2\",\"author\":\"user\",\"text\":\"# Heading\\nword 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 \",\"createdAt\":\"2026-01-01T00:02:00.000Z\",\"status\":\"completed\"}}');\nINSERT INTO projection_channels (channel_id, channel_json) VALUES ('c6', '{\"id\":\"c6\",\"name\":\"quiet\",\"title\":\"\",\"instructions\":\"\",\"members\":[{\"agentId\":\"a1\"},{\"agentId\":\"a2\"}],\"leadAgentId\":\"a1\",\"archived\":false,\"revision\":3,\"createdAt\":\"2026-01-01T00:00:00.000Z\"}');\nINSERT INTO projection_channel_messages (channel_id, message_id, sequence, message_json) VALUES ('c6', 'q1', 1, '{\"id\":\"q1\",\"channelId\":\"c6\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"q1\",\"author\":\"user\",\"text\":\"   \",\"createdAt\":\"2026-01-01T00:01:00.000Z\",\"status\":\"completed\"}}');"
+          ],
+          "result": null,
+          "events": [],
+          "receipts": [],
+          "tables": {
+            "channels": [["c1"], ["c2"], ["c3"], ["c6"]],
+            "contexts": [],
+            "reads": [],
+            "summaries": [],
+            "threads": [],
+            "messages": [["c1", 6], ["c2", 2], ["c3", 4], ["c6", 1]],
+            "messageRows": [
+              [
+                "c1",
+                "m1",
+                1,
+                "{\"id\":\"m1\",\"channelId\":\"c1\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m1\",\"author\":\"user\",\"text\":\"text of m1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m2",
+                2,
+                "{\"id\":\"m2\",\"channelId\":\"c1\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m2\",\"author\":\"user\",\"text\":\"text of m2\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m3",
+                3,
+                "{\"id\":\"m3\",\"channelId\":\"c1\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m3\",\"author\":\"user\",\"text\":\"text of m3\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"commentary\"}}"
+              ],
+              [
+                "c1",
+                "m4",
+                4,
+                "{\"id\":\"m4\",\"channelId\":\"c1\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m4\",\"author\":\"user\",\"text\":\"text of m4\",\"createdAt\":\"<time>\",\"status\":\"completed\"},\"deleted\":true}"
+              ],
+              [
+                "c1",
+                "m5",
+                5,
+                "{\"id\":\"m5\",\"channelId\":\"c1\",\"sequence\":5,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m5\",\"author\":\"user\",\"text\":\"text of m5\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "context-reset-1",
+                6,
+                "{\"id\":\"context-reset-1\",\"channelId\":\"c1\",\"sequence\":6,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"context-reset-1\",\"author\":\"system\",\"text\":\"text of context-reset-1\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"context-reset\",\"source\":\"system\"}}"
+              ],
+              [
+                "c2",
+                "n1",
+                1,
+                "{\"id\":\"n1\",\"channelId\":\"c2\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n1\",\"author\":\"user\",\"text\":\"text of n1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c2",
+                "n2",
+                2,
+                "{\"id\":\"n2\",\"channelId\":\"c2\",\"sequence\":2,\"author\":{\"kind\":\"member\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n2\",\"author\":\"user\",\"text\":\"# Heading\\nword 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 \",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p1",
+                1,
+                "{\"id\":\"p1\",\"channelId\":\"c3\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p1\",\"author\":\"user\",\"text\":\"\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p2",
+                2,
+                "{\"id\":\"p2\",\"channelId\":\"c3\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a9\",\"name\":\"Nine\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p2\",\"author\":\"user\",\"text\":\"**Bold** and _it_ with [a link](http://x.co) and `code`\\n\\n- item one\\n- [ ] task two\\n\\n> quoted\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p3",
+                3,
+                "{\"id\":\"p3\",\"channelId\":\"c3\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p3\",\"author\":\"user\",\"text\":\"plan text\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"plan\"}}"
+              ],
+              [
+                "c3",
+                "p4",
+                4,
+                "{\"id\":\"p4\",\"channelId\":\"c3\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p4\",\"author\":\"user\",\"text\":\"deleted\",\"createdAt\":\"<time>\",\"status\":\"completed\"},\"deleted\":true}"
+              ],
+              [
+                "c6",
+                "q1",
+                1,
+                "{\"id\":\"q1\",\"channelId\":\"c6\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"q1\",\"author\":\"user\",\"text\":\"   \",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ]
+            ],
+            "taskRows": [
+              [
+                "t1",
+                "c1",
+                "{\"id\":\"t1\",\"channelId\":\"c1\",\"rootTaskId\":\"t1\",\"parentTaskId\":null,\"ownerAgentId\":\"a2\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t2",
+                "c1",
+                "{\"id\":\"t2\",\"channelId\":\"c1\",\"rootTaskId\":\"t2\",\"parentTaskId\":null,\"ownerAgentId\":null,\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t2\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[\"t1\",\"t3\"],\"resources\":[\"host\"],\"state\":\"waiting\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t3",
+                "c1",
+                "{\"id\":\"t3\",\"channelId\":\"c1\",\"rootTaskId\":\"t3\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t3\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"running\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "u1",
+                "c2",
+                "{\"id\":\"u1\",\"channelId\":\"c2\",\"rootTaskId\":\"u1\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do u1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ]
+            ],
+            "assignmentRows": [
+              [
+                "as1",
+                "c1",
+                "t3",
+                "d1",
+                "{\"id\":\"as1\",\"channelId\":\"c1\",\"taskId\":\"t3\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d1\",\"turnId\":null,\"state\":\"running\"}"
+              ],
+              [
+                "as2",
+                "c1",
+                "t2",
+                null,
+                "{\"id\":\"as2\",\"channelId\":\"c1\",\"taskId\":\"t2\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[\"t1\",\"t3\"],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":null,\"turnId\":null,\"state\":\"completed\"}"
+              ],
+              [
+                "as3",
+                "c1",
+                "t1",
+                "d3",
+                "{\"id\":\"as3\",\"channelId\":\"c1\",\"taskId\":\"t1\",\"agentId\":\"a2\",\"taskRevision\":1,\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d3\",\"turnId\":null,\"state\":\"queued\"}"
+              ],
+              [
+                "bs1",
+                "c2",
+                "u1",
+                "e1",
+                "{\"id\":\"bs1\",\"channelId\":\"c2\",\"taskId\":\"u1\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"e1\",\"turnId\":null,\"state\":\"starting\"}"
+              ]
+            ]
+          }
+        },
+        {
+          "op": "list",
+          "args": ["local", true],
+          "result": [
+            {
+              "id": "c1",
+              "name": "channel-c1",
+              "title": "  General  ",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 1,
+              "activeTasks": 1,
+              "openTasks": 3,
+              "lastMessage": {
+                "authorName": "Me",
+                "author": {
+                  "kind": "member",
+                  "id": "local"
+                },
+                "status": "completed",
+                "text": "text of context-reset-1",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c2",
+              "name": "channel-c2",
+              "title": "",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                }
+              ],
+              "leadAgentId": null,
+              "archived": true,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 1,
+              "activeTasks": 0,
+              "openTasks": 1,
+              "lastMessage": {
+                "authorName": "Ada",
+                "author": {
+                  "kind": "member",
+                  "id": "a1"
+                },
+                "status": "completed",
+                "text": "Heading word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 ",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c3",
+              "name": "channel-c3",
+              "title": "Third",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "browser": {
+                "kind": "none"
+              },
+              "unreadCount": 1,
+              "activeTasks": 0,
+              "openTasks": 0,
+              "lastMessage": {
+                "authorName": "Nine",
+                "author": {
+                  "kind": "agent",
+                  "id": "a9"
+                },
+                "status": "completed",
+                "text": "Bold and it with a link and code item one task two quoted",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c6",
+              "name": "quiet",
+              "title": "",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 0,
+              "activeTasks": 0,
+              "openTasks": 0,
+              "lastMessage": {
+                "authorName": "Me",
+                "author": {
+                  "kind": "member",
+                  "id": "local"
+                },
+                "status": "completed",
+                "text": "Sent a message",
+                "at": "<time>"
+              },
+              "threads": []
+            }
+          ],
+          "events": [],
+          "receipts": []
+        },
+        {
+          "op": "list",
+          "args": ["local", false],
+          "result": [
+            {
+              "id": "c1",
+              "name": "channel-c1",
+              "title": "  General  ",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 1,
+              "activeTasks": 1,
+              "openTasks": 3,
+              "lastMessage": {
+                "authorName": "Me",
+                "author": {
+                  "kind": "member",
+                  "id": "local"
+                },
+                "status": "completed",
+                "text": "text of context-reset-1",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c2",
+              "name": "channel-c2",
+              "title": "",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                }
+              ],
+              "leadAgentId": null,
+              "archived": true,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 1,
+              "activeTasks": 0,
+              "openTasks": 1,
+              "lastMessage": {
+                "authorName": "Ada",
+                "author": {
+                  "kind": "member",
+                  "id": "a1"
+                },
+                "status": "completed",
+                "text": "Heading word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 ",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c3",
+              "name": "channel-c3",
+              "title": "Third",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "browser": {
+                "kind": "none"
+              },
+              "unreadCount": 1,
+              "activeTasks": 0,
+              "openTasks": 0,
+              "lastMessage": {
+                "authorName": "Nine",
+                "author": {
+                  "kind": "agent",
+                  "id": "a9"
+                },
+                "status": "completed",
+                "text": "Bold and it with a link and code item one task two quoted",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c6",
+              "name": "quiet",
+              "title": "",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 0,
+              "activeTasks": 0,
+              "openTasks": 0,
+              "lastMessage": {
+                "authorName": "Me",
+                "author": {
+                  "kind": "member",
+                  "id": "local"
+                },
+                "status": "completed",
+                "text": "Sent a message",
+                "at": "<time>"
+              },
+              "threads": []
+            }
+          ],
+          "events": [],
+          "receipts": []
+        },
+        {
+          "op": "list",
+          "args": ["a1", true],
+          "result": [
+            {
+              "id": "c1",
+              "name": "channel-c1",
+              "title": "  General  ",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 0,
+              "activeTasks": 1,
+              "openTasks": 3,
+              "lastMessage": {
+                "authorName": "Me",
+                "author": {
+                  "kind": "member",
+                  "id": "local"
+                },
+                "status": "completed",
+                "text": "text of context-reset-1",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c2",
+              "name": "channel-c2",
+              "title": "",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                }
+              ],
+              "leadAgentId": null,
+              "archived": true,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 0,
+              "activeTasks": 0,
+              "openTasks": 1,
+              "lastMessage": {
+                "authorName": "Ada",
+                "author": {
+                  "kind": "member",
+                  "id": "a1"
+                },
+                "status": "completed",
+                "text": "Heading word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 ",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c3",
+              "name": "channel-c3",
+              "title": "Third",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "browser": {
+                "kind": "none"
+              },
+              "unreadCount": 1,
+              "activeTasks": 0,
+              "openTasks": 0,
+              "lastMessage": {
+                "authorName": "Nine",
+                "author": {
+                  "kind": "agent",
+                  "id": "a9"
+                },
+                "status": "completed",
+                "text": "Bold and it with a link and code item one task two quoted",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c6",
+              "name": "quiet",
+              "title": "",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 0,
+              "activeTasks": 0,
+              "openTasks": 0,
+              "lastMessage": {
+                "authorName": "Me",
+                "author": {
+                  "kind": "member",
+                  "id": "local"
+                },
+                "status": "completed",
+                "text": "Sent a message",
+                "at": "<time>"
+              },
+              "threads": []
+            }
+          ],
+          "events": [],
+          "receipts": []
+        },
+        {
+          "op": "context",
+          "args": ["c1", "a1"],
+          "result": {
+            "threadId": "codebot-thread-<uuid:1>",
+            "sessionId": null,
+            "throughSequence": 0,
+            "summaryVersion": 0
+          },
+          "events": [
+            [
+              "channel-context:c1:a1",
+              "channel",
+              "c1",
+              "channel.context-created",
+              {
+                "agentId": "a1",
+                "threadId": "codebot-thread-<uuid:1>"
+              }
+            ]
+          ],
+          "receipts": [
+            [
+              "channel-context:c1:a1",
+              {
+                "threadId": "codebot-thread-<uuid:1>",
+                "sessionId": null,
+                "throughSequence": 0,
+                "summaryVersion": 0
+              }
+            ]
+          ],
+          "tables": {
+            "channels": [["c1"], ["c2"], ["c3"], ["c6"]],
+            "contexts": [["c1", "a1", "codebot-thread-<uuid:1>", null, 0, 0]],
+            "reads": [],
+            "summaries": [],
+            "threads": [["codebot-thread-<uuid:1>", "a1", "channel-c1", null, "<time>", "<time>"]],
+            "messages": [["c1", 6], ["c2", 2], ["c3", 4], ["c6", 1]],
+            "messageRows": [
+              [
+                "c1",
+                "m1",
+                1,
+                "{\"id\":\"m1\",\"channelId\":\"c1\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m1\",\"author\":\"user\",\"text\":\"text of m1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m2",
+                2,
+                "{\"id\":\"m2\",\"channelId\":\"c1\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m2\",\"author\":\"user\",\"text\":\"text of m2\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m3",
+                3,
+                "{\"id\":\"m3\",\"channelId\":\"c1\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m3\",\"author\":\"user\",\"text\":\"text of m3\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"commentary\"}}"
+              ],
+              [
+                "c1",
+                "m4",
+                4,
+                "{\"id\":\"m4\",\"channelId\":\"c1\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m4\",\"author\":\"user\",\"text\":\"text of m4\",\"createdAt\":\"<time>\",\"status\":\"completed\"},\"deleted\":true}"
+              ],
+              [
+                "c1",
+                "m5",
+                5,
+                "{\"id\":\"m5\",\"channelId\":\"c1\",\"sequence\":5,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m5\",\"author\":\"user\",\"text\":\"text of m5\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "context-reset-1",
+                6,
+                "{\"id\":\"context-reset-1\",\"channelId\":\"c1\",\"sequence\":6,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"context-reset-1\",\"author\":\"system\",\"text\":\"text of context-reset-1\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"context-reset\",\"source\":\"system\"}}"
+              ],
+              [
+                "c2",
+                "n1",
+                1,
+                "{\"id\":\"n1\",\"channelId\":\"c2\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n1\",\"author\":\"user\",\"text\":\"text of n1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c2",
+                "n2",
+                2,
+                "{\"id\":\"n2\",\"channelId\":\"c2\",\"sequence\":2,\"author\":{\"kind\":\"member\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n2\",\"author\":\"user\",\"text\":\"# Heading\\nword 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 \",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p1",
+                1,
+                "{\"id\":\"p1\",\"channelId\":\"c3\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p1\",\"author\":\"user\",\"text\":\"\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p2",
+                2,
+                "{\"id\":\"p2\",\"channelId\":\"c3\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a9\",\"name\":\"Nine\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p2\",\"author\":\"user\",\"text\":\"**Bold** and _it_ with [a link](http://x.co) and `code`\\n\\n- item one\\n- [ ] task two\\n\\n> quoted\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p3",
+                3,
+                "{\"id\":\"p3\",\"channelId\":\"c3\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p3\",\"author\":\"user\",\"text\":\"plan text\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"plan\"}}"
+              ],
+              [
+                "c3",
+                "p4",
+                4,
+                "{\"id\":\"p4\",\"channelId\":\"c3\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p4\",\"author\":\"user\",\"text\":\"deleted\",\"createdAt\":\"<time>\",\"status\":\"completed\"},\"deleted\":true}"
+              ],
+              [
+                "c6",
+                "q1",
+                1,
+                "{\"id\":\"q1\",\"channelId\":\"c6\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"q1\",\"author\":\"user\",\"text\":\"   \",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ]
+            ],
+            "taskRows": [
+              [
+                "t1",
+                "c1",
+                "{\"id\":\"t1\",\"channelId\":\"c1\",\"rootTaskId\":\"t1\",\"parentTaskId\":null,\"ownerAgentId\":\"a2\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t2",
+                "c1",
+                "{\"id\":\"t2\",\"channelId\":\"c1\",\"rootTaskId\":\"t2\",\"parentTaskId\":null,\"ownerAgentId\":null,\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t2\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[\"t1\",\"t3\"],\"resources\":[\"host\"],\"state\":\"waiting\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t3",
+                "c1",
+                "{\"id\":\"t3\",\"channelId\":\"c1\",\"rootTaskId\":\"t3\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t3\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"running\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "u1",
+                "c2",
+                "{\"id\":\"u1\",\"channelId\":\"c2\",\"rootTaskId\":\"u1\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do u1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ]
+            ],
+            "assignmentRows": [
+              [
+                "as1",
+                "c1",
+                "t3",
+                "d1",
+                "{\"id\":\"as1\",\"channelId\":\"c1\",\"taskId\":\"t3\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d1\",\"turnId\":null,\"state\":\"running\"}"
+              ],
+              [
+                "as2",
+                "c1",
+                "t2",
+                null,
+                "{\"id\":\"as2\",\"channelId\":\"c1\",\"taskId\":\"t2\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[\"t1\",\"t3\"],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":null,\"turnId\":null,\"state\":\"completed\"}"
+              ],
+              [
+                "as3",
+                "c1",
+                "t1",
+                "d3",
+                "{\"id\":\"as3\",\"channelId\":\"c1\",\"taskId\":\"t1\",\"agentId\":\"a2\",\"taskRevision\":1,\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d3\",\"turnId\":null,\"state\":\"queued\"}"
+              ],
+              [
+                "bs1",
+                "c2",
+                "u1",
+                "e1",
+                "{\"id\":\"bs1\",\"channelId\":\"c2\",\"taskId\":\"u1\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"e1\",\"turnId\":null,\"state\":\"starting\"}"
+              ]
+            ]
+          }
+        },
+        {
+          "op": "context",
+          "args": ["c3", "a9"],
+          "result": {
+            "threadId": "codebot-thread-<uuid:2>",
+            "sessionId": null,
+            "throughSequence": 0,
+            "summaryVersion": 0
+          },
+          "events": [
+            [
+              "channel-context:c3:a9",
+              "channel",
+              "c3",
+              "channel.context-created",
+              {
+                "agentId": "a9",
+                "threadId": "codebot-thread-<uuid:2>"
+              }
+            ]
+          ],
+          "receipts": [
+            [
+              "channel-context:c3:a9",
+              {
+                "threadId": "codebot-thread-<uuid:2>",
+                "sessionId": null,
+                "throughSequence": 0,
+                "summaryVersion": 0
+              }
+            ]
+          ],
+          "tables": {
+            "channels": [["c1"], ["c2"], ["c3"], ["c6"]],
+            "contexts": [
+              ["c1", "a1", "codebot-thread-<uuid:1>", null, 0, 0],
+              ["c3", "a9", "codebot-thread-<uuid:2>", null, 0, 0]
+            ],
+            "reads": [],
+            "summaries": [],
+            "threads": [
+              ["codebot-thread-<uuid:1>", "a1", "channel-c1", null, "<time>", "<time>"],
+              ["codebot-thread-<uuid:2>", "a9", "channel-c3", null, "<time>", "<time>"]
+            ],
+            "messages": [["c1", 6], ["c2", 2], ["c3", 4], ["c6", 1]],
+            "messageRows": [
+              [
+                "c1",
+                "m1",
+                1,
+                "{\"id\":\"m1\",\"channelId\":\"c1\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m1\",\"author\":\"user\",\"text\":\"text of m1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m2",
+                2,
+                "{\"id\":\"m2\",\"channelId\":\"c1\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m2\",\"author\":\"user\",\"text\":\"text of m2\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m3",
+                3,
+                "{\"id\":\"m3\",\"channelId\":\"c1\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m3\",\"author\":\"user\",\"text\":\"text of m3\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"commentary\"}}"
+              ],
+              [
+                "c1",
+                "m4",
+                4,
+                "{\"id\":\"m4\",\"channelId\":\"c1\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m4\",\"author\":\"user\",\"text\":\"text of m4\",\"createdAt\":\"<time>\",\"status\":\"completed\"},\"deleted\":true}"
+              ],
+              [
+                "c1",
+                "m5",
+                5,
+                "{\"id\":\"m5\",\"channelId\":\"c1\",\"sequence\":5,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m5\",\"author\":\"user\",\"text\":\"text of m5\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "context-reset-1",
+                6,
+                "{\"id\":\"context-reset-1\",\"channelId\":\"c1\",\"sequence\":6,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"context-reset-1\",\"author\":\"system\",\"text\":\"text of context-reset-1\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"context-reset\",\"source\":\"system\"}}"
+              ],
+              [
+                "c2",
+                "n1",
+                1,
+                "{\"id\":\"n1\",\"channelId\":\"c2\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n1\",\"author\":\"user\",\"text\":\"text of n1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c2",
+                "n2",
+                2,
+                "{\"id\":\"n2\",\"channelId\":\"c2\",\"sequence\":2,\"author\":{\"kind\":\"member\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n2\",\"author\":\"user\",\"text\":\"# Heading\\nword 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 \",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p1",
+                1,
+                "{\"id\":\"p1\",\"channelId\":\"c3\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p1\",\"author\":\"user\",\"text\":\"\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p2",
+                2,
+                "{\"id\":\"p2\",\"channelId\":\"c3\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a9\",\"name\":\"Nine\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p2\",\"author\":\"user\",\"text\":\"**Bold** and _it_ with [a link](http://x.co) and `code`\\n\\n- item one\\n- [ ] task two\\n\\n> quoted\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p3",
+                3,
+                "{\"id\":\"p3\",\"channelId\":\"c3\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p3\",\"author\":\"user\",\"text\":\"plan text\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"plan\"}}"
+              ],
+              [
+                "c3",
+                "p4",
+                4,
+                "{\"id\":\"p4\",\"channelId\":\"c3\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p4\",\"author\":\"user\",\"text\":\"deleted\",\"createdAt\":\"<time>\",\"status\":\"completed\"},\"deleted\":true}"
+              ],
+              [
+                "c6",
+                "q1",
+                1,
+                "{\"id\":\"q1\",\"channelId\":\"c6\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"q1\",\"author\":\"user\",\"text\":\"   \",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ]
+            ],
+            "taskRows": [
+              [
+                "t1",
+                "c1",
+                "{\"id\":\"t1\",\"channelId\":\"c1\",\"rootTaskId\":\"t1\",\"parentTaskId\":null,\"ownerAgentId\":\"a2\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t2",
+                "c1",
+                "{\"id\":\"t2\",\"channelId\":\"c1\",\"rootTaskId\":\"t2\",\"parentTaskId\":null,\"ownerAgentId\":null,\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t2\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[\"t1\",\"t3\"],\"resources\":[\"host\"],\"state\":\"waiting\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t3",
+                "c1",
+                "{\"id\":\"t3\",\"channelId\":\"c1\",\"rootTaskId\":\"t3\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t3\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"running\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "u1",
+                "c2",
+                "{\"id\":\"u1\",\"channelId\":\"c2\",\"rootTaskId\":\"u1\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do u1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ]
+            ],
+            "assignmentRows": [
+              [
+                "as1",
+                "c1",
+                "t3",
+                "d1",
+                "{\"id\":\"as1\",\"channelId\":\"c1\",\"taskId\":\"t3\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d1\",\"turnId\":null,\"state\":\"running\"}"
+              ],
+              [
+                "as2",
+                "c1",
+                "t2",
+                null,
+                "{\"id\":\"as2\",\"channelId\":\"c1\",\"taskId\":\"t2\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[\"t1\",\"t3\"],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":null,\"turnId\":null,\"state\":\"completed\"}"
+              ],
+              [
+                "as3",
+                "c1",
+                "t1",
+                "d3",
+                "{\"id\":\"as3\",\"channelId\":\"c1\",\"taskId\":\"t1\",\"agentId\":\"a2\",\"taskRevision\":1,\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d3\",\"turnId\":null,\"state\":\"queued\"}"
+              ],
+              [
+                "bs1",
+                "c2",
+                "u1",
+                "e1",
+                "{\"id\":\"bs1\",\"channelId\":\"c2\",\"taskId\":\"u1\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"e1\",\"turnId\":null,\"state\":\"starting\"}"
+              ]
+            ]
+          }
+        },
+        {
+          "op": "markRead",
+          "args": ["c1", "local", 3, "r1"],
+          "result": {
+            "id": "c1",
+            "name": "channel-c1",
+            "title": "  General  ",
+            "instructions": "",
+            "members": [
+              {
+                "agentId": "a1"
+              },
+              {
+                "agentId": "a2"
+              }
+            ],
+            "leadAgentId": "a1",
+            "archived": false,
+            "revision": 3,
+            "createdAt": "<time>"
+          },
+          "events": [
+            [
+              "channel-read:local:r1",
+              "channel",
+              "c1",
+              "channel.read",
+              {
+                "memberId": "local",
+                "throughSequence": 3
+              }
+            ]
+          ],
+          "receipts": [
+            [
+              "channel-read:local:r1",
+              {
+                "id": "c1",
+                "name": "channel-c1",
+                "title": "  General  ",
+                "instructions": "",
+                "members": [
+                  {
+                    "agentId": "a1"
+                  },
+                  {
+                    "agentId": "a2"
+                  }
+                ],
+                "leadAgentId": "a1",
+                "archived": false,
+                "revision": 3,
+                "createdAt": "<time>"
+              }
+            ]
+          ],
+          "tables": {
+            "channels": [["c1"], ["c2"], ["c3"], ["c6"]],
+            "contexts": [
+              ["c1", "a1", "codebot-thread-<uuid:1>", null, 0, 0],
+              ["c3", "a9", "codebot-thread-<uuid:2>", null, 0, 0]
+            ],
+            "reads": [["c1", "local", 3]],
+            "summaries": [],
+            "threads": [
+              ["codebot-thread-<uuid:1>", "a1", "channel-c1", null, "<time>", "<time>"],
+              ["codebot-thread-<uuid:2>", "a9", "channel-c3", null, "<time>", "<time>"]
+            ],
+            "messages": [["c1", 6], ["c2", 2], ["c3", 4], ["c6", 1]],
+            "messageRows": [
+              [
+                "c1",
+                "m1",
+                1,
+                "{\"id\":\"m1\",\"channelId\":\"c1\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m1\",\"author\":\"user\",\"text\":\"text of m1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m2",
+                2,
+                "{\"id\":\"m2\",\"channelId\":\"c1\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m2\",\"author\":\"user\",\"text\":\"text of m2\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "m3",
+                3,
+                "{\"id\":\"m3\",\"channelId\":\"c1\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m3\",\"author\":\"user\",\"text\":\"text of m3\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"commentary\"}}"
+              ],
+              [
+                "c1",
+                "m4",
+                4,
+                "{\"id\":\"m4\",\"channelId\":\"c1\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m4\",\"author\":\"user\",\"text\":\"text of m4\",\"createdAt\":\"<time>\",\"status\":\"completed\"},\"deleted\":true}"
+              ],
+              [
+                "c1",
+                "m5",
+                5,
+                "{\"id\":\"m5\",\"channelId\":\"c1\",\"sequence\":5,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"m5\",\"author\":\"user\",\"text\":\"text of m5\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c1",
+                "context-reset-1",
+                6,
+                "{\"id\":\"context-reset-1\",\"channelId\":\"c1\",\"sequence\":6,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"context-reset-1\",\"author\":\"system\",\"text\":\"text of context-reset-1\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"context-reset\",\"source\":\"system\"}}"
+              ],
+              [
+                "c2",
+                "n1",
+                1,
+                "{\"id\":\"n1\",\"channelId\":\"c2\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n1\",\"author\":\"user\",\"text\":\"text of n1\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c2",
+                "n2",
+                2,
+                "{\"id\":\"n2\",\"channelId\":\"c2\",\"sequence\":2,\"author\":{\"kind\":\"member\",\"id\":\"a1\",\"name\":\"Ada\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"n2\",\"author\":\"user\",\"text\":\"# Heading\\nword 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 \",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p1",
+                1,
+                "{\"id\":\"p1\",\"channelId\":\"c3\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p1\",\"author\":\"user\",\"text\":\"\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p2",
+                2,
+                "{\"id\":\"p2\",\"channelId\":\"c3\",\"sequence\":2,\"author\":{\"kind\":\"agent\",\"id\":\"a9\",\"name\":\"Nine\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p2\",\"author\":\"user\",\"text\":\"**Bold** and _it_ with [a link](http://x.co) and `code`\\n\\n- item one\\n- [ ] task two\\n\\n> quoted\",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ],
+              [
+                "c3",
+                "p3",
+                3,
+                "{\"id\":\"p3\",\"channelId\":\"c3\",\"sequence\":3,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p3\",\"author\":\"user\",\"text\":\"plan text\",\"createdAt\":\"<time>\",\"status\":\"completed\",\"itemType\":\"plan\"}}"
+              ],
+              [
+                "c3",
+                "p4",
+                4,
+                "{\"id\":\"p4\",\"channelId\":\"c3\",\"sequence\":4,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"p4\",\"author\":\"user\",\"text\":\"deleted\",\"createdAt\":\"<time>\",\"status\":\"completed\"},\"deleted\":true}"
+              ],
+              [
+                "c6",
+                "q1",
+                1,
+                "{\"id\":\"q1\",\"channelId\":\"c6\",\"sequence\":1,\"author\":{\"kind\":\"member\",\"id\":\"local\",\"name\":\"Me\"},\"taskId\":null,\"superseded\":false,\"message\":{\"id\":\"q1\",\"author\":\"user\",\"text\":\"   \",\"createdAt\":\"<time>\",\"status\":\"completed\"}}"
+              ]
+            ],
+            "taskRows": [
+              [
+                "t1",
+                "c1",
+                "{\"id\":\"t1\",\"channelId\":\"c1\",\"rootTaskId\":\"t1\",\"parentTaskId\":null,\"ownerAgentId\":\"a2\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t2",
+                "c1",
+                "{\"id\":\"t2\",\"channelId\":\"c1\",\"rootTaskId\":\"t2\",\"parentTaskId\":null,\"ownerAgentId\":null,\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t2\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[\"t1\",\"t3\"],\"resources\":[\"host\"],\"state\":\"waiting\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "t3",
+                "c1",
+                "{\"id\":\"t3\",\"channelId\":\"c1\",\"rootTaskId\":\"t3\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do t3\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"running\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ],
+              [
+                "u1",
+                "c2",
+                "{\"id\":\"u1\",\"channelId\":\"c2\",\"rootTaskId\":\"u1\",\"parentTaskId\":null,\"ownerAgentId\":\"a1\",\"requestMessageId\":\"m1\",\"attachmentDraftIds\":[],\"instruction\":\"do u1\",\"expectedResult\":\"\",\"sourceMessageIds\":[],\"dependencies\":[],\"resources\":[\"host\"],\"state\":\"queued\",\"revision\":1,\"assignmentCount\":0,\"error\":null}"
+              ]
+            ],
+            "assignmentRows": [
+              [
+                "as1",
+                "c1",
+                "t3",
+                "d1",
+                "{\"id\":\"as1\",\"channelId\":\"c1\",\"taskId\":\"t3\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d1\",\"turnId\":null,\"state\":\"running\"}"
+              ],
+              [
+                "as2",
+                "c1",
+                "t2",
+                null,
+                "{\"id\":\"as2\",\"channelId\":\"c1\",\"taskId\":\"t2\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[\"t1\",\"t3\"],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":null,\"turnId\":null,\"state\":\"completed\"}"
+              ],
+              [
+                "as3",
+                "c1",
+                "t1",
+                "d3",
+                "{\"id\":\"as3\",\"channelId\":\"c1\",\"taskId\":\"t1\",\"agentId\":\"a2\",\"taskRevision\":1,\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"d3\",\"turnId\":null,\"state\":\"queued\"}"
+              ],
+              [
+                "bs1",
+                "c2",
+                "u1",
+                "e1",
+                "{\"id\":\"bs1\",\"channelId\":\"c2\",\"taskId\":\"u1\",\"agentId\":\"a1\",\"taskRevision\":1,\"requestMessageId\":\"m1\",\"resources\":[\"host\"],\"pendingRevision\":null,\"pendingOutcome\":null,\"awaitedTaskIds\":[],\"throughSequence\":0,\"summaryVersion\":0,\"deliveryId\":\"e1\",\"turnId\":null,\"state\":\"starting\"}"
+              ]
+            ]
+          }
+        },
+        {
+          "op": "list",
+          "args": ["local", true],
+          "result": [
+            {
+              "id": "c1",
+              "name": "channel-c1",
+              "title": "  General  ",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 0,
+              "activeTasks": 1,
+              "openTasks": 3,
+              "lastMessage": {
+                "authorName": "Me",
+                "author": {
+                  "kind": "member",
+                  "id": "local"
+                },
+                "status": "completed",
+                "text": "text of context-reset-1",
+                "at": "<time>"
+              },
+              "threads": [
+                {
+                  "agentId": "a1",
+                  "threadId": "codebot-thread-<uuid:1>"
+                }
+              ]
+            },
+            {
+              "id": "c2",
+              "name": "channel-c2",
+              "title": "",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                }
+              ],
+              "leadAgentId": null,
+              "archived": true,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 1,
+              "activeTasks": 0,
+              "openTasks": 1,
+              "lastMessage": {
+                "authorName": "Ada",
+                "author": {
+                  "kind": "member",
+                  "id": "a1"
+                },
+                "status": "completed",
+                "text": "Heading word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 word 😀 ",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c3",
+              "name": "channel-c3",
+              "title": "Third",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "browser": {
+                "kind": "none"
+              },
+              "unreadCount": 1,
+              "activeTasks": 0,
+              "openTasks": 0,
+              "lastMessage": {
+                "authorName": "Nine",
+                "author": {
+                  "kind": "agent",
+                  "id": "a9"
+                },
+                "status": "completed",
+                "text": "Bold and it with a link and code item one task two quoted",
+                "at": "<time>"
+              },
+              "threads": []
+            },
+            {
+              "id": "c6",
+              "name": "quiet",
+              "title": "",
+              "instructions": "",
+              "members": [
+                {
+                  "agentId": "a1"
+                },
+                {
+                  "agentId": "a2"
+                }
+              ],
+              "leadAgentId": "a1",
+              "archived": false,
+              "revision": 3,
+              "createdAt": "<time>",
+              "unreadCount": 0,
+              "activeTasks": 0,
+              "openTasks": 0,
+              "lastMessage": {
+                "authorName": "Me",
+                "author": {
+                  "kind": "member",
+                  "id": "local"
+                },
+                "status": "completed",
+                "text": "Sent a message",
+                "at": "<time>"
+              },
+              "threads": []
+            }
+          ],
+          "events": [],
+          "receipts": []
+        }
+      ]
     }
   ]
 }
