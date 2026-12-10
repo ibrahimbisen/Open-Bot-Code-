@@ -6,13 +6,8 @@ Flag `CODEBOT_VELM` (off by default). macOS and Windows; on Linux the status is 
 Velm clone (`/Users/omerbisen/Developer/velm`).
 
 ## Commit state
-- Not committed (the permission layer denies `git commit`). New files are staged with explicit paths:
-  `crates/velm-host`, `src/main/rust-bridge/velm.ts`, `src/main/rust-bridge/velm.test.ts`, this file.
-- The workspace picks the crate up by itself (`members = ["crates/*"]`). Cargo.lock already has its
-  `codebot-velm-host` entry (cargo added it; not staged by me, the lock is CORE2's). The crate uses only dependencies
-  that were already in the lock.
-- Commit with: `git commit --no-verify -m "rust: velm-host: velmd sidecar supervisor and velm:* methods" -- crates/velm-host docs/rust-migration/status/velm-host.md src/main/rust-bridge/velm.ts src/main/rust-bridge/velm.test.ts`
-  (no attribution trailer; add `Cargo.lock` only if the lock owner agrees).
+- Committed (2026-12-10 checkpoint commits, e.g. `10e16ecc9`): `crates/velm-host`, `src/main/rust-bridge/velm.ts`,
+  `velm.test.ts`, this file. Cargo.lock holds `codebot-velm-host` (CORE3's lock).
 
 ## How it works
 - Topology (decided): the app serves Velm's web bundle under its own origin at `/velm/` (same-origin iframe);
@@ -121,15 +116,17 @@ Velm clone (`/Users/omerbisen/Developer/velm`).
   Skips with a note when the binary is missing or old; `CODEBOT_VELM_TEST_REQUIRE=1` makes that a failure.
 - TS: `velm.test.ts` (9): flags, wrappers and params, time limits, renderer allow-list, error reasons, origins,
   configure-before-call on every new core, refused configure, events and flush answer, stop before quit.
-- Last run (2026-12-09, macOS): `cargo test -p codebot-velm-host --offline` all pass (46 + 15 + 1 + 4), also 8 runs in
-  a row with `CODEBOT_VELM_TEST_REQUIRE=1` (real velmd of 16:19 from the Velm clone);
-  `cargo clippy -p codebot-velm-host --all-targets` and the same with `--target x86_64-pc-windows-msvc`: no warnings;
-  vitest `velm.test.ts` 9 pass; tsc `tsconfig.rust-bridge.json` no errors; biome clean on both TS files.
-- Commands (from the clone; one per lock call; Node 24 first on PATH for vitest):
-  - `~/Developer/velm-lock.sh cargo build -p velmd` (in `/Users/omerbisen/Developer/velm`)
-  - `~/Developer/heavy-lock.sh cargo test -p codebot-velm-host --offline` (add `CODEBOT_VELM_TEST_REQUIRE=1` to insist on the real velmd)
-  - `~/Developer/heavy-lock.sh cargo clippy -p codebot-velm-host --all-targets --offline` (and `--target x86_64-pc-windows-msvc`)
-  - `node node_modules/vitest/vitest.mjs run src/main/rust-bridge/velm.test.ts`
+- Last run 2026-12-10 04:05 (macOS, VA): `cargo test -p codebot-velm-host -p codebot-velm-tools --features
+  codebot-velm-tools/host --offline` with `CODEBOT_VELM_TEST_REQUIRE=1` against velmd built from the Velm clone
+  (`velm-embed`, 03:47): 47 unit + 4 `real_velmd` + 1 `rpc_wire` + 17 `supervisor_fake`, all pass, none skipped.
+  Earlier (2026-12-09): clippy with `--all-targets` (also `--target x86_64-pc-windows-msvc`) no warnings, vitest
+  `velm.test.ts` 9 pass, tsc `tsconfig.rust-bridge.json` and biome clean.
+- Commands (OBC-Finish Mac; first `. $OBC/tools/env.sh`):
+  - velmd: `cd $OBC/velm && $OBC/tools/heavy.sh cargo build -p velmd` (lane v1, `$OBC/target/velm/debug/velmd`)
+  - `CODEBOT_VELM_TEST_VELMD=$OBC/target/velm/debug/velmd CODEBOT_VELM_TEST_REQUIRE=1 $OBC/tools/heavy.sh cargo test -p codebot-velm-host --offline`
+    (without `CODEBOT_VELM_TEST_VELMD` the test looks in `~/Developer/.cargo-target-velm`, the old place)
+  - `$OBC/tools/heavy.sh cargo clippy -p codebot-velm-host --all-targets --offline` (and `--target x86_64-pc-windows-msvc`)
+  - `$OBC/tools/heavy.sh node node_modules/vitest/vitest.mjs run src/main/rust-bridge/velm.test.ts`
 
 ## Requests to CORE2 (all served on 2026-12-09 by CORE2 and CORE3; details in integration-health.md "Served")
 1. Done: `crates/core/Cargo.toml` depends on `codebot-velm-host`.
@@ -179,12 +176,12 @@ Velm clone (`/Users/omerbisen/Developer/velm`).
   `CODEBOT_VELM` packaging is wanted; `--require` should then insist on both. Linux packages skip both.
 
 ## Open problems / next steps
-- Wiring is done (above), but Velm was never tried in the real Electron or Tauri app (no builds on this computer).
+- Tried in the app since: the Electron run (`e2e/velm/real-app.ts`, packaged-like `codebot-app://app`) and the Tauri
+  run (`e2e/velm/tauri-app.ts`, velm-qa debug shell) start, use and stop velmd through this crate (velm-tab.md).
 - The Velm web client and velmd need the embed commits of the Velm repository (web `embed.js`, velmd sidecar mode).
-  They are only on the local branch `velm-embed` of `/Users/omerbisen/Developer/velm`; `origin/main` (06ee2815) does not
-  have them. Push them before a release sets `CODEBOT_VELM_RELEASE=1` and `VELM_REF`.
-- `tauri://localhost`: Velm refuses to embed when `location.origin` is `"null"` (protocol.md "Unverified"); to be
-  checked in the Tauri shell.
+  They are only on the local branch `velm-embed` of the Velm clone (`$OBC/velm`); its `origin/main` does not have
+  them. Push them before a release sets `CODEBOT_VELM_RELEASE=1` and `VELM_REF`.
+- `tauri://localhost`: checked in the Tauri shell, `location.origin` is `tauri://localhost` and Velm embeds.
 - VB (velmd): after the app dies, velmd's stdout/stderr pipes are closed; `say()` uses `eprintln!`, which panics on a
   write error. Asked VB to ignore write errors there (coordination.md).
 - The native app reading `runtime.json` must check the pid or `/api/v1/health` (a hard crash of the app can leave a

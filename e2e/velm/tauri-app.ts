@@ -23,7 +23,12 @@ import { check, log, preferencesOf, results, sleep, text, topMemory, waitFor } f
 const BUILD = join(REPO, ".codebot-build", "velm-tauri");
 const OUT = resolve(process.argv[2] ?? join(BUILD, "run"));
 const SHELL_SOURCE = process.env.QA_SHELL ?? join(BUILD, "codebot-velm-qa-shell");
-const VELMD_SOURCE = join(homedir(), "Developer", ".cargo-target-velm", "debug", "velmd");
+// velmd from the Velm clone's debug build: `QA_VELMD`, else the velm lane of `$OBC/tools/heavy.sh`, else the old place.
+const VELMD_SOURCE =
+  process.env.QA_VELMD ??
+  (process.env.OBC
+    ? join(process.env.OBC, "target", "velm", "debug", "velmd")
+    : join(homedir(), "Developer", ".cargo-target-velm", "debug", "velmd"));
 const PAGE_SCRIPT = join(REPO, "e2e", "velm", "tauri-page.js");
 const WINDOWS_SCRIPT = join(REPO, "e2e", "fixtures", "windows.jxa.js");
 mkdirSync(OUT, { recursive: true });
@@ -38,6 +43,29 @@ interface Point {
 }
 
 const THEME_SWEEP_MS = 1_200 + 600;
+
+/** The ⌘Q probe of the quit check: each same-origin frame notes the key, its target and whether it was taken. */
+const QUIT_PROBE = `(() => {
+  const seen = [];
+  window.__qaQuitProbe = seen;
+  const install = (win, name) => {
+    try {
+      const focused = win.document.activeElement;
+      seen.push({ frame: name, href: win.location.pathname, focus: focused ? focused.tagName + "." + focused.className : null, hasFocus: win.document.hasFocus() });
+      win.addEventListener("keydown", (event) => {
+        if (!event.metaKey || (event.key !== "q" && event.code !== "KeyQ")) return;
+        const entry = { frame: name, key: true, target: event.target?.tagName ?? null, takenEarly: event.defaultPrevented };
+        seen.push(entry);
+        setTimeout(() => { entry.taken = event.defaultPrevented; }, 0);
+      }, true);
+      for (let index = 0; index < win.frames.length; index += 1) install(win.frames[index], name + "/" + index);
+    } catch (error) {
+      seen.push({ frame: name, error: String(error) });
+    }
+  };
+  install(window, "main");
+  return true;
+})()`;
 
 const KEYS = {
   comma: [",", 43],
@@ -638,6 +666,8 @@ async function runShell(): Promise<void> {
     HTTPS_PROXY: egress.origin,
     ALL_PROXY: egress.origin,
     NO_PROXY: "127.0.0.1,localhost,::1",
+    // For an A/B of the shell's own windows (the island, dock and Picture in Picture are on by default).
+    ...(process.env.CODEBOT_TAURI_OVERLAYS ? { CODEBOT_TAURI_OVERLAYS: process.env.CODEBOT_TAURI_OVERLAYS } : {}),
   };
   const logFd = openSync(join(OUT, "shell.log"), "w");
   const child = spawn(shell, [], { env, cwd: root, stdio: ["ignore", logFd, logFd], detached: true });
@@ -1350,6 +1380,67 @@ async function checks(
     return detail;
   });
 
+  // `QA_SKIP_SEARCH=1` leaves this check out (it moves the camera and selects a note just before the quit check).
+  if (process.env.QA_SKIP_SEARCH !== "1") {
+    await check(
+      "search: a hit on the open board brings its words to the board's find bar, no reload (velm:reveal)",
+      async () => {
+        await backToBoard();
+        const words = "measurement";
+        const findBar = `(() => {
+      const frame = window.__qa.boardFrames()[0];
+      const doc = frame?.contentDocument;
+      const panel = doc?.querySelector(".velm-find-panel");
+      return {
+        open: Boolean(panel && !panel.hidden),
+        words: doc?.querySelector(".velm-find-input")?.value ?? null,
+        count: doc?.querySelector(".velm-find-count")?.textContent ?? null,
+        kept: frame?.contentWindow?.__qaKept === true,
+        tabs: window.__qa.boardFrames().length,
+      };
+    })()`;
+        const before = await page.json<{ tabs: number }>(`(() => {
+      const frame = window.__qa.boardFrames()[0];
+      if (frame?.contentWindow) frame.contentWindow.__qaKept = true;
+      return { tabs: window.__qa.boardFrames().length };
+    })()`);
+        // What a search hit on a board already open sends: the host's own `velm:open-board` with the words (Velm's
+        // protocol.md). The shell answers with `velm:reveal {find}` to that board's tab, with no reload.
+        await page.evaluate(`(() => {
+      const shell = document.querySelector("iframe.velm-frame");
+      shell.contentWindow.postMessage(
+        { type: "velm:open-board", protocol: 1, id: ${JSON.stringify(board.id)}, find: ${JSON.stringify(words)} },
+        location.origin,
+      );
+      return true;
+    })()`);
+        const shown = await waitFor(
+          "the words in the board's find bar",
+          () =>
+            page.json<{ open: boolean; words: string | null; count: string | null; kept: boolean; tabs: number }>(
+              findBar,
+            ),
+          (value) => value.open && value.words === words && /\b12\b/u.test(value.count ?? ""),
+          15_000,
+        );
+        if (!shown.kept || shown.tabs !== before.tabs) throw new Error(JSON.stringify({ before, shown }));
+        // The bar is shut again for the checks after this one.
+        await page.evaluate(`(() => {
+      const view = window.__qa.boardFrames()[0]?.contentWindow;
+      view?.dispatchEvent(new view.KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+        await waitFor(
+          "the find bar shut",
+          () => page.json<{ open: boolean }>(findBar),
+          (value) => !value.open,
+          5_000,
+        );
+        return { before, shown };
+      },
+    );
+  }
+
   await check("no page errors in the main window", async () => {
     const errors = await page.json<string[]>("window.__velmQaErrors ?? []");
     const own = errors.filter((line) => /velm/iu.test(line));
@@ -1527,19 +1618,27 @@ async function quitCheck(
     }
     await page.input([{ kind: "mouse", phase: "up", x: to.x, y: to.y }]);
     const velmd = velmdOf(pid);
+    // Where the ⌘Q goes: every same-origin frame records whether it saw the key and whether a page handler took it,
+    // so a failure says whether the page, the shell or the injection kept it.
+    await page.evaluate(QUIT_PROBE).catch(() => undefined);
     const logBefore = readFileSync(join(OUT, "shell.log"), "utf8").length;
     const asked = Date.now();
     await page.press("q", ["meta"]).catch(() => undefined);
+    await sleep(400);
+    const probe = await page.json<unknown>("window.__qaQuitProbe ?? null", 2_000).catch((error) => text(error));
     await waitFor(
       "the shell has quit",
       async () => exited(),
       (value) => value !== null,
       30_000,
-    );
+    ).catch(() => undefined);
     const quitMs = Date.now() - asked;
     await sleep(1_000);
     const log = readFileSync(join(OUT, "shell.log"), "utf8").slice(logBefore);
-    const lines = log.split("\n").filter((line) => /velm/u.test(line));
+    const lines = log.split("\n").filter((line) => /velm|quit/u.test(line));
+    if (exited() === null) {
+      throw new Error(JSON.stringify({ quit: "no quit within 30 s", probe, log: lines.slice(-12), velmd }));
+    }
     const after = itemCount(await boardsOnDisk(VELMD_SOURCE, dataDir, launch.env.HOME ?? launch.userData));
     const detail = {
       exit: exited(),
@@ -1550,6 +1649,7 @@ async function quitCheck(
       runtimeFile: existsSync(runtimeFile),
       itemsBefore: before,
       itemsAfter: after,
+      probe,
     };
     const ok =
       detail.exit === "code 0" &&

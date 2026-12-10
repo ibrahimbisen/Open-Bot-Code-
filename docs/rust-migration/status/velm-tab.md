@@ -3,28 +3,15 @@
 The renderer side of Velm inside Open Bot Code: a rail entry, a page with Velm's web client in a same-origin
 iframe, the embed handshake, and the actions that open a board from other parts of the app. Velm side:
 `docs/embed/protocol.md` (protocol 1) and `docs/embed/coordination.md` in the Velm clone
-(`/Users/omerbisen/Developer/velm`). Host side (velmd sidecar, `velm:*` methods): `velm-host.md` (stream VC).
+(`$OBC/velm`, branch `velm-embed`). Host side (velmd sidecar, `velm:*` methods): `velm-host.md` (stream VC).
 
 ## Commit state
-- Not committed (the permission layer denies `git commit`). New files are staged with explicit paths:
-  `src/renderer/src/features/velm/` (all files), `packages/i18n/src/messages/en/velm.ts`,
-  `scripts/stage-velm-web.ts`, `scripts/stage-velm-web.test.ts`, this file.
-- Edited shared files (small additions, Velm lines only): `packages/i18n/src/messages/en/index.ts` (the `velm`
-  catalog), `packages/i18n/src/messages/en/app.ts` (`app.rail.velm`, `app.rail.hint.velm`),
-  `packages/ui/src/features/window/PageRail.tsx` (the `velm` rail item: icon `Shapes`, pinnable),
-  `src/renderer/src/layout.tsx` (`velm` pinned by default), `src/renderer/src/lazy-views.ts` (`VelmPage`),
-  `src/renderer/src/features/window/window-page-context.tsx` (`velm` page, `openVelm`, `closeVelm`),
-  `src/renderer/src/features/window/WindowPageView.tsx` (the `velm` page has no content there, see "Page"),
-  `src/renderer/src/features/window/WorkspacePageRail.tsx` (`useVelmActions`, `onVelm`, `onPreloadVelm`),
-  `src/renderer/src/WorkspaceShell.tsx` (`<VelmStage />` in the frame's `after` slot).
-- Commit with: `git commit --no-verify -m "renderer: velm tab: Velm boards in a same-origin iframe" --
-  src/renderer/src/features/velm packages/i18n/src/messages/en/velm.ts packages/i18n/src/messages/en/index.ts
-  packages/i18n/src/messages/en/app.ts packages/ui/src/features/window/PageRail.tsx src/renderer/src/layout.tsx
-  src/renderer/src/lazy-views.ts src/renderer/src/features/window/window-page-context.tsx
-  src/renderer/src/features/window/WindowPageView.tsx src/renderer/src/features/window/WorkspacePageRail.tsx
-  src/renderer/src/WorkspaceShell.tsx scripts/stage-velm-web.ts scripts/stage-velm-web.test.ts
-  docs/rust-migration/status/velm-tab.md` (no attribution trailer). The shared files can also hold lines of other
-  streams; check `git diff` of each before the commit.
+- Committed: the renderer files, the i18n catalog, the rail and page wiring and `scripts/stage-velm-web.ts` are in the
+  2026-12-10 checkpoint commits (`5ad4b89cd`, `356ad2e00`, `10e16ecc9` "renderer: Velm tab and Rust-path UI"); `git
+  status` shows nothing of this stream pending there. The QA drivers in `e2e/velm/` are VA's commits (below).
+- Shared files with Velm lines: `packages/i18n/src/messages/en/{index,app}.ts`, `packages/ui/src/features/window/PageRail.tsx`,
+  `src/renderer/src/{layout.tsx, lazy-views.ts, WorkspaceShell.tsx}`, and in `src/renderer/src/features/window/`
+  `window-page-context.tsx`, `WindowPageView.tsx`, `WorkspacePageRail.tsx`.
 
 ## When the tab shows
 - Flag `CODEBOT_VELM` (off by default) is read by the main process. Off: `velm:status` answers `disabled`, so the

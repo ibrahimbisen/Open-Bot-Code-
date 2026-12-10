@@ -13,12 +13,8 @@ core port). Behind `CODEBOT_VELM` (off by default). Velm side: `docs/embed/coord
   PNG, SVG and PDF, whole board or one frame, tested against the real velmd. A velmd without the route still gets a
   plain answer ("This Velm build cannot export boards yet").
 - REV-VOBC review (2026-12-09): see "Review 2026-12-09" below.
-- Not committed (the permission layer denies `git commit`). New files staged with explicit paths:
-  `crates/velm-tools` (also the new `src/paths.rs`), `src/backend/agent/velm-tools.ts`,
-  `src/backend/agent/velm-tools.test.ts`, `src/backend/agent/velm-tool-definitions.json`,
-  `src/main/rust-bridge/velm-tools.ts`, `src/main/rust-bridge/velm-tools.test.ts`, this file. Commit with:
-  `git commit --no-verify -m "velm-tools: agents read and draw Velm boards live" -- crates/velm-tools src/backend/agent/velm-tools.ts src/backend/agent/velm-tools.test.ts src/backend/agent/velm-tool-definitions.json src/main/rust-bridge/velm-tools.ts src/main/rust-bridge/velm-tools.test.ts docs/rust-migration/status/velm-tools.md`
-  (no attribution trailer). Cargo.lock: cargo added this crate's entries; the lock is CORE2's, please keep them.
+- Committed (2026-12-10 checkpoint commits): `crates/velm-tools`, `src/backend/agent/velm-tools.ts`, its test and
+  `velm-tool-definitions.json`, `src/main/rust-bridge/velm-tools.ts` and its test, this file.
 
 ## The tools
 | Tool | What it does |
@@ -97,16 +93,17 @@ the copy current; `VELM_TOOLS_WRITE_DEFINITIONS=1` rewrites it; a test checks sc
 - TypeScript: `src/backend/agent/velm-tools.test.ts` and `src/main/rust-bridge/velm-tools.test.ts`: definitions =
   the Rust file (ten names in order), advertised schemas = Rust schemas, gating, handler, port, answer checks, every
   bridge error worded, the size refusal, the `prepare` hook.
-- Last run 2026-12-09: `cargo test -p codebot-velm-tools --features host` all pass (65 unit plus the velmd-backed
-  live tests, velmd built 20:23, about 20:28); `cargo clippy -p codebot-velm-tools --no-deps --all-targets -- -D
-  warnings` clean with and without `--features host` (about 23:00; `--no-deps` because `codebot-bridge` has its own
-  `result_large_err` findings, not this crate's).
-- Commands (one per lock call):
-  - `~/Developer/velm-lock.sh cargo build -p velmd` (in `/Users/omerbisen/Developer/velm`)
-  - `~/Developer/heavy-lock.sh cargo test -p codebot-velm-tools --features host --offline`
-  - `~/Developer/heavy-lock.sh cargo clippy -p codebot-velm-tools --no-deps --all-targets --features host --offline -- -D warnings`
-  - `~/Developer/heavy-lock.sh npx vitest run src/backend/agent/velm-tools.test.ts src/main/rust-bridge/velm-tools.test.ts`
-  - velmd comes from `VELMD_BIN`, else `~/Developer/.cargo-target-velm/debug/velmd`; without one the velmd tests skip.
+- Last run 2026-12-10 04:05 (VA): `cargo test -p codebot-velm-host -p codebot-velm-tools --features
+  codebot-velm-tools/host --offline` against velmd built from the Velm clone (`velm-embed`, 03:47): 65 unit,
+  `core_wire` ok, 9 `live_velmd`, all pass, none skipped. Clippy last run 2026-12-09 (`--no-deps --all-targets -- -D
+  warnings`, with and without `--features host`: clean; `--no-deps` because `codebot-bridge` has its own
+  `result_large_err` findings).
+- Commands (OBC-Finish Mac; first `. $OBC/tools/env.sh`):
+  - velmd: `cd $OBC/velm && $OBC/tools/heavy.sh cargo build -p velmd` (`$OBC/target/velm/debug/velmd`)
+  - `VELMD_BIN=$OBC/target/velm/debug/velmd $OBC/tools/heavy.sh cargo test -p codebot-velm-tools --features host --offline`
+    (without `VELMD_BIN` the tests look in `~/Developer/.cargo-target-velm` and skip the velmd tests with a note)
+  - `$OBC/tools/heavy.sh cargo clippy -p codebot-velm-tools --no-deps --all-targets --features host --offline -- -D warnings`
+  - `$OBC/tools/heavy.sh node node_modules/vitest/vitest.mjs run src/backend/agent/velm-tools.test.ts src/main/rust-bridge/velm-tools.test.ts`
   - After a schema change: `VELM_TOOLS_WRITE_DEFINITIONS=1 ... cargo test -p codebot-velm-tools definitions_file`,
     then `bun crates/runtime/tools/gen-tool-catalog.ts` (the `velm` section of the runtime catalog).
 
@@ -194,7 +191,7 @@ words round-trip; concurrent tab edits merge.
 
 ## Open problems / next steps
 - velmd's schema-1 stamp bug: VB2 fixed it in velmd; the whole-history resend stays as a safety net.
-- Without the `prepare` hook (Rust router in Electron), a tool call at the very start could start velmd before
-  `velm:configure`; asking VC for `connect()` to wait for the first configure would close that for every caller.
+- The early tool call that could start velmd before `velm:configure` is closed for every caller: a start now waits
+  for the app's first `velm:configure` (CORE3's start-race fix, velm-host.md "Start race").
 - Clickable "open board" links in chat messages need the chat UI's owner (velm-tab.md, request 5); until then the
   agent uses `velm_open_board`.

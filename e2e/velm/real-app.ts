@@ -14,7 +14,7 @@ import {
   writeProviderFakes,
 } from "../harness/environment";
 import { Inspector, waitForJson } from "../harness/inspector";
-import { REPO } from "../harness/paths";
+import { CARGO_TARGET, REPO } from "../harness/paths";
 import { freePort } from "../harness/ports";
 import { descendants, killTree, processTable } from "../harness/processes";
 import { startEgressProxy } from "../mocks/egress-proxy";
@@ -24,17 +24,42 @@ import { check, log, numbersOf, preferencesOf, results, sleep, text, topMemory, 
 
 const APP_DIR = join(REPO, "out-velm-qa");
 const OUT = process.argv[2] ?? join(REPO, ".codebot-build", "velm-qa", "run");
-const VELMD_SOURCE = join(homedir(), "Developer", ".cargo-target-velm", "debug", "velmd");
-const CORE_SOURCE = process.env.QA_CORE ?? join(homedir(), "Developer", ".cargo-target-obc", "debug", "codebot-core");
+// velmd from the Velm clone's debug build: `QA_VELMD`, else the velm lane of `$OBC/tools/heavy.sh`, else the old place.
+const VELMD_SOURCE =
+  process.env.QA_VELMD ??
+  (process.env.OBC
+    ? join(process.env.OBC, "target", "velm", "debug", "velmd")
+    : join(homedir(), "Developer", ".cargo-target-velm", "debug", "velmd"));
+const CORE_SOURCE = process.env.QA_CORE ?? join(CARGO_TARGET, "debug", "codebot-core");
 mkdirSync(OUT, { recursive: true });
 
 function startHook(launcher: string): string {
   return `(() => {
   process.execPath = ${JSON.stringify(launcher)};
-  const { app, BrowserWindow, Notification, shell } = require("electron");
-  globalThis.__velmQa = { htmlFullScreen: [], windowFullScreen: [], external: [] };
+  const { app, BrowserWindow, Notification, session, shell } = require("electron");
+  globalThis.__velmQa = { htmlFullScreen: [], windowFullScreen: [], external: [], permissions: {} };
   const qa = globalThis.__velmQa;
   try { shell.openExternal = async (url) => { qa.external.push(String(url)); }; } catch {}
+  // Every permission question the app's own handlers answer (session-configuration.ts), counted by kind, name,
+  // requesting page and answer: Chromium's Local Network Access asks before a page reaches a loopback address.
+  const note = (kind, permission, url, mainFrame, answer) => {
+    let page = String(url ?? "");
+    try { const parsed = new URL(page); page = parsed.protocol + "//" + parsed.host + parsed.pathname; } catch {}
+    const key = [kind, permission, page, mainFrame === undefined ? "" : mainFrame ? "main" : "sub", answer].join(" ");
+    qa.permissions[key] = (qa.permissions[key] ?? 0) + 1;
+  };
+  app.whenReady().then(() => {
+    const target = session.defaultSession;
+    const setRequest = target.setPermissionRequestHandler.bind(target);
+    const setCheck = target.setPermissionCheckHandler.bind(target);
+    target.setPermissionRequestHandler = (handler) => setRequest(handler && ((contents, permission, callback, details) =>
+      handler(contents, permission, (granted) => { note("request", permission, details?.requestingUrl, details?.isMainFrame, granted); callback(granted); }, details)));
+    target.setPermissionCheckHandler = (handler) => setCheck(handler && ((contents, permission, origin, details) => {
+      const granted = handler(contents, permission, origin, details);
+      note("check", permission, details?.requestingUrl ?? origin, details?.isMainFrame, granted);
+      return granted;
+    }));
+  });
   const hide = (window) => {
     try { window.setOpacity(0); } catch {}
     try { window.setIgnoreMouseEvents(true); } catch {}
@@ -235,6 +260,8 @@ async function mainEval(port: number, expression: string): Promise<string> {
 interface QaState {
   htmlFullScreen: string[];
   windowFullScreen: string[];
+  /** `"<request|check> <permission> <page> <main|sub> <answer>"` -> how many times. */
+  permissions: Record<string, number>;
 }
 
 function stringsOf(value: string[] | undefined): string[] {
@@ -243,8 +270,19 @@ function stringsOf(value: string[] | undefined): string[] {
 
 async function readQa(port: number): Promise<QaState> {
   const parsed = JSON.parse(await mainEval(port, "JSON.stringify(globalThis.__velmQa ?? {})"));
-  return { htmlFullScreen: stringsOf(parsed?.htmlFullScreen), windowFullScreen: stringsOf(parsed?.windowFullScreen) };
+  const permissions: Record<string, number> = {};
+  for (const [key, count] of Object.entries(parsed?.permissions ?? {})) {
+    if (typeof count === "number") permissions[key] = count;
+  }
+  return {
+    htmlFullScreen: stringsOf(parsed?.htmlFullScreen),
+    windowFullScreen: stringsOf(parsed?.windowFullScreen),
+    permissions,
+  };
 }
+
+/** Chromium's names for Local Network Access (Electron 45 / Chromium 142: `local-network-access`). */
+const LOCAL_NETWORK = /local-network|loopback-network/u;
 
 async function run(): Promise<void> {
   if (!existsSync(APP_DIR)) throw new Error(`${APP_DIR} is missing; build first.`);
@@ -715,6 +753,36 @@ async function run(): Promise<void> {
       );
       return off.outer;
     });
+
+    await check(
+      "Local Network Access: the Velm page under codebot-app:// reaches velmd on loopback, never refused",
+      async () => {
+        const shell = velmShell(page);
+        if (!shell) throw new Error("no Velm page");
+        const origin = await shell.evaluate(() => location.origin);
+        if (origin !== "codebot-app://app")
+          throw new Error(`the Velm page is served from ${origin}, not the app's origin`);
+        // A call the page makes now, as the board's own calls do (embed.js adds the token to every API call).
+        const reached = await shell.evaluate(async (base) => {
+          const response = await fetch(`${base}/api/v1/boards`, { cache: "no-store" });
+          return { url: base, status: response.status };
+        }, api);
+        if (!/^http:\/\/127\.0\.0\.1:\d+$/u.test(reached.url) || reached.status !== 200) {
+          throw new Error(JSON.stringify(reached));
+        }
+        // Read after the call, so its question (if Chromium asks one) is counted.
+        const qa = await readQa(inspectorPort);
+        const local = Object.entries(qa.permissions).filter(([key]) => LOCAL_NETWORK.test(key));
+        const refused = local.filter(([key]) => key.endsWith(" false"));
+        if (refused.length > 0) throw new Error(JSON.stringify({ refused, local }));
+        return {
+          origin,
+          reached,
+          localNetwork: local.length > 0 ? local : "no Local Network Access question was asked",
+          questions: qa.permissions,
+        };
+      },
+    );
 
     await check("safety: the native window never went full screen", async () => {
       const qa = await readQa(inspectorPort);
