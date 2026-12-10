@@ -66,6 +66,14 @@ impl HostEngines {
     /// agent thread) only waits for its reply.
     pub async fn call(&self, host: &Arc<AgentHost>, method: &str, params: Value) -> Result<Value, EngineError> {
         let engines = self.get(host).map_err(|error| internal(error.message))?;
+        // `rust.plan.*` (`runtime:planContinuation.*`): the plan chains live in the engines' `RuntimeService`, the one
+        // whose state the turn engine's native `planContinuation.*` ports read; the engine router has no such group.
+        if method.starts_with(PLAN_CONTINUATION) {
+            return engines
+                .service()
+                .call(method, &params)
+                .map_err(|error| EngineError { code: error.code, message: error.message });
+        }
         let runtime = self.runtime.clone().ok_or_else(|| internal(NO_RUNTIME))?;
         let method = method.to_string();
         runtime
@@ -74,6 +82,9 @@ impl HostEngines {
             .unwrap_or_else(|error| Err(internal(error.to_string())))
     }
 }
+
+/// The method prefix of the plan chains (`rust.plan.*` of TypeScript).
+const PLAN_CONTINUATION: &str = "runtime:planContinuation.";
 
 fn internal(message: impl Into<String>) -> EngineError {
     EngineError { code: INTERNAL, message: message.into() }

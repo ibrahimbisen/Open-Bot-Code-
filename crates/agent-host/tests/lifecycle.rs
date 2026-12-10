@@ -504,6 +504,33 @@ async fn a_sent_report_is_withdrawn_and_its_card_changes() {
     assert_eq!(card["text"], text_with("status.agent.feedbackWithdrawn", &[("title", Param::Text("Crash on start"))]));
     assert_eq!(withdraw(&world, "card-1").await, json!({ "status": "withdrawn" }));
     assert_eq!(*client.withdrawn.lock().unwrap(), vec![42]);
+    // A second report: both removals are written to the database (each write has its own command id).
+    let second = json!({
+        "id": "card-2",
+        "author": "system",
+        "source": "system",
+        "text": text_with("status.agent.feedbackSent", &[("title", Param::Text("Slow sync"))]),
+        "createdAt": "2026-01-01T00:00:01.000Z",
+        "status": "completed",
+        "itemType": "feedback-sent:43",
+    });
+    world
+        .host
+        .run(move |host| async move { codebot_agent_host::conversation::append_system_message(&host, AGENT, second, "test.seed") })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(withdraw(&world, "card-2").await, json!({ "status": "withdrawn" }));
+    let store = world.host.store().unwrap();
+    let thread = store.get(AGENT).unwrap()["threadId"].as_str().unwrap().to_string();
+    for (number, id) in [(42, "card-1"), (43, "card-2")] {
+        let item_type = format!("feedback-withdrawn:{number}");
+        let stored = store
+            .database()
+            .with(|db| codebot_db::conversation_queries::read_messages_of_item_type(db.connection(), AGENT, &thread, &item_type))
+            .unwrap();
+        assert_eq!(stored.iter().map(|message| message["id"].clone()).collect::<Vec<_>>(), vec![json!(id)], "{item_type}");
+    }
 }
 
 // ---------- agent:save-profile ----------
@@ -539,4 +566,46 @@ async fn a_reviewed_profile_is_saved_once_per_operation() {
     assert_eq!(other, Err(text("error.agent.saveOtherAgent")));
     let gone = json!({ "operationId": "0e5b7d3c-1a2b-4c3d-8e4f-5a6b7c8d9e0f", "agentId": "agent-other", "draft": draft });
     assert_eq!(save_profile(&world, gone).await, Err(text("error.agent.gone")));
+}
+
+// ---------- agent:list-installed-skills ----------
+
+struct FakeSkills;
+
+#[async_trait::async_trait]
+impl codebot_app_services::skills::SkillService for FakeSkills {
+    async fn list_installed_for_chat_tags(
+        &self,
+        agent_id: &str,
+        problems: bool,
+    ) -> Result<Vec<Value>, codebot_app_services::ServiceError> {
+        Ok(vec![json!({ "name": "pdf", "agentId": agent_id, "problems": problems })])
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_installed_skills_come_from_the_skill_service_with_their_problems() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    let not_ready = codebot_agent_host::lifecycle::list_installed_skills(&world.host, AGENT).await;
+    assert!(not_ready.is_err());
+    world.host.services().install_skills(Arc::new(FakeSkills));
+    let skills = codebot_agent_host::lifecycle::list_installed_skills(&world.host, AGENT).await.unwrap();
+    assert_eq!(skills, json!([{ "name": "pdf", "agentId": AGENT, "problems": true }]));
+}
+
+// A new agent whose save fails (the bare host has no model to start it with, or no provider to send its first
+// message) is removed again, and the sidebar does not keep it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_save_of_a_new_agent_leaves_nothing_behind() {
+    let folder = tempfile::tempdir().unwrap();
+    let world = open(folder.path());
+    let draft = json!({ "name": "Scout", "title": "", "description": "Finds things.", "avatarSeed": "seed-2", "avatarHue": null, "sectionId": null });
+    let failed = save_profile(&world, json!({ "operationId": OPERATION, "draft": draft, "initialMessage": "Hello" })).await;
+    assert!(failed.is_err());
+    assert!(world.host.store().unwrap().list().is_empty());
+    let layout = codebot_agent_host::admin::sidebar_layout_snapshot(&world.host).unwrap();
+    assert!(!layout.to_string().contains("agent-"), "{layout}");
+    let listed = agents_changed(&world).last().cloned().unwrap();
+    assert_eq!(listed, json!([]));
 }

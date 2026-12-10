@@ -9,7 +9,7 @@
 // Values are normalized the same way on both sides: each UUID is `<uuid:n>` (n in the order of first appearance), each
 // ISO time is `<time>`. A null optional argument is passed as undefined.
 // Run from the repo root:  $OBC/tools/heavy.sh bun crates/agent-host/tools/record-channel-store.ts
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,10 @@ import { Effect } from "effect";
 const { CodeBotDatabase } = await import("../../../src/backend/codebot-database");
 const { ChannelStore } = await import("../../../src/backend/channel-store");
 const { ChannelService } = await import("../../../src/backend/channel-service");
+const { MailboxStore } = await import("../../../src/backend/mailbox-store");
+const { runMessageDelete } = await import("../../../src/main/message-delete-refusal");
+const { runCauseEffect } = await import("../../../src/backend/effect-boundary");
+const { ChannelImages } = await import("../../../src/backend/channel-images");
 const { errorReference } = await import("../../../packages/user-errors/src/reference");
 
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "tests", "fixtures");
@@ -486,6 +490,176 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "folderCalls" },
     ],
   },
+  {
+    // ChannelService changes without an agent turn (AGENT-TASKS slice 2a): the hook calls of `publish` and
+    // `#syncQueueHolds`, `postNote` (posted, replayed, archived, missing), `setFolders`, `noteModelSwitch`,
+    // `removeDeletedMembers`, `handoffTargets`, `committed` and the `read` command.
+    name: "service-commands",
+    steps: [
+      { op: "sql", args: [seed] },
+      {
+        op: "sql",
+        args: [[task("c1", "t4", "queued"), task("c3", "q1", "queued", { ownerAgentId: "a2" })].join("\n")],
+      },
+      {
+        op: "agents",
+        args: [
+          [
+            { id: "a1", name: "Ada" },
+            { id: "a2", name: "Bo" },
+          ],
+        ],
+      },
+      { op: "handoffTargets", args: [false] },
+      { op: "handoffTargets", args: [true] },
+      { op: "committed", args: ["local", "op-1"] },
+      {
+        op: "postNote",
+        args: [{ operationId: "n1", channelId: "c1", author: { id: "coord", name: "Coordinator" }, text: "hello" }],
+      },
+      { op: "hookCalls" },
+      {
+        op: "postNote",
+        args: [{ operationId: "n1", channelId: "c1", author: { id: "coord", name: "Coordinator" }, text: "hello" }],
+      },
+      {
+        op: "postNote",
+        args: [{ operationId: "n2", channelId: "c2", author: { id: "coord", name: "Coordinator" }, text: "x" }],
+      },
+      {
+        op: "postNote",
+        args: [{ operationId: "n3", channelId: "gone", author: { id: "coord", name: "Coordinator" }, text: "x" }],
+      },
+      { op: "hookCalls" },
+      { op: "setFolders", args: ["c1", ["/w/a", "/w/b"]] },
+      { op: "setFolders", args: ["c1", []] },
+      { op: "setFolders", args: ["c3", ["/w/c"]] },
+      { op: "hookCalls" },
+      { op: "folderCalls" },
+      { op: "noteModelSwitch", args: ["a2", "Switched to B.", "model-switch"] },
+      { op: "noteModelSwitch", args: ["a1", "Switched to A.", "model-switch"] },
+      { op: "hookCalls" },
+      { op: "readCommand", args: [{ id: "local", name: "Me" }, "r-1", "c1", 5] },
+      { op: "hookCalls" },
+      { op: "committed", args: ["local", "r-1"] },
+      { op: "removeDeletedMembers", args: [["a2"]] },
+      { op: "hookCalls" },
+      { op: "get", args: ["c1"] },
+      { op: "get", args: ["c2"] },
+      { op: "get", args: ["c3"] },
+      { op: "agents", args: [[{ id: "a2", name: "Bo" }]] },
+      { op: "handoffTargets", args: [false] },
+      { op: "folderCalls" },
+      // `deleteMessage`: missing, not the member's own, part of an open task (t1's request m1), the member's own,
+      // an agent message deleted by the person (deleteAny), then the same message again.
+      { op: "deleteServiceMessage", args: ["c1", "nope", null, true] },
+      { op: "deleteServiceMessage", args: ["c1", "m5", "other", false] },
+      { op: "deleteServiceMessage", args: ["c1", "m1", null, true] },
+      { op: "deleteServiceMessage", args: ["c1", "m5", "local", false] },
+      { op: "deleteServiceMessage", args: ["c1", "m2", null, true] },
+      { op: "hookCalls" },
+      { op: "message", args: ["c1", "m2"] },
+      { op: "deleteServiceMessage", args: ["c1", "m2", null, true] },
+      { op: "deleteServiceMessage", args: ["gone", "m2", null, true] },
+    ],
+  },
+  {
+    // `clearContext`, `deleteHistory`, `compactTargets`, `compactionBlocked`: c1 has open tasks (busy), c2 is
+    // archived, c3 is idle with the contexts of a1 and a2 and, after the first clear, one message.
+    name: "service-history",
+    steps: [
+      { op: "sql", args: [seed] },
+      { op: "context", args: ["c3", "a1"] },
+      { op: "context", args: ["c3", "a2"] },
+      { op: "clearContext", args: ["c1", { id: "local", name: "Me" }] },
+      { op: "clearContext", args: ["c2", { id: "local", name: "Me" }] },
+      { op: "clearContext", args: ["gone", { id: "local", name: "Me" }] },
+      { op: "clearContext", args: ["c3", { id: "local", name: "Me" }] },
+      { op: "memberCalls" },
+      { op: "hookCalls" },
+      { op: "sql", args: [message("c3", "k1", 1)] },
+      { op: "membersBusy", args: [true] },
+      { op: "clearContext", args: ["c3", { id: "local", name: "Me" }] },
+      { op: "membersBusy", args: [false] },
+      { op: "clearContext", args: ["c3", { id: "local", name: "Me" }] },
+      { op: "memberCalls" },
+      { op: "hookCalls" },
+      { op: "summary", args: ["c3"] },
+      { op: "messages", args: ["c3"] },
+      { op: "contextResetSequence", args: ["c3"] },
+      { op: "clearContext", args: ["c3", { id: "local", name: "Me" }] },
+      { op: "summary", args: ["c3"] },
+      { op: "memberCalls" },
+      { op: "compactTargets", args: ["c3"] },
+      { op: "compactTargets", args: ["c2"] },
+      { op: "compactionBlocked", args: ["c1"] },
+      { op: "compactionBlocked", args: ["c2"] },
+      { op: "compactionBlocked", args: ["c3"] },
+      { op: "serviceDeleteHistory", args: ["c1"] },
+      { op: "serviceDeleteHistory", args: ["c2"] },
+      { op: "membersBusy", args: [true] },
+      { op: "serviceDeleteHistory", args: ["c3"] },
+      { op: "membersBusy", args: [false] },
+      { op: "serviceDeleteHistory", args: ["c3"] },
+      { op: "memberCalls" },
+      { op: "hookCalls" },
+      { op: "messages", args: ["c3"] },
+      { op: "summary", args: ["c3"] },
+      { op: "serviceDeleteHistory", args: ["c3"] },
+      { op: "memberCalls" },
+      { op: "hookCalls" },
+      // `setImage`: a picture, another one in its place (the old file goes), bytes that are not the type's, no
+      // picture, a channel that is not stored.
+      { op: "setImage", args: ["c3", { mimeType: "image/png", bytes: [137, 80, 78, 71, 13, 10, 26, 10, 1, 2] }] },
+      { op: "imageFiles" },
+      { op: "setImage", args: ["c3", { mimeType: "image/jpeg", bytes: [255, 216, 255, 0] }] },
+      { op: "imageFiles" },
+      { op: "setImage", args: ["c3", { mimeType: "image/png", bytes: [1, 2, 3] }] },
+      { op: "imageFiles" },
+      { op: "hookCalls" },
+      { op: "setImage", args: ["c3", null] },
+      { op: "imageFiles" },
+      { op: "setImage", args: ["gone", null] },
+      { op: "get", args: ["c3"] },
+      { op: "hookCalls" },
+    ],
+  },
+  {
+    // `list(memberId, signedOutMessagesAreTheirs)`: the unread counts (the person's own messages and the signed-out
+    // ones), the task counts, the latest shown message (not a plan, not deleted) as `markdownPreviewText`, cut at 160
+    // UTF-16 units, or "Sent a message", and the contexts of members only.
+    name: "list",
+    steps: [
+      { op: "sql", args: [seed] },
+      {
+        op: "sql",
+        args: [
+          [
+            message("c3", "p1", 1, { text: "" }),
+            message("c3", "p2", 2, {
+              author: { kind: "agent", id: "a9", name: "Nine" },
+              text: "**Bold** and _it_ with [a link](http://x.co) and `code`\n\n- item one\n- [ ] task two\n\n> quoted",
+            }),
+            message("c3", "p3", 3, { itemType: "plan", text: "plan text" }),
+            message("c3", "p4", 4, { deleted: true, text: "deleted" }),
+            message("c2", "n2", 2, {
+              author: { kind: "member", id: "a1", name: "Ada" },
+              text: `# Heading\n${"word \u{1F600} ".repeat(40)}`,
+            }),
+            insertChannel(channel("c6", { name: "quiet" })),
+            message("c6", "q1", 1, { text: "   " }),
+          ].join("\n"),
+        ],
+      },
+      { op: "list", args: ["local", true] },
+      { op: "list", args: ["local", false] },
+      { op: "list", args: ["a1", true] },
+      { op: "context", args: ["c1", "a1"] },
+      { op: "context", args: ["c3", "a9"] },
+      { op: "markRead", args: ["c1", "local", 3, "r1"] },
+      { op: "list", args: ["local", true] },
+    ],
+  },
 ];
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -554,20 +728,64 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
   if (Effect.isEffect(initialized)) await Effect.runPromise(initialized as Effect.Effect<unknown, unknown>);
   const folderCalls: string[][] = [];
   const store = new ChannelStore(db, (agentIds) => folderCalls.push([...agentIds]));
+  const shared = join(root, "shared");
+  mkdirSync(shared, { recursive: true });
+  const mailbox = new MailboxStore(userData, shared, db);
+  // `AgentStore.channelImagesRoot`.
+  const imagesRoot = join(userData, "avatars", "channels");
+  // The picture files under the root, as `<folder>/<file>` (sorted).
+  const imageFiles = (): string[] =>
+    existsSync(imagesRoot)
+      ? readdirSync(imagesRoot)
+          .flatMap((folder) => readdirSync(join(imagesRoot, folder)).map((file) => `${folder}/${file}`))
+          .sort()
+      : [];
+  await Effect.runPromise(mailbox.initialize() as Effect.Effect<unknown, unknown>);
   const limited = new Set<string>();
   const turnLimits = new Map<string, number>();
-  const service = new ChannelService(
-    db,
-    {} as any,
-    {} as any,
-    {
-      usageLimited: (agentId: string) => limited.has(agentId),
-      channelTurnLimit: (agentId: string) => turnLimits.get(agentId),
-    } as any,
-  );
+  // The hooks of the service's owner: `agents` is set by the step `agents`; the other hooks only log their calls
+  // (read by the step `hookCalls`).
+  let agents: unknown[] = [];
+  const hookLog: unknown[] = [];
+  const service = new ChannelService(db, mailbox as any, new ChannelImages(imagesRoot), {
+    usageLimited: (agentId: string) => limited.has(agentId),
+    channelTurnLimit: (agentId: string) => turnLimits.get(agentId),
+    agents: () => agents,
+    schedule: (agentId: string) => hookLog.push(["schedule", agentId]),
+    changed: (channelId: string, revision: number, messagesOnly?: boolean) =>
+      hookLog.push(["changed", channelId, revision, messagesOnly ?? false]),
+    queueHoldChanged: () => hookLog.push(["queueHoldChanged"]),
+    // The service's own store: its member-folder calls go with those of the store above (one hook in Rust).
+    memberFoldersChanged: (agentIds: readonly string[]) => folderCalls.push([...agentIds]),
+    error: (error: unknown) => hookLog.push(["error", error instanceof Error ? error.message : String(error)]),
+  } as any);
+  const actor = (value: { id: string; name: string }) => value;
+  // The `members` of `clearContext` / `deleteHistory`: `busy` answers what the step `membersBusy` set; every call is
+  // logged (read by the step `memberCalls`).
+  let membersBusy = false;
+  const memberLog: unknown[] = [];
+  const members = {
+    busy: (contexts: ReadonlyArray<{ agentId: string; threadId: string }>) => {
+      memberLog.push(["busy", contexts.map((context) => [context.agentId, context.threadId])]);
+      return membersBusy;
+    },
+    end: (threadIds: readonly string[]) => Effect.sync(() => void memberLog.push(["end", [...threadIds]])),
+    forget: (contexts: ReadonlyArray<{ agentId: string; threadId: string }>) =>
+      Effect.sync(
+        () => void memberLog.push(["forget", contexts.map((context) => [context.agentId, context.threadId])]),
+      ),
+  };
   const connection = db.connection;
-  let lastSequence = 0;
-  const seenReceipts = new Set<string>();
+  // The replay starts after the boot events of the mailbox (its legacy import), as the Rust replay starts after those
+  // of its host.
+  let lastSequence = Number(
+    (connection.prepare("SELECT COALESCE(MAX(sequence), 0) AS last FROM orchestration_events").get() as any).last,
+  );
+  const seenReceipts = new Set<string>(
+    (connection.prepare("SELECT command_id FROM orchestration_command_receipts").all() as any[]).map(
+      (row) => row.command_id,
+    ),
+  );
   let previousTables = "";
   const steps: any[] = [];
   for (const step of scenario.steps) {
@@ -575,7 +793,7 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
     const entry: any = { op: step.op };
     if (step.args) entry.args = step.args;
     try {
-      const result = runOp(step.op, args);
+      const result = await runOp(step.op, args);
       entry.result = norm(result === undefined ? null : result);
       // The order of `allContextThreads` follows the (random) thread ids: compare it sorted after normalizing.
       if (step.op === "allContextThreads") entry.result.sort();
@@ -621,8 +839,67 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
   rmSync(root, { recursive: true, force: true });
   return { name: scenario.name, steps };
 
-  function runOp(op: string, args: any[]): unknown {
+  async function runOp(op: string, args: any[]): Promise<unknown> {
     switch (op) {
+      case "agents":
+        agents = args[0];
+        return null;
+      case "hookCalls":
+        return hookLog.splice(0);
+      case "committed":
+        return service.committed(args[0], args[1]);
+      case "handoffTargets":
+        return service.handoffTargets(args[0]);
+      case "postNote":
+        return await Effect.runPromise(service.postNote(args[0]));
+      case "setFolders":
+        return await Effect.runPromise(service.setFolders(args[0], args[1]));
+      case "noteModelSwitch":
+        service.noteModelSwitch(args[0], args[1], args[2]);
+        return null;
+      case "removeDeletedMembers":
+        service.removeDeletedMembers(new Set(args[0]));
+        return null;
+      case "deleteServiceMessage":
+        await runMessageDelete(
+          service.deleteMessage(
+            { channelId: args[0], messageId: args[1] },
+            { memberId: args[2] ?? null, deleteAny: args[3] },
+          ),
+        );
+        return null;
+      case "setImage":
+        return await runCauseEffect(
+          service.setImage(
+            args[0],
+            args[1] ? { mimeType: args[1].mimeType, bytes: new Uint8Array(args[1].bytes) } : null,
+          ),
+        );
+      case "imageFiles":
+        return imageFiles();
+      case "membersBusy":
+        membersBusy = args[0];
+        return null;
+      case "memberCalls":
+        return memberLog.splice(0);
+      case "clearContext":
+        return await runCauseEffect(service.clearContext(args[0], args[1], members));
+      case "serviceDeleteHistory":
+        return await runCauseEffect(service.deleteHistory(args[0], members));
+      case "compactTargets":
+        return (await runCauseEffect(service.compactTargets(args[0]))).map((context: any) => [
+          context.agentId,
+          context.threadId,
+        ]);
+      case "compactionBlocked":
+        return service.compactionBlocked(args[0]);
+      case "readCommand":
+        return await Effect.runPromise(
+          service.command(
+            { type: "read", operationId: args[1], channelId: args[2], throughSequence: args[3] } as any,
+            actor(args[0]),
+          ),
+        );
       case "sql":
         connection.exec(args[0]);
         return null;
@@ -698,6 +975,8 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
         return store.adoptReads(args[0], args[1]);
       case "markRead":
         return store.markRead(args[0], args[1], args[2], args[3]);
+      case "list":
+        return store.list(args[0], args[1]);
       case "delete":
         return store.delete(args[0], args[1]);
       case "commit":

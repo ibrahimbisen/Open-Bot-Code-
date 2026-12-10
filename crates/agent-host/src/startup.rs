@@ -101,6 +101,10 @@ pub async fn initialize(host: &Arc<AgentHost>) -> AgentResult<()> {
 /// `AgentService.stop()`: what the host has of it, in the TypeScript order.
 pub async fn stop(host: &Arc<AgentHost>) {
     host.set_stopping(true);
+    // RT-WIRE3-B: `this.#liveVoice.dispose()`.
+    if let Some(live_voice) = crate::live_voice::service(host) {
+        live_voice.dispose().await;
+    }
     host.compaction().dispose();
     host.deltas().dispose();
     host.idle_sessions().dispose();

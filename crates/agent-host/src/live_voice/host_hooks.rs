@@ -1,17 +1,19 @@
-//! Owner: VOICE-B. The agent service side of live voice over the host: the hooks that `AgentService` gives
+//! Owner: RT-WIRE3-B (was VOICE-B). The agent service side of live voice over the host: the hooks that `AgentService` gives
 //! `new LiveVoice({...})` (`src/backend/agent-service.ts`), and `startLiveVoice` / `stopLiveVoice`.
 //!
 //! The hooks that read the host's own state are here: `agent` (the store), `reply` (`#liveVoiceReply`: the mailbox
 //! delivery and `#turnAnswer`), `busy` (`drain.ownChatHold`), `answer`, `emit` (`this.emit("liveVoice", event,
-//! memberId)`) and `redact` (`#mcp.redact`). The four that need parts that other streams own are [`LiveVoiceSeams`]
-//! (the Codex profile client, `#sendUserMessage`, the side generation and the live voice account). Until an owner
-//! installs them ([`LiveVoiceService::set_seams`]), a start answers `error.app.notReady` as the not-ready
-//! `AgentService` does, and a stop does nothing.
+//! memberId)`), `redact` (`#mcp.redact`) and `send` (`#sendUserMessage(..., relayed)`: `delivery::send_message`
+//! with [`SendMessageInput::relayed`]). The three that need the provider part (AGENT-PROV) are [`LiveVoiceSeams`]
+//! (the Codex profile client, the side generation and the live voice account). Until the provider part installs them
+//! ([`LiveVoiceService::set_seams`]), a start answers `error.app.notReady` as the not-ready `AgentService` does, and a
+//! stop does nothing.
 //!
 //! Every call of the engine runs on the agent thread (`host.run`), so its tasks run there too, as the TypeScript
 //! engine runs on the event loop of the service.
 use super::LiveVoiceRelayed;
 use super::engine::{LiveVoice, LiveVoiceHooks, LiveVoiceOwner, LiveVoiceRelay, LiveVoiceReply, TokioTimers};
+use crate::delivery::{SendMessageInput, send_message};
 use crate::host::AgentHost;
 use crate::texts::text;
 use async_trait::async_trait;
@@ -21,19 +23,13 @@ use std::sync::{Arc, OnceLock, Weak};
 /// The service event of a live voice event (`AgentServiceEvents.liveVoice`: `[event, memberId | null]`).
 pub const LIVE_VOICE_EVENT: &str = "liveVoice";
 
-/// The parts of `AgentService` that live voice needs from other streams.
+/// The parts of `AgentService` that live voice needs from the provider part (AGENT-PROV).
 #[async_trait]
 pub trait LiveVoiceSeams: Send + Sync + 'static {
     /// `#liveVoiceRelay(agent)` (AGENT-PROV): `ensureProvider("codex")` (a failure is `error.voice.live.signIn` when
     /// `signInRequired("codex")`, else the failure's cause), `#sideCodexModel()` (none: `error.provider.noModel`), and
     /// `createProfileClient("codex", #liveVoiceAccountId(agent))`: the client, the model id and its default effort.
     async fn relay(&self, host: &Arc<AgentHost>, agent: &Value) -> Result<LiveVoiceRelay, String>;
-    /// `#sendUserMessage({ agentId, text: relayed.shown }, sender, undefined, undefined, false, false, relayed)`
-    /// (RT-WIRE3): the receipt's first delivery id. Like TypeScript, it records `relayed` for that delivery with
-    /// [`LiveVoiceRelayed::record`] (`host` gives the store through [`LiveVoiceService::relayed`]). No delivery:
-    /// `error.voice.live.disconnected`.
-    async fn send(&self, host: &Arc<AgentHost>, agent_id: &str, relayed: Value, sender: Option<Value>)
-    -> Result<String, String>;
     /// `#liveVoiceSummary(agentId, prompt)` (AGENT-PROV, `generateTextWithoutTools` with a Codex profile client).
     async fn summarize(&self, host: &Arc<AgentHost>, agent_id: &str, prompt: &str) -> Result<String, String>;
     /// `providers.otherCodexAccounts(#liveVoiceAccountId(agent) ?? DEFAULT_PROVIDER_ACCOUNT_ID)` (AGENT-PROV).
@@ -127,9 +123,24 @@ impl LiveVoiceHooks for HostHooks {
         self.seams.relay(&host, agent).await
     }
 
+    /// `#sendUserMessage({ agentId, text: relayed.shown }, sender, undefined, undefined, false, false, relayed)`:
+    /// the receipt's first delivery id (none: `error.voice.live.disconnected`). The send records `relayed` for the
+    /// delivery ([`super::record_relayed`]).
     async fn send(&self, agent_id: &str, relayed: Value, sender: Option<Value>) -> Result<String, String> {
         let host = self.host()?;
-        self.seams.send(&host, agent_id, relayed, sender).await
+        let input = SendMessageInput {
+            agent_id: agent_id.to_owned(),
+            text: relayed.get("shown").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            relayed: Some(relayed),
+            ..SendMessageInput::default()
+        };
+        let receipt = send_message(&host, input, sender, None, false).await.map_err(|error| error.message)?;
+        receipt
+            .pointer("/deliveries/0/id")
+            .and_then(Value::as_str)
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| text("error.voice.live.disconnected"))
     }
 
     /// `#liveVoiceReply(agentId, deliveryId)`.

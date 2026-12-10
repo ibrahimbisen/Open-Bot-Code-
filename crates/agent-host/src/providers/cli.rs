@@ -450,6 +450,8 @@ async fn read_cli_version(
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .kill_on_drop(true);
+    // `windowsHide` of `readCliVersion` (`cli.ts`): no console window on Windows.
+    codebot_bridge::process::hide_console(command.as_std_mut());
     for (key, value) in version_read_env(provider) {
         command.env(key, value);
     }

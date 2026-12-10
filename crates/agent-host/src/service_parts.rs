@@ -4,10 +4,15 @@
 //! Owner: AGENT-ATTN. The host holds one ([`crate::AgentHost::parts`]).
 use codebot_runtime::redaction::{self, Redactor};
 
+pub mod mcp;
+
 /// The parts' state. Its state changes on the agent thread ([`crate::agent_thread`]); the locks are short and never
 /// held across an `.await`.
 #[derive(Default)]
-pub struct Parts {}
+pub struct Parts {
+    /// The MCP gateway and the app's MCP sources ([`mcp`]).
+    pub mcp: mcp::McpPart,
+}
 
 impl Parts {
     /// A copy of the secret registry of `@codebot/logging` (`codebot_runtime::redaction`, one per process as in

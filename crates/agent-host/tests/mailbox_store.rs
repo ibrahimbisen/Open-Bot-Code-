@@ -8,6 +8,8 @@
 #![cfg(unix)]
 use codebot_agent_host::error::AgentError;
 use codebot_agent_host::mailbox::{EnqueueInput, Io, Mailbox};
+use codebot_agent_host::{AgentHost, AgentHostConfig};
+use codebot_app_services::{AppServices, ServiceError};
 use codebot_agent_host::store::StoreDb;
 use codebot_db::endpoints::MainDb;
 use regex::Regex;
@@ -16,13 +18,27 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 const START: i64 = 1_765_000_000_000;
+/// The folders of the agent store's start in a host scenario (left out of the listing: the recorder has no store).
+const STORE_PATHS: &[&str] = &[
+    "home/CodeBot/Agents/",
+    "home/CodeBot/Downloads/",
+    "userData/agent-duplications/",
+    "userData/agent-profile-creations/",
+    "userData/avatars/",
+];
+/// The replays pin the process clock (`set_test_now_millis`): one at a time.
+static CLOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 const APP_VERSION: &str = "0.0.0-test";
 
 fn fixture() -> Value {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mailbox-store.json");
+    fixture_file("mailbox-store.json")
+}
+
+fn fixture_file(name: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
     codebot_agent_host::files::js_json_parse(&std::fs::read_to_string(path).expect("fixture")).expect("fixture JSON")
 }
 
@@ -187,8 +203,9 @@ fn list_files(root: &Path) -> Vec<Value> {
                 walk(&path, &relative, root, found);
             } else {
                 let bytes = without_root(&std::fs::read(&path).unwrap(), root);
-                let shown = match std::str::from_utf8(&bytes) {
-                    Ok(text) if bytes.len() <= 400 && !bytes.contains(&0) => serde_json::to_string(text).unwrap(),
+                // `bytes.toString("utf8")`: a bad sequence is U+FFFD.
+                let shown = match String::from_utf8_lossy(&bytes) {
+                    text if bytes.len() <= 400 && !bytes.contains(&0) => serde_json::to_string(&text).unwrap(),
                     _ => format!("{} bytes", bytes.len()),
                 };
                 found.push(json!(format!("{relative} {mode} {shown}")));
@@ -234,6 +251,10 @@ fn mailbox_step<'a>(mailbox: &'a Mailbox, op: &str, args: Vec<Value>) -> StepFut
         let value = match op.as_str() {
             "enqueue" => mailbox.enqueue(EnqueueInput::from_value(&a[0]), io).await?,
             "prepareAttachments" => Value::Array(mailbox.prepare_attachments(strings(a, 0), io).await?),
+            "deleteStoredFile" => {
+                mailbox.delete_stored_file(&text(a, 0), io).await?;
+                Value::Null
+            }
             "discardDraft" => {
                 mailbox.discard_draft(&text(a, 0), io).await?;
                 Value::Null
@@ -437,12 +458,31 @@ enum Started<'a> {
 
 const TABLE_KEYS: [&str; 6] = ["messages", "deliveries", "attachments", "queueState", "reactions", "outbox"];
 
+/// What the hooks of a host scenario saw (the recorder's `emitted`, `drains` and `threadRequests`), and the deliveries
+/// of a channel task (`queue.assign`).
+#[derive(Default)]
+struct Captured {
+    emitted: Vec<Value>,
+    drains: Vec<String>,
+    thread_requests: Vec<String>,
+    assigned: std::collections::HashSet<String>,
+}
+
+fn captured(captured: &Mutex<Captured>) -> std::sync::MutexGuard<'_, Captured> {
+    captured.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 struct Replay {
     root: PathBuf,
     user_data: PathBuf,
     shared: PathBuf,
     main: Option<Arc<MainDb>>,
     mailbox: Option<Mailbox>,
+    /// A `layout: "host"` scenario: a whole agent host (its mailbox and its `AgentService`) in place of `mailbox`.
+    host_layout: bool,
+    host: Option<Arc<AgentHost>>,
+    services: Option<AppServices>,
+    captured: Arc<Mutex<Captured>>,
     saved: HashMap<String, Value>,
     now: i64,
     last_sequence: i64,
@@ -491,6 +531,29 @@ impl Replay {
         }
     }
 
+    /// The events and receipts written so far count as seen.
+    fn seen_store_start(&mut self) {
+        let (sequence, commands) = self
+            .db()
+            .with(|db| {
+                let connection = db.connection();
+                let sequence: i64 = connection.query_row("SELECT COALESCE(MAX(sequence), 0) FROM orchestration_events", [], |row| row.get(0))?;
+                let mut statement = connection.prepare("SELECT command_id FROM orchestration_command_receipts")?;
+                let commands = statement.query_map([], |row| row.get::<_, String>(0))?.collect::<Result<Vec<String>, _>>()?;
+                Ok((sequence, commands))
+            })
+            .expect("the store's start");
+        self.last_sequence = self.last_sequence.max(sequence);
+        self.seen_receipts.extend(commands);
+    }
+
+    fn mailbox(&self) -> &Mailbox {
+        match &self.host {
+            Some(host) => host.mailbox(),
+            None => self.mailbox.as_ref().expect("started"),
+        }
+    }
+
     fn db(&self) -> StoreDb {
         StoreDb::new(Arc::clone(self.main.as_ref().expect("started")), &self.user_data, APP_VERSION)
     }
@@ -508,11 +571,49 @@ impl Replay {
     }
 
     async fn start(&mut self) -> Result<Value, AgentError> {
-        // The old database closes when its last handle goes (`db.close()`).
+        // The old database closes when its last handle goes (`db.close()`). A host has no stop yet: the old one stays,
+        // unused.
         self.mailbox = None;
+        self.host = None;
+        self.services = None;
         self.main = None;
         let main = Arc::new(MainDb::new(None));
         self.main = Some(Arc::clone(&main));
+        if self.host_layout {
+            let services = AppServices::not_ready();
+            let host = AgentHost::new(AgentHostConfig {
+                user_data: self.user_data.clone(),
+                home: self.root.join("home"),
+                app_version: APP_VERSION.into(),
+                db: main,
+                services: services.clone(),
+            });
+            services.install_agents(host.clone());
+            let seen = Arc::clone(&self.captured);
+            host.observe_events_after(move |_: &Arc<AgentHost>, event: &Value| captured(&seen).emitted.push(event.clone()));
+            let seen = Arc::clone(&self.captured);
+            host.mailbox()
+                .queue_state()
+                .set_schedule_drain(Arc::new(move |_: &Arc<AgentHost>, agent: &str| captured(&seen).drains.push(agent.into())));
+            let seen = Arc::clone(&self.captured);
+            host.mailbox()
+                .queue_state()
+                .set_channel_assignment(Arc::new(move |delivery: &str| captured(&seen).assigned.contains(delivery)));
+            let seen = Arc::clone(&self.captured);
+            host.mailbox().sync_state().set_thread_requests_changed(Arc::new(move |_: &Arc<AgentHost>, agent: &str| {
+                captured(&seen).thread_requests.push(agent.into())
+            }));
+            // The app starts its agent store before the mailbox (`startup.rs`); the recorder has no store. Its start
+            // (folders, the one-time import and reset commands) is not part of the recording: its rows count as seen,
+            // its folders stay out of the listing (`STORE_PATHS`).
+            host.run(|host| async move { host.store().map(drop) }).await??;
+            self.seen_store_start();
+            captured(&self.captured).emitted.clear();
+            host.run(|host| async move { host.mailbox().initialize(Io::Spawn).await }).await??;
+            self.host = Some(host);
+            self.services = Some(services);
+            return Ok(Value::Null);
+        }
         let mailbox = Mailbox::new(&self.user_data, &self.shared, self.db());
         mailbox.initialize(Io::Spawn).await?;
         self.mailbox = Some(mailbox);
@@ -554,7 +655,7 @@ impl Replay {
                         (step["op"].as_str().unwrap().to_string(), filled.as_array().cloned().unwrap_or_default())
                     })
                     .collect();
-                let mailbox = self.mailbox.as_ref().expect("started");
+                let mailbox = self.mailbox();
                 let mut started: Vec<Started<'_>> = Vec::new();
                 for (op, args) in steps {
                     let mut future = mailbox_step(mailbox, &op, args);
@@ -576,8 +677,77 @@ impl Replay {
                 }
                 Ok(Value::Array(outcomes))
             }
-            _ => mailbox_step(self.mailbox.as_ref().expect("started"), op, args.to_vec()).await,
+            _ if op.starts_with("service.") => self.service(op, args).await,
+            _ if op.starts_with("queue.") => self.queue(op, args).await,
+            _ => mailbox_step(self.mailbox(), op, args.to_vec()).await,
         }
+    }
+
+    /// A `queue.*` step: the host's queue channel work (`mailbox::channels`, `mailbox::queue_controls`) on the agent
+    /// thread, without the decoders (checked apart).
+    async fn queue(&self, op: &str, a: &[Value]) -> Result<Value, AgentError> {
+        use codebot_agent_host::mailbox::{channels, queue_controls};
+        if op == "queue.assign" {
+            captured(&self.captured).assigned.insert(text(a, 0));
+            return Ok(Value::Null);
+        }
+        let host = Arc::clone(self.host.as_ref().expect("a host scenario"));
+        let (op, a) = (op.to_string(), a.to_vec());
+        host.run(move |host| async move {
+            let failed = |failure: codebot_runtime::queue_controls::QueueFailure| AgentError::new(failure.message);
+            Ok(match op.as_str() {
+                "queue.listQueue" => channels::list_queue(&host, &text(&a, 0)),
+                "queue.listActiveQueues" => Value::Array(channels::list_active_queues(&host, &strings(&a, 0))?),
+                "queue.cancel" => {
+                    queue_controls::cancel(&host, &text(&a, 0), &text(&a, 1)).map_err(failed)?;
+                    Value::Null
+                }
+                "queue.edit" => queue_controls::edit(&host, &text(&a, 0), &a[1], a.get(2)).map_err(failed)?,
+                "queue.update" => {
+                    queue_controls::update(&host, &a[0], a.get(1)).map_err(failed)?;
+                    Value::Null
+                }
+                "queue.reorder" => {
+                    queue_controls::reorder(&host, &a[0]).map_err(failed)?;
+                    Value::Null
+                }
+                other => panic!("unknown step {other}"),
+            })
+        })
+        .await?
+    }
+
+    /// A `service.*` step: the `AgentService` method of the host (the recorder's TS wrappers of the same name).
+    async fn service(&self, op: &str, a: &[Value]) -> Result<Value, AgentError> {
+        let agents = self.services.as_ref().expect("a host scenario").agents();
+        let failed = |error: ServiceError| {
+            let mut failure = AgentError::new(error.message);
+            failure.reference = error.reference;
+            failure
+        };
+        let id = text(a, 0);
+        Ok(match op {
+            "service.prepareAttachments" => Value::Array(agents.prepare_attachments(strings(a, 0)).await.map_err(failed)?),
+            "service.prepareImportedAttachments" => {
+                let data = a[1].as_array().cloned().unwrap_or_default();
+                Value::Array(agents.prepare_imported_attachments(strings(a, 0), data).await.map_err(failed)?)
+            }
+            "service.prepareVoiceRecording" => Value::Array(agents.prepare_voice_recording(base64(&id)).await.map_err(failed)?),
+            "service.discardDraftAttachment" => {
+                agents.discard_draft_attachment(&id).await.map_err(failed)?;
+                Value::Null
+            }
+            "service.resolveAttachment" => some(agents.resolve_attachment(&id).await.map_err(failed)?),
+            "service.workflowDelivery" => some(agents.workflow_delivery(&id).await),
+            "service.workflowAttachmentPath" => some(agents.workflow_attachment_path(&id).await.map(Value::String)),
+            "service.keepWorkflowPicture" => {
+                let types = strings(a, 1);
+                let types: Vec<&str> = types.iter().map(String::as_str).collect();
+                Value::String(agents.keep_workflow_picture(&id, &types).await.map_err(failed)?)
+            }
+            "service.routineRunTurns" => some(agents.routine_run_turns(&id).await.map_err(failed)?),
+            other => panic!("unknown step {other}"),
+        })
     }
 
     /// The recorded entry of one step (without `op`, `args` and `save`).
@@ -601,6 +771,21 @@ impl Replay {
             }
             Err(error) => {
                 entry.insert("error".into(), norm.value(&error_value(&error)));
+            }
+        }
+        if self.host_layout {
+            let (emitted, drains, thread_requests) = {
+                let mut seen = captured(&self.captured);
+                (std::mem::take(&mut seen.emitted), std::mem::take(&mut seen.drains), std::mem::take(&mut seen.thread_requests))
+            };
+            if !emitted.is_empty() {
+                entry.insert("emitted".into(), norm.value(&Value::Array(emitted)));
+            }
+            if !drains.is_empty() {
+                entry.insert("drains".into(), json!(drains));
+            }
+            if !thread_requests.is_empty() {
+                entry.insert("threadRequests".into(), json!(thread_requests));
             }
         }
         if self.main.is_none() {
@@ -644,7 +829,15 @@ impl Replay {
         snapshot.push(("files", Value::Null));
         for (key, listed) in snapshot {
             // The files are sorted when their turn comes: after the tables, whose new UUIDs are numbered first.
-            let value = if key == "files" { Value::Array(sorted_files(list_files(&self.root), norm)) } else { listed };
+            let value = if key == "files" {
+                let mut files = list_files(&self.root);
+                if self.host_layout {
+                    files.retain(|file| !file.as_str().is_some_and(|line| STORE_PATHS.iter().any(|path| line.starts_with(path))));
+                }
+                Value::Array(sorted_files(files, norm))
+            } else {
+                listed
+            };
             let raw = value.to_string();
             if self.previous.get(key) == Some(&raw) {
                 continue;
@@ -661,12 +854,17 @@ async fn replay(scenario: &Value, tables: &Value) -> Vec<String> {
     let root = temp.path().canonicalize().unwrap();
     let user_data = root.join("userData");
     std::fs::create_dir_all(&user_data).unwrap();
+    let host_layout = scenario["layout"] == "host";
     let mut replay = Replay {
-        shared: root.join("shared"),
+        shared: if host_layout { root.join("home").join("CodeBot").join("Shared") } else { root.join("shared") },
         user_data,
         root: root.clone(),
         main: None,
         mailbox: None,
+        host_layout,
+        host: None,
+        services: None,
+        captured: Arc::default(),
         saved: HashMap::new(),
         now: START,
         last_sequence: 0,
@@ -699,6 +897,8 @@ async fn replay(scenario: &Value, tables: &Value) -> Vec<String> {
         }
     }
     replay.mailbox = None;
+    replay.host = None;
+    replay.services = None;
     replay.main = None;
     failures
 }
@@ -724,7 +924,23 @@ fn the_queue_channels_decode_as_electron_does() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_rust_mailbox_replays_the_typescript_mailbox() {
+    let _clock = CLOCK.lock().await;
     let fixture = fixture();
+    let mut failures = Vec::new();
+    for scenario in fixture["scenarios"].as_array().unwrap() {
+        failures.extend(replay(scenario, &fixture["tables"]).await);
+    }
+    codebot_db::schema::set_test_now_millis(None);
+    assert!(failures.is_empty(), "{} differences:\n{}", failures.len(), failures.iter().take(80).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+/// `tests/fixtures/mailbox-host.json`: the AgentService methods over the mailbox and the queue channels, on a whole
+/// `AgentHost` (its hooks log the events, drains and thread request changes). [`CLOCK`] keeps it apart from the store
+/// replay.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_rust_host_replays_the_typescript_agent_service_and_queue_channels() {
+    let _clock = CLOCK.lock().await;
+    let fixture = fixture_file("mailbox-host.json");
     let mut failures = Vec::new();
     for scenario in fixture["scenarios"].as_array().unwrap() {
         failures.extend(replay(scenario, &fixture["tables"]).await);

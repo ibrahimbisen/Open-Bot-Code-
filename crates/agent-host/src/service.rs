@@ -74,6 +74,15 @@ impl AgentService for AgentHost {
         crate::lifecycle::service::resolve_avatar(self, agent_id).await
     }
 
+    /// `createAgentProfile(input)` ([`crate::lifecycle::create::create_agent_profile`], AGENT-STORE): an object input.
+    async fn create_agent_profile(&self, input: Value) -> Result<Value, ServiceError> {
+        let Value::Object(input) = input else { return Err(AgentError::invalid("Invalid agent request.").into()) };
+        Ok(on_agent_thread(self, move |host| async move {
+            crate::lifecycle::create::create_agent_profile(&host, &input).await.map(Value::Object)
+        })
+        .await?)
+    }
+
     async fn set_marketplace_source(&self, agent_id: &str, source: Value) -> Result<Value, ServiceError> {
         Ok(crate::lifecycle::service::set_marketplace_source(self, agent_id, source).await?)
     }
@@ -100,6 +109,69 @@ impl AgentService for AgentHost {
         follow_links: bool,
     ) -> Result<Value, ServiceError> {
         Ok(crate::workspace_files::shared_file(self, path, allow_directory, follow_links).await?)
+    }
+
+    // ---------- MCP servers (AGENT-ATTN, `crate::service_parts::mcp`) ----------
+
+    async fn list_mcp_servers(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::service_parts::mcp::list_mcp_servers(self)?)
+    }
+
+    async fn enabled_mcp_servers(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::service_parts::mcp::enabled_mcp_servers(self, None)?)
+    }
+
+    async fn list_mcp_sign_ins(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::service_parts::mcp::list_mcp_sign_ins(self)?)
+    }
+
+    async fn save_mcp_server(&self, input: Value) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::service_parts::mcp::save_mcp_server(self, &input).await?)
+    }
+
+    async fn remove_mcp_server(&self, input: Value) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::service_parts::mcp::remove_mcp_server(self, &input).await?)
+    }
+
+    async fn set_mcp_server_enabled(&self, input: Value) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::service_parts::mcp::set_mcp_server_enabled(self, &input).await?)
+    }
+
+    async fn test_mcp_server(&self, input: Value, options: Value) -> Result<Value, ServiceError> {
+        Ok(crate::service_parts::mcp::test_mcp_server(self, &input, &options).await?)
+    }
+
+    async fn sign_in_mcp_server(&self, input: Value, deep_link_redirect_url: Option<&str>) -> Result<Value, ServiceError> {
+        Ok(crate::service_parts::mcp::sign_in_mcp_server(self, &input, deep_link_redirect_url).await?)
+    }
+
+    async fn sign_out_mcp_server(&self, input: Value) -> Result<Vec<Value>, ServiceError> {
+        Ok(crate::service_parts::mcp::sign_out_mcp_server(self, &input)?)
+    }
+
+    async fn cancel_mcp_sign_in(&self, input: Value) -> Result<(), ServiceError> {
+        crate::service_parts::mcp::cancel_mcp_sign_in(self, &input);
+        Ok(())
+    }
+
+    async fn mcp_sign_in_link(&self, input: Value) -> Result<Option<String>, ServiceError> {
+        Ok(crate::service_parts::mcp::mcp_sign_in_link(self, &input))
+    }
+
+    async fn receive_mcp_sign_in_address(&self, input: Value) -> Result<Value, ServiceError> {
+        Ok(crate::service_parts::mcp::receive_mcp_sign_in_address(self, &input))
+    }
+
+    async fn mcp_sign_in_app(&self, input: Value) -> Result<Value, ServiceError> {
+        Ok(crate::service_parts::mcp::mcp_sign_in_app(self, &input))
+    }
+
+    async fn save_mcp_sign_in_app(&self, input: Value) -> Result<Value, ServiceError> {
+        Ok(crate::service_parts::mcp::change_mcp_sign_in_app(self, &input)?)
+    }
+
+    async fn remove_mcp_sign_in_app(&self, input: Value) -> Result<Value, ServiceError> {
+        Ok(crate::service_parts::mcp::change_mcp_sign_in_app(self, &input)?)
     }
 
     // ---------- tasks (AGENT-TASKS, `crate::threads::service`) ----------
@@ -217,6 +289,88 @@ impl AgentService for AgentHost {
     async fn provider_globally_on(&self, provider: &str) -> Result<bool, ServiceError> {
         Ok(crate::providers::service::provider_globally_on(self, provider).await?)
     }
+
+    // ---------- live voice (RT-WIRE3-B, `crate::live_voice`) ----------
+
+    /// `startLiveVoice(input, voice, owner)`: a failure is `AgentLifecycleFailed({ operation: "startLiveVoice", cause
+    /// })`, whose text is the cause's.
+    async fn start_live_voice(&self, input: Value, voice: Option<&str>, owner: Value) -> Result<Value, ServiceError> {
+        let Some(live_voice) = crate::live_voice::service(self) else { return Err(ServiceError::not_ready()) };
+        live_voice
+            .start(input, voice.map(str::to_owned), owner)
+            .await
+            .map_err(|message| ServiceError { message, reference: None })
+    }
+
+    async fn stop_live_voice(&self, session_id: &str, member_id: Option<&str>) -> Result<(), ServiceError> {
+        if let Some(live_voice) = crate::live_voice::service(self) {
+            live_voice.stop(session_id.to_owned(), member_id.map(str::to_owned)).await;
+        }
+        Ok(())
+    }
+
+    // ---------- the workflows and routine results (RT-WIRE3-B, for WF-B and CATALOG) ----------
+
+    /// application-services.ts `turnAnswer`: `latestTurnAnswer(readTurnAssistantMessages(agentId, turnId),
+    /// turnId)?.text ?? null`.
+    async fn turn_answer(&self, agent_id: &str, turn_id: &str) -> Result<Option<String>, ServiceError> {
+        let (agent_id, turn_id) = (agent_id.to_owned(), turn_id.to_owned());
+        Ok(on_agent_thread(self, move |host| async move { stored_turn_answer(&host, &agent_id, &turn_id) }).await?)
+    }
+
+    /// application-services.ts `stopHandoff(agentId, deliveryId)`: an ended or unknown delivery is left as it is; a
+    /// delivery with a turn that is not queued stops its turn (`interrupt`), another leaves the queue
+    /// (`cancelQueuedMessage`).
+    async fn stop_workflow_delivery(&self, agent_id: &str, delivery_id: &str) -> Result<(), ServiceError> {
+        let (agent_id, delivery_id) = (agent_id.to_owned(), delivery_id.to_owned());
+        Ok(on_agent_thread(self, move |host| async move { stop_handoff(&host, &agent_id, &delivery_id).await }).await?)
+    }
+
+    /// `refreshAgentRuntime(agentId)` (`#threads.refreshAgentRuntime`).
+    async fn refresh_agent_runtime(&self, agent_id: &str) -> Result<(), ServiceError> {
+        let agent_id = agent_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move {
+            crate::engine_routes::thread_calls::refresh_agent_runtime(&host, &agent_id).await
+        })
+        .await?)
+    }
+}
+
+/// Runs `work` on the agent thread (as a TypeScript call runs on the event loop of the service).
+async fn on_agent_thread<T, F, Fut>(host: &AgentHost, work: F) -> crate::error::AgentResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce(std::sync::Arc<AgentHost>) -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = crate::error::AgentResult<T>> + 'static,
+{
+    let host = host.arc().ok_or_else(|| AgentError::text("error.app.notReady"))?;
+    host.run(work).await?
+}
+
+/// `latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null`.
+fn stored_turn_answer(host: &AgentHost, agent_id: &str, turn_id: &str) -> crate::error::AgentResult<Option<String>> {
+    let messages = host
+        .with_db(|db| codebot_db::conversation_queries::read_turn_assistant_messages(db.connection(), agent_id, turn_id))?
+        .map_err(|error| AgentError::new(error.to_string()))?;
+    Ok(codebot_runtime::turn_lifecycle::util::latest_turn_answer(&messages, turn_id)
+        .and_then(|index| messages[index].get("text"))
+        .and_then(Value::as_str)
+        .map(str::to_owned))
+}
+
+/// `stopHandoff(agentId, deliveryId)` of application-services.ts.
+async fn stop_handoff(host: &std::sync::Arc<AgentHost>, agent_id: &str, delivery_id: &str) -> crate::error::AgentResult<()> {
+    let context = host.mailbox().with(|mailbox| mailbox.get_delivery(delivery_id))?;
+    let Some(delivery) = context.as_ref().and_then(|context| context.get("delivery")) else { return Ok(()) };
+    let status = delivery.get("status").and_then(Value::as_str).unwrap_or_default();
+    if matches!(status, "completed" | "failed" | "interrupted" | "cancelled") {
+        return Ok(());
+    }
+    match delivery.get("turnId").and_then(Value::as_str).filter(|turn_id| !turn_id.is_empty()) {
+        Some(turn_id) if status != "queued" => crate::delivery::interrupt(host, agent_id, turn_id).await,
+        _ => crate::mailbox::queue_controls::cancel(host, agent_id, delivery_id)
+            .map_err(|failure| AgentError::new(failure.message)),
+    }
 }
 
 #[cfg(test)]
@@ -248,7 +402,10 @@ mod tests {
         services.install_agents(host.clone());
         let agents = services.agents();
         assert_eq!(agents.list_agents().await, Ok(Vec::new()));
-        assert!(agents.get_status().await.unwrap_err().is_not_ready());
+        // AGENT-PROV's forward answers: the status of a host whose providers have not started.
+        let status = agents.get_status().await.expect("status");
+        assert_eq!(status["phase"], "idle");
+        assert_eq!(status["providers"][0]["state"], "not-started");
     }
 
     #[tokio::test]
@@ -264,6 +421,33 @@ mod tests {
         let event = json!({ "type": "agents-changed" });
         assert!(!host.emit_agent_event(event.clone()).await, "no renderer is connected");
         assert_eq!(*seen.lock().unwrap(), vec![("event".to_string(), json!([event]))]);
+    }
+
+    /// RT-WIRE3-B: live voice forwards to the host's service. Without the provider seams a start is not ready (the
+    /// trait default) and a stop does nothing; a relayed send is kept for the drain's `hooks.liveVoiceRelayed`.
+    #[tokio::test]
+    async fn live_voice_forwards_to_the_host_service() {
+        let services = AppServices::not_ready();
+        let host = host(services.clone());
+        services.install_agents(host.clone());
+        let agents = services.agents();
+        let started = agents.start_live_voice(json!({ "agentId": "a" }), None, Value::Null).await;
+        assert!(started.unwrap_err().is_not_ready());
+        assert_eq!(agents.stop_live_voice("s", None).await, Ok(()));
+        let relayed = json!({ "shown": "Hi", "request": "Hi", "heard": [] });
+        crate::live_voice::record_relayed(&host, "d1", Some(&relayed));
+        crate::live_voice::record_relayed(&host, "d2", None);
+        assert_eq!(crate::live_voice::live_voice_relayed(&host, "d1"), Some(relayed));
+        assert_eq!(crate::live_voice::live_voice_relayed(&host, "d2"), None);
+    }
+
+    #[tokio::test]
+    async fn a_workflow_stop_of_an_unknown_delivery_does_nothing() {
+        let services = AppServices::not_ready();
+        let host = host(services.clone());
+        services.install_agents(host.clone());
+        assert_eq!(services.agents().stop_workflow_delivery("a", "missing").await, Ok(()));
+        assert_eq!(services.agents().turn_answer("a", "t").await, Ok(None));
     }
 
     #[test]

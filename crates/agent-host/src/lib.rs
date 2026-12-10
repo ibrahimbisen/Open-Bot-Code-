@@ -16,6 +16,8 @@
 //! [`status`]); REV-THREADS, with AGENT-STORE while it is away ([`threads`], [`channels`], [`reads`], [`admin`],
 //! [`identity`], [`files`], `ports::threads`).
 pub mod admin;
+pub mod analytics; // RT-WIRE3-B
+// pub mod session_settings; // RT-WIRE3-B (on after its compile check)
 pub mod agent_thread;
 pub mod attention;
 pub mod background_processes;
@@ -88,6 +90,8 @@ const AGENT_MODULES: &[&[&str]] = &[
     reads::METHODS,
     admin::METHODS,
     mailbox::channels::METHODS,
+    analytics::METHODS, // RT-WIRE3-B
+    // session_settings::METHODS, // RT-WIRE3-B
 ];
 
 /// Every app channel that the host answers.
@@ -171,6 +175,9 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
     home_skills::register_ports(host, "threads");
     // The drain, boot and thread routes (their scopes and their `turns` ports).
     engine_routes::install(host);
+    // MCP (AGENT-ATTN): the thread lifecycle's MCP options, its `mcpShapes.*`, `toolRuntimes.catalogCommand` and
+    // `hooks.reportMcpDrops` ports (after `engine_routes`, whose log-only `reportMcpDrops` it replaces), the redactor.
+    service_parts::mcp::install(host);
     // The mailbox (AGENT-MAILBOX): the app's redactor for its texts, and its `mailbox.*` and `mailboxSync.*` ports.
     mailbox::install(host);
     mailbox::ports::register_ports(host, turns::SCOPE);
@@ -200,6 +207,8 @@ pub fn register_agent(registry: &mut Registry, host: &Arc<AgentHost>) {
     reads::register(registry, host);
     admin::register(registry, host);
     mailbox::channels::register(registry, host);
+    analytics::register(registry, host); // RT-WIRE3-B
+    // session_settings::register(registry, host); // RT-WIRE3-B
 }
 
 /// Registers the channels of [`background_process_methods`] (the core's `backgroundProcesses` group).

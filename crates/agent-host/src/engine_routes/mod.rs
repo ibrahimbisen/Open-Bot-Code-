@@ -248,9 +248,6 @@ mod tests {
         "boot client.readHistory",
         "threads client.sessionMcpServerName",
         "threads handoffToolSteps.readCapturedSteps",
-        // AGENT-ATTN: MCP.
-        "threads mcpShapes.usableMcpServers",
-        "threads toolRuntimes.catalogCommand",
     ];
 
     /// A host with an empty data folder of its own in the temp folder (no user data).

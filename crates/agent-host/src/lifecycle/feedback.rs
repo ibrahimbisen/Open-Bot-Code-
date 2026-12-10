@@ -13,7 +13,7 @@ use crate::host::AgentHost;
 use crate::request::{IDENTIFIER_LIMIT, object, require_string};
 use crate::texts::{Param, text_with};
 use crate::threads::tasks;
-use codebot_db::{conversation_queries, conversation_writer};
+use codebot_db::conversation_queries;
 use codebot_runtime::tools::net::feedback::WithdrawResult;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -180,8 +180,9 @@ fn task_of_thread(host: &Arc<AgentHost>, agent_id: &str, thread_id: &str) -> Age
     Ok(None)
 }
 
-/// `#markWithdrawn(agentId, threadId, number, card)`.
-fn mark_withdrawn(host: &Arc<AgentHost>, agent_id: &str, thread_id: &str, number: i64, card: Option<&Value>) -> AgentResult<()> {
+/// `#markWithdrawn(agentId, threadId, number, card)`: every "sent" card of report `number` in the thread becomes a
+/// "removed" card (live and stored). The tool router's `mark_feedback_withdrawn` hook is the same step.
+pub fn mark_withdrawn(host: &Arc<AgentHost>, agent_id: &str, thread_id: &str, number: i64, card: Option<&Value>) -> AgentResult<()> {
     let task_id = task_of_thread(host, agent_id, thread_id)?;
     let mut snapshot = match &task_id {
         Some(task_id) => tasks::read(host, agent_id, task_id)?,
@@ -234,7 +235,9 @@ fn mark_withdrawn(host: &Arc<AgentHost>, agent_id: &str, thread_id: &str, number
         "eventType": WITHDRAWN_EVENT,
         "detail": {},
     });
-    let revision = store.database().with(|db| conversation_writer::persist_conversation_changes(db, &changes))?;
+    // `database.persistConversationChanges`: a new command id and activity id, as the TS writer gives.
+    let changes = changes.as_object().cloned().unwrap_or_default();
+    let revision = store.database().with(|db| crate::ports::database::persist_conversation_changes(db, &changes))?;
     if loaded {
         snapshot["revision"] = json!(revision);
         host.conversation()

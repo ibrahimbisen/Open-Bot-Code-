@@ -59,6 +59,29 @@ fn thrown(message: String) -> ToolError {
 }
 
 /// A failure of a host part: its message, as the TS error.
+/// `decodeLink(row)` of `messaging-store.ts`: `None` for no row; a row without a required column fails.
+fn decode_link(row: &Value) -> Result<Option<Value>, String> {
+    if row.is_null() {
+        return Ok(None);
+    }
+    let text = |column: &str| {
+        row.get(column).and_then(Value::as_str).map(str::to_string).ok_or_else(|| format!("Invalid SQLite column {column}."))
+    };
+    let is_direct = row.get("is_direct").and_then(Value::as_f64).ok_or_else(|| "Invalid SQLite column is_direct.".to_string())?;
+    Ok(Some(json!({
+        "linkId": text("link_id")?,
+        "connectionId": text("connection_id")?,
+        "agentId": text("agent_id")?,
+        "platformChannelId": text("platform_channel_id")?,
+        "threadKey": text("thread_key")?,
+        "isDirect": is_direct == 1.0,
+        "threadId": text("thread_id")?,
+        "title": text("title")?,
+        "historyCursor": row.get("history_cursor").and_then(Value::as_str),
+        "updatedAt": text("updated_at")?,
+    })))
+}
+
 fn failed(error: crate::error::AgentError) -> ToolError {
     ToolError::Failed(error.message)
 }
@@ -316,10 +339,16 @@ impl ToolEnv for HostEnv {
         crate::channels::store::store(&self.host).channel_for_thread(thread_id).map_err(failed)
     }
 
-    /// `messaging.store.linkForThread(threadId)`. The Rust host has no messaging links yet (MSG3): no thread is an
-    /// external chat, the answer of the TS store without links.
-    fn link_for_thread(&self, _thread_id: &str) -> Res<Option<Value>> {
-        Ok(None)
+    /// `messaging.store.linkForThread(threadId)`: the stored link of the thread (`projection_messaging_threads`, the
+    /// `linkForThread` statement of `codebot_db::messaging`), decoded as `decodeLink`. A failed read fails the tool.
+    fn link_for_thread(&self, thread_id: &str) -> Res<Option<Value>> {
+        let input = json!({ "op": "linkForThread", "args": [thread_id] });
+        let row = self
+            .host
+            .with_db(|db| codebot_db::messaging::call(db, "q", &input).map_err(|error| error.to_string()))
+            .map_err(failed)?
+            .map_err(ToolError::Failed)?;
+        decode_link(&row).map_err(ToolError::Failed)
     }
 
     /// `channels.hooks.remotePerson`: `HostService.channelPersonIsRemote` (SRV2).
@@ -373,15 +402,17 @@ impl ToolEnv for HostEnv {
         let Some(call) = codebot_runtime::tools::ToolCall::from_json(params) else {
             return Err(ToolError::Failed("Invalid dynamic tool request.".to_string()));
         };
-        let redact = |text: &str| self.redact_mcp_for_agent(text).unwrap_or_else(|_| text.to_string());
+        // The memories show and keep text only through the MCP redactor: without it they refuse (fail closed).
+        self.redact_mcp_for_agent("")?;
+        let redact =
+            |text: &str| self.redact_mcp_for_agent(text).unwrap_or_else(|_| codebot_runtime::redaction::redact_secrets(text));
         Ok(self.host.memories().with(&self.host, |memories| memories.handle_tool(&call, agent_id, &redact, turn_unfinished)))
     }
 
-    /// `#mcp.redactForAgent(text)`: `redactSecrets` of the text with the MCP gateway's values masked. The Rust host has
-    /// no MCP gateway yet (AGENT-ATTN), so no MCP value is masked here; the process redactor still knows the secrets
-    /// that the app registered.
+    /// `#mcp.redactForAgent(text)`: `redactSecrets` of the text with the MCP gateway's values masked (AGENT-ATTN,
+    /// `service_parts::mcp`).
     fn redact_mcp_for_agent(&self, text: &str) -> Res<String> {
-        Ok(codebot_runtime::redaction::redact_secrets(text))
+        Ok(crate::service_parts::mcp::redact_for_agent(&self.host, text))
     }
 
     // ------------------------------------------------------------------ hooks (the turn route, the store)

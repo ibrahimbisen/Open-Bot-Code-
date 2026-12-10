@@ -7,7 +7,8 @@
 // from the scenario's `state`; the fakes log their side effects. The Rust replay (tests/tools_router.rs) builds the same
 // fakes from the same state and compares the responses and the effects.
 // Run from the repo root:  ~/.bun/bin/bun crates/agent-host/tools/record-tools.ts
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
@@ -15,6 +16,7 @@ import { ADVANCED_FEATURE_IDS } from "../../../packages/contracts/src/ipc-advanc
 import { configureAdvancedFeatureGate } from "../../../src/backend/agent/advanced-feature-gate";
 import { configureBrowserGate } from "../../../src/backend/agent/browser-gate";
 import { CodeBotToolRouter } from "../../../src/backend/agent/codebot-tool-router";
+import { SidebarLayoutStore } from "../../../src/backend/sidebar-layout-store";
 
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "tests", "fixtures");
 mkdirSync(out, { recursive: true });
@@ -39,9 +41,15 @@ const r = rng(20261210);
 const pick = <T>(l: readonly T[]): T => l[Math.floor(r() * l.length)] as T;
 const chance = (p: number) => r() < p;
 const plain = (v: any) =>
-  v === undefined ? null : JSON.parse(JSON.stringify(v).replace(UUID_PATTERN, (found) => (found === UUID ? found : UUID)));
+  v === undefined
+    ? null
+    : JSON.parse(JSON.stringify(v).replace(UUID_PATTERN, (found) => (found === UUID ? found : UUID)));
 
 let fx: any[] = [];
+/** `RECORD_ONLY=engine-host` writes only tests/fixtures/tools-engine-host.json. */
+const ONLY = process.env.RECORD_ONLY ?? null;
+/** The sidebar layout store of the engine-host scenarios (a real `SidebarLayoutStore`); null elsewhere. */
+let sidebarLayout: SidebarLayoutStore | null = null;
 const log = (...entry: any[]) => fx.push(plain(entry));
 
 function strict(name: string, impl: Record<string, any>): any {
@@ -93,12 +101,15 @@ function makeRouter(state: any) {
   let routinesChanged = false;
   const threads: Record<string, string> = state.threads ?? {};
   const publicIds: Record<string, string> = state.public ?? {};
-  const surface = (name: string) => (...args: any[]) => {
-    if (state.surfaceThrows) throw new Error(state.surfaceThrows);
-    log(name, ...args);
-  };
+  const surface =
+    (name: string) =>
+    (...args: any[]) => {
+      if (state.surfaceThrows) throw new Error(state.surfaceThrows);
+      log(name, ...args);
+    };
   const attention = strict("attention", {
-    surfaceApproval: (_client: any, request: any, kind: string) => surface("surfaceApproval")(kind, requestLog(request)),
+    surfaceApproval: (_client: any, request: any, kind: string) =>
+      surface("surfaceApproval")(kind, requestLog(request)),
     surfaceLegacyApproval: (_client: any, request: any) => surface("surfaceLegacyApproval")(requestLog(request)),
     surfacePrompt: (_client: any, request: any) => surface("surfacePrompt")(requestLog(request)),
     surfaceMcpElicitation: (_client: any, request: any) => surface("surfaceMcpElicitation")(requestLog(request)),
@@ -136,7 +147,8 @@ function makeRouter(state: any) {
       ? null
       : strict("mcpServers", {
           list: () => mcpConfigs,
-          forAgent: (agentId: string) => mcpConfigs.filter((config: any) => (config.agents ?? [agentId]).includes(agentId)),
+          forAgent: (agentId: string) =>
+            mcpConfigs.filter((config: any) => (config.agents ?? [agentId]).includes(agentId)),
         });
   const tasks: Record<string, string> = state.tasks ?? {};
   return new CodeBotToolRouter({
@@ -153,7 +165,9 @@ function makeRouter(state: any) {
       setReaction: (agentId: string, deliveryId: string, actor: any, emoji: string) => {
         log("setReaction", agentId, deliveryId, actor, emoji);
         // A `MailboxOperationFailed`: the error is its `cause`.
-        return state.reactionFails ? Effect.fail({ _tag: "MailboxOperationFailed", cause: new Error("reaction failed") }) : Effect.void;
+        return state.reactionFails
+          ? Effect.fail({ _tag: "MailboxOperationFailed", cause: new Error("reaction failed") })
+          : Effect.void;
       },
     }),
     mailboxSync: strict("mailboxSync", {
@@ -261,7 +275,7 @@ function makeRouter(state: any) {
     }),
     drain: strict("drain", {}),
     tables: null,
-    sidebarLayout: null,
+    sidebarLayout,
     libraryFolders: null,
     mcpServers,
     hooks: strict("hooks", {
@@ -295,7 +309,8 @@ function makeRouter(state: any) {
 const scenarios: any[] = [];
 
 /** One scenario: `requests` run in order on one router (`{ method, params }`, the id is the index). */
-async function run(name: string, state: any, requests: any[]) {
+async function run(name: string, state: any, requests: any[], into: any[] = scenarios) {
+  if (ONLY === "engine-host" && into === scenarios) return;
   fx = [];
   configureAdvancedFeatureGate(() => features(state) as any);
   configureBrowserGate(() => state.browser !== false);
@@ -321,7 +336,7 @@ async function run(name: string, state: any, requests: any[]) {
         .pipe(Effect.catchCause((cause) => Effect.sync(() => responses.push({ crash: String(cause) })))),
     );
   }
-  scenarios.push({ name, state: plain(state), requests: plain(requests), responses, effects: fx });
+  into.push({ name, state: plain(state), requests: plain(requests), responses, effects: fx });
 }
 
 const call = (tool: string, args: any, extra: any = {}) => ({
@@ -366,7 +381,10 @@ for (const [name, params] of [
   ["no params", undefined],
   ["params not an object", "x"],
   ["no callId", { threadId: "thread-1", turnId: "turn-1", namespace: "codebot", tool: "ask_user", arguments: {} }],
-  ["namespace a number", { threadId: "thread-1", turnId: "turn-1", callId: "c", namespace: 3, tool: "ask_user", arguments: {} }],
+  [
+    "namespace a number",
+    { threadId: "thread-1", turnId: "turn-1", callId: "c", namespace: 3, tool: "ask_user", arguments: {} },
+  ],
   ["no arguments key", { threadId: "thread-1", turnId: "turn-1", callId: "c", namespace: "codebot", tool: "ask_user" }],
   ["tool missing", { threadId: "thread-1", turnId: "turn-1", callId: "c", namespace: "codebot", arguments: {} }],
 ] as const) {
@@ -383,7 +401,9 @@ const parentState = {
   threads: { "thread-1": "agent-alice", "parent-thread": "agent-alice" },
   subagentParents: { "child-thread": { agentId: "agent-alice", threadId: "parent-thread", turnId: "parent-turn" } },
 };
-await run("a subagent's call runs in the parent's turn", parentState, [call("ask_user", {}, { threadId: "child-thread" })]);
+await run("a subagent's call runs in the parent's turn", parentState, [
+  call("ask_user", {}, { threadId: "child-thread" }),
+]);
 await run("a subagent whose parent moved", { ...parentState, threads: { "parent-thread": "agent-bob" } }, [
   call("ask_user", {}, { threadId: "child-thread" }),
 ]);
@@ -433,18 +453,28 @@ const MCP = [
 for (const provider of ["codex", "claude", "opencode", "antigravity"]) {
   for (const mcpServers of [null, [], MCP]) {
     const state = { ...base, provider, mcpServers };
-    for (const args of SEARCHES) await run(`tool_search ${provider} ${JSON.stringify(args)}`, state, [call("tool_search", args)]);
-    for (const args of DESCRIBES) await run(`tool_describe ${provider} ${JSON.stringify(args)}`, state, [call("tool_describe", args)]);
+    for (const args of SEARCHES)
+      await run(`tool_search ${provider} ${JSON.stringify(args)}`, state, [call("tool_search", args)]);
+    for (const args of DESCRIBES)
+      await run(`tool_describe ${provider} ${JSON.stringify(args)}`, state, [call("tool_describe", args)]);
   }
 }
-await run("tool_search with deferred MCP tools", { ...base, deferredMcpTools: true }, [call("tool_search", { query: "x" })]);
-await run("tool_search of an unknown agent", { agents: [], threads: { "thread-1": "agent-x" } }, [call("tool_search", {})]);
+await run("tool_search with deferred MCP tools", { ...base, deferredMcpTools: true }, [
+  call("tool_search", { query: "x" }),
+]);
+await run("tool_search of an unknown agent", { agents: [], threads: { "thread-1": "agent-x" } }, [
+  call("tool_search", {}),
+]);
 await run("tool_search of an unbound thread", { agents: [ALICE], threads: {} }, [call("tool_search", {})]);
 await run("tool_search after the client stopped", { ...base, running: false }, [call("tool_search", { query: "x" })]);
-await run("tool_search of a near agent id", {
-  agents: [{ id: "agent-6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f", name: "Near" }],
-  threads: { "thread-1": "agent-6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5e" },
-}, [call("tool_search", {})]);
+await run(
+  "tool_search of a near agent id",
+  {
+    agents: [{ id: "agent-6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f", name: "Near" }],
+    threads: { "thread-1": "agent-6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5e" },
+  },
+  [call("tool_search", {})],
+);
 const CALLS = [
   { name: "codebot.ask_user", arguments: { questions: [] } },
   { name: "ask_user", arguments: {} },
@@ -467,7 +497,8 @@ const CALLS = [
 for (const provider of ["codex", "claude", "antigravity"]) {
   for (const mcpServers of [null, MCP]) {
     const state = { ...base, provider, mcpServers };
-    for (const args of CALLS) await run(`tool_call ${provider} ${JSON.stringify(args)}`, state, [call("tool_call", args)]);
+    for (const args of CALLS)
+      await run(`tool_call ${provider} ${JSON.stringify(args)}`, state, [call("tool_call", args)]);
   }
 }
 
@@ -484,9 +515,11 @@ await run("history browse of a task chat", { ...historyState, scopes: { "thread-
   call("history_search", {}),
 ]);
 await run("history of an unknown task", historyState, [call("history_read", { taskId: "t9" })]);
-await run("history of a task from a task chat", { ...historyState, scopes: { "thread-1": ["agent-alice", "thread-9"] } }, [
-  call("history_read", { taskId: "t1" }),
-]);
+await run(
+  "history of a task from a task chat",
+  { ...historyState, scopes: { "thread-1": ["agent-alice", "thread-9"] } },
+  [call("history_read", { taskId: "t1" })],
+);
 await run("history of a null task", historyState, [call("history_read", { taskId: null })]);
 
 // ---------------------------------------------------------------- ask_ui
@@ -560,11 +593,15 @@ for (let index = 0; index < 60; index++) {
   await run(`acknowledge_request ${index}`, state, [call("acknowledge_request", randomAck())]);
 }
 await run("acknowledge_request off", base, [call("acknowledge_request", randomAck())]);
-await run("acknowledge_request turned off for the agent", {
-  ...base,
-  agents: [{ ...ALICE, quickAcknowledgement: false }],
-  defaults: { quickAcknowledgement: true, planStartAfterMs: null },
-}, [call("acknowledge_request", {})]);
+await run(
+  "acknowledge_request turned off for the agent",
+  {
+    ...base,
+    agents: [{ ...ALICE, quickAcknowledgement: false }],
+    defaults: { quickAcknowledgement: true, planStartAfterMs: null },
+  },
+  [call("acknowledge_request", {})],
+);
 await run("acknowledge_request of an unknown agent", { ...ackOn, threads: {} }, [call("acknowledge_request", {})]);
 await run("acknowledge_request in an external chat", { ...ackOn, public: { "thread-1": "pub-1" }, links: ["pub-1"] }, [
   call("acknowledge_request", { bad: 1 }),
@@ -583,8 +620,12 @@ for (const args of [
 ]) {
   await run(`request_location ${JSON.stringify(args)}`, base, [call("request_location", args)]);
 }
-await run("request_location of an unknown agent", { ...base, threads: {} }, [call("request_location", { reason: "x" })]);
-await run("request_location in an external chat", { ...base, links: ["thread-1"] }, [call("request_location", { reason: "x" })]);
+await run("request_location of an unknown agent", { ...base, threads: {} }, [
+  call("request_location", { reason: "x" }),
+]);
+await run("request_location in an external chat", { ...base, links: ["thread-1"] }, [
+  call("request_location", { reason: "x" }),
+]);
 await run("request_location in a channel", { ...base, channels: { "thread-1": "ch-1" } }, [
   call("request_location", { reason: "x" }),
 ]);
@@ -611,7 +652,9 @@ const REPORT_FAILURE = "routine_report_failure";
 await run("a local skill tool without the part", base, [call("create_skill", {})]);
 await run("messaging_post goes out", base, [call("messaging_post", { text: "hi" })]);
 await run("messaging_history outside an external chat", base, [call("messaging_history", {})]);
-await run("messaging_history of a place", { ...base, links: ["thread-1"] }, [call("messaging_history", { place: "p" })]);
+await run("messaging_history of a place", { ...base, links: ["thread-1"] }, [
+  call("messaging_history", { place: "p" }),
+]);
 await run("messaging_history in an external chat turn", { ...base, servesExternalChat: true }, [
   call("messaging_history", { place: null }),
 ]);
@@ -658,7 +701,9 @@ await run("update_channel from an agent", { ...base, deliveries: agentTurn }, [c
 
 await run("send_to_channel in a channel", { ...base, ...inChannel }, [call("send_to_channel", {})]);
 await run("send_to_channel in an external chat", { ...base, links: ["thread-1"] }, [call("send_to_channel", {})]);
-await run("send_to_channel for a messaging request", { ...base, answersMessaging: true }, [call("send_to_channel", {})]);
+await run("send_to_channel for a messaging request", { ...base, answersMessaging: true }, [
+  call("send_to_channel", {}),
+]);
 for (const args of [
   undefined,
   null,
@@ -765,10 +810,11 @@ await run(
   },
   [call("update_routine", { routineId: "r-1", active: false }), call(NO_UPDATE, {}), call(NO_UPDATE, {})],
 );
-await run("a run that pauses with a failed answer", { ...pausing, routineResult: { success: false, contentItems: [] } }, [
-  call("update_routine", { routineId: "r-1", active: false }),
-  call(NO_UPDATE, {}),
-]);
+await run(
+  "a run that pauses with a failed answer",
+  { ...pausing, routineResult: { success: false, contentItems: [] } },
+  [call("update_routine", { routineId: "r-1", active: false }), call(NO_UPDATE, {})],
+);
 await run("a run pauses another agent's routine", pausing, [
   call("update_routine", { agentId: "agent-bob", routineId: "r-1", active: false }),
   call("update_routine", { agentId: "agent-alice", routineId: "r-1", active: false }),
@@ -785,7 +831,14 @@ await run("a failed run with a resumed routine", { ...pausing, reportFailure: tr
   call(REPORT_FAILURE, { reason: "x" }),
   call(NO_UPDATE, {}),
 ]);
-for (const args of [undefined, {}, { reason: "  " }, { reason: "x".repeat(501) }, { reason: "ok", extra: 1 }, { reason: 1 }]) {
+for (const args of [
+  undefined,
+  {},
+  { reason: "  " },
+  { reason: "x".repeat(501) },
+  { reason: "ok", extra: 1 },
+  { reason: 1 },
+]) {
   await run(`routine_report_failure ${JSON.stringify(args)}`, base, [call(REPORT_FAILURE, args)]);
 }
 await run("routine_report_failure by a channel member", { ...base, ...inChannel, runPart: { part: "member" } }, [
@@ -820,7 +873,9 @@ for (const [name, extra] of [
 
 await run("a CRM tool from a remote member", { ...base, ...remoteTurn }, [call("crm_find", {})]);
 await run("a CRM tool of an agent that members see", base, [call("crm_find", {})]);
-await run("a CRM tool in an external chat", { ...base, crmVisible: false, links: ["thread-1"] }, [call("crm_find", {})]);
+await run("a CRM tool in an external chat", { ...base, crmVisible: false, links: ["thread-1"] }, [
+  call("crm_find", {}),
+]);
 await run("a CRM tool in a channel", { ...base, crmVisible: false, ...inChannel }, [call("crm_customer", {})]);
 await run("edit_workflow without a person's request", base, [call("edit_workflow", {})]);
 await run("run_workflow from a remote member", { ...base, ...remoteTurn }, [call("run_workflow", {})]);
@@ -828,13 +883,19 @@ await run("read_workflow from a remote member", { ...base, ...remoteTurn }, [cal
 
 const isolated = { ...base, ...inChannel, channelRecords: { "ch-1": { id: "ch-1", isolated: true } } };
 await run("remember in an isolated channel", isolated, [call("remember", { text: "fact" }), call("remember", "x")]);
-await run("remember a change in an isolated channel", isolated, [call("remember", { text: "fact", memoryId: "mem-1" })]);
-await run("remember refused in an isolated channel", { ...isolated, channelToolResult: { accepted: false, reason: "no" } }, [
-  call("remember", {}),
+await run("remember a change in an isolated channel", isolated, [
+  call("remember", { text: "fact", memoryId: "mem-1" }),
 ]);
-await run("remember in a shared channel", { ...isolated, channelRecords: { "ch-1": { id: "ch-1", isolated: false } } }, [
-  call("remember", { text: "x" }),
-]);
+await run(
+  "remember refused in an isolated channel",
+  { ...isolated, channelToolResult: { accepted: false, reason: "no" } },
+  [call("remember", {})],
+);
+await run(
+  "remember in a shared channel",
+  { ...isolated, channelRecords: { "ch-1": { id: "ch-1", isolated: false } } },
+  [call("remember", { text: "x" })],
+);
 await run("remember with CodeBot memory off", { ...base, agents: [{ ...ALICE, memory: false }] }, [
   call("remember", { text: "x" }),
   call("search_memories", {}),
@@ -879,7 +940,10 @@ const team = {
   openWaits: { "agent-bob": 2 },
   runsTurn: ["agent-alice"],
   working: { "agent-alice": { activeTurnId: "turn-9" }, "agent-bob": { activeTurnId: null } },
-  channelWorking: { "agent-bob": [{ activeTurnId: "" }, { activeTurnId: "turn-c" }], "agent-cy": [{ activeTurnId: null }] },
+  channelWorking: {
+    "agent-bob": [{ activeTurnId: "" }, { activeTurnId: "turn-c" }],
+    "agent-cy": [{ activeTurnId: null }],
+  },
   activity: {
     "agent-alice": { startedAt: 1780315000000.7, lastEventAt: 1780315100000 },
     "agent-bob": { startedAt: null, lastEventAt: 1780315200000 },
@@ -898,7 +962,10 @@ await run(
     ...team,
     deliveries: agentTurn,
     requesterIds: { "m-3": ["p-1", "p-2"] },
-    levels: { "p-1": { "agent-bob": "manage", "agent-cy": "manage" }, "p-2": { "agent-bob": "chat", "agent-cy": "bogus" } },
+    levels: {
+      "p-1": { "agent-bob": "manage", "agent-cy": "manage" },
+      "p-2": { "agent-bob": "chat", "agent-cy": "bogus" },
+    },
   },
   [call("list_agents", {})],
 );
@@ -908,15 +975,27 @@ const reactTurn = {
   ...base,
   deliveries: [...userTurn, ...agentTurn, { delivery: { id: "d-4", messageId: "m-4", sender: { kind: "user" } } }],
 };
-for (const args of [undefined, null, {}, { emoji: "👍" }, { emoji: "👍👍" }, { emoji: "a" }, { emoji: "👨‍👩‍👧" }, { emoji: 1 }, "👍"]) {
+for (const args of [
+  undefined,
+  null,
+  {},
+  { emoji: "👍" },
+  { emoji: "👍👍" },
+  { emoji: "a" },
+  { emoji: "👨‍👩‍👧" },
+  { emoji: 1 },
+  "👍",
+]) {
   await run(`react_to_user_message ${JSON.stringify(args)}`, reactTurn, [call("react_to_user_message", args)]);
 }
 await run("react_to_user_message in a thread", { ...reactTurn, executionThreads: ["thread-1"] }, [
   call("react_to_user_message", { emoji: "👍" }),
 ]);
-await run("react_to_user_message in a thread of the public id", { ...reactTurn, public: { "thread-1": "pub-1" }, executionThreads: ["pub-1"] }, [
-  call("react_to_user_message", { emoji: "👍" }),
-]);
+await run(
+  "react_to_user_message in a thread of the public id",
+  { ...reactTurn, public: { "thread-1": "pub-1" }, executionThreads: ["pub-1"] },
+  [call("react_to_user_message", { emoji: "👍" })],
+);
 await run("react_to_user_message without a user message", { ...base, deliveries: agentTurn }, [
   call("react_to_user_message", { emoji: "👍" }),
 ]);
@@ -956,5 +1035,66 @@ await run("pin_message with odd arguments", reactTurn, [
   call("pin_message", null),
 ]);
 
-writeFileSync(join(out, "tools-router.json"), `${JSON.stringify({ uuid: UUID, scenarios }, null, 1)}\n`);
-console.log(`${scenarios.length} scenarios`);
+if (ONLY !== "engine-host") {
+  writeFileSync(join(out, "tools-router.json"), `${JSON.stringify({ uuid: UUID, scenarios }, null, 1)}\n`);
+  console.log(`${scenarios.length} scenarios`);
+}
+
+// ---------------------------------------------------------------- tools-engine-host.json
+// The sidebar tools on a real `SidebarLayoutStore`, answered by the TypeScript router (the Rust runtime off). The Rust
+// test (tests/tools_engine_host.rs) sends the same calls to a real Rust host, whose router asks the Rust tools engine
+// (`runtime:tools.call`), and compares the answers. A request's `"$section"` is the id of the section that the
+// scenario's first `create_section` made; every UUID is recorded as `uuid`.
+const engineHost: any[] = [];
+async function engineScenario(name: string, requests: any[]) {
+  sidebarLayout = new SidebarLayoutStore(join(mkdtempSync(join(tmpdir(), "codebot-sidebar-")), "sidebar-layout.json"));
+  await Effect.runPromise(sidebarLayout.initialize());
+  let section: string | null = null;
+  const resolved = requests.map((request) => request);
+  const responses: any[] = [];
+  const router = makeRouter(base);
+  configureAdvancedFeatureGate(() => features(base) as any);
+  configureBrowserGate(() => true);
+  const client: any = {
+    provider: "codex",
+    running: true,
+    deferredMcpTools: () => false,
+    respond: (id: any, result: any) => responses.push({ id, result: plain(result) }),
+    respondError: (id: any, error: any) => responses.push({ id, error: plain(error) }),
+  };
+  fx = [];
+  for (const [index, next] of resolved.entries()) {
+    const params = JSON.parse(JSON.stringify(next.params).replaceAll('"$section"', JSON.stringify(section)));
+    const request = { id: index + 1, method: next.method, params, signal: new AbortController().signal };
+    await Effect.runPromise(router.handle(client, request as any));
+    const created = sidebarLayout.getSnapshot().sections[0]?.id ?? null;
+    section ??= created;
+  }
+  engineHost.push({ name, requests: plain(requests), responses, layout: plain(sidebarLayout.getSnapshot()) });
+  sidebarLayout = null;
+}
+await engineScenario("sidebar sections", [
+  call("list_sections", {}),
+  call("create_section", { name: "  Work  " }),
+  call("rename_section", { sectionId: "$section", name: "Home" }),
+  call("rename_section", { sectionId: "nope", name: "Home" }),
+  call("assign_agent_section", { agentId: "nobody", sectionId: null }),
+  call("assign_agent_section", { agentId: "nobody", sectionId: "$section" }),
+  call("list_sections"),
+  call("delete_section", { sectionId: "$section" }),
+  call("list_sections", {}),
+]);
+await engineScenario("sidebar tools with bad arguments", [
+  call("create_section", { name: "" }),
+  call("create_section", { name: "x".repeat(200) }),
+  call("create_section", { name: "Work", extra: true }),
+  call("create_section", "Work"),
+  call("rename_section", { name: "Home" }),
+  call("assign_agent_section", { agentId: "", sectionId: null }),
+  call("delete_section", {}),
+]);
+writeFileSync(
+  join(out, "tools-engine-host.json"),
+  `${JSON.stringify({ uuid: UUID, scenarios: engineHost }, null, 1)}\n`,
+);
+console.log(`${engineHost.length} engine-host scenarios`);

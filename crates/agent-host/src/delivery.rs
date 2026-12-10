@@ -55,6 +55,9 @@ pub struct SendMessageInput {
     pub client_message_id: Option<String>,
     pub task_id: Option<String>,
     pub voice_recording_draft_id: Option<String>,
+    /// RT-WIRE3-B: the `relayed` of a live voice request (`#sendUserMessage(..., relayed)`, a `LiveVoiceRelayed`
+    /// `{ shown, request, heard }`). Never read from a renderer input.
+    pub relayed: Option<Value>,
 }
 
 impl SendMessageInput {
@@ -73,6 +76,7 @@ impl SendMessageInput {
             client_message_id: text_of("clientMessageId"),
             task_id: text_of("taskId"),
             voice_recording_draft_id: text_of("voiceRecordingDraftId"),
+            relayed: None, // RT-WIRE3-B
         }
     }
 }
@@ -205,6 +209,7 @@ pub fn parse_send_message(value: &Value) -> AgentResult<SendMessageInput> {
         client_message_id,
         task_id,
         voice_recording_draft_id,
+        relayed: None, // RT-WIRE3-B
     })
 }
 
@@ -529,6 +534,7 @@ async fn send_user_message(
         return Err(AgentError::text("error.agent.queuedMessageCreateFailed"));
     };
     let delivery_id = delivery.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+    crate::live_voice::record_relayed(host, &delivery_id, input.relayed.as_ref()); // RT-WIRE3-B
     if let Some(task) = &task
         && tasks::thread_id(host, &task.task_id)?.is_none()
     {
@@ -763,6 +769,7 @@ mod tests {
                 client_message_id: Some("c".into()),
                 task_id: None,
                 voice_recording_draft_id: None,
+                relayed: None, // RT-WIRE3-B
             }
         );
         let replied = parse_send_message(&json!({ "agentId": "a", "text": "hi", "replyToMessageId": " m1 " })).unwrap();

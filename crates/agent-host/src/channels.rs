@@ -9,7 +9,13 @@
 //! - [`store`]: `ChannelStore` (reads, contexts, summaries, member reads, delete).
 //! - [`writes`]: the change writes of the store (`commit`, `update`, `captureMessage`, `deleteMessage`, `deleteHistory`).
 //! - [`service`]: the read side of `ChannelService` (`page` with the seen dependencies and the task waits).
-//! - [`renderer`]: the renderer channels (`agent:channels:read`).
+//! - [`hooks`]: `ChannelHooks`, what the service asks of `AgentService` ([`set_hooks`] for a test's own).
+//! - [`commands`]: the changes without an agent turn (`publish`, `#serialize`, `postNote`, `setFolders`,
+//!   `noteModelSwitch`, `removeDeletedMembers`, `deleteMessage`, the `read` command, ...).
+//! - [`history`]: `clearContext`, `deleteHistory`, `compactTargets`, `compactionBlocked` and the `members` that
+//!   `AgentService.clearChannelContext` / `deleteChannelHistory` give them.
+//! - [`images`]: `ChannelImages` and `setImage`.
+//! - [`renderer`]: the renderer channels (`agent:channels:read`, `agent:channels:delete-message`).
 //!
 //! The read-only seams of `ChannelService` that other parts call are here: [`owns_waiting_work`], [`queue_hold`],
 //! [`has_active_work`], [`may_drain`]. Until the dispatch of the channels is ported nothing makes channel tasks,
@@ -18,9 +24,13 @@ use crate::error::AgentResult;
 use crate::host::AgentHost;
 use codebot_bridge::server::Registry;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
+pub mod commands;
 pub mod contract;
+pub mod history;
+pub mod hooks;
+pub mod images;
 pub mod renderer;
 pub mod service;
 pub mod store;
@@ -56,6 +66,23 @@ fn install_folder_hook(host: &Arc<AgentHost>) {
 pub struct Channels {
     /// `#completedMessageChanges` and `memberFoldersChanged` of the store.
     pub writes: writes::WriteState,
+    /// The command side of the service.
+    pub commands: commands::CommandState,
+    /// The hooks a test installed ([`set_hooks`]); none: [`hooks::ServiceHooks`].
+    hooks: Mutex<Option<Arc<dyn hooks::ChannelHooks>>>,
+}
+
+/// The hooks of the service: a test's own ([`set_hooks`]), else those of `AgentService`.
+pub fn hooks(host: &AgentHost) -> Arc<dyn hooks::ChannelHooks> {
+    if let Some(hooks) = host.channels().hooks.lock().unwrap_or_else(PoisonError::into_inner).clone() {
+        return hooks;
+    }
+    Arc::new(hooks::ServiceHooks::of(host))
+}
+
+/// Puts `hooks` in place of those of `AgentService` (tests, as the TS recorder builds the service with its own).
+pub fn set_hooks(host: &AgentHost, hooks: Arc<dyn hooks::ChannelHooks>) {
+    *host.channels().hooks.lock().unwrap_or_else(PoisonError::into_inner) = Some(hooks);
 }
 
 /// `ownsWaitingWork(agentId)`: a queued channel task, not yet assigned, waits for this agent (its owner, or the lead
@@ -70,7 +97,7 @@ fn waiting_work(host: &AgentHost, agent_id: &str) -> AgentResult<Vec<Value>> {
     let archived = channels.archived_ids()?;
     let mut work = Vec::new();
     for channel_id in channels.ids()? {
-        if archived.contains(&channel_id) {
+        if archived.contains(&channel_id) || host.channels().commands.is_deleted(&channel_id) {
             continue;
         }
         let assigned: Vec<String> = channels
@@ -124,15 +151,10 @@ pub fn may_drain(host: &AgentHost, agent_id: &str) -> AgentResult<bool> {
     Ok(!store::store(host).has_agent_assignment_in_state(agent_id, ACTIVE_ASSIGNMENT_STATES)?)
 }
 
-/// `noteModelSwitch(agentId, text, itemType)`: a system note in each channel task that waits for the agent. Not yet:
-/// it writes a channel change (the change writes of the store are not ported). Until then it only logs when a task
-/// waits.
-pub fn note_model_switch(host: &AgentHost, agent_id: &str, _text: &str, item_type: &str) {
-    match waiting_work(host, agent_id) {
-        Ok(work) if !work.is_empty() => {
-            tracing::warn!(agent_id, item_type, "channel model-switch note not written: channel writes are not ported yet");
-        }
-        Ok(_) => {}
-        Err(error) => tracing::warn!(error = %error.message, "channel model-switch note failed"),
+/// `noteModelSwitch(agentId, text, itemType)`: a system note from the agent in each channel task that waits for it
+/// ([`commands::note_model_switch`]); a failure is logged (TS throws it into the caller, which logs it).
+pub fn note_model_switch(host: &Arc<AgentHost>, agent_id: &str, text: &str, item_type: &str) {
+    if let Err(error) = commands::note_model_switch(host, agent_id, text, item_type) {
+        tracing::warn!(error = %error.message, "channel model-switch note failed");
     }
 }

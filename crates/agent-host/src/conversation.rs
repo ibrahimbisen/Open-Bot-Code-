@@ -61,6 +61,15 @@ pub fn read(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Value> {
         .database()
         .with(|db| conversation_queries::read_conversation(db.connection(), agent_id, thread_id.as_deref()))?;
     let live = host.conversation().with(host, |runtime| runtime.snapshot(agent_id)).and_then(|live| live).map_err(AgentError::new)?;
+    if std::env::var_os("CODEBOT_PORT_TRACE").is_some() {
+        let count = |snapshot: &Value| snapshot.get("messages").and_then(Value::as_array).map_or(0, Vec::len);
+        eprintln!(
+            "read conversation {agent_id}: stored turn {} messages {}, live {:?}",
+            persisted["activeTurnId"],
+            count(&persisted),
+            live.as_ref().map(|live| (live["activeTurnId"].clone(), count(live), live["threadId"].clone()))
+        );
+    }
     let mut snapshot = match live {
         Some(live) if codebot_runtime::snapshot_cache::active_turn_id(&live).is_some() => {
             merge_conversation_snapshots(&persisted, &live)
@@ -243,12 +252,26 @@ impl ConversationStore for HostConversationStore {
         self.db(|db| conversation_writer::changed_conversation_messages(db, thread_id, messages))
     }
 
+    /// `ConversationWriter.persistConversationChanges`: with the command id (`conversation:<eventType>:<uuid>`), the
+    /// activity id and the time that TypeScript adds. Without a command id, every write after the first would replay
+    /// the first one (`CodeBotDb::dispatch`), and nothing more would be stored.
     fn persist_conversation_changes(&mut self, input: &Value) -> Res<i64> {
-        self.db(|db| conversation_writer::persist_conversation_changes(db, input))
+        let empty = Map::new();
+        let input = input.as_object().unwrap_or(&empty);
+        self.db(|db| crate::ports::database::persist_conversation_changes(db, input))
     }
 
+    /// `ConversationWriter.persistStreamingMessage`: with the command id and the time that TypeScript adds.
     fn persist_streaming_message(&mut self, input: &Value) -> Res<i64> {
-        self.db(|db| conversation_writer::persist_streaming_message(db, input))
+        let mut input = input.clone();
+        if let Value::Object(fields) = &mut input {
+            if fields.get("commandId").is_none_or(Value::is_null) {
+                let event_type = fields.get("eventType").and_then(Value::as_str).unwrap_or_default().to_string();
+                fields.insert("commandId".into(), json!(format!("conversation:{event_type}:{}", uuid::Uuid::new_v4())));
+            }
+            fields.insert("now".into(), json!(codebot_db::schema::now_iso()));
+        }
+        self.db(|db| conversation_writer::persist_streaming_message(db, &input))
     }
 
     fn in_transaction(&mut self) -> bool {

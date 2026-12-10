@@ -4,8 +4,12 @@
 //! as that part answers with no stored data (a read of an empty mailbox: no deliveries) or fails with
 //! `error.app.notReady` (a write). When the owner lands it, only this file changes.
 //!
-//! Not landed (2026-12-10): the mailbox store (AGENT-MAILBOX: `MailboxStore`, `QueueControls`, `MailboxSync`), the drain
-//! route (AGENT-ENGINES: `scheduleDrain`, `taskHold`), the delivery and turn parts (RT-WIRE3:
+//! The mailbox (AGENT-MAILBOX: `MailboxStore`, `QueueControls`, `MailboxSync`) has landed: its calls here go to
+//! `crate::mailbox`, except `enqueue` and `emitQueue` (their real versions start the drain and send the queue events,
+//! which the TS side of the replay does not have yet) and the generated copies of a branch (`stageGeneratedCopy`,
+//! `persistGeneratedAttachmentsWith*`: the Rust mailbox stages opened files and writes through its own database
+//! closure), which still answer as before. Not landed (2026-12-10): the drain route (AGENT-ENGINES: `scheduleDrain`, `taskHold`), the delivery
+//! and turn parts (RT-WIRE3:
 //! `#sendMessage`, `#interruptTurn`, `#steerAfterFailedStop`, `#forgetExecutionThread`, compaction),
 //! the reader (AGENT-STORE: `ConversationReader`), attention (`expireDetached`), the memory review and the browser
 //! (`threadClosed`, `forgetThread`, `unshareThread`).
@@ -19,156 +23,167 @@ fn not_ready() -> AgentError {
     AgentError::text("error.app.notReady")
 }
 
-// ---- the mailbox (AGENT-MAILBOX) ----
+// ---- the mailbox (AGENT-MAILBOX, landed: `crate::mailbox`) ----
 
 /// `TaskWork` of `mailbox-store.ts`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct TaskWork {
-    /// `{ deliveryId, text, createdAt }`.
-    pub queued_messages: Vec<Value>,
-    /// `QueueDelivery[]`.
-    pub queue: Vec<Value>,
-    pub active: bool,
-}
+pub use crate::mailbox::queries::TaskWork;
 
 /// `mailbox.taskWork(agentId)`.
-pub fn task_work(_host: &Arc<AgentHost>, _agent_id: &str) -> AgentResult<HashMap<String, TaskWork>> {
-    Ok(HashMap::new())
+pub fn task_work(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<HashMap<String, TaskWork>> {
+    Ok(host.mailbox().with(|mailbox| mailbox.task_work(agent_id)).into_iter().collect())
 }
 
 /// `mailbox.awaitedThreadRequests()`: `[{ deliveryId, senderAgentId, taskId, messageId, recipientAgentId, status }]`.
-pub fn awaited_thread_requests(_host: &Arc<AgentHost>) -> AgentResult<Vec<Value>> {
-    Ok(Vec::new())
+pub fn awaited_thread_requests(host: &Arc<AgentHost>) -> AgentResult<Vec<Value>> {
+    let requests = host.mailbox().with(|mailbox| mailbox.awaited_thread_requests());
+    Ok(requests.iter().map(crate::mailbox::queries::AwaitedRequest::to_value).collect())
 }
 
 /// `mailbox.laneActive(agentId, taskId)`.
-pub fn lane_active(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: &str) -> AgentResult<bool> {
-    Ok(false)
+pub fn lane_active(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> AgentResult<bool> {
+    Ok(host.mailbox().with(|mailbox| mailbox.lane_active(agent_id, Some(task_id))))
 }
 
 /// `mailbox.taskBusy(agentId, taskId)`.
-pub fn task_busy(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: &str) -> AgentResult<bool> {
-    Ok(false)
+pub fn task_busy(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> AgentResult<bool> {
+    Ok(host.mailbox().with(|mailbox| mailbox.task_busy(agent_id, task_id)))
 }
 
 /// `mailbox.taskIdForDelivery(deliveryId)`.
-pub fn task_id_for_delivery(_host: &Arc<AgentHost>, _delivery_id: &str) -> AgentResult<Option<String>> {
-    Ok(None)
+pub fn task_id_for_delivery(host: &Arc<AgentHost>, delivery_id: &str) -> AgentResult<Option<String>> {
+    Ok(host.mailbox().with(|mailbox| mailbox.task_id_for_delivery(delivery_id)))
 }
 
 /// `mailbox.deliveryForKey(key)`: the delivery context `{ message, delivery }`.
-pub fn delivery_for_key(_host: &Arc<AgentHost>, _key: &str) -> AgentResult<Option<Value>> {
-    Ok(None)
+pub fn delivery_for_key(host: &Arc<AgentHost>, key: &str) -> AgentResult<Option<Value>> {
+    host.mailbox().with(|mailbox| mailbox.delivery_for_key(key))
 }
 
 /// `mailbox.taskIdForKey(key)`.
-pub fn task_id_for_key(_host: &Arc<AgentHost>, _key: &str) -> AgentResult<Option<String>> {
-    Ok(None)
+pub fn task_id_for_key(host: &Arc<AgentHost>, key: &str) -> AgentResult<Option<String>> {
+    Ok(host.mailbox().with(|mailbox| mailbox.task_id_for_key(key)))
 }
 
 /// `mailbox.forgetIdempotencyKey(key)`.
-pub fn forget_idempotency_key(_host: &Arc<AgentHost>, _key: &str) -> AgentResult<()> {
+pub fn forget_idempotency_key(host: &Arc<AgentHost>, key: &str) -> AgentResult<()> {
+    host.mailbox().with(|mailbox| mailbox.forget_idempotency_key(key));
     Ok(())
 }
 
 /// `mailbox.getDelivery(deliveryId)`: the delivery context `{ message, delivery }`.
-pub fn get_delivery(_host: &Arc<AgentHost>, _delivery_id: &str) -> AgentResult<Option<Value>> {
-    Ok(None)
+pub fn get_delivery(host: &Arc<AgentHost>, delivery_id: &str) -> AgentResult<Option<Value>> {
+    host.mailbox().with(|mailbox| mailbox.get_delivery(delivery_id))
 }
 
 /// `mailbox.findDeliveriesByTurn(agentId, turnId)`: delivery contexts.
-pub fn find_deliveries_by_turn(_host: &Arc<AgentHost>, _agent_id: &str, _turn_id: &str) -> AgentResult<Vec<Value>> {
-    Ok(Vec::new())
+pub fn find_deliveries_by_turn(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str) -> AgentResult<Vec<Value>> {
+    host.mailbox().with(|mailbox| mailbox.find_deliveries_by_turn(agent_id, turn_id))
 }
 
 /// `mailbox.openTeammateRequestIds(agentId, turnId)`.
-pub fn open_teammate_request_ids(_host: &Arc<AgentHost>, _agent_id: &str, _turn_id: &str) -> AgentResult<Vec<String>> {
-    Ok(Vec::new())
+pub fn open_teammate_request_ids(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str) -> AgentResult<Vec<String>> {
+    host.mailbox().with(|mailbox| mailbox.open_teammate_request_ids(agent_id, turn_id))
 }
 
 /// `mailbox.openRequestsHeldByTask(agentId, taskId)`.
-pub fn open_requests_held_by_task(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: &str) -> AgentResult<Vec<String>> {
-    Ok(Vec::new())
+pub fn open_requests_held_by_task(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> AgentResult<Vec<String>> {
+    Ok(host.mailbox().with(|mailbox| mailbox.open_requests_held_by_task(agent_id, task_id)))
 }
 
 /// `mailbox.requestSenderAgentId(requestId)`.
-pub fn request_sender_agent_id(_host: &Arc<AgentHost>, _request_id: &str) -> AgentResult<Option<String>> {
-    Ok(None)
+pub fn request_sender_agent_id(host: &Arc<AgentHost>, request_id: &str) -> AgentResult<Option<String>> {
+    Ok(host.mailbox().with(|mailbox| mailbox.request_sender_agent_id(request_id)))
 }
 
 /// `mailbox.taskRequesterIds(taskId)`.
-pub fn task_requester_ids(_host: &Arc<AgentHost>, _task_id: &str) -> AgentResult<Vec<String>> {
-    Ok(Vec::new())
+pub fn task_requester_ids(host: &Arc<AgentHost>, task_id: &str) -> AgentResult<Vec<String>> {
+    Ok(host.mailbox().with(|mailbox| mailbox.task_requester_ids(task_id)))
 }
 
 /// `mailbox.requestsLeftByTask(agentId, taskId)`.
-pub fn requests_left_by_task(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: &str) -> AgentResult<Vec<String>> {
-    Ok(Vec::new())
+pub fn requests_left_by_task(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> AgentResult<Vec<String>> {
+    Ok(host.mailbox().with(|mailbox| mailbox.requests_left_by_task(agent_id, task_id)))
 }
 
 /// `mailbox.taskAwaitsTeammate(agentId, taskId)`.
-pub fn task_awaits_teammate(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: &str) -> AgentResult<bool> {
-    Ok(false)
+pub fn task_awaits_teammate(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> AgentResult<bool> {
+    Ok(host.mailbox().with(|mailbox| mailbox.task_awaits_teammate(agent_id, task_id)))
 }
 
 /// `mailbox.taskAwaitsAgent(agentId, taskId)`.
-pub fn task_awaits_agent(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: &str) -> AgentResult<bool> {
-    Ok(false)
+pub fn task_awaits_agent(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> AgentResult<bool> {
+    Ok(host.mailbox().with(|mailbox| mailbox.task_awaits_agent(agent_id, task_id)))
 }
 
 /// `mailbox.unfinishedTaskDeliveries()`: `[{ agentId, deliveryId, taskId, queued }]`.
-pub fn unfinished_task_deliveries(_host: &Arc<AgentHost>) -> AgentResult<Vec<Value>> {
-    Ok(Vec::new())
+pub fn unfinished_task_deliveries(host: &Arc<AgentHost>) -> AgentResult<Vec<Value>> {
+    let works = host.mailbox().with(|mailbox| mailbox.unfinished_task_deliveries());
+    Ok(works
+        .into_iter()
+        .map(|work| {
+            serde_json::json!({
+                "agentId": work.agent_id,
+                "deliveryId": work.delivery_id,
+                "taskId": work.task_id,
+                "queued": work.queued,
+            })
+        })
+        .collect())
 }
 
 /// `mailbox.queuedTaskMessages(agentId, taskId, { teammateAnswers })`: `[{ deliveryId, ... }]`.
 pub fn queued_task_messages(
-    _host: &Arc<AgentHost>,
-    _agent_id: &str,
-    _task_id: &str,
-    _teammate_answers: bool,
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    task_id: &str,
+    teammate_answers: bool,
 ) -> AgentResult<Vec<Value>> {
-    Ok(Vec::new())
+    host.mailbox().with(|mailbox| mailbox.queued_task_messages(agent_id, task_id, Some(teammate_answers)))
 }
 
 /// `mailbox.draftName(draftId)`.
-pub fn draft_name(_host: &Arc<AgentHost>, _draft_id: &str) -> AgentResult<Option<String>> {
-    Ok(None)
+pub fn draft_name(host: &Arc<AgentHost>, draft_id: &str) -> AgentResult<Option<String>> {
+    Ok(host.mailbox().with(|mailbox| mailbox.draft_name(draft_id)))
 }
 
 /// `mailbox.enqueue(input)` (an Effect that fails with `MailboxOperationFailed`): the enqueued delivery contexts.
+///
+/// Still the stand-in: a task delivery that is queued goes on to `#queued` (the queue sync events and the drain), and
+/// the replay of `tests/agent_tasks.rs` has neither on its TS side yet. With them it is
+/// `host.mailbox().enqueue(EnqueueInput::from_value(&input), Io::Spawn)`.
 pub async fn enqueue(_host: &Arc<AgentHost>, _input: Value) -> AgentResult<Value> {
     Err(not_ready())
 }
 
 /// `mailbox.cancelNow(agentId, deliveryId)` (`storedSync`).
-pub fn cancel_now(_host: &Arc<AgentHost>, _agent_id: &str, _delivery_id: &str) -> AgentResult<()> {
-    Err(not_ready())
+pub fn cancel_now(host: &Arc<AgentHost>, agent_id: &str, delivery_id: &str) -> AgentResult<()> {
+    host.mailbox().with(|mailbox| mailbox.cancel_now(agent_id, delivery_id))
 }
 
 /// `mailbox.markTerminal(deliveryId, status, error)`.
-pub async fn mark_terminal(_host: &Arc<AgentHost>, _delivery_id: &str, _status: &str, _error: &str) -> AgentResult<()> {
-    Err(not_ready())
+pub async fn mark_terminal(host: &Arc<AgentHost>, delivery_id: &str, status: &str, error: &str) -> AgentResult<()> {
+    host.mailbox().with(|mailbox| mailbox.mark_terminal(delivery_id, status, Some(error)))
 }
 
 /// `mailbox.moveToTask(agentId, deliveryId, taskId)`.
-pub async fn move_to_task(_host: &Arc<AgentHost>, _agent_id: &str, _delivery_id: &str, _task_id: &str) -> AgentResult<()> {
-    Err(not_ready())
+pub async fn move_to_task(host: &Arc<AgentHost>, agent_id: &str, delivery_id: &str, task_id: &str) -> AgentResult<()> {
+    host.mailbox().with(|mailbox| mailbox.move_to_task(agent_id, delivery_id, task_id))
 }
 
 /// `mailbox.returnTaskAnswers(agentId, taskId)`: how many answers moved back to the main chat.
-pub async fn return_task_answers(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: &str) -> AgentResult<usize> {
-    Ok(0)
+pub async fn return_task_answers(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> AgentResult<usize> {
+    host.mailbox().with(|mailbox| mailbox.return_task_answers(agent_id, task_id))
 }
 
 /// `mailbox.deleteTaskMessages(agentId, taskId)`.
-pub async fn delete_task_messages(_host: &Arc<AgentHost>, _agent_id: &str, _task_id: &str) -> AgentResult<()> {
-    Ok(())
+pub async fn delete_task_messages(host: &Arc<AgentHost>, agent_id: &str, task_id: &str) -> AgentResult<()> {
+    host.mailbox().delete_task_messages(agent_id, task_id, crate::mailbox::Io::Spawn).await
 }
 
 /// `mailbox.resolveAttachment(attachmentId)`: `{ path, name, mimeType }` of a stored file.
-pub async fn resolve_attachment(_host: &Arc<AgentHost>, _attachment_id: &str) -> AgentResult<Option<Value>> {
-    Ok(None)
+pub async fn resolve_attachment(host: &Arc<AgentHost>, attachment_id: &str) -> AgentResult<Option<Value>> {
+    let file = host.mailbox().resolve_attachment(attachment_id, crate::mailbox::Io::Spawn).await?;
+    Ok(file.map(|file| file.to_value()))
 }
 
 /// `mailbox.stageGeneratedCopy({ sourcePath, name, mimeType, ownerAgentId, ownerThreadId })`: the staged attachment
@@ -203,16 +218,18 @@ pub fn persist_generated_attachments_with_conversation(
 }
 
 /// `mailbox.discardStagedGeneratedAttachments(staged)` (its failure is ignored by the callers).
-pub async fn discard_staged_generated_attachments(_host: &Arc<AgentHost>, _staged: &[String]) -> AgentResult<()> {
-    Ok(())
+pub async fn discard_staged_generated_attachments(host: &Arc<AgentHost>, staged: &[String]) -> AgentResult<()> {
+    host.mailbox().discard_staged_generated_attachments(staged, crate::mailbox::Io::Spawn).await
 }
 
-/// `QueueControls.cancelQueuedMessage(agentId, deliveryId)` (`AgentService.cancelQueuedMessage`).
-pub async fn cancel_queued_message(_host: &Arc<AgentHost>, _agent_id: &str, _delivery_id: &str) -> AgentResult<()> {
-    Err(not_ready())
+/// `AgentService.cancelQueuedMessage(agentId, deliveryId)`: `queue.cancel` (`AgentLifecycleFailed` with the cause).
+pub async fn cancel_queued_message(host: &Arc<AgentHost>, agent_id: &str, delivery_id: &str) -> AgentResult<()> {
+    crate::mailbox::queue_controls::cancel(host, agent_id, delivery_id).map_err(|failure| AgentError::new(failure.message))
 }
 
-/// `MailboxSync.emitQueue(agentId)`.
+/// `MailboxSync.emitQueue(agentId)`. Still the stand-in (nothing), with [`enqueue`]: the real one is
+/// `crate::mailbox::sync::emit_queue(host, agent_id)`, which sends the queue events that the replay's TS side does not
+/// send yet.
 pub fn emit_queue(_host: &Arc<AgentHost>, _agent_id: &str) {}
 
 // ---- the drain (AGENT-ENGINES) ----
@@ -394,6 +411,11 @@ pub fn has_open_wait(host: &Arc<AgentHost>, agent_id: &str, delivery_ids: &[Stri
 }
 
 // ---- the routines (REV-BD) ----
+
+/// The parts of the `changed` hook of `ChannelService` before its event: `#channelRoutines.reconcile(channelId)` and
+/// `#routineTimer.arm()` (REV-BD's channel routines) and `#returnChannelResults(channelId)` (`ChannelRequestReturns`,
+/// AGENT-TASKS, not ported yet). None of them is in Rust yet: nothing runs.
+pub fn channel_changed(_host: &Arc<AgentHost>, _channel_id: &str) {}
 
 /// `this.#routines.getRecord(agentId, routineId) !== null`.
 pub fn owns_routine(_host: &Arc<AgentHost>, _agent_id: &str, _routine_id: &str) -> bool {

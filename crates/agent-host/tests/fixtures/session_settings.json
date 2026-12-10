@@ -1,0 +1,1517 @@
+{
+  "scenarios": [
+    {
+      "name": "an idle agent with a settings client",
+      "agent": {
+        "id": "a1",
+        "name": "Kim",
+        "provider": "kimi",
+        "model": "kimi-k3",
+        "threadId": "t1"
+      },
+      "client": {
+        "reads": true,
+        "snapshot": {
+          "options": [
+            {
+              "id": "style",
+              "name": "STYLE",
+              "type": "select",
+              "currentValue": "plain",
+              "options": [
+                {
+                  "value": "plain",
+                  "name": "plain"
+                },
+                {
+                  "value": "terse",
+                  "name": "terse"
+                },
+                {
+                  "value": "loud",
+                  "name": "loud"
+                }
+              ]
+            },
+            {
+              "id": "verbose",
+              "name": "VERBOSE",
+              "category": "mode",
+              "type": "boolean",
+              "currentValue": false
+            }
+          ]
+        }
+      },
+      "ensureThread": "ext-1",
+      "calls": [
+        {
+          "op": "read",
+          "agentId": "a1",
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {},
+            "pending": false,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "plain",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": false
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "set",
+          "input": {
+            "agentId": "a1",
+            "settingId": "style",
+            "value": "terse"
+          },
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {
+              "style": "terse"
+            },
+            "pending": false,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "terse",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": false
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "runtimeRefreshPending",
+            "save a1 {\"kimi\":{\"style\":\"terse\"}} -",
+            "changed a1",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "setSessionSetting ext-1 style \"terse\"",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "set",
+          "input": {
+            "agentId": "a1",
+            "settingId": "verbose",
+            "value": true
+          },
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {
+              "style": "terse",
+              "verbose": true
+            },
+            "pending": false,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "terse",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": true
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "runtimeRefreshPending",
+            "save a1 {\"kimi\":{\"style\":\"terse\",\"verbose\":true}} -",
+            "changed a1",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "setSessionSetting ext-1 verbose true",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "set",
+          "input": {
+            "agentId": "a1",
+            "settingId": "style",
+            "value": "shout"
+          },
+          "error": "This value is not available for the setting.",
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "set",
+          "input": {
+            "agentId": "a1",
+            "settingId": "verbose",
+            "value": "yes"
+          },
+          "error": "This value is not available for the setting.",
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "set",
+          "input": {
+            "agentId": "a1",
+            "settingId": "missing",
+            "value": "x"
+          },
+          "error": "This setting is not available in the current provider session.",
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "reset",
+          "input": {
+            "agentId": "a1",
+            "settingId": "style"
+          },
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {
+              "verbose": true
+            },
+            "pending": true,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "terse",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": true
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "save a1 {\"kimi\":{\"verbose\":true}} kimi",
+            "changed a1",
+            "refreshAgentRuntime a1",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "reset",
+          "input": {
+            "agentId": "a1",
+            "settingId": "verbose"
+          },
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {},
+            "pending": true,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "terse",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": true
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "save a1 {} kimi",
+            "changed a1",
+            "refreshAgentRuntime a1",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-1",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "read",
+          "agentId": "gone",
+          "error": "The selected agent no longer exists.",
+          "steps": ["hold", "drain", "release"]
+        }
+      ]
+    },
+    {
+      "name": "saved values that the session does not have yet",
+      "agent": {
+        "id": "a1",
+        "name": "Kim",
+        "provider": "kimi",
+        "model": "kimi-k3",
+        "threadId": "t1",
+        "sessionSettingOverrides": {
+          "kimi": {
+            "style": "loud",
+            "verbose": true,
+            "gone": "x"
+          },
+          "codex": {
+            "other": true
+          }
+        },
+        "sessionSettingResets": ["codex"]
+      },
+      "client": {
+        "reads": true,
+        "snapshot": {
+          "options": [
+            {
+              "id": "style",
+              "name": "STYLE",
+              "type": "select",
+              "currentValue": "plain",
+              "options": [
+                {
+                  "value": "plain",
+                  "name": "plain"
+                },
+                {
+                  "value": "terse",
+                  "name": "terse"
+                },
+                {
+                  "value": "loud",
+                  "name": "loud"
+                }
+              ]
+            },
+            {
+              "id": "verbose",
+              "name": "VERBOSE",
+              "category": "mode",
+              "type": "boolean",
+              "currentValue": false
+            }
+          ]
+        }
+      },
+      "ensureThread": "ext-2",
+      "calls": [
+        {
+          "op": "read",
+          "agentId": "a1",
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {
+              "style": "loud",
+              "verbose": true,
+              "gone": "x"
+            },
+            "pending": true,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "plain",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": false
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-2",
+            "release"
+          ]
+        },
+        {
+          "op": "set",
+          "input": {
+            "agentId": "a1",
+            "settingId": "style",
+            "value": "terse"
+          },
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {
+              "style": "terse",
+              "verbose": true,
+              "gone": "x"
+            },
+            "pending": true,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "terse",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": false
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-2",
+            "save a1 {\"kimi\":{\"style\":\"terse\",\"verbose\":true,\"gone\":\"x\"},\"codex\":{\"other\":true}} -",
+            "changed a1",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-2",
+            "setSessionSetting ext-2 style \"terse\"",
+            "release"
+          ]
+        },
+        {
+          "op": "read",
+          "agentId": "a1",
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {
+              "style": "terse",
+              "verbose": true,
+              "gone": "x"
+            },
+            "pending": true,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "terse",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": false
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-2",
+            "release"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a reset that waits for a fresh session",
+      "agent": {
+        "id": "a1",
+        "name": "Kim",
+        "provider": "kimi",
+        "model": "kimi-k3",
+        "threadId": "t1",
+        "sessionSettingOverrides": {
+          "kimi": {
+            "style": "terse"
+          }
+        },
+        "sessionSettingResets": ["kimi"]
+      },
+      "client": {
+        "reads": true,
+        "snapshot": {
+          "options": [
+            {
+              "id": "style",
+              "name": "STYLE",
+              "type": "select",
+              "currentValue": "plain",
+              "options": [
+                {
+                  "value": "plain",
+                  "name": "plain"
+                },
+                {
+                  "value": "terse",
+                  "name": "terse"
+                },
+                {
+                  "value": "loud",
+                  "name": "loud"
+                }
+              ]
+            },
+            {
+              "id": "verbose",
+              "name": "VERBOSE",
+              "category": "mode",
+              "type": "boolean",
+              "currentValue": false
+            }
+          ]
+        }
+      },
+      "ensureThread": "ext-3",
+      "refreshPending": true,
+      "calls": [
+        {
+          "op": "read",
+          "agentId": "a1",
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {
+              "style": "terse"
+            },
+            "pending": true,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "plain",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": false
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-3",
+            "release"
+          ]
+        },
+        {
+          "op": "reset",
+          "input": {
+            "agentId": "a1",
+            "settingId": "style"
+          },
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {},
+            "pending": true,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "plain",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": false
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "save a1 {} kimi",
+            "changed a1",
+            "refreshAgentRuntime a1",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-3",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a busy agent reads the active session",
+      "agent": {
+        "id": "a1",
+        "name": "Kim",
+        "provider": "kimi",
+        "model": "kimi-k3",
+        "threadId": "t1",
+        "sessionSettingOverrides": {
+          "kimi": {
+            "style": "loud"
+          }
+        }
+      },
+      "client": {
+        "reads": true,
+        "snapshot": {
+          "options": [
+            {
+              "id": "style",
+              "name": "STYLE",
+              "type": "select",
+              "currentValue": "plain",
+              "options": [
+                {
+                  "value": "plain",
+                  "name": "plain"
+                },
+                {
+                  "value": "terse",
+                  "name": "terse"
+                },
+                {
+                  "value": "loud",
+                  "name": "loud"
+                }
+              ]
+            },
+            {
+              "id": "verbose",
+              "name": "VERBOSE",
+              "category": "mode",
+              "type": "boolean",
+              "currentValue": false
+            }
+          ]
+        }
+      },
+      "busy": true,
+      "activeSession": "ext-busy",
+      "calls": [
+        {
+          "op": "read",
+          "agentId": "a1",
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {
+              "style": "loud"
+            },
+            "pending": true,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "plain",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": false
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "busy",
+            "clientForAgent",
+            "activeProviderSession t1 kimi",
+            "readSessionSettings ext-busy",
+            "release"
+          ]
+        },
+        {
+          "op": "set",
+          "input": {
+            "agentId": "a1",
+            "settingId": "style",
+            "value": "terse"
+          },
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {
+              "style": "terse"
+            },
+            "pending": true,
+            "options": [
+              {
+                "id": "style",
+                "name": "STYLE",
+                "type": "select",
+                "currentValue": "plain",
+                "options": [
+                  {
+                    "value": "plain",
+                    "name": "plain"
+                  },
+                  {
+                    "value": "terse",
+                    "name": "terse"
+                  },
+                  {
+                    "value": "loud",
+                    "name": "loud"
+                  }
+                ]
+              },
+              {
+                "id": "verbose",
+                "name": "VERBOSE",
+                "category": "mode",
+                "type": "boolean",
+                "currentValue": false
+              }
+            ]
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "busy",
+            "clientForAgent",
+            "activeProviderSession t1 kimi",
+            "readSessionSettings ext-busy",
+            "save a1 {\"kimi\":{\"style\":\"terse\"}} -",
+            "changed a1",
+            "busy",
+            "clientForAgent",
+            "activeProviderSession t1 kimi",
+            "readSessionSettings ext-busy",
+            "release"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a busy provider context without an active session",
+      "agent": {
+        "id": "a1",
+        "name": "Kim",
+        "provider": "kimi",
+        "model": "kimi-k3"
+      },
+      "client": {
+        "reads": true,
+        "snapshot": {
+          "options": [
+            {
+              "id": "style",
+              "name": "STYLE",
+              "type": "select",
+              "currentValue": "plain",
+              "options": [
+                {
+                  "value": "plain",
+                  "name": "plain"
+                },
+                {
+                  "value": "terse",
+                  "name": "terse"
+                },
+                {
+                  "value": "loud",
+                  "name": "loud"
+                }
+              ]
+            },
+            {
+              "id": "verbose",
+              "name": "VERBOSE",
+              "category": "mode",
+              "type": "boolean",
+              "currentValue": false
+            }
+          ]
+        }
+      },
+      "contextBusy": true,
+      "calls": [
+        {
+          "op": "read",
+          "agentId": "a1",
+          "ok": {
+            "agentId": "a1",
+            "providerIdentity": "kimi",
+            "overrides": {},
+            "pending": false,
+            "options": []
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "busy",
+            "providerContextBusy",
+            "clientForAgent",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a client without session settings",
+      "agent": {
+        "id": "a2",
+        "name": "Cody",
+        "provider": "codex",
+        "model": "gpt-6",
+        "threadId": "t2"
+      },
+      "client": {
+        "reads": false,
+        "snapshot": {
+          "options": []
+        }
+      },
+      "ensureThread": "ext-4",
+      "calls": [
+        {
+          "op": "read",
+          "agentId": "a2",
+          "ok": {
+            "agentId": "a2",
+            "providerIdentity": "codex",
+            "overrides": {},
+            "pending": false,
+            "options": []
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "set",
+          "input": {
+            "agentId": "a2",
+            "settingId": "style",
+            "value": "terse"
+          },
+          "error": "This setting is not available in the current provider session.",
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        },
+        {
+          "op": "reset",
+          "input": {
+            "agentId": "a2",
+            "settingId": "style"
+          },
+          "ok": {
+            "agentId": "a2",
+            "providerIdentity": "codex",
+            "overrides": {},
+            "pending": true,
+            "options": []
+          },
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "save a2 {} codex",
+            "changed a2",
+            "refreshAgentRuntime a2",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "runtimeRefreshPending",
+            "release"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a custom agent and a client that is not ready",
+      "agent": {
+        "id": "a3",
+        "name": "Acme",
+        "provider": "acp",
+        "model": "acp:custom-7/default",
+        "threadId": "t3"
+      },
+      "client": {
+        "reads": true,
+        "snapshot": {
+          "options": [
+            {
+              "id": "style",
+              "name": "STYLE",
+              "type": "select",
+              "currentValue": "plain",
+              "options": [
+                {
+                  "value": "plain",
+                  "name": "plain"
+                },
+                {
+                  "value": "terse",
+                  "name": "terse"
+                },
+                {
+                  "value": "loud",
+                  "name": "loud"
+                }
+              ]
+            },
+            {
+              "id": "verbose",
+              "name": "VERBOSE",
+              "category": "mode",
+              "type": "boolean",
+              "currentValue": false
+            }
+          ]
+        }
+      },
+      "notReady": "The provider CLI is not ready.",
+      "calls": [
+        {
+          "op": "read",
+          "agentId": "a3",
+          "error": "The provider CLI is not ready.",
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "release"
+          ]
+        },
+        {
+          "op": "reset",
+          "input": {
+            "agentId": "a3",
+            "settingId": "style"
+          },
+          "error": "The provider CLI is not ready.",
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "save a3 {} acp:",
+            "changed a3",
+            "refreshAgentRuntime a3",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "release"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a settings read that fails",
+      "agent": {
+        "id": "a1",
+        "name": "Kim",
+        "provider": "kimi",
+        "model": "kimi-k3",
+        "threadId": "t1"
+      },
+      "client": {
+        "reads": true,
+        "snapshot": {
+          "options": [
+            {
+              "id": "style",
+              "name": "STYLE",
+              "type": "select",
+              "currentValue": "plain",
+              "options": [
+                {
+                  "value": "plain",
+                  "name": "plain"
+                },
+                {
+                  "value": "terse",
+                  "name": "terse"
+                },
+                {
+                  "value": "loud",
+                  "name": "loud"
+                }
+              ]
+            },
+            {
+              "id": "verbose",
+              "name": "VERBOSE",
+              "category": "mode",
+              "type": "boolean",
+              "currentValue": false
+            }
+          ]
+        },
+        "readFails": "The session is gone."
+      },
+      "ensureThread": "ext-5",
+      "calls": [
+        {
+          "op": "read",
+          "agentId": "a1",
+          "error": "The session is gone.",
+          "steps": [
+            "hold",
+            "drain",
+            "busy",
+            "providerContextBusy",
+            "ensureAgentClient",
+            "busy",
+            "providerContextBusy",
+            "applyPendingRuntimeRefresh",
+            "requireReadyClient",
+            "ensureThread",
+            "readSessionSettings ext-5",
+            "release"
+          ]
+        }
+      ]
+    }
+  ],
+  "decoders": [
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": "x"
+      },
+      "ok": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": "x"
+      }
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": false
+      },
+      "ok": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": false
+      }
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": 1
+      },
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": null
+      },
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "s"
+      },
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "",
+        "settingId": "s",
+        "value": "x"
+      },
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "settingId": "s",
+        "value": "x"
+      },
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "value": "x"
+      },
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+      },
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "ok": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      }
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": "x",
+        "extra": 1
+      },
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": ["a", "s", "x"],
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": "a",
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "set",
+      "input": null,
+      "error": "Invalid session setting request."
+    },
+    {
+      "kind": "reset",
+      "input": {
+        "agentId": "a",
+        "settingId": "s"
+      },
+      "ok": {
+        "agentId": "a",
+        "settingId": "s"
+      }
+    },
+    {
+      "kind": "reset",
+      "input": {
+        "agentId": "a",
+        "settingId": ""
+      },
+      "error": "Invalid session setting reset."
+    },
+    {
+      "kind": "reset",
+      "input": {
+        "agentId": "a",
+        "settingId": "s",
+        "value": "x"
+      },
+      "error": "Invalid session setting reset."
+    },
+    {
+      "kind": "reset",
+      "input": {
+        "agentId": 5,
+        "settingId": "s"
+      },
+      "error": "Invalid session setting reset."
+    },
+    {
+      "kind": "reset",
+      "input": null,
+      "error": "Invalid session setting reset."
+    }
+  ]
+}

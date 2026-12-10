@@ -311,32 +311,41 @@ pub fn install(host: &Arc<AgentHost>) {
             None
         }
     }));
-    // `taskOpen: (taskId) => this.#tasks.threadId(taskId) !== null`.
     let weak = Arc::downgrade(host);
-    host.mailbox().set_task_open(Arc::new(move |task_id| {
-        weak.upgrade().is_some_and(|host| match tasks::thread_id(&host, task_id) {
-            Ok(thread_id) => thread_id.is_some(),
-            Err(error) => {
-                tracing::warn!(task_id, error = %error.message, "Could not read the thread of a task.");
-                false
-            }
-        })
-    }));
-    // `channelAssignment: (deliveryId) => this.channels.store.assignmentForDelivery(deliveryId)`, asked `!== null`.
+    host.mailbox().set_task_open(Arc::new(move |task_id| weak.upgrade().is_some_and(|host| is_task_open(&host, task_id))));
     let weak = Arc::downgrade(host);
-    host.mailbox().queue_state().set_channel_assignment(Arc::new(move |delivery_id| {
-        weak.upgrade().is_some_and(|host| match deps::channel_assignment_for_delivery(&host, delivery_id) {
-            Ok(assignment) => assignment.is_some(),
-            Err(error) => {
-                tracing::warn!(delivery_id, error = %error.message, "Could not read the channel assignment.");
-                false
-            }
-        })
-    }));
-    // `threadRequestsChanged: (agentId) => this.#tasks.changed(agentId)`.
-    host.mailbox().sync_state().set_thread_requests_changed(Arc::new(|host, agent_id| {
-        if let Err(error) = tasks::changed(host, agent_id) {
-            tracing::warn!(agent_id, error = %error.message, "Could not publish the tasks of an agent.");
+    host.mailbox()
+        .queue_state()
+        .set_channel_assignment(Arc::new(move |delivery_id| weak.upgrade().is_some_and(|host| has_channel_assignment(&host, delivery_id))));
+    host.mailbox().sync_state().set_thread_requests_changed(Arc::new(thread_requests_changed));
+}
+
+/// The mailbox hook `taskOpen: (taskId) => this.#tasks.threadId(taskId) !== null`.
+pub fn is_task_open(host: &Arc<AgentHost>, task_id: &str) -> bool {
+    match tasks::thread_id(host, task_id) {
+        Ok(thread_id) => thread_id.is_some(),
+        Err(error) => {
+            tracing::warn!(task_id, error = %error.message, "Could not read the thread of a task.");
+            false
         }
-    }));
+    }
+}
+
+/// The queue hook `channelAssignment: (deliveryId) => this.channels.store.assignmentForDelivery(deliveryId)`, asked
+/// `!== null`.
+pub fn has_channel_assignment(host: &Arc<AgentHost>, delivery_id: &str) -> bool {
+    match deps::channel_assignment_for_delivery(host, delivery_id) {
+        Ok(assignment) => assignment.is_some(),
+        Err(error) => {
+            tracing::warn!(delivery_id, error = %error.message, "Could not read the channel assignment.");
+            false
+        }
+    }
+}
+
+/// The sync hook `threadRequestsChanged: (agentId) => this.#tasks.changed(agentId)`.
+pub fn thread_requests_changed(host: &Arc<AgentHost>, agent_id: &str) {
+    if let Err(error) = tasks::changed(host, agent_id) {
+        tracing::warn!(agent_id, error = %error.message, "Could not publish the tasks of an agent.");
+    }
 }

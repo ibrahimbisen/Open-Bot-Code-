@@ -124,6 +124,22 @@ fn open(folder: &Path) -> World {
     World { host, events, _subscription: subscription }
 }
 
+/// [`open`], then the mailbox's `initialize` (its legacy import event), as the recorder opens the real `MailboxStore`
+/// after `AgentStore.initialize`.
+async fn open_started(folder: &Path) -> World {
+    let world = open(folder);
+    world
+        .host
+        .run(|host| async move {
+            host.store()?;
+            host.mailbox().initialize(codebot_agent_host::mailbox::Io::Spawn).await
+        })
+        .await
+        .expect("the agent thread runs")
+        .expect("the mailbox starts");
+    world
+}
+
 /// Lets the agent thread run what is ready (the work that the step started, the timers that fired).
 async fn flush(host: &Arc<AgentHost>) {
     for _ in 0..4 {
@@ -440,7 +456,7 @@ async fn the_task_wait_and_pin_flows_match_electron() {
         let folder = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(folder.path().join("userData")).unwrap();
         std::fs::create_dir_all(folder.path().join("home")).unwrap();
-        let mut world = open(folder.path());
+        let mut world = open_started(folder.path()).await;
         let mut vars: HashMap<String, String> = HashMap::new();
         for agent in scenario["agents"].as_array().unwrap() {
             let (agent_name, update) = (agent["name"].as_str().unwrap().to_string(), agent.get("update").cloned());
@@ -518,7 +534,7 @@ async fn the_task_wait_and_pin_flows_match_electron() {
                     let now = world.host.threads().clock.now_ms();
                     let given = world.host.threads().clock.ids_given();
                     drop(world);
-                    world = open(folder.path());
+                    world = open_started(folder.path()).await;
                     let clock = &world.host.threads().clock;
                     clock.use_manual(now, "t");
                     // The TS ids go on after a restart (one process): the new host goes on from the same count.

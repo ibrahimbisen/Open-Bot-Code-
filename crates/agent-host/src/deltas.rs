@@ -60,11 +60,15 @@ impl Host<'_> {
                 tracing::warn!(%error, "The snapshot of streamed text could not be read.");
                 Failure::Other
             })?;
+        // With the command id and the time of `ConversationWriter.persistStreamingMessage` (a write with no command id
+        // would replay the first one).
         Ok(json!({
             "snapshot": snapshot,
             "messageId": write.message_id,
             "eventType": "response.delta-flushed",
             "detail": { "turnId": write.turn_id, "messageId": write.message_id, "bytes": write.bytes },
+            "commandId": format!("conversation:response.delta-flushed:{}", uuid::Uuid::new_v4()),
+            "now": codebot_db::schema::now_iso(),
         }))
     }
 

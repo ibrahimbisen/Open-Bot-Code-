@@ -1,7 +1,12 @@
 //! Replays `tests/fixtures/channel-store.json` (recorded from the TypeScript `ChannelStore` by
 //! `tools/record-channel-store.ts`) on `codebot_agent_host::channels::store`, each scenario on a new host in a temporary
 //! folder, and compares each step: the result or the error, the new events and receipts, and the channel side tables.
+//! The `ChannelService` steps (`postNote`, `setFolders`, ...) run with hooks that log their calls (`hookCalls`), as the
+//! recorder passes its own hooks object.
+use codebot_agent_host::channels::history::{self, Members};
+use codebot_agent_host::channels::commands;
 use codebot_agent_host::channels::contract::decode_channel;
+use codebot_agent_host::channels::hooks::ChannelHooks;
 use codebot_agent_host::channels::service::{PageHooks, page_with};
 use codebot_agent_host::channels::store::{ChannelStore, ChannelSummaryText, store};
 use codebot_agent_host::channels::writes::ChannelChange;
@@ -25,6 +30,141 @@ struct Hooks {
     turn_limits: HashMap<String, i64>,
     /// The `memberFoldersChanged` calls since the last `folderCalls` step.
     folders: Vec<Vec<String>>,
+    /// The answer of the hook `agents` (the step `agents` sets it).
+    agents: Vec<Value>,
+    /// The calls of the other service hooks since the last `hookCalls` step.
+    calls: Vec<Value>,
+    /// The answer of `members.busy` (the step `membersBusy` sets it).
+    members_busy: bool,
+    /// The calls of the `members` of `clearContext` / `deleteHistory` since the last `memberCalls` step.
+    member_calls: Vec<Value>,
+}
+
+/// The `members` of the recorder: `busy` answers the scenario's flag; every call is logged.
+struct LoggedMembers(Arc<Mutex<Hooks>>);
+
+fn context_pairs(contexts: &[history::Context]) -> Value {
+    contexts.iter().map(|(agent, thread)| json!([agent, thread])).collect()
+}
+
+#[async_trait::async_trait(?Send)]
+impl Members for LoggedMembers {
+    fn busy(&self, contexts: &[history::Context]) -> bool {
+        let mut hooks = self.0.lock().unwrap();
+        hooks.member_calls.push(json!(["busy", context_pairs(contexts)]));
+        hooks.members_busy
+    }
+
+    async fn end(&self, thread_ids: &[String]) -> AgentResult<()> {
+        self.0.lock().unwrap().member_calls.push(json!(["end", thread_ids]));
+        Ok(())
+    }
+
+    async fn forget(&self, contexts: &[history::Context]) -> AgentResult<()> {
+        self.0.lock().unwrap().member_calls.push(json!(["forget", context_pairs(contexts)]));
+        Ok(())
+    }
+}
+
+/// The service hooks of the recorder: `agents` from the scenario, the others logged.
+struct LoggedHooks(Arc<Mutex<Hooks>>);
+
+impl ChannelHooks for LoggedHooks {
+    fn agents(&self) -> Vec<Value> {
+        self.0.lock().unwrap().agents.clone()
+    }
+
+    fn schedule(&self, agent_id: &str) {
+        self.0.lock().unwrap().calls.push(json!(["schedule", agent_id]));
+    }
+
+    fn changed(&self, channel_id: &str, revision: i64, messages_only: bool) {
+        self.0.lock().unwrap().calls.push(json!(["changed", channel_id, revision, messages_only]));
+    }
+
+    fn queue_hold_changed(&self) {
+        self.0.lock().unwrap().calls.push(json!(["queueHoldChanged"]));
+    }
+
+    fn error(&self, message: &str) {
+        self.0.lock().unwrap().calls.push(json!(["error", message]));
+    }
+}
+
+/// A `ChannelService` step; `None` for the store steps of [`run_op`].
+async fn run_service_op(host: &Arc<AgentHost>, hooks: &Arc<Mutex<Hooks>>, op: &str, args: &[Value]) -> Option<AgentResult<Value>> {
+    let members = || -> Arc<dyn Members> { Arc::new(LoggedMembers(Arc::clone(hooks))) };
+    let strings = |index: usize| -> Vec<String> {
+        arg(args, index).as_array().into_iter().flatten().filter_map(|item| item.as_str().map(str::to_string)).collect()
+    };
+    Some(match op {
+        "agents" => {
+            hooks.lock().unwrap().agents = arg(args, 0).as_array().cloned().unwrap_or_default();
+            Ok(Value::Null)
+        }
+        "hookCalls" => Ok(Value::Array(std::mem::take(&mut hooks.lock().unwrap().calls))),
+        "committed" => commands::committed(host, text(args, 0), text(args, 1)).map(Value::Bool),
+        "handoffTargets" => commands::handoff_targets(host, arg(args, 0) == &json!(true)).map(Value::Array),
+        "postNote" => {
+            let input = arg(args, 0);
+            let (operation, channel, note) =
+                (input["operationId"].as_str().unwrap_or(""), input["channelId"].as_str().unwrap_or(""), input["text"].as_str().unwrap_or(""));
+            commands::post_note(host, operation, channel, input["author"].clone(), note).await.map(|result| json!(result))
+        }
+        "setFolders" => commands::set_folders(host, text(args, 0), strings(1)).await,
+        "noteModelSwitch" => commands::note_model_switch(host, text(args, 0), text(args, 1), text(args, 2)).map(|()| Value::Null),
+        "removeDeletedMembers" => {
+            let kept: HashSet<String> = strings(0).into_iter().collect();
+            commands::remove_deleted_members(host, &kept).map(|()| Value::Null)
+        }
+        "deleteServiceMessage" => {
+            let member = arg(args, 2).as_str().map(str::to_string);
+            commands::delete_message(host, text(args, 0), text(args, 1), member, arg(args, 3) == &json!(true))
+                .await
+                .map(|()| Value::Null)
+        }
+        "setImage" => {
+            let image = arg(args, 1).as_object().map(|image| codebot_agent_host::lifecycle::inputs::AvatarImage {
+                mime_type: image["mimeType"].as_str().unwrap_or_default().to_string(),
+                bytes: image["bytes"].as_array().into_iter().flatten().filter_map(Value::as_u64).map(|byte| byte as u8).collect(),
+            });
+            codebot_agent_host::channels::images::set_image(host, text(args, 0), image).await
+        }
+        "imageFiles" => host.store().map(|store| {
+            let root = store.channel_images_root().to_path_buf();
+            let mut files: Vec<String> = std::fs::read_dir(&root)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .flat_map(|folder| {
+                    let name = folder.file_name().to_string_lossy().into_owned();
+                    std::fs::read_dir(folder.path())
+                        .into_iter()
+                        .flatten()
+                        .flatten()
+                        .map(move |file| format!("{name}/{}", file.file_name().to_string_lossy()))
+                })
+                .collect();
+            files.sort();
+            json!(files)
+        }),
+        "membersBusy" => {
+            hooks.lock().unwrap().members_busy = arg(args, 0) == &json!(true);
+            Ok(Value::Null)
+        }
+        "memberCalls" => Ok(Value::Array(std::mem::take(&mut hooks.lock().unwrap().member_calls))),
+        "clearContext" => {
+            history::clear_context(host, text(args, 0), arg(args, 1).clone(), members()).await.map(|()| Value::Null)
+        }
+        "serviceDeleteHistory" => history::delete_history(host, text(args, 0), members()).await.map(|()| Value::Null),
+        "compactTargets" => history::compact_targets(host, text(args, 0)).map(|contexts| context_pairs(&contexts)),
+        "compactionBlocked" => history::compaction_blocked(host, text(args, 0)).map(Value::Bool),
+        "readCommand" => {
+            let actor = arg(args, 0)["id"].as_str().unwrap_or("").to_string();
+            commands::read(host, text(args, 2), &actor, number(args, 3).unwrap_or_default(), text(args, 1))
+        }
+        _ => return None,
+    })
 }
 
 fn fixture() -> Value {
@@ -300,6 +440,7 @@ async fn the_channel_store_matches_electron() {
         std::fs::create_dir_all(folder.path().join("home")).unwrap();
         let host = open(folder.path());
         let hooks: Arc<Mutex<Hooks>> = Arc::default();
+        codebot_agent_host::channels::set_hooks(&host, Arc::new(LoggedHooks(Arc::clone(&hooks))));
         let sink = Arc::clone(&hooks);
         host.channels()
             .writes
@@ -344,6 +485,8 @@ async fn the_channel_store_matches_electron() {
                                 Ok(Value::Null)
                             })
                         })
+                    } else if let Some(result) = run_service_op(&host, &step_hooks, &step_op, &step_args).await {
+                        result
                     } else {
                         run_op(&host, &step_hooks, &step_op, &step_args)
                     };

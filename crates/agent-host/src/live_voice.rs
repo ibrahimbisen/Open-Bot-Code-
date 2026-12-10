@@ -1,13 +1,16 @@
-//! Owner: VOICE-B. `#liveVoiceRelayed` of `AgentService` (`src/backend/agent-service.ts`): the requests that live
-//! voice relayed to an agent, by delivery id, for the prompt of their turn (`liveVoicePrompt` of
-//! `delivery-content.ts`). Two engines read them: the drain scheduler (its hook `liveVoiceRelayed`, the port
-//! `hooks.liveVoiceRelayed` of the "drain" scope) and the steer of a queued message (`queue-controls.ts`, the same
-//! hook), both `this.#liveVoiceRelayed.get(deliveryId) ?? null`.
+//! Owner: RT-WIRE3-B (was VOICE-B). `#liveVoice` and `#liveVoiceRelayed` of `AgentService`
+//! (`src/backend/agent-service.ts`).
 //!
-//! The writer is `#sendUserMessage(..., relayed)`, called by the `send` hook of the live voice engine
-//! (`LiveVoice` of `src/backend/agent/live-voice.ts`): it keeps the last [`LIVE_VOICE_RELAYED_LIMIT`]. Until that
-//! engine runs in the Tauri app (`AgentService::start_live_voice` is not ready), nothing is relayed and every delivery
-//! answers `null`, as Electron answers for a message that live voice did not relay.
+//! `#liveVoiceRelayed`: the requests that live voice relayed to an agent, by delivery id, for the prompt of their turn
+//! (`liveVoicePrompt` of `delivery-content.ts`). Two engines read them: the drain scheduler (its hook
+//! `liveVoiceRelayed`, the port `hooks.liveVoiceRelayed` of the "drain" scope) and the steer of a queued message
+//! (`queue-controls.ts`, the same hook), both `this.#liveVoiceRelayed.get(deliveryId) ?? null`. The writer is
+//! `#sendUserMessage(..., relayed)` ([`record_relayed`], called by `delivery.rs` right after the delivery is read
+//! back, as in TypeScript), which the `send` hook of the live voice engine calls; it keeps the last
+//! [`LIVE_VOICE_RELAYED_LIMIT`].
+//!
+//! The host's live voice service ([`host_hooks::LiveVoiceService`]) is kept per host here ([`service`]):
+//! `AgentService::start_live_voice` / `stop_live_voice` forward to it and the service's stop disposes it.
 pub mod engine;
 pub mod host_hooks;
 pub mod js_text;
@@ -17,7 +20,7 @@ use crate::host::AgentHost;
 use crate::ports::AgentPorts;
 use codebot_runtime::host_ports::HostCall;
 use serde_json::{Value, json};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 /// `LIVE_VOICE_RELAYED_LIMIT`.
 pub const LIVE_VOICE_RELAYED_LIMIT: usize = 50;
@@ -69,7 +72,28 @@ pub fn install(host: &Arc<AgentHost>) -> Arc<host_hooks::LiveVoiceService> {
     let service = host_hooks::LiveVoiceService::new(host, relayed);
     let observer = Arc::clone(&service);
     host.observe_events_before(move |_, event| observer.observe(event));
+    let mut services = SERVICES.lock().unwrap_or_else(PoisonError::into_inner);
+    services.retain(|(known, _)| known.strong_count() > 0);
+    services.push((Arc::downgrade(host), Arc::clone(&service)));
     service
+}
+
+/// The live voice service of each host (the `#liveVoice` field: `host.rs` has no slot for it). A host that is gone
+/// is dropped at the next install.
+static SERVICES: Mutex<Vec<(Weak<AgentHost>, Arc<host_hooks::LiveVoiceService>)>> = Mutex::new(Vec::new());
+
+/// The live voice service of `host`, once [`install`] ran for it.
+pub fn service(host: &AgentHost) -> Option<Arc<host_hooks::LiveVoiceService>> {
+    let services = SERVICES.lock().unwrap_or_else(PoisonError::into_inner);
+    services.iter().find(|(known, _)| std::ptr::eq(known.as_ptr(), host)).map(|(_, service)| Arc::clone(service))
+}
+
+/// `if (relayed) this.#liveVoiceRelayed.set(delivery.delivery.id, relayed)` (and the oldest go past the limit) in
+/// `#sendUserMessage`.
+pub fn record_relayed(host: &AgentHost, delivery_id: &str, relayed: Option<&Value>) {
+    if let (Some(relayed), Some(service)) = (relayed, service(host)) {
+        service.relayed().record(delivery_id, relayed.clone());
+    }
 }
 
 /// `hooks.liveVoiceRelayed(deliveryId)` for a caller outside the drain engine (the queue controls' steer): the

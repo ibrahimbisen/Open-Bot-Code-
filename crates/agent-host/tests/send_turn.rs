@@ -357,6 +357,16 @@ async fn a_message_runs_a_turn_on_the_fake_codex_and_the_answer_is_in_the_conver
     assert_eq!(turns, 1);
 }
 
+/// `AgentService.initialize` runs to its end on a new profile (BOOT saw "No such method:
+/// runtime:planContinuation.init" stop it at the plan chains).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_service_starts_on_a_new_profile() {
+    let folder = tempfile::tempdir().expect("a temp folder");
+    let (host, _factory) = open(folder.path());
+    let started = host.run(|host| async move { codebot_agent_host::startup::start(&host).await }).await;
+    assert!(matches!(started, Ok(Ok(()))), "{:?}", started.map(|inner| inner.map_err(|error| error.message)).map_err(|error| error.message));
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_bad_send_fails_with_the_text_of_electron() {
     let folder = tempfile::tempdir().expect("a temp folder");

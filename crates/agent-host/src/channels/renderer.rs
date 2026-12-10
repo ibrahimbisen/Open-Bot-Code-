@@ -1,19 +1,26 @@
 //! The renderer channels of the channels (`agent:channels:*`, the `local` side of `src/main/ipc/agent-handlers.ts`).
 //! A channel keeps the renderer connection, decodes the payload as the TS parser does, and runs the work on the agent
-//! thread. Ported: `read`. The others (`list`, `command`, `delete`, `delete-message`, `set-image`, `clear-context`,
-//! `delete-history`, `compact-context`, `compact-availability`) come with the change side of the channels.
+//! thread. Ported: `read`, `delete-message`, `set-image`, `clear-context`, `delete-history`. The others (`list`,
+//! `command`, `delete`, `compact-context`, `compact-availability`) come with the change side of the channels.
 use crate::channels::contract::{is_identifier, is_sequence};
-use crate::channels::service;
+use crate::channels::{commands, history, images, service};
 use crate::error::{AgentError, AgentResult};
 use crate::host::AgentHost;
-use crate::request::scoped_payload;
+use crate::request::{object, require_string, scoped_payload};
 use codebot_bridge::server::Registry;
 use serde_json::Value;
 use std::sync::Arc;
 
 pub const READ: &str = "agent:channels:read";
+pub const DELETE_MESSAGE: &str = "agent:channels:delete-message";
+pub const SET_IMAGE: &str = "agent:channels:set-image";
+pub const CLEAR_CONTEXT: &str = "agent:channels:clear-context";
+pub const DELETE_HISTORY: &str = "agent:channels:delete-history";
 
-pub const METHODS: &[&str] = &[READ];
+pub const METHODS: &[&str] = &[READ, DELETE_MESSAGE, SET_IMAGE, CLEAR_CONTEXT, DELETE_HISTORY];
+
+/// `INPUT_LIMITS.identifier`.
+const IDENTIFIER_LIMIT: usize = 128;
 
 /// `ChannelReadInput`.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,7 +43,78 @@ pub fn parse_channel_read(value: &Value) -> AgentResult<ChannelRead> {
     })
 }
 
+/// `parseDeleteChannelMessage` (`src/main/ipc/agent-inputs.ts`): `(channelId, messageId)`.
+pub fn parse_delete_channel_message(value: &Value) -> AgentResult<(String, String)> {
+    let Some(value) = object(value) else {
+        return Err(AgentError::invalid("Invalid message delete request."));
+    };
+    Ok((
+        require_string(value.get("channelId"), "channelId", IDENTIFIER_LIMIT)?,
+        require_string(value.get("messageId"), "messageId", IDENTIFIER_LIMIT)?,
+    ))
+}
+
+/// `parseChannelId`: the payload itself is the channel id.
+pub fn parse_channel_id(value: &Value) -> AgentResult<String> {
+    require_string(Some(value), "channelId", IDENTIFIER_LIMIT)
+}
+
+/// `parseSetChannelImage`: `(channelId, image)`.
+pub fn parse_set_channel_image(value: &Value) -> AgentResult<(String, Option<crate::lifecycle::inputs::AvatarImage>)> {
+    let Some(value) = object(value) else {
+        return Err(AgentError::invalid("Invalid channel image request."));
+    };
+    let channel_id = require_string(value.get("channelId"), "channelId", IDENTIFIER_LIMIT)?;
+    Ok((channel_id, crate::lifecycle::inputs::parse_avatar_image(value.get("image"))?))
+}
+
 pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
+    let image_host = Arc::clone(host);
+    registry.register(SET_IMAGE, move |call| {
+        let host = Arc::clone(&image_host);
+        async move {
+            host.remember(&call);
+            let (channel_id, image) = parse_set_channel_image(&scoped_payload(&call.params)?)?;
+            Ok(host.run(move |host| async move { images::set_image(&host, &channel_id, image).await }).await??)
+        }
+    });
+    // `clearChannelContext(channelId, host.channelActor())`.
+    let clear_host = Arc::clone(host);
+    registry.register(CLEAR_CONTEXT, move |call| {
+        let host = Arc::clone(&clear_host);
+        async move {
+            host.remember(&call);
+            let channel_id = parse_channel_id(&scoped_payload(&call.params)?)?;
+            host.run(move |host| async move {
+                let person = crate::identity::channel_actor(&host).await?;
+                history::clear_channel_context(&host, &channel_id, person).await
+            })
+            .await??;
+            Ok(Value::Null)
+        }
+    });
+    let history_host = Arc::clone(host);
+    registry.register(DELETE_HISTORY, move |call| {
+        let host = Arc::clone(&history_host);
+        async move {
+            host.remember(&call);
+            let channel_id = parse_channel_id(&scoped_payload(&call.params)?)?;
+            host.run(move |host| async move { history::delete_channel_history(&host, &channel_id).await }).await??;
+            Ok(Value::Null)
+        }
+    });
+    let delete_host = Arc::clone(host);
+    // `deleteChannelMessage`: the person may delete any message (`{ memberId: null, deleteAny: true }`).
+    registry.register(DELETE_MESSAGE, move |call| {
+        let host = Arc::clone(&delete_host);
+        async move {
+            host.remember(&call);
+            let (channel_id, message_id) = parse_delete_channel_message(&scoped_payload(&call.params)?)?;
+            host.run(move |host| async move { commands::delete_message(&host, &channel_id, &message_id, None, true).await })
+                .await??;
+            Ok(Value::Null)
+        }
+    });
     let host = Arc::clone(host);
     registry.register(READ, move |call| {
         let host = Arc::clone(&host);
@@ -77,5 +155,22 @@ mod tests {
             assert_eq!(error.message, "Provide a valid channel and message cursor.", "{value}");
             assert!(error.invalid_params);
         }
+    }
+
+    #[test]
+    fn the_change_channels_parse_as_the_ts_inputs() {
+        assert_eq!(parse_channel_id(&json!("c1")).unwrap(), "c1");
+        assert_eq!(parse_channel_id(&json!("  ")).unwrap_err().message, "channelId is required.");
+        assert_eq!(parse_channel_id(&json!("x".repeat(129))).unwrap_err().message, "channelId is too long.");
+        let (channel, message) = parse_delete_channel_message(&json!({ "channelId": "c1", "messageId": "m1" })).unwrap();
+        assert_eq!((channel.as_str(), message.as_str()), ("c1", "m1"));
+        assert_eq!(parse_delete_channel_message(&json!([])).unwrap_err().message, "Invalid message delete request.");
+        assert_eq!(parse_delete_channel_message(&json!({ "channelId": "c1" })).unwrap_err().message, "messageId is required.");
+        let (channel, image) = parse_set_channel_image(&json!({ "channelId": "c1", "image": null })).unwrap();
+        assert_eq!((channel.as_str(), image), ("c1", None));
+        assert_eq!(parse_set_channel_image(&json!("c1")).unwrap_err().message, "Invalid channel image request.");
+        let png = json!({ "channelId": "c1", "image": { "mimeType": "image/png", "bytes": [137, 80, 78, 71, 13, 10, 26, 10] } });
+        assert_eq!(parse_set_channel_image(&png).unwrap().1.unwrap().bytes.len(), 8);
+        assert!(parse_set_channel_image(&json!({ "channelId": "c1", "image": { "mimeType": "image/png", "bytes": [1] } })).is_err());
     }
 }

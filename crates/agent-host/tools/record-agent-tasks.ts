@@ -95,13 +95,35 @@ const { AgentWaitStore } = await import(join(root, "src/backend/agent-waits/agen
 const { MessagePins } = await import(join(root, "src/backend/agent/message-pins.ts"));
 const { runMessagePin } = await import(join(root, "src/main/message-pin-refusal.ts"));
 const { runCauseEffect } = await import(join(root, "src/backend/effect-boundary.ts"));
+const { MailboxStore } = await import(join(root, "src/backend/mailbox-store.ts"));
 const { errorReference } = await import(join(root, "packages/user-errors/src/reference.ts"));
 const { sourceText } = await import("@codebot/i18n/source");
 const { AGENT_TASK_LIMIT_DEFAULT } = await import(join(root, "packages/contracts/src/ipc-agent-tasks.ts"));
 
 const NOT_READY = () => new Error(sourceText("error.app.notReady"));
 
-/// The empty mailbox of the Rust stand-ins (threads/deps.rs).
+/// The REAL mailbox (its Rust port has landed), with the stand-ins that threads/deps.rs still gives: `enqueue` (its
+/// `#queued` would need the queue sync and the drain here) and the generated copies of a branch
+/// (`stageGeneratedCopy`, `persistGeneratedAttachmentsWith`).
+function realMailbox(mailbox: any): any {
+  const standIns: Record<string, unknown> = {
+    enqueue: () => Effect.fail({ cause: NOT_READY() }),
+    stageGeneratedCopy: () => Effect.fail({ cause: NOT_READY() }),
+    persistGeneratedAttachmentsWith: (staged: string[], _type: string, write: () => unknown) => {
+      if (staged.length === 0) return write();
+      throw NOT_READY();
+    },
+  };
+  return new Proxy(mailbox, {
+    get(target, key) {
+      if (typeof key === "string" && key in standIns) return standIns[key];
+      const value = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+/// The empty mailbox of the earlier Rust stand-ins (kept for reference; the scenarios use [`realMailbox`]).
 const emptyMailbox: any = {
   taskWork: () => new Map(),
   awaitedThreadRequests: () => [],
@@ -783,6 +805,7 @@ async function runScenario(scenario: Scenario) {
   let tasks: any;
   let waits: any;
   let pins: any;
+  let mailbox: any;
   const emit = (event: any) => {
     // `#emit`: the channels and messaging stages take nothing here; then `tasks.event`.
     if (tasks?.event(event)) return;
@@ -793,11 +816,16 @@ async function runScenario(scenario: Scenario) {
     db = new CodeBotDatabase(userData);
     store = new AgentStore(userData, home, db);
     await runCauseEffect(store.initialize());
+    const shared = join(folder, "shared");
+    mkdirSync(shared, { recursive: true });
+    const mailboxStore = new MailboxStore(userData, shared, db);
+    await Effect.runPromise(mailboxStore.initialize() as any);
+    mailbox = realMailbox(mailboxStore);
     conversation = new ConversationRuntime(store, emit, () => store.list());
     threads = new AgentThreadStore(db);
     tasks = new AgentTasks({
       store: threads,
-      mailbox: emptyMailbox,
+      mailbox,
       conversation,
       hooks: {
         emit,
@@ -816,7 +844,7 @@ async function runScenario(scenario: Scenario) {
     });
     waits = new AgentWaits({
       store: new AgentWaitStore({ database: db }),
-      mailbox: emptyMailbox,
+      mailbox,
       hooks: {
         emit,
         ownsRoutine: () => false,

@@ -100,7 +100,21 @@ pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
         };
         let agent = copy.get("agentId").and_then(Value::as_str).unwrap_or_default().to_string();
         let thread = copy.get("threadId").and_then(Value::as_str).map(str::to_string);
-        match request.live_snapshot(&agent, thread.as_deref())? {
+        if std::env::var_os("CODEBOT_PORT_TRACE").is_some() {
+            let messages = copy.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
+            let parts: Vec<String> =
+                messages.iter().map(|message| format!("{}/{}/{}", message["author"], message["status"], message["text"])).collect();
+            eprintln!("emitConversation {agent} {thread:?} {event_type:?}: [{}]", parts.join(", "));
+        }
+        let found = request.live_snapshot(&agent, thread.as_deref())?;
+        if std::env::var_os("CODEBOT_PORT_TRACE").is_some() {
+            let live = found.as_ref().map(|(target, snapshot)| {
+                let count = snapshot.get("messages").and_then(Value::as_array).map_or(0, Vec::len);
+                format!("{target:?} turn {} messages {count}", snapshot["activeTurnId"])
+            });
+            eprintln!("emitConversation live: {live:?}");
+        }
+        match found {
             Some((target, _)) => with(host, |runtime| runtime.emit_conversation(&target, event_type.as_deref(), Some(detail)))??,
             None => {
                 let mut detached = copy;

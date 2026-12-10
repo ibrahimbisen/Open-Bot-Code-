@@ -1,0 +1,1724 @@
+{
+  "scenarios": [
+    {
+      "name": "one session",
+      "sessions": [
+        {
+          "name": "s1",
+          "thread": "thread-1",
+          "turn": "turn-1",
+          "namespaces": [
+            {
+              "name": "codebot",
+              "description": "CodeBot tools.",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "echo",
+                  "description": "Says the arguments back.",
+                  "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "picture",
+                  "description": "A picture.",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "refuse",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "explode",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "created": [
+        {
+          "session": "s1",
+          "servers": [
+            {
+              "type": "http",
+              "name": "codebot",
+              "url": "http://127.0.0.1:<port>/mcp",
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer <token:1>"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "op": "reached",
+          "session": "s1",
+          "note": "not reached yet",
+          "result": false,
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "auth": "none",
+          "method": "POST",
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"fake-agent\",\"version\":\"1.0.0\"}}}",
+          "note": "no token",
+          "status": 401,
+          "contentType": "application/json",
+          "allow": null,
+          "answer": {
+            "error": "unauthorized"
+          },
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "auth": "wrong",
+          "method": "POST",
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"fake-agent\",\"version\":\"1.0.0\"}}}",
+          "note": "a wrong token",
+          "status": 401,
+          "contentType": "application/json",
+          "allow": null,
+          "answer": {
+            "error": "unauthorized"
+          },
+          "calls": []
+        },
+        {
+          "op": "reached",
+          "session": "s1",
+          "note": "a refused request does not reach it",
+          "result": false,
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "GET",
+          "headers": {
+            "accept": "text/event-stream"
+          },
+          "note": "GET",
+          "status": 405,
+          "contentType": null,
+          "allow": "POST",
+          "answer": "",
+          "calls": []
+        },
+        {
+          "op": "reached",
+          "session": "s1",
+          "note": "an authorized request reaches it",
+          "result": true,
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"fake-agent\",\"version\":\"1.0.0\"}}}",
+          "note": "initialize",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "protocolVersion": "2025-06-18",
+                  "capabilities": {
+                    "tools": {}
+                  },
+                  "serverInfo": {
+                    "name": "codebot",
+                    "version": "0.1.0"
+                  },
+                  "instructions": "CodeBot tools."
+                },
+                "jsonrpc": "2.0",
+                "id": 1
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}",
+          "note": "initialized",
+          "status": 202,
+          "contentType": null,
+          "allow": null,
+          "answer": "",
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-06-18"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\"}",
+          "note": "ping",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {},
+                "jsonrpc": "2.0",
+                "id": 2
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "listedWithin",
+          "session": "s1",
+          "args": [0, 10000000000000],
+          "note": "not listed yet",
+          "result": false,
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-06-18"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}",
+          "note": "list",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "tools": [
+                    {
+                      "name": "echo",
+                      "description": "Says the arguments back.",
+                      "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "name": "picture",
+                      "description": "A picture.",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "refuse",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "explode",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    }
+                  ]
+                },
+                "jsonrpc": "2.0",
+                "id": 3
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "listedWithin",
+          "session": "s1",
+          "args": [0, 10000000000000],
+          "note": "listed",
+          "result": true,
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{\"text\":\"hi\"}}}",
+          "note": "echo",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "{\"text\":\"hi\"}"
+                    }
+                  ],
+                  "isError": false
+                },
+                "jsonrpc": "2.0",
+                "id": 4
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-1",
+              "turnId": "turn-1",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "echo",
+              "arguments": {
+                "text": "hi"
+              },
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\"}}",
+          "note": "echo without arguments",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "{}"
+                    }
+                  ],
+                  "isError": false
+                },
+                "jsonrpc": "2.0",
+                "id": 5
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-1",
+              "turnId": "turn-1",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "echo",
+              "arguments": {},
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"picture\",\"arguments\":{}}}",
+          "note": "images",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Here:"
+                    },
+                    {
+                      "type": "image",
+                      "data": "iVBORw0KGgo=",
+                      "mimeType": "image/png"
+                    }
+                  ],
+                  "isError": false
+                },
+                "jsonrpc": "2.0",
+                "id": 6
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-1",
+              "turnId": "turn-1",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "picture",
+              "arguments": {},
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"refuse\",\"arguments\":{}}}",
+          "note": "a failed tool",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Not allowed."
+                    }
+                  ],
+                  "isError": true
+                },
+                "jsonrpc": "2.0",
+                "id": 7
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-1",
+              "turnId": "turn-1",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "refuse",
+              "arguments": {},
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\",\"params\":{\"name\":\"explode\",\"arguments\":{}}}",
+          "note": "a broken tool",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "jsonrpc": "2.0",
+                "id": 8,
+                "error": {
+                  "code": -32603,
+                  "message": "The explode tool broke."
+                }
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-1",
+              "turnId": "turn-1",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "explode",
+              "arguments": {},
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"missing\",\"arguments\":{}}}",
+          "note": "an unknown tool",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "jsonrpc": "2.0",
+                "id": 9,
+                "error": {
+                  "code": -32603,
+                  "message": "Unknown codebot tool: missing"
+                }
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{},\"_meta\":{\"progressToken\":\"p1\"}}}",
+          "note": "with a progress token",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "{}"
+                    }
+                  ],
+                  "isError": false
+                },
+                "jsonrpc": "2.0",
+                "id": 10
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-1",
+              "turnId": "turn-1",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "echo",
+              "arguments": {},
+              "detachAfterMs": null,
+              "subagent": false
+            }
+          ]
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"nope/nothing\"}",
+          "note": "an unknown method",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "jsonrpc": "2.0",
+                "id": 11,
+                "error": {
+                  "code": -32601,
+                  "message": "Method not found"
+                }
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "[{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"ping\"},{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"tools/list\"}]",
+          "note": "a batch",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {},
+                "jsonrpc": "2.0",
+                "id": 12
+              }
+            },
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "tools": [
+                    {
+                      "name": "echo",
+                      "description": "Says the arguments back.",
+                      "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "name": "picture",
+                      "description": "A picture.",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "refuse",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "explode",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    }
+                  ]
+                },
+                "jsonrpc": "2.0",
+                "id": 13
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json",
+            "mcp-protocol-version": "1999-01-01"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":14,\"method\":\"ping\"}",
+          "note": "an unsupported protocol version",
+          "status": 400,
+          "contentType": "application/json",
+          "allow": null,
+          "answer": {
+            "jsonrpc": "2.0",
+            "error": {
+              "code": -32000,
+              "message": "Bad Request: Unsupported protocol version: 1999-01-01 (supported versions: 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05, 2024-10-07)"
+            },
+            "id": null
+          },
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":15,\"method\":\"ping\"}",
+          "note": "no event-stream accept",
+          "status": 406,
+          "contentType": "application/json",
+          "allow": null,
+          "answer": {
+            "jsonrpc": "2.0",
+            "error": {
+              "code": -32000,
+              "message": "Not Acceptable: Client must accept both application/json and text/event-stream"
+            },
+            "id": null
+          },
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "text/plain"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":16,\"method\":\"ping\"}",
+          "note": "a text body",
+          "status": 415,
+          "contentType": "application/json",
+          "allow": null,
+          "answer": {
+            "jsonrpc": "2.0",
+            "error": {
+              "code": -32000,
+              "message": "Unsupported Media Type: Content-Type must be application/json"
+            },
+            "id": null
+          },
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{ not json",
+          "note": "invalid JSON",
+          "status": 500,
+          "contentType": "application/json",
+          "allow": null,
+          "answer": {
+            "jsonrpc": "2.0",
+            "id": null,
+            "error": {
+              "code": -32603,
+              "message": "Internal MCP bridge error."
+            }
+          },
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"hello\":\"world\"}",
+          "note": "not JSON-RPC",
+          "status": 500,
+          "contentType": "application/json",
+          "allow": null,
+          "answer": {
+            "jsonrpc": "2.0",
+            "id": null,
+            "error": {
+              "code": -32603,
+              "message": "Internal MCP bridge error."
+            }
+          },
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "",
+          "note": "an empty body",
+          "status": 400,
+          "contentType": "application/json",
+          "allow": null,
+          "answer": {
+            "jsonrpc": "2.0",
+            "error": {
+              "code": -32700,
+              "message": "Parse error: Invalid JSON"
+            },
+            "id": null
+          },
+          "calls": []
+        },
+        {
+          "op": "setThreadId",
+          "session": "s1",
+          "args": ["thread-1b"],
+          "note": "the thread id changes",
+          "result": null,
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":17,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{\"after\":\"rename\"}}}",
+          "note": "a call after the rename",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "{\"after\":\"rename\"}"
+                    }
+                  ],
+                  "isError": false
+                },
+                "jsonrpc": "2.0",
+                "id": 17
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-1b",
+              "turnId": "turn-1",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "echo",
+              "arguments": {
+                "after": "rename"
+              },
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        },
+        {
+          "op": "close",
+          "session": "s1",
+          "note": "close",
+          "result": null,
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":18,\"method\":\"ping\"}",
+          "note": "after close",
+          "status": 401,
+          "contentType": "application/json",
+          "allow": null,
+          "answer": {
+            "error": "unauthorized"
+          },
+          "calls": []
+        }
+      ]
+    },
+    {
+      "name": "a dropped route gets a new token",
+      "sessions": [
+        {
+          "name": "s1",
+          "thread": "thread-1",
+          "turn": null,
+          "namespaces": [
+            {
+              "name": "codebot",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "echo",
+                  "description": "Says the arguments back.",
+                  "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "picture",
+                  "description": "A picture.",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "refuse",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "explode",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "created": [
+        {
+          "session": "s1",
+          "servers": [
+            {
+              "type": "http",
+              "name": "codebot",
+              "url": "http://127.0.0.1:<port>/mcp",
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer <token:1>"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "op": "dropped",
+          "session": "s1",
+          "args": [0, 1000],
+          "note": "never listed, long ago: dropped",
+          "result": true,
+          "calls": []
+        },
+        {
+          "op": "renew",
+          "session": "s1",
+          "note": "renew",
+          "result": [
+            {
+              "type": "http",
+              "name": "codebot",
+              "url": "http://127.0.0.1:<port>/mcp",
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer <token:2>"
+                }
+              ]
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+          "note": "the new token lists",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "tools": [
+                    {
+                      "name": "echo",
+                      "description": "Says the arguments back.",
+                      "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "name": "picture",
+                      "description": "A picture.",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "refuse",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "explode",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    }
+                  ]
+                },
+                "jsonrpc": "2.0",
+                "id": 1
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}",
+          "note": "the old token still answers",
+          "auth": "first",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "tools": [
+                    {
+                      "name": "echo",
+                      "description": "Says the arguments back.",
+                      "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "name": "picture",
+                      "description": "A picture.",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "refuse",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "explode",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    }
+                  ]
+                },
+                "jsonrpc": "2.0",
+                "id": 2
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "dropped",
+          "session": "s1",
+          "args": ["now", 1000],
+          "note": "listed after the renewal: not dropped",
+          "result": false,
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{}}}",
+          "note": "no active turn: a new turn id",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "{}"
+                    }
+                  ],
+                  "isError": false
+                },
+                "jsonrpc": "2.0",
+                "id": 3
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-1",
+              "turnId": "<uuid>",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "echo",
+              "arguments": {},
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a shared folder",
+      "sessions": [
+        {
+          "name": "s1",
+          "thread": "thread-1",
+          "turn": "turn-1",
+          "namespaces": [
+            {
+              "name": "codebot",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "echo",
+                  "description": "Says the arguments back.",
+                  "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "picture",
+                  "description": "A picture.",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "refuse",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "explode",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          ],
+          "directory": "/work/project"
+        },
+        {
+          "name": "s2",
+          "thread": "thread-2",
+          "turn": "turn-2",
+          "namespaces": [
+            {
+              "name": "codebot",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "other",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          ],
+          "directory": "/work/project"
+        },
+        {
+          "name": "s3",
+          "thread": "thread-3",
+          "turn": null,
+          "namespaces": [
+            {
+              "name": "codebot",
+              "tools": [
+                {
+                  "type": "function",
+                  "name": "echo",
+                  "description": "Says the arguments back.",
+                  "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "picture",
+                  "description": "A picture.",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "refuse",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                },
+                {
+                  "type": "function",
+                  "name": "explode",
+                  "inputSchema": {
+                    "type": "object"
+                  }
+                }
+              ]
+            }
+          ],
+          "directory": "/work/other"
+        }
+      ],
+      "created": [
+        {
+          "session": "s1",
+          "servers": [
+            {
+              "type": "http",
+              "name": "codebot",
+              "url": "http://127.0.0.1:<port>/mcp",
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer <token:1>"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "session": "s2",
+          "servers": [
+            {
+              "type": "http",
+              "name": "codebot",
+              "url": "http://127.0.0.1:<port>/mcp",
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer <token:1>"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "session": "s3",
+          "servers": [
+            {
+              "type": "http",
+              "name": "codebot",
+              "url": "http://127.0.0.1:<port>/mcp",
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer <token:2>"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+          "note": "both members' tools",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "tools": [
+                    {
+                      "name": "other",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "echo",
+                      "description": "Says the arguments back.",
+                      "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "name": "picture",
+                      "description": "A picture.",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "refuse",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "explode",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    }
+                  ]
+                },
+                "jsonrpc": "2.0",
+                "id": 1
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s2",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}",
+          "note": "the same route",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "tools": [
+                    {
+                      "name": "other",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "echo",
+                      "description": "Says the arguments back.",
+                      "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "name": "picture",
+                      "description": "A picture.",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "refuse",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "explode",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    }
+                  ]
+                },
+                "jsonrpc": "2.0",
+                "id": 2
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{}}}",
+          "note": "two members in a turn: no session named",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "error": {
+                  "code": -32603,
+                  "message": "The codebot call did not name its session."
+                }
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"other\",\"arguments\":{},\"_meta\":{\"ai.opencode/sessionID\":\"thread-2\"}}}",
+          "note": "named session",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "error": {
+                  "code": -32603,
+                  "message": "The other tool broke."
+                }
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-2",
+              "turnId": "turn-2",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "other",
+              "arguments": {},
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{},\"_meta\":{\"ai.opencode/sessionID\":\"thread-9\"}}}",
+          "note": "a subagent's session",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "jsonrpc": "2.0",
+                "id": 5,
+                "error": {
+                  "code": -32603,
+                  "message": "The codebot call did not name its session."
+                }
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s3",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{}}}",
+          "note": "another folder",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "{}"
+                    }
+                  ],
+                  "isError": false
+                },
+                "jsonrpc": "2.0",
+                "id": 6
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-3",
+              "turnId": "<uuid>",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "echo",
+              "arguments": {},
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        },
+        {
+          "op": "close",
+          "session": "s2",
+          "note": "s2 closes",
+          "result": null,
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/list\"}",
+          "note": "only s1's tools",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "tools": [
+                    {
+                      "name": "echo",
+                      "description": "Says the arguments back.",
+                      "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "name": "picture",
+                      "description": "A picture.",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "refuse",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    },
+                    {
+                      "name": "explode",
+                      "inputSchema": {
+                        "type": "object"
+                      }
+                    }
+                  ]
+                },
+                "jsonrpc": "2.0",
+                "id": 7
+              }
+            }
+          ],
+          "calls": []
+        },
+        {
+          "op": "http",
+          "session": "s1",
+          "method": "POST",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "content-type": "application/json"
+          },
+          "body": "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\",\"arguments\":{}}}",
+          "note": "one member in a turn",
+          "status": 200,
+          "contentType": "text/event-stream",
+          "allow": null,
+          "answer": [
+            {
+              "event": "message",
+              "data": {
+                "result": {
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "{}"
+                    }
+                  ],
+                  "isError": false
+                },
+                "jsonrpc": "2.0",
+                "id": 8
+              }
+            }
+          ],
+          "calls": [
+            {
+              "threadId": "thread-1",
+              "turnId": "turn-1",
+              "callId": "<uuid>",
+              "namespace": "codebot",
+              "tool": "echo",
+              "arguments": {},
+              "detachAfterMs": 45000,
+              "subagent": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1072,7 +1072,7 @@ mod tests {
             ports.handle(&call),
             Err("The port providers.ensureProvider waits for its answer, so it cannot be answered at once.".into())
         );
-        open.send(()).unwrap();
+        let _ = open.send(()); // the first, refused call already dropped the waiting side
         let ports_for_call = Arc::clone(&ports);
         let answer = ports_for_call.handle_async(&call).await.unwrap();
         assert_eq!(answer["provider"], "codex");

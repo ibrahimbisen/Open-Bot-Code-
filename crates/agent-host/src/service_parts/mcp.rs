@@ -1,0 +1,371 @@
+//! The MCP part of the agent service (`#mcp` of `agent-service.ts`): the gateway of `codebot_mcp::gateway`
+//! (`agent/mcp-gateway.ts`, without OAuth) on the app database, the 15 MCP methods of `AgentService`, the thread
+//! lifecycle's MCP options and ports, and the MCP redaction of the host.
+//!
+//! Owner: AGENT-ATTN. The gateway is made on first use ([`gateway`]); the app's values come in through the setters
+//! ([`set_agent_access`], [`set_tool_runtimes`], [`set_computer_use_server`]), and until a setter runs the answer is
+//! the one of an app without that value (every agent may use every server, no tool runtimes, no computer use).
+use crate::error::{AgentError, AgentResult};
+use crate::host::{AgentHost, ReportedError};
+use crate::ports::{Answer, PortRequest};
+use codebot_db::endpoints::MainDb;
+use codebot_mcp::gateway::{GatewayHooks, GatewayOptions, McpGateway, McpServerDrop, RefreshTiming, TestOptions};
+use codebot_mcp::probe::{ProbeEnv, SignInPlace};
+use codebot_mcp::shapes::{EndpointSource, McpToolRuntimes, Platform, usable_mcp_servers};
+use codebot_mcp::store::{McpRows, McpServerStore};
+use codebot_mcp::{BoxFuture, Failure};
+use codebot_runtime::tools::net::mcp::McpServerConfig;
+use serde_json::{Value, json};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock, Weak};
+
+/// `mcpAgentAccess(mcpServerId, agentId)`: whether an agent may use a saved server (REV-BD's access store,
+/// `channels::mcp_servers::mcp_access_store(context).allows_agent`).
+pub type AgentAccess = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
+/// `credentials.mcpToolRuntimes()`: the app's tool runtimes (bin folders, command aliases, catalog command).
+pub type ToolRuntimesSource = Arc<dyn Fn() -> McpToolRuntimes + Send + Sync>;
+/// `computerUseMcpServer()`: the built-in computer use server, when it is on.
+pub type ComputerUseSource = Arc<dyn Fn() -> Option<McpServerConfig> + Send + Sync>;
+
+/// The MCP state of the host ([`crate::service_parts::Parts::mcp`]).
+#[derive(Default)]
+pub struct McpPart {
+    gateway: OnceLock<McpGateway>,
+    agent_access: RwLock<Option<AgentAccess>>,
+    tool_runtimes: Arc<RwLock<Option<ToolRuntimesSource>>>,
+    computer_use: Arc<RwLock<Option<ComputerUseSource>>>,
+}
+
+/// The `db:mcp.*` calls of the store on the app database (`McpServerStore(store.database)`).
+struct Rows(Arc<MainDb>);
+
+impl McpRows for Rows {
+    fn call(&self, method: &str, input: &Value) -> Result<Value, Failure> {
+        self.0.call(method, input).map_err(|error| Failure::error(error.message))
+    }
+}
+
+/// The gateway's hooks: `#emitError(code, error)`, `#threads.refreshAllAgentRuntimes(timing)`, `logger.warn`.
+struct Hooks(Weak<AgentHost>);
+
+impl GatewayHooks for Hooks {
+    fn emit_error(&self, code: &str, text: &str) {
+        if let Some(host) = self.0.upgrade() {
+            host.emit_error(code, &ReportedError::error(text, None), None, None, None);
+        }
+    }
+
+    fn refresh_all_agent_runtimes(&self, timing: RefreshTiming) -> BoxFuture<'_, Result<(), Failure>> {
+        Box::pin(async move {
+            let Some(host) = self.0.upgrade() else { return Ok(()) };
+            crate::engine_routes::thread_calls::refresh_all_agent_runtimes(&host, timing.as_str())
+                .await
+                .map_err(|error| Failure::error(error.message))
+        })
+    }
+
+    fn warn(&self, message: &str, data: Value) {
+        tracing::warn!(target: "mcp-gateway", data = %data, "{message}");
+    }
+}
+
+/// `new Date().toISOString()`.
+fn now_iso() -> String {
+    let millis = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX));
+    codebot_db::schema::iso_from_millis(millis)
+}
+
+/// The folders of the probe and the lookup: the host's home folder (`os.homedir()`) and the process launch path.
+fn platform(host: &AgentHost) -> Platform {
+    Platform { home: host.home().display().to_string(), launch_path: Platform::current().launch_path }
+}
+
+/// The host's gateway (made on the first call).
+pub fn gateway(host: &AgentHost) -> McpGateway {
+    let part = &host.parts().mcp;
+    part.gateway
+        .get_or_init(|| {
+            let me = host.arc().map(|host| Arc::downgrade(&host)).unwrap_or_default();
+            let runtimes = Arc::clone(&part.tool_runtimes);
+            let computer_use = Arc::clone(&part.computer_use);
+            McpGateway::new(GatewayOptions {
+                servers: McpServerStore::new(Arc::new(Rows(Arc::clone(host.main_db())))),
+                tool_runtimes: Arc::new(move || {
+                    let source = runtimes.read().unwrap_or_else(PoisonError::into_inner).clone();
+                    source.map_or_else(McpToolRuntimes::none, |source| source())
+                }),
+                computer_use_mcp_server: Arc::new(move || {
+                    let source = computer_use.read().unwrap_or_else(PoisonError::into_inner).clone();
+                    source.and_then(|source| source())
+                }),
+                github_connector: None,
+                hooks: Arc::new(Hooks(me)),
+                probe: ProbeEnv { fetch: codebot_mcp::fetch::global(), platform: platform(host) },
+                now: Arc::new(now_iso),
+            })
+        })
+        .clone()
+}
+
+/// Sets `mcpAgentAccess` (the core's host builder: the access store's `allows_agent`).
+pub fn set_agent_access(host: &AgentHost, access: AgentAccess) {
+    *host.parts().mcp.agent_access.write().unwrap_or_else(PoisonError::into_inner) = Some(access);
+}
+
+/// Sets `credentials.mcpToolRuntimes` (the provider runtimes' bin folders and aliases).
+pub fn set_tool_runtimes(host: &AgentHost, source: ToolRuntimesSource) {
+    *host.parts().mcp.tool_runtimes.write().unwrap_or_else(PoisonError::into_inner) = Some(source);
+}
+
+/// Sets `computerUseMcpServer` (the computer use feature).
+pub fn set_computer_use_server(host: &AgentHost, source: ComputerUseSource) {
+    *host.parts().mcp.computer_use.write().unwrap_or_else(PoisonError::into_inner) = Some(source);
+}
+
+/// The error of a failed MCP call, as `runCauseEffect` throws the cause of `AgentLifecycleFailed`.
+fn failed(failure: Failure) -> AgentError {
+    match failure.name.as_str() {
+        "Error" => AgentError::new(failure.message),
+        // Electron sends the runtime errors with their name and without a reference (`withReference`).
+        "TypeError" | "SyntaxError" | "ReferenceError" | "RangeError" => {
+            let mut error = AgentError::new(failure.message);
+            error.reference = None;
+            error.name = Some(failure.name);
+            error
+        }
+        name => AgentError::tagged(failure.message, name),
+    }
+}
+
+fn configs_json(configs: &[McpServerConfig]) -> Vec<Value> {
+    configs.iter().map(McpServerConfig::to_json).collect()
+}
+
+/// The `config` of `SaveMcpServerInput` / `TestMcpServerInput` (the channel decoder checked it).
+fn input_config(input: &Value) -> AgentResult<McpServerConfig> {
+    McpServerConfig::from_json(&input["config"]).ok_or_else(|| AgentError::invalid("Invalid MCP server."))
+}
+
+fn input_text<'a>(input: &'a Value, key: &str) -> &'a str {
+    input[key].as_str().unwrap_or_default()
+}
+
+fn test_result((tool_count, error): (u64, Option<String>)) -> Value {
+    json!({ "toolCount": tool_count, "error": error })
+}
+
+/// `#mcpServersFor(configs, agentId)`: without an agent (or without an access source) every server; with one, the
+/// saved servers the agent may use and every built-in one.
+fn servers_for(
+    host: &AgentHost,
+    configs: Vec<McpServerConfig>,
+    agent_id: Option<&str>,
+) -> AgentResult<Vec<McpServerConfig>> {
+    let access = host.parts().mcp.agent_access.read().unwrap_or_else(PoisonError::into_inner).clone();
+    let (Some(agent_id), Some(allows)) = (agent_id, access) else { return Ok(configs) };
+    let saved: Vec<String> = gateway(host).list().map_err(failed)?.into_iter().map(|server| server.id).collect();
+    Ok(configs.into_iter().filter(|config| !saved.contains(&config.id) || allows(&config.id, agent_id)).collect())
+}
+
+// ---------------------------------------------------------------- the AgentService methods
+
+/// `listMcpServers()`.
+pub fn list_mcp_servers(host: &AgentHost) -> AgentResult<Vec<Value>> {
+    Ok(configs_json(&gateway(host).list().map_err(failed)?))
+}
+
+/// `enabledMcpServers(agentId?)`.
+pub fn enabled_mcp_servers(host: &AgentHost, agent_id: Option<&str>) -> AgentResult<Vec<Value>> {
+    let enabled = gateway(host).enabled().map_err(failed)?;
+    Ok(configs_json(&servers_for(host, enabled, agent_id)?))
+}
+
+/// `listMcpSignIns()`.
+pub fn list_mcp_sign_ins(host: &AgentHost) -> AgentResult<Vec<Value>> {
+    gateway(host).sign_ins().map_err(failed)
+}
+
+/// `saveMcpServer({ config })`.
+pub async fn save_mcp_server(host: &AgentHost, input: &Value) -> AgentResult<Vec<Value>> {
+    let config = input_config(input)?;
+    Ok(configs_json(&gateway(host).save(&config).await.map_err(failed)?))
+}
+
+/// `removeMcpServer({ mcpServerId })`.
+pub async fn remove_mcp_server(host: &AgentHost, input: &Value) -> AgentResult<Vec<Value>> {
+    Ok(configs_json(&gateway(host).remove(input_text(input, "mcpServerId")).await.map_err(failed)?))
+}
+
+/// `setMcpServerEnabled({ mcpServerId, enabled })`.
+pub async fn set_mcp_server_enabled(host: &AgentHost, input: &Value) -> AgentResult<Vec<Value>> {
+    let enabled = input["enabled"].as_bool().unwrap_or(false);
+    Ok(configs_json(&gateway(host).set_enabled(input_text(input, "mcpServerId"), enabled).await.map_err(failed)?))
+}
+
+/// `TestMcpServerOptions` (`interactive`, `storedCredentials`, `signInPlace`; the opener is the caller's).
+fn test_options(options: &Value) -> TestOptions {
+    TestOptions {
+        interactive: options["interactive"].as_bool().unwrap_or(false),
+        stored_credentials: options["storedCredentials"].as_bool().unwrap_or(false),
+        sign_in_place: options["signInPlace"].as_str().and_then(SignInPlace::parse),
+    }
+}
+
+/// `testMcpServer({ config }, options)`.
+pub async fn test_mcp_server(host: &AgentHost, input: &Value, options: &Value) -> AgentResult<Value> {
+    let config = input_config(input)?;
+    Ok(test_result(gateway(host).test(&config, test_options(options)).await.map_err(failed)?))
+}
+
+/// `signInMcpServer({ config }, open, deepLinkRedirectUrl)`. Without OAuth the sign-in is the interactive test.
+pub async fn sign_in_mcp_server(
+    host: &AgentHost,
+    input: &Value,
+    _deep_link_redirect_url: Option<&str>,
+) -> AgentResult<Value> {
+    let config = input_config(input)?;
+    Ok(test_result(gateway(host).sign_in(&config).await.map_err(failed)?))
+}
+
+/// `signOutMcpServer({ mcpServerId })`.
+pub fn sign_out_mcp_server(host: &AgentHost, input: &Value) -> AgentResult<Vec<Value>> {
+    gateway(host).sign_out(input_text(input, "mcpServerId")).map_err(failed)
+}
+
+/// `cancelMcpSignIn({ url })`.
+pub fn cancel_mcp_sign_in(host: &AgentHost, input: &Value) {
+    gateway(host).cancel_sign_in(input_text(input, "url"));
+}
+
+/// `mcpSignInLink({ url })`.
+pub fn mcp_sign_in_link(host: &AgentHost, input: &Value) -> Option<String> {
+    gateway(host).sign_in_link(input_text(input, "url"))
+}
+
+/// `receiveMcpSignInAddress({ url, address })`: `"received"`, `"invalid"` or `"ended"`.
+pub fn receive_mcp_sign_in_address(host: &AgentHost, input: &Value) -> Value {
+    json!(gateway(host).receive_sign_in_address(input_text(input, "url"), input_text(input, "address")))
+}
+
+/// `mcpSignInApp({ mcpServerId })`.
+pub fn mcp_sign_in_app(host: &AgentHost, input: &Value) -> Value {
+    gateway(host).sign_in_app(input_text(input, "mcpServerId"))
+}
+
+/// `saveMcpSignInApp(input)` and `removeMcpSignInApp(input)`: this computer keeps no sign-in app, so both fail with
+/// the gateway's text (no server, or sign-in apps unavailable).
+pub fn change_mcp_sign_in_app(host: &AgentHost, input: &Value) -> AgentResult<Value> {
+    let gateway = gateway(host);
+    let mcp_server_id = input_text(input, "mcpServerId");
+    gateway.sign_in_app_target(mcp_server_id).map_err(failed)?;
+    Ok(gateway.sign_in_app(mcp_server_id))
+}
+
+/// `#mcp.redact(text)`: the process redaction with the MCP values of the agents' servers masked.
+pub fn redact(host: &AgentHost, text: &str) -> String {
+    gateway(host).redact(text)
+}
+
+/// `#mcp.redactForAgent(text)` (the tool router's `redactMcpForAgent`).
+pub fn redact_for_agent(host: &AgentHost, text: &str) -> String {
+    gateway(host).redact_for_agent(text)
+}
+
+// ---------------------------------------------------------------- the thread lifecycle
+
+fn configs_arg(value: &Value) -> Vec<McpServerConfig> {
+    value.as_array().map(|list| list.iter().filter_map(McpServerConfig::from_json).collect()).unwrap_or_default()
+}
+
+fn drops_arg(value: &Value) -> Vec<McpServerDrop> {
+    let text = |drop: &Value, key: &str| drop[key].as_str().unwrap_or_default().to_owned();
+    let list = value.as_array().map(Vec::as_slice).unwrap_or_default();
+    list.iter()
+        .map(|drop| McpServerDrop {
+            name: text(drop, "name"),
+            reason: text(drop, "reason"),
+            detail: text(drop, "detail"),
+            sign_in: drop["signIn"].as_bool().unwrap_or(false),
+        })
+        .collect()
+}
+
+/// `mcpShapes.usableMcpServers(configs, toolRuntimes, withEndpoint, agentId)`: the lookup with the gateway's tool
+/// runtimes (the JSON copy of the engine has no catalog command function) and, with `withEndpoint`, the gateway as
+/// `options.mcpEndpoint`.
+async fn usable(
+    host: Arc<AgentHost>,
+    configs: Vec<McpServerConfig>,
+    with_endpoint: bool,
+    agent_id: Option<String>,
+) -> Result<Value, String> {
+    let gateway = gateway(&host);
+    let endpoint = with_endpoint.then_some(&gateway as &dyn EndpointSource);
+    let tools = gateway.tool_runtimes();
+    let found = usable_mcp_servers(&configs, &tools, endpoint, agent_id.as_deref(), &platform(&host))
+        .await
+        .map_err(|failure| failure.message)?;
+    Ok(Value::Array(found.iter().map(codebot_mcp::shapes::UsableMcpServer::to_json).collect()))
+}
+
+/// The thread lifecycle's MCP options (`set_option_source`), its `threads` ports (`mcpShapes.usableMcpServers`,
+/// `toolRuntimes.catalogCommand`, `hooks.reportMcpDrops`) and the host's MCP redactor. In `install_parts`, after
+/// `engine_routes::install` (a later port answer replaces the earlier one).
+pub fn install(host: &Arc<AgentHost>) {
+    use crate::engine_routes::thread_ports::set_option_source;
+    let weak = Arc::downgrade(host);
+    let me = weak.clone();
+    set_option_source(
+        host,
+        "mcpServers",
+        Arc::new(move |args: &[Value]| {
+            let Some(host) = me.upgrade() else { return json!([]) };
+            let agent_id = args.first().and_then(Value::as_str);
+            match enabled_mcp_servers(&host, agent_id) {
+                Ok(servers) => Value::Array(servers),
+                Err(error) => {
+                    tracing::warn!(error = %error.message, "Could not read the MCP servers.");
+                    json!([])
+                }
+            }
+        }),
+    );
+    let me = weak.clone();
+    set_option_source(
+        host,
+        "mcpToolRuntimes",
+        Arc::new(move |_: &[Value]| {
+            me.upgrade().map_or_else(|| McpToolRuntimes::none().shown(), |host| gateway(&host).tool_runtimes().shown())
+        }),
+    );
+    set_option_source(host, "mcpProxiedServerIds", Arc::new(|_: &[Value]| json!([])));
+    set_option_source(host, "mcpProxyFingerprint", Arc::new(|_: &[Value]| Value::Null));
+    let me = weak.clone();
+    host.set_mcp_redactor(Box::new(move |text| {
+        me.upgrade().map_or_else(|| text.to_owned(), |host| redact(&host, text))
+    }));
+
+    let ports = host.ports();
+    let me = weak.clone();
+    ports.answer_async("threads", "mcpShapes.usableMcpServers", move |request: &mut PortRequest<'_>| {
+        let Some(host) = me.upgrade() else { return Answer::Now(Err(AgentError::text("error.app.notReady").message)) };
+        let configs = configs_arg(request.arg(0));
+        let with_endpoint = request.arg(2).as_bool().unwrap_or(false);
+        let agent_id = request.arg(3).as_str().map(str::to_owned);
+        Answer::Later(Box::pin(usable(host, configs, with_endpoint, agent_id)))
+    });
+    let me = weak.clone();
+    ports.answer("threads", "toolRuntimes.catalogCommand", move |request| {
+        let host = me.upgrade().ok_or_else(|| AgentError::text("error.app.notReady").message)?;
+        let Some(config) = McpServerConfig::from_json(request.arg(0)) else { return Ok(Value::Null) };
+        Ok(gateway(&host).tool_runtimes().catalog_command_json(&config))
+    });
+    let me = weak;
+    ports.answer("threads", "hooks.reportMcpDrops", move |request| {
+        let host = me.upgrade().ok_or_else(|| AgentError::text("error.app.notReady").message)?;
+        let provider = request.arg(0).as_str().unwrap_or_default().to_owned();
+        gateway(&host).report_drops(&provider, &drops_arg(request.arg(1)));
+        Ok(Value::Null)
+    });
+}

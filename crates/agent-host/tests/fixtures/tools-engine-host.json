@@ -1,0 +1,423 @@
+{
+  "uuid": "00000000-0000-4000-8000-000000000000",
+  "scenarios": [
+    {
+      "name": "sidebar sections",
+      "requests": [
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "list_sections",
+            "arguments": {}
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "create_section",
+            "arguments": {
+              "name": "  Work  "
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "rename_section",
+            "arguments": {
+              "sectionId": "$section",
+              "name": "Home"
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "rename_section",
+            "arguments": {
+              "sectionId": "nope",
+              "name": "Home"
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "assign_agent_section",
+            "arguments": {
+              "agentId": "nobody",
+              "sectionId": null
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "assign_agent_section",
+            "arguments": {
+              "agentId": "nobody",
+              "sectionId": "$section"
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "list_sections"
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "delete_section",
+            "arguments": {
+              "sectionId": "$section"
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "list_sections",
+            "arguments": {}
+          }
+        }
+      ],
+      "responses": [
+        {
+          "id": 1,
+          "result": {
+            "success": true,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"revision\":0,\"sections\":[],\"order\":[\"people\",\"unassigned\"],\"agentAssignments\":{},\"agentOrder\":[]}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "result": {
+            "success": true,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"revision\":1,\"sections\":[{\"id\":\"00000000-0000-4000-8000-000000000000\",\"name\":\"Work\"}],\"order\":[\"people\",\"unassigned\",\"00000000-0000-4000-8000-000000000000\"],\"agentAssignments\":{},\"agentOrder\":[]}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "result": {
+            "success": true,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"revision\":2,\"sections\":[{\"id\":\"00000000-0000-4000-8000-000000000000\",\"name\":\"Home\"}],\"order\":[\"people\",\"unassigned\",\"00000000-0000-4000-8000-000000000000\"],\"agentAssignments\":{},\"agentOrder\":[]}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 4,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"Unknown sidebar section \\\"nope\\\". Use a sectionId from codebot.list_sections, not a section name.\"}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 5,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"Unknown agent or channel. Use an id from codebot.list_agents or codebot.list_channels.\"}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 6,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"Unknown agent or channel. Use an id from codebot.list_agents or codebot.list_channels.\"}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 7,
+          "error": {
+            "code": -32603,
+            "message": "Error: Invalid dynamic tool request."
+          }
+        },
+        {
+          "id": 8,
+          "result": {
+            "success": true,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"revision\":3,\"sections\":[],\"order\":[\"people\",\"unassigned\"],\"agentAssignments\":{},\"agentOrder\":[]}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 9,
+          "result": {
+            "success": true,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"revision\":3,\"sections\":[],\"order\":[\"people\",\"unassigned\"],\"agentAssignments\":{},\"agentOrder\":[]}"
+              }
+            ]
+          }
+        }
+      ],
+      "layout": {
+        "revision": 3,
+        "sections": [],
+        "order": ["people", "unassigned"],
+        "agentAssignments": {},
+        "agentOrder": []
+      }
+    },
+    {
+      "name": "sidebar tools with bad arguments",
+      "requests": [
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "create_section",
+            "arguments": {
+              "name": ""
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "create_section",
+            "arguments": {
+              "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "create_section",
+            "arguments": {
+              "name": "Work",
+              "extra": true
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "create_section",
+            "arguments": "Work"
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "rename_section",
+            "arguments": {
+              "name": "Home"
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "assign_agent_section",
+            "arguments": {
+              "agentId": "",
+              "sectionId": null
+            }
+          }
+        },
+        {
+          "method": "item/tool/call",
+          "params": {
+            "threadId": "thread-1",
+            "turnId": "turn-1",
+            "callId": "call-1",
+            "namespace": "codebot",
+            "tool": "delete_section",
+            "arguments": {}
+          }
+        }
+      ],
+      "responses": [
+        {
+          "id": 1,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"name: Too small: expected string to have >=1 characters Correct the arguments and retry.\"}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 2,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"name: Too big: expected string to have <=40 characters Correct the arguments and retry.\"}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 3,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"Remove unsupported profile fields. Correct the arguments and retry.\"}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 4,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"arguments: Invalid input: expected object, received string Correct the arguments and retry.\"}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 5,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"sectionId: Invalid input: expected string, received undefined Correct the arguments and retry.\"}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 6,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"agentId: Too small: expected string to have >=1 characters Correct the arguments and retry.\"}"
+              }
+            ]
+          }
+        },
+        {
+          "id": 7,
+          "result": {
+            "success": false,
+            "contentItems": [
+              {
+                "type": "inputText",
+                "text": "{\"error\":\"sectionId: Invalid input: expected string, received undefined Correct the arguments and retry.\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "layout": {
+        "revision": 0,
+        "sections": [],
+        "order": ["people", "unassigned"],
+        "agentAssignments": {},
+        "agentOrder": []
+      }
+    }
+  ]
+}

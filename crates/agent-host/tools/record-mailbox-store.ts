@@ -1,5 +1,6 @@
 // biome-ignore-all lint: fixture recorder script, run by hand with bun; it feeds loose JSON to the code under test.
-// Mailbox recorder (AGENT-MAILBOX). Records tests/fixtures/mailbox-store.json from the REAL MailboxStore (with its
+// Mailbox recorder (AGENT-MAILBOX). Records tests/fixtures/mailbox-store.json (and mailbox-host.json, the scenarios of
+// `layout: "host"`: the AgentService methods and the queue channels over the mailbox) from the REAL MailboxStore (with its
 // MailboxDeliveryGate and AttachmentFiles) on a REAL CodeBotDatabase in a temporary folder (no Electron). Each scenario
 // starts from an empty folder; its steps are data, and the Rust replay (tests/mailbox_store.rs) runs the same steps on
 // the Rust mailbox. After each step the file keeps:
@@ -7,6 +8,8 @@
 //   events, receipts                      the new rows of orchestration_events / orchestration_command_receipts
 //   messages, deliveries, attachments,    the rows of the mailbox tables, as stored (the JSON columns as text), when
 //   queueState, reactions, outbox, files  they changed, and every path under the folder
+//   emitted, drains, threadRequests       (host scenarios) the events of the mailbox sync, the drains asked for and
+//                                          the agents whose thread requests changed, when there are any
 // The clock is fake: it starts at 1765000000000 and each step moves it by one second ("advance" moves it more), so the
 // times are compared as they are. Each UUID is `<uuid:n>` (n in the order of first appearance) and the folder is
 // `<root>`, on both sides.
@@ -51,6 +54,8 @@ class FakeDate extends RealDate {
 
 const { Effect } = await import("effect");
 const { MailboxStore } = await import("../../../src/backend/mailbox-store");
+const { MailboxSync } = await import("../../../src/backend/agent/mailbox-sync");
+const { QueueControls } = await import("../../../src/backend/agent/queue-controls");
 const { CodeBotDatabase } = await import("../../../src/backend/codebot-database");
 const { errorReference } = await import("../../../packages/user-errors/src/reference");
 const inputs = await import("../../../src/main/ipc/agent-inputs");
@@ -267,7 +272,11 @@ const LEGACY_EMPTY_V3 = {
 };
 
 type Step = { op: string; args?: unknown[]; save?: string };
-const scenarios: Array<{ name: string; steps: Step[] }> = [
+// `layout: "host"`: the folders of the agent host (the shared folder is `home/CodeBot/Shared`, as the store's
+// `codebotRoot`); the Rust replay runs such a scenario on a whole `AgentHost` and calls the `service.*` steps through
+// its `AgentService`.
+type Scenario = { name: string; layout?: "host"; steps: Step[] };
+const scenarios: Scenario[] = [
   {
     name: "order-and-dedup",
     steps: [
@@ -908,6 +917,299 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "queuedTaskIds", args: ["a1"] },
     ],
   },
+  {
+    // The AgentService methods that the agent host answers from the mailbox (see the `service.*` ops).
+    name: "agent-service",
+    layout: "host",
+    steps: [
+      { op: "start" },
+      { op: "writeFile", args: ["src/notes.txt", "hello notes"] },
+      { op: "writeBase64", args: ["src/pixel.png", PNG] },
+      { op: "writeFile", args: ["src/folder/inner.txt", "inside"] },
+      { op: "writeFile", args: ["src/empty.txt", ""] },
+      {
+        op: "service.prepareAttachments",
+        args: [["${root}/src/notes.txt", "${root}/src/pixel.png"]],
+        save: "d1",
+      },
+      { op: "service.prepareAttachments", args: [["${root}/src/missing.txt"]] },
+      { op: "service.prepareAttachments", args: [["${root}/src/folder"]] },
+      { op: "service.prepareAttachments", args: [["${root}/src/empty.txt"]], save: "d0" },
+      { op: "service.prepareAttachments", args: [[]] },
+      {
+        op: "service.prepareImportedAttachments",
+        args: [
+          ["${root}/src/notes.txt"],
+          [
+            { name: "pic.png", mimeType: "image/png", bytes: { $bytes: PNG } },
+            { name: "data.bin", mimeType: "application/octet-stream", bytes: { $bytes: "AAECAwQF" } },
+          ],
+        ],
+        save: "d2",
+      },
+      { op: "service.prepareImportedAttachments", args: [[], []] },
+      { op: "service.prepareVoiceRecording", args: ["GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYEC"], save: "v1" },
+      { op: "service.prepareVoiceRecording", args: [""] },
+      { op: "service.resolveAttachment", args: ["${d1.0.id}"] },
+      { op: "service.resolveAttachment", args: ["${v1.0.id}"] },
+      { op: "service.resolveAttachment", args: ["missing"] },
+      { op: "service.workflowAttachmentPath", args: ["${d1.1.id}"] },
+      { op: "service.workflowAttachmentPath", args: ["missing"] },
+      { op: "service.keepWorkflowPicture", args: ["missing", ["image/png"]] },
+      { op: "service.keepWorkflowPicture", args: ["${d1.0.id}", ["image/png", "image/jpeg"]] },
+      { op: "service.keepWorkflowPicture", args: ["${d1.1.id}", ["image/png"]], save: "k1" },
+      { op: "service.keepWorkflowPicture", args: ["${d1.1.id}", ["image/png"]] },
+      { op: "service.resolveAttachment", args: ["${k1}"] },
+      { op: "service.workflowAttachmentPath", args: ["${k1}"] },
+      { op: "service.workflowAttachmentPath", args: ["${d1.1.id}"] },
+      { op: "service.discardDraftAttachment", args: ["${d2.1.id}"] },
+      { op: "service.discardDraftAttachment", args: ["${d2.1.id}"] },
+      { op: "service.discardDraftAttachment", args: ["missing"] },
+      { op: "service.resolveAttachment", args: ["${d2.1.id}"] },
+      { op: "enqueue", args: [send(["a1"], "with files", { draftIds: ["${d1.0.id}", "${d2.0.id}"] })], save: "r1" },
+      { op: "service.resolveAttachment", args: ["${d1.0.id}"] },
+      { op: "service.workflowAttachmentPath", args: ["${d2.0.id}"] },
+      { op: "service.keepWorkflowPicture", args: ["${d2.0.id}", ["image/png"]] },
+      { op: "getDelivery", args: ["${r1.deliveries.0.id}"], save: "g1" },
+      { op: "service.resolveAttachment", args: ["${g1.delivery.attachments.0.id}"] },
+      { op: "service.workflowAttachmentPath", args: ["${g1.delivery.attachments.1.id}"] },
+      { op: "deleteStoredFile", args: ["${g1.delivery.attachments.1.id}"] },
+      { op: "service.resolveAttachment", args: ["${g1.delivery.attachments.1.id}"] },
+      { op: "service.workflowAttachmentPath", args: ["${g1.delivery.attachments.1.id}"] },
+      { op: "service.workflowDelivery", args: ["${r1.deliveries.0.id}"] },
+      { op: "service.workflowDelivery", args: ["missing"] },
+      { op: "service.routineRunTurns", args: ["${r1.deliveries.0.id}"] },
+      { op: "markStarting", args: ["${r1.deliveries.0.id}"] },
+      { op: "service.workflowDelivery", args: ["${r1.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${r1.deliveries.0.id}", "turn-1"] },
+      { op: "service.workflowDelivery", args: ["${r1.deliveries.0.id}"] },
+      { op: "markTerminal", args: ["${r1.deliveries.0.id}", "failed", "The provider failed."] },
+      { op: "service.workflowDelivery", args: ["${r1.deliveries.0.id}"] },
+      {
+        op: "enqueue",
+        args: [
+          {
+            sender: {
+              kind: "routine",
+              routineId: "r1",
+              runId: "run-1",
+              routineName: "Daily",
+              scheduledFor: "2025-12-06T05:00:00.000Z",
+            },
+            recipientAgentIds: ["a3"],
+            text: "routine",
+          },
+        ],
+        save: "rt",
+      },
+      { op: "service.routineRunTurns", args: ["${rt.deliveries.0.id}"] },
+      { op: "service.routineRunTurns", args: ["missing"] },
+      { op: "markStarting", args: ["${rt.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${rt.deliveries.0.id}", "turn-r"] },
+      { op: "service.routineRunTurns", args: ["${rt.deliveries.0.id}"] },
+      {
+        op: "enqueue",
+        args: [
+          {
+            sender: agent("a3"),
+            recipientAgentIds: ["a4"],
+            text: "please check",
+            idempotencyKey: "a3:turn-r:call-1",
+          },
+        ],
+        save: "req",
+      },
+      { op: "service.routineRunTurns", args: ["${rt.deliveries.0.id}"] },
+      { op: "markStarting", args: ["${req.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${req.deliveries.0.id}", "turn-q"] },
+      {
+        op: "enqueue",
+        args: [
+          {
+            sender: agent("a4"),
+            recipientAgentIds: ["a3"],
+            text: "checked",
+            replyToMessageId: "${req.messageId}",
+            expectsReply: false,
+          },
+        ],
+        save: "ans",
+      },
+      { op: "markTerminal", args: ["${req.deliveries.0.id}", "completed", null] },
+      { op: "service.routineRunTurns", args: ["${rt.deliveries.0.id}"] },
+      { op: "markStarting", args: ["${ans.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${ans.deliveries.0.id}", "turn-r2"] },
+      { op: "service.routineRunTurns", args: ["${rt.deliveries.0.id}"] },
+      { op: "markTerminal", args: ["${ans.deliveries.0.id}", "completed", null] },
+      { op: "service.routineRunTurns", args: ["${rt.deliveries.0.id}"] },
+      { op: "service.workflowDelivery", args: ["${ans.deliveries.0.id}"] },
+      { op: "start" },
+      { op: "service.resolveAttachment", args: ["${d1.0.id}"] },
+      { op: "service.resolveAttachment", args: ["${g1.delivery.attachments.0.id}"] },
+      { op: "service.resolveAttachment", args: ["${k1}"] },
+      { op: "deleteStoredFile", args: ["${k1}"] },
+      { op: "service.resolveAttachment", args: ["${k1}"] },
+      { op: "service.keepWorkflowPicture", args: ["${v1.0.id}", ["audio/webm"]] },
+      { op: "service.routineRunTurns", args: ["${rt.deliveries.0.id}"] },
+      { op: "service.workflowDelivery", args: ["${rt.deliveries.0.id}"] },
+    ],
+  },
+  {
+    // The queue channels through the real QueueControls and MailboxSync (see the `queue.*` ops): results, errors, the
+    // `queue-changed` events, the drains asked for and the thread requests that changed.
+    name: "queue-channels",
+    layout: "host",
+    steps: [
+      { op: "start" },
+      { op: "enqueue", args: [send(["a1"], "first")], save: "q1" },
+      { op: "enqueue", args: [send(["a1"], "second")], save: "q2" },
+      { op: "enqueue", args: [send(["a1"], "third")], save: "q3" },
+      {
+        op: "enqueue",
+        args: [{ sender: agent("a2"), recipientAgentIds: ["a1"], text: "from a2", idempotencyKey: "a2:turn-x:call-1" }],
+        save: "q4",
+      },
+      { op: "queue.listQueue", args: ["a1"] },
+      { op: "queue.listQueue", args: ["nobody"] },
+      { op: "queue.listActiveQueues", args: [["a1", "a2", "nobody"]] },
+      {
+        op: "queue.reorder",
+        args: [{ agentId: "a1", deliveryIds: ["${q3.deliveries.0.id}", "${q1.deliveries.0.id}"] }],
+      },
+      { op: "queue.listQueue", args: ["a1"] },
+      { op: "queue.reorder", args: [{ agentId: "a1", deliveryIds: ["missing"] }] },
+      { op: "queue.cancel", args: ["a1", "${q2.deliveries.0.id}"] },
+      { op: "queue.cancel", args: ["a1", "${q2.deliveries.0.id}"] },
+      { op: "queue.cancel", args: ["a1", "missing"] },
+      { op: "queue.cancel", args: ["a1", "${q4.deliveries.0.id}"] },
+      { op: "writeFile", args: ["src/edit.txt", "edit file"] },
+      { op: "prepareAttachments", args: [["${root}/src/edit.txt"]], save: "d1" },
+      {
+        op: "queue.update",
+        args: [
+          {
+            agentId: "a1",
+            deliveryId: "${q1.deliveries.0.id}",
+            text: "first, changed",
+            keepAttachmentIds: [],
+            attachmentDraftIds: ["${d1.0.id}"],
+          },
+          { kind: "user" },
+        ],
+      },
+      {
+        op: "queue.update",
+        args: [{ agentId: "a1", deliveryId: "missing", text: "x", keepAttachmentIds: [], attachmentDraftIds: [] }],
+      },
+      {
+        op: "queue.edit",
+        args: ["a1", { action: "begin", deliveryId: "${q3.deliveries.0.id}", editId: "e1" }],
+      },
+      { op: "queue.listQueue", args: ["a1"] },
+      {
+        op: "queue.edit",
+        args: ["a1", { action: "begin", deliveryId: "${q3.deliveries.0.id}", editId: "e2" }],
+      },
+      { op: "prepareAttachments", args: [["${root}/src/edit.txt"]], save: "d2" },
+      {
+        op: "queue.edit",
+        args: [
+          "a1",
+          {
+            action: "retain-attachments",
+            deliveryId: "${q3.deliveries.0.id}",
+            editId: "e1",
+            attachmentDraftIds: ["${d2.0.id}"],
+          },
+        ],
+      },
+      {
+        op: "queue.edit",
+        args: [
+          "a1",
+          {
+            action: "save",
+            deliveryId: "${q3.deliveries.0.id}",
+            editId: "e1",
+            text: "third, edited",
+            keepAttachmentIds: [],
+            attachmentDraftIds: ["${d2.0.id}"],
+          },
+          { kind: "user" },
+        ],
+      },
+      {
+        op: "queue.edit",
+        args: [
+          "a1",
+          {
+            action: "save",
+            deliveryId: "${q3.deliveries.0.id}",
+            editId: "e1",
+            text: "third, edited",
+            keepAttachmentIds: [],
+            attachmentDraftIds: ["${d2.0.id}"],
+          },
+        ],
+      },
+      {
+        op: "queue.edit",
+        args: [
+          "a1",
+          {
+            action: "save",
+            deliveryId: "${q3.deliveries.0.id}",
+            editId: "e1",
+            text: "other text",
+            keepAttachmentIds: [],
+            attachmentDraftIds: [],
+          },
+        ],
+      },
+      { op: "queue.edit", args: ["a1", { action: "begin", deliveryId: "${q3.deliveries.0.id}", editId: "e1" }] },
+      { op: "queue.edit", args: ["a1", { action: "cancel", deliveryId: "${q3.deliveries.0.id}", editId: "e1" }] },
+      { op: "queue.edit", args: ["a1", { action: "begin", deliveryId: "${q1.deliveries.0.id}", editId: "e3" }] },
+      { op: "queue.edit", args: ["a1", { action: "cancel", deliveryId: "${q1.deliveries.0.id}", editId: "e3" }] },
+      { op: "queue.edit", args: ["a1", { action: "cancel", deliveryId: "${q1.deliveries.0.id}", editId: "e3" }] },
+      { op: "queue.edit", args: ["a1", { action: "begin", deliveryId: "${q1.deliveries.0.id}", editId: "e3" }] },
+      { op: "queue.assign", args: ["${q1.deliveries.0.id}"] },
+      { op: "queue.cancel", args: ["a1", "${q1.deliveries.0.id}"] },
+      { op: "queue.edit", args: ["a1", { action: "begin", deliveryId: "${q1.deliveries.0.id}", editId: "e4" }] },
+      {
+        op: "queue.update",
+        args: [
+          {
+            agentId: "a1",
+            deliveryId: "${q1.deliveries.0.id}",
+            text: "x",
+            keepAttachmentIds: [],
+            attachmentDraftIds: [],
+          },
+        ],
+      },
+      { op: "queue.reorder", args: [{ agentId: "a1", deliveryIds: ["${q1.deliveries.0.id}"] }] },
+      { op: "enqueue", args: [send(["a1"], "task work", { taskId: "t1" })], save: "t1" },
+      { op: "enqueue", args: [send(["a1"], "task more", { taskId: "t1" })], save: "t2" },
+      { op: "queue.reorder", args: [{ agentId: "a1", deliveryIds: ["${t2.deliveries.0.id}"], taskId: "t1" }] },
+      {
+        op: "queue.reorder",
+        args: [{ agentId: "a1", deliveryIds: ["${t2.deliveries.0.id}", "${t1.deliveries.0.id}"], taskId: "t1" }],
+      },
+      { op: "queue.listQueue", args: ["a1"] },
+      { op: "markStarting", args: ["${t2.deliveries.0.id}"] },
+      { op: "queue.cancel", args: ["a1", "${t2.deliveries.0.id}"] },
+      { op: "queue.listActiveQueues", args: [["a1"]] },
+      {
+        op: "enqueue",
+        args: [{ sender: agent("a2"), recipientAgentIds: ["a1"], text: "task request", senderTaskId: "task-a2" }],
+        save: "tq",
+      },
+      { op: "queue.edit", args: ["a1", { action: "begin", deliveryId: "${tq.deliveries.0.id}", editId: "e9" }] },
+      { op: "queue.edit", args: ["a1", { action: "cancel", deliveryId: "${tq.deliveries.0.id}", editId: "e9" }] },
+      { op: "queue.cancel", args: ["a1", "${tq.deliveries.0.id}"] },
+      { op: "queue.listQueue", args: ["a1"] },
+    ],
+  },
 ];
 
 /// The normalization of both sides: the folder is `<root>`, each UUID `<uuid:n>` and each queue save hash (a hash of
@@ -1034,11 +1336,14 @@ function errorOf(failed: unknown) {
   return { message, reference: errorReference(failed) ?? null };
 }
 
-async function runScenario(scenario: { name: string; steps: Step[] }) {
+// The bytes of an attachment as the bridge sends them (`{ $bytes: base64 }`, see `lifecycle::inputs::byte_array`).
+const bridgeBytes = (value: any): Uint8Array => new Uint8Array(Buffer.from(value.$bytes, "base64"));
+
+async function runScenario(scenario: Scenario) {
   now = START;
   const root = realpathSync(mkdtempSync(join(tmpdir(), "mailbox-store-")));
   const userData = join(root, "userData");
-  const shared = join(root, "shared");
+  const shared = scenario.layout === "host" ? join(root, "home", "CodeBot", "Shared") : join(root, "shared");
   mkdirSync(userData, { recursive: true });
   const { norm, peek } = normalizer(root);
   const saved = new Map<string, unknown>();
@@ -1064,6 +1369,20 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
   };
   let db: any = null;
   let store: any = null;
+  // A host scenario: the queue controls and the mailbox sync, with logging fakes for the other parts (no loaded
+  // conversation, no routine, no hold).
+  let sync: any = null;
+  let queue: any = null;
+  const assigned = new Set<string>();
+  let emitted: unknown[] = [];
+  let drains: string[] = [];
+  let threadRequests: string[] = [];
+  const conversation = {
+    snapshotToUpdate: () => null,
+    isExecutionThread: () => false,
+    hasPublishedConversation: () => true,
+  };
+  const routines = { reconcileDelivery: () => false, stateChanged: () => undefined };
   const releases = new Map<string, () => void>();
   let lastSequence = 0;
   const seenReceipts = new Set<string>();
@@ -1092,6 +1411,37 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
           db = new CodeBotDatabase(userData);
           store = new MailboxStore(userData, shared, db);
           await runEffect(store.initialize());
+          if (scenario.layout === "host") {
+            queue?.dispose();
+            sync = new MailboxSync({
+              database: db,
+              mailbox: store,
+              conversation,
+              routines,
+              scope: () => {
+                throw new Error("no scope in the recorder");
+              },
+              hooks: {
+                emit: (event: unknown) => emitted.push(event),
+                emitError: (code: string) => emitted.push({ type: "error", code }),
+                queueHold: () => null,
+                threadRequestsChanged: (agentId: string) => threadRequests.push(agentId),
+              },
+            });
+            queue = new QueueControls({
+              store: null,
+              mailbox: store,
+              mailboxSync: sync,
+              conversation,
+              providers: null,
+              endpoints: null,
+              drain: { scheduleDrain: (agentId: string) => drains.push(agentId) },
+              routines,
+              hooks: {
+                channelAssignment: (deliveryId: string) => (assigned.has(deliveryId) ? { channelId: "c1" } : null),
+              },
+            });
+          }
           return null;
         })();
       case "advance":
@@ -1137,6 +1487,70 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
         return args.length > 1
           ? store.settlePlanContinuations(args[0], args[1])
           : store.settlePlanContinuations(args[0]);
+      // ---- the AgentService methods over the mailbox, as the app calls them ----
+      // agent-service.ts 6423-6622: the error is the mailbox's (`AgentLifecycleFailed` keeps its cause, which
+      // `runCauseEffect` throws); voice: the one file `voice.webm`.
+      case "service.prepareAttachments":
+        // Bun's `fs.promises.realpath` names `lstat` in its error; Node (the app's Electron) names `realpath`.
+        return runEffect(store.prepareAttachments(args[0])).catch((error: unknown) => {
+          if (error instanceof Error) error.message = error.message.replace(/, lstat '/, ", realpath '");
+          throw error;
+        });
+      case "service.prepareImportedAttachments":
+        return runEffect(
+          store.prepareImportedAttachments(
+            args[0],
+            args[1].map((item: any) => ({ name: item.name, mimeType: item.mimeType, bytes: bridgeBytes(item.bytes) })),
+          ),
+        );
+      case "service.prepareVoiceRecording":
+        return runEffect(
+          store.prepareImportedAttachments(
+            [],
+            [{ name: "voice.webm", mimeType: "audio/webm", bytes: new Uint8Array(Buffer.from(args[0], "base64")) }],
+            { voiceRecording: true },
+          ),
+        );
+      case "service.discardDraftAttachment":
+        return runEffect(store.discardDraft(args[0]));
+      case "service.resolveAttachment":
+        return runEffect(store.resolveAttachment(args[0]));
+      // The workflows' dependencies (application-services.ts 2730-2784): `delivery`, `filePath`, `keepPicture`
+      // (without the storage usage cache), and the routine results' `runTurns` (2910). A key the delivery lacks stays
+      // out (JSON), as the Rust host gives it.
+      case "service.workflowDelivery": {
+        const found = store.getDelivery(args[0])?.delivery;
+        return JSON.parse(
+          JSON.stringify(found ? { status: found.status, turnId: found.turnId, error: found.error } : null),
+        );
+      }
+      case "service.workflowAttachmentPath":
+        return runEffect(store.resolveAttachment(args[0]).pipe(Effect.map((file: any) => file?.path ?? null)));
+      case "service.keepWorkflowPicture":
+        return runEffect(
+          store
+            .keepDraft(args[0], new Set(args[1]))
+            .pipe(Effect.map((kept: any) => (typeof kept === "string" ? kept : kept.id))),
+        );
+      case "service.routineRunTurns":
+        return store.routineRunTurns(args[0]);
+      // ---- the queue channels (agent-handlers.ts, the `local` branches; the decoders are checked apart) ----
+      case "queue.listQueue":
+        return sync.queueSnapshot(args[0]);
+      case "queue.listActiveQueues":
+        return store.listActiveQueues(args[0], new Map()).map((one: any) => sync.withHold(one));
+      case "queue.cancel":
+        return runEffect(queue.cancel(args[0], args[1]));
+      case "queue.edit":
+        return runEffect(args.length > 2 ? queue.edit(args[0], args[1], args[2]) : queue.edit(args[0], args[1]));
+      case "queue.update":
+        return runEffect(args.length > 1 ? queue.update(args[0], args[1]) : queue.update(args[0]));
+      case "queue.reorder":
+        return runEffect(queue.reorder(args[0]));
+      // The channel assignment hook (`channelAssignment(deliveryId)`): the delivery belongs to a channel task.
+      case "queue.assign":
+        assigned.add(args[0]);
+        return null;
       case "race":
         return (async () => {
           const started = (args[0] as Step[]).map((step) => begin(step.op, fill(step.args ?? [])));
@@ -1170,6 +1584,14 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
     else {
       entry.result = norm(result);
       if (step.save) saved.set(step.save, result);
+    }
+    if (scenario.layout === "host") {
+      if (emitted.length > 0) entry.emitted = norm(plain(emitted));
+      if (drains.length > 0) entry.drains = drains;
+      if (threadRequests.length > 0) entry.threadRequests = threadRequests;
+      emitted = [];
+      drains = [];
+      threadRequests = [];
     }
     if (db) {
       const connection = db.connection ?? db.core?.connection;
@@ -1206,6 +1628,7 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
     }
     steps.push(entry);
   }
+  queue?.dispose();
   db?.close();
   rmSync(root, { recursive: true, force: true });
   return { name: scenario.name, steps };
@@ -1319,11 +1742,23 @@ const decoders = DECODER_CASES.map(([method, payload]) => {
 
 const recorded = [];
 for (const scenario of scenarios) recorded.push(await runScenario(scenario));
-const fixture = join(out, "mailbox-store.json");
-writeFileSync(fixture, `${JSON.stringify({ tables: TABLES, decoders, scenarios: recorded }, null, 1)}\n`);
-// The pre-commit hook formats JSON with biome: format here too, so a new recording is byte-identical to the committed one.
-if (spawnSync("biome", ["format", "--write", fixture], { stdio: "inherit" }).status !== 0)
-  throw new Error("biome format failed (run `. $OBC/tools/env.sh` first)");
+// Two files, each under biome's 1 MiB limit: the store scenarios (with the queue channel decoders) and the host ones.
+const host = new Set(scenarios.filter((scenario) => scenario.layout === "host").map((scenario) => scenario.name));
+const files = {
+  "mailbox-store.json": { tables: TABLES, decoders, scenarios: recorded.filter((one) => !host.has(one.name)) },
+  "mailbox-host.json": {
+    tables: TABLES,
+    scenarios: recorded.filter((one) => host.has(one.name)).map((one) => ({ ...one, layout: "host" })),
+  },
+};
+for (const [name, content] of Object.entries(files)) {
+  const fixture = join(out, name);
+  writeFileSync(fixture, `${JSON.stringify(content, null, 1)}\n`);
+  // The pre-commit hook formats JSON with biome: format here too, so a new recording is byte-identical to the
+  // committed one.
+  if (spawnSync("biome", ["format", "--write", fixture], { stdio: "inherit" }).status !== 0)
+    throw new Error("biome format failed (run `. $OBC/tools/env.sh` first)");
+}
 console.log(
   `recorded ${recorded.length} scenarios, ${recorded.reduce((sum, scenario) => sum + scenario.steps.length, 0)} steps`,
 );
