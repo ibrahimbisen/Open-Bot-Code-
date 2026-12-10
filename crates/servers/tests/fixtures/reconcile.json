@@ -1,0 +1,1600 @@
+{
+  "scenarios": [
+    {
+      "name": "empty",
+      "input": {
+        "hosts": [],
+        "servers": [],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": []
+      }
+    },
+    {
+      "name": "new host is added with every optional field",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": "logo-1",
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "owner",
+            "appearance": {
+              "shape": "cercle"
+            },
+            "memberLimit": 5,
+            "licenseRaisesMemberLimit": true,
+            "hosted": true,
+            "restartAvailable": false,
+            "storageGb": 20,
+            "paymentRequired": true
+          }
+        ],
+        "servers": [],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": "logo-1",
+            "appearance": {
+              "shape": "cercle"
+            },
+            "role": "owner",
+            "memberLimit": 5,
+            "licenseRaisesMemberLimit": true,
+            "hosted": true,
+            "restartAvailable": false,
+            "storageGb": 20,
+            "paymentRequired": true,
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "new host without a key",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": null,
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": []
+      }
+    },
+    {
+      "name": "local, hidden and this-computer hosts are not listed",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "loc",
+            "name": "Host loc",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nloc\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-loc",
+            "role": "member"
+          },
+          {
+            "hostId": "hid",
+            "name": "Host hid",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nhid\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-hid",
+            "role": "member"
+          },
+          {
+            "hostId": "tc",
+            "name": "Host tc",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\ntc\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-tc",
+            "role": "member"
+          },
+          {
+            "hostId": "ok",
+            "name": "Host ok",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nok\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-ok",
+            "role": "member"
+          }
+        ],
+        "servers": [],
+        "preservedIdentities": [],
+        "localHostId": "loc",
+        "hiddenHostIds": ["hid"],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": ["tc"],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "ok",
+            "name": "Host ok",
+            "apiUrl": "webrtc://ok",
+            "fingerprint": "UL-VYm4t-ICBf3aKHPVRrqHDniGS9gMr02nD5whxizY",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nok\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "ok",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nok\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "removed host is dropped",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          },
+          {
+            "id": "gone",
+            "name": "Old gone",
+            "apiUrl": "webrtc://gone",
+            "fingerprint": "1pgRan8McajouPHiCYPC-6YiYVLKcM3QQMxvqyZ8Z3U",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\ngone\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": ["gone"],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "connected host with the same key keeps remote desktop",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2",
+            "hostPlatform": "darwin"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": ["a"],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2",
+            "hostPlatform": "darwin"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "disconnected host resets remote desktop and keeps the platform",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2",
+            "hostPlatform": "linux"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2",
+            "hostPlatform": "linux"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "stored appearance kept when connected or when the list has none",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          },
+          {
+            "hostId": "b",
+            "name": "Host b",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nb\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-b",
+            "role": "member",
+            "appearance": {
+              "shape": "galet"
+            }
+          },
+          {
+            "hostId": "c",
+            "name": "Host c",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nc\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-c",
+            "role": "member",
+            "appearance": {
+              "shape": "galet"
+            }
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2",
+            "appearance": {
+              "shape": "nuage"
+            }
+          },
+          {
+            "id": "b",
+            "name": "Old b",
+            "apiUrl": "webrtc://b",
+            "fingerprint": "3RpoghnsdE-snDdj3Olh6KykkaHfT-E_Ajl_PMdZEuU",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nb\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2",
+            "appearance": {
+              "shape": "nuage"
+            }
+          },
+          {
+            "id": "c",
+            "name": "Old c",
+            "apiUrl": "webrtc://c",
+            "fingerprint": "bEXneX0ihrKikWqjciz685epnhBX5z0mhs19KKI8iFQ",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nc\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2",
+            "appearance": {
+              "shape": "nuage"
+            }
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": ["c"],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2",
+            "appearance": {
+              "shape": "nuage"
+            }
+          },
+          {
+            "id": "b",
+            "name": "Host b",
+            "apiUrl": "webrtc://b",
+            "fingerprint": "3RpoghnsdE-snDdj3Olh6KykkaHfT-E_Ajl_PMdZEuU",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nb\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "appearance": {
+              "shape": "galet"
+            },
+            "role": "member",
+            "transport": "webrtc-v2"
+          },
+          {
+            "id": "c",
+            "name": "Host c",
+            "apiUrl": "webrtc://c",
+            "fingerprint": "bEXneX0ihrKikWqjciz685epnhBX5z0mhs19KKI8iFQ",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nc\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "appearance": {
+              "shape": "nuage"
+            },
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          },
+          {
+            "hostId": "b",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nb\n-----END PUBLIC KEY-----\n"
+          },
+          {
+            "hostId": "c",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nc\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "pinned key wins over an advertised new key",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nother\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": ["a"],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "followed handover accepts the new key",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nother\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": ["a"]
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "2MBeg0IcLwXHQS-Z0ZdAvUedpr-uzqr0ljit6qE_lFo",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nother\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nother\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "pin without key and a different advertised key stays unpinned",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nother\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": []
+      }
+    },
+    {
+      "name": "pin without key and the same advertised key gets pinned",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "preserved identity pins an unreadable entry",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          },
+          {
+            "hostId": "b",
+            "name": "Host b",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nb-new\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-b",
+            "role": "member"
+          }
+        ],
+        "servers": [],
+        "preservedIdentities": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM"
+          },
+          {
+            "hostId": "b",
+            "publicKey": null,
+            "fingerprint": "3RpoghnsdE-snDdj3Olh6KykkaHfT-E_Ajl_PMdZEuU"
+          }
+        ],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          },
+          {
+            "id": "b",
+            "name": "Host b",
+            "apiUrl": "webrtc://b",
+            "fingerprint": "3RpoghnsdE-snDdj3Olh6KykkaHfT-E_Ajl_PMdZEuU",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "direct server of another transport is dropped and reported stale",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "d",
+            "name": "Direct d",
+            "apiUrl": "https://d.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          },
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": ["d"],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "direct server is kept in development",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "d",
+            "name": "Direct d",
+            "apiUrl": "https://d.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          },
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": true,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "d",
+            "name": "Direct d",
+            "apiUrl": "https://d.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          },
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "direct server on this computer is kept unless listed",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "listed",
+            "name": "Host listed",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nlisted\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-listed",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "tc",
+            "name": "Direct tc",
+            "apiUrl": "https://tc.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          },
+          {
+            "id": "listed",
+            "name": "Direct listed",
+            "apiUrl": "https://listed.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          },
+          {
+            "id": "x",
+            "name": "Old x",
+            "apiUrl": "webrtc://x",
+            "fingerprint": "8ajulS56J1SbZcVAXXSM8rNpMWhlBrM3DkuVCFhOB9A",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nx\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": ["tc", "listed"],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "tc",
+            "name": "Direct tc",
+            "apiUrl": "https://tc.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          },
+          {
+            "id": "listed",
+            "name": "Direct listed",
+            "apiUrl": "https://listed.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          }
+        ],
+        "removedHostIds": ["x"],
+        "staleTransportHostIds": [],
+        "pinnedKeys": []
+      }
+    },
+    {
+      "name": "direct server with the id of a listed host is replaced",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "d",
+            "name": "Host d",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nd\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-d",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "d",
+            "name": "Direct d",
+            "apiUrl": "https://d.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": true,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "d",
+            "name": "Host d",
+            "apiUrl": "webrtc://d",
+            "fingerprint": "VGjRw1uka64uEEsykvf3xN2R9gn5C9hSb-A6dx0ZHOs",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nd\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": ["d"],
+        "pinnedKeys": [
+          {
+            "hostId": "d",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nd\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "order: kept servers first, new ones after",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "n1",
+            "name": "Host n1",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nn1\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-n1",
+            "role": "member"
+          },
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          },
+          {
+            "hostId": "n2",
+            "name": "Host n2",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\nn2\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-n2",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          },
+          {
+            "id": "d",
+            "name": "Direct d",
+            "apiUrl": "https://d.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": true,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          },
+          {
+            "id": "d",
+            "name": "Direct d",
+            "apiUrl": "https://d.example.com",
+            "fingerprint": "fp",
+            "username": "u",
+            "encryptedToken": "tok",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "https-v1"
+          },
+          {
+            "id": "n1",
+            "name": "Host n1",
+            "apiUrl": "webrtc://n1",
+            "fingerprint": "E0E6CB9i9o9UXGnTc3E69DZjXAtr7WGe0HhgAtuNGq4",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nn1\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          },
+          {
+            "id": "n2",
+            "name": "Host n2",
+            "apiUrl": "webrtc://n2",
+            "fingerprint": "2owRgMy4gjKvbIw4wcThChDi_J2y9FAM2SoFgr8SlOo",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nn2\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "n1",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nn1\n-----END PUBLIC KEY-----\n"
+          },
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          },
+          {
+            "hostId": "n2",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\nn2\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate hosts in the list",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "first",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          },
+          {
+            "hostId": "a",
+            "name": "second",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [
+          {
+            "id": "a",
+            "name": "Old a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "old@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": true,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "second",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          },
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate new hosts",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "first",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          },
+          {
+            "hostId": "a",
+            "name": "second",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "me@example.com",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "first",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "me@example.com",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          },
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    },
+    {
+      "name": "username is passed through",
+      "input": {
+        "hosts": [
+          {
+            "hostId": "a",
+            "name": "Host a",
+            "logoKey": null,
+            "devicePublicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "keyHandovers": [],
+            "authEpoch": 1,
+            "membershipId": "m-a",
+            "role": "member"
+          }
+        ],
+        "servers": [],
+        "preservedIdentities": [],
+        "localHostId": null,
+        "hiddenHostIds": [],
+        "username": "someone@x.io",
+        "keepOtherTransports": false,
+        "thisComputerIds": [],
+        "connectedIds": [],
+        "followedHandovers": []
+      },
+      "output": {
+        "servers": [
+          {
+            "id": "a",
+            "name": "Host a",
+            "apiUrl": "webrtc://a",
+            "fingerprint": "a9cQaIGUCeSvVTiiOUveWPkfgvZc2-BE1zFPJhjECdM",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n",
+            "username": "someone@x.io",
+            "encryptedToken": "",
+            "remoteDesktopAvailable": false,
+            "logoVersion": null,
+            "role": "member",
+            "transport": "webrtc-v2"
+          }
+        ],
+        "removedHostIds": [],
+        "staleTransportHostIds": [],
+        "pinnedKeys": [
+          {
+            "hostId": "a",
+            "publicKey": "-----BEGIN PUBLIC KEY-----\na\n-----END PUBLIC KEY-----\n"
+          }
+        ]
+      }
+    }
+  ]
+}

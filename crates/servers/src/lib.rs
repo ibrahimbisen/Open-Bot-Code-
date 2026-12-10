@@ -18,6 +18,7 @@ pub mod attachments;
 pub mod client;
 pub mod connections;
 pub mod decode;
+pub mod directory;
 pub mod error;
 pub mod events;
 pub mod files;
