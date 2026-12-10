@@ -33,6 +33,7 @@ pub const TEST_OPEN_PATHS_ENV: &str = "CODEBOT_SHELL_TEST_OPEN_PATHS";
 pub struct TestClipboard(Mutex<Option<String>>);
 
 impl TestClipboard {
+    #[cfg(test)]
     pub fn text(&self) -> Option<String> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
@@ -60,11 +61,6 @@ pub struct Effects {
 impl Effects {
     pub fn new(app: &AppHandle, links: Arc<Links>) -> Arc<Self> {
         Arc::new(Self { app: app.clone(), links, test_mode: shell::test_mode(), clipboard: TestClipboard::default() })
-    }
-
-    /// The text of the test mode's clipboard.
-    pub fn test_clipboard(&self) -> Option<String> {
-        self.clipboard.text()
     }
 }
 

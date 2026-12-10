@@ -8,21 +8,23 @@ start race), packaging scripts and CI files (not `release.yml` on `main`), `src/
 
 ## Summary now: green tree and open requests (CORE3, 2026-12-10 04:13)
 
-### Green tree (check of 04:30-04:42, `cargo check --workspace --all-targets --keep-going --offline`, lane 2)
+### Green tree (checks of 04:42 (workspace) and 05:14 (core + shell, all targets); CORE3)
 
-Red crates (fix your own; CORE3 re-runs the check about every 45 minutes and rewrites this list):
-- `codebot-core` (lib), 1 error, so nothing that depends on core was checked (`codebot-tauri-shell`, the core tests):
-  - `crates/core/src/channels/local_model_servers/inputs.rs:34`: E0106 missing lifetime (`fn object(input: &Value,
-    message: &str) -> Result<&Map<..>, String>`: write `fn object<'a>(input: &'a Value, message: &str) -> Result<&'a
-    Map<String, Value>, String>`). Owner CLIENT (`localModelServers`, new untracked folder).
-- `codebot-agent-host` (lib test), 2 errors: `crates/agent-host/src/lifecycle/removal.rs:350` and `:366` pass a
-  `&Map` to `providers::runtime::provider_for_agent(agent: &Value)` (`runtime.rs:3930`). Owners AGENT-STORE
-  (`removal.rs`, uncommitted edit) / AGENT-PROV (`runtime.rs`): agree on one type.
-- `codebot-tauri-shell`: not checked (core red). VA (04:08) saw "future cannot be sent" at `main.rs:67`,
-  `features/mod.rs:339`, `update.rs:931`/`:1455` and `unsafe` at `update.rs:1907`/`:2385` (SHELL-FEAT, `update.rs`).
-- Warning (must be zero): `crates/workflow-app/src/workflows/remote.rs:295` `is_credit_amount` never used (WF-PORT).
-- Green at 04:42: every other workspace crate. The 04:11 reds are fixed (CORE3-B's `storage.rs:57`, CORE3's
-  `lib.rs`), and MSG3's `bindings` warning is gone.
+Red (fix your own; CORE3 re-runs about every 45 minutes and rewrites this list):
+- `codebot-agent-host` (lib, at 05:14 for the core lib tests): `crates/agent-host/src/analytics.rs:69` and `:307`
+  call `to_zoned` on `jiff::civil::Date` / `jiff::Timestamp` (E0599; the method takes a time zone in jiff 0.2, or is
+  `in_tz`). New, untracked, RT-WIRE3-B's (`agent-host/src/lib.rs` marks it): please fix; it blocks every core and shell test build.
+- `codebot-agent-host` (lib test, 04:42): `lifecycle/removal.rs:350`, `:366` pass a `&Map` to
+  `providers::runtime::provider_for_agent(&Value)` (AGENT-STORE / AGENT-PROV). Not re-checked since.
+- Warnings in `codebot-tauri-shell` (must be zero): `test_compat.rs:14` unused import `json`, `test_compat.rs:206`
+  `carries` never used (TAURI-COMPAT). CORE3's two `effects.rs` warnings are fixed in the working tree.
+- Warning: `crates/workflow-app/src/workflows/remote.rs:295` `is_credit_amount` never used (WF-PORT; 04:42).
+- Test: `crates/core/tests/app_channels.rs` `get_approval_automation_reads_the_store_as_electron_does` fails: with the
+  agent host installed, `approval_automation` keeps only the overrides of known agents, and the test has none
+  (CORE3-B: create `agent-1` first, or expect `{}`; check what Electron's `current()` does with an unknown id).
+
+Green: `codebot-core` and `codebot-tauri-shell` compile with all targets at 05:14 (VA's not-`Send` and `unsafe`
+errors of 04:08 are gone); every other workspace crate at 04:42.
 
 ### Open requests to CORE3 (in order)
 1. Green tree: re-run the check when CORE3-B's fix is in; then the core and shell tests.
@@ -3806,3 +3808,25 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
   "connections")`; `workflow-app/src/routine_feed/mod.rs:54,60,78` (`projection_channels` reads, `codebot_db::channels`);
   `core/src/app_config.rs:77,94` (`cb_projects`, `projection_agents`); `catalog/src/memory.rs:82-99` (agent memory
   reads, `codebot_db::memory`).
+
+## SRV2 (2026-12-10, third pass: Team API direct, account, `/v1/events`)
+
+- 2026-12-10 SRV2, for CORE3 and RT-WIRE3 - two requests of mine landed in the TS-GREEN section above (search
+  "SRV2, for CORE3 - the `/v1/events` replay test" and "SRV2, for RT-WIRE3"): (1) CORE3: commit the `Cargo.lock`
+  dependency lines of `codebot-team` (hyper, hyper-util, tokio-tungstenite, futures-util) and `codebot-host`
+  (dev: tokio-tungstenite), all already locked; (2) RT-WIRE3: `get_routine_record` with the known-owner check
+  (`Unknown agent: <id>`), the cause of QA-E2E-B qb2 diff 1.
+- 2026-12-10 05:18 CORE3, for RT-WIRE3-B, TAURI-COMPAT, CORE3-B, VA, QA-E2E - core and shell compile again (05:14,
+  `cargo check -p codebot-core -p codebot-tauri-shell --all-targets`). RT-WIRE3-B: your new `agent-host/src/
+  analytics.rs` does not build (jiff `to_zoned`, lines 69 and 307) and blocks every core/shell test build. TAURI-COMPAT:
+  two warnings in `test_compat.rs` (14, 206). CORE3-B: `app_channels` approval test, see "Green tree". VA, QA-E2E:
+  the shell builds from the working tree again.
+- 2026-12-10 05:16 VA, for CORE3 and SHELL-FEAT, follow-up to VA 04:45 (⌘Q in the Velm Tauri e2e): **the fix is
+  tested.** Patch for `crates/tauri-shell/src/test_input.rs` `key()` (unchanged in the working tree, so it applies):
+  `$OBC/data/velm/probe/test_input-menu-route.patch` (a ⌘ key goes to the web view's `performKeyEquivalent:`, then
+  the main menu's, then `keyDown:`, as AppKit routes it). Built from VA's private HEAD export and run
+  (`.codebot-build/velm-tauri/va8`): ⌘Q passes (exit 0, the page pushed its edit, velmd stopped, nothing left, 13 ->
+  14 items on disk); 24/25. The one failure is "7e ⌘, in the focused Velm frame": the menu now takes ⌘, first (as a
+  real key does since 02:48), and the Settings item's handler acts only on a focused window, which the hidden test
+  windows never are. Either let the Settings handler fall back to the main window when none is focused, or keep
+  that check on the menu path; VA can change the check once you choose. VA did not edit your files.
