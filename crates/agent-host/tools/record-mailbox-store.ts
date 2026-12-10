@@ -15,7 +15,21 @@
 // The races ("race"): each step of the list starts at once, in order (a step runs until it waits for the disk), then
 // they all end. The ones here end the same way in any order of the disk work.
 // Run from the repo root:  ~/Developer/heavy-lock.sh ~/.bun/bin/bun crates/agent-host/tools/record-mailbox-store.ts
-import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,6 +59,7 @@ const out = join(dirname(fileURLToPath(import.meta.url)), "..", "tests", "fixtur
 mkdirSync(out, { recursive: true });
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const SAVE_HASH = /("saveHash":")([0-9a-f]{64})"/g;
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const user = { kind: "user" };
 const agent = (agentId: string) => ({ kind: "agent", agentId });
@@ -55,6 +70,202 @@ const send = (recipientAgentIds: string[], text: string, more: Record<string, un
   ...more,
 });
 
+// ---- data of an older app (migrations of existing data) ----
+// `queueSaveHash` of mailbox-store.ts, for a stored edit outcome; `matchesFinishedQueueSave` proves it is the same.
+const saveHash = (text: string, keep: string[], drafts: string[]) =>
+  createHash("sha256")
+    .update(JSON.stringify([text, keep, drafts]))
+    .digest("hex");
+const ODD_TEXT = 'Grüße "quoted" \\ back\u0001 tab\t 🧪   end';
+const T = (second: number) => new RealDate(Date.UTC(2025, 0, 2, 3, 4, second)).toISOString();
+const fileOf = (id: string, name: string, path: string, more: Record<string, unknown> = {}) => ({
+  id,
+  name,
+  size: 4,
+  kind: "file",
+  mimeType: "text/plain",
+  previewKind: "text",
+  path,
+  sha256: createHash("sha256").update("data").digest("hex"),
+  ...more,
+});
+// Version 1: the `bot` names of an older app, no `queueOrder`, no `generatedAttachments`, reactions without an actor,
+// `replyToMessageId: ""`, a routine name over the limit (cut before a split surrogate pair), a bad `senderMember`.
+const LEGACY_V1 = {
+  version: 1,
+  messages: [
+    {
+      id: "m1",
+      sender: { kind: "user" },
+      senderMember: { id: "member-1", name: "Ada" },
+      text: "legacy hello",
+      attachments: [],
+      replyToMessageId: "",
+      createdAt: T(1),
+    },
+    {
+      id: "m2",
+      sender: { kind: "bot", botId: "a2" },
+      text: "legacy request",
+      attachments: [],
+      replyToMessageId: null,
+      createdAt: T(2),
+    },
+    {
+      id: "m3",
+      sender: {
+        kind: "routine",
+        routineId: "r1",
+        runId: "run-1",
+        routineName: `${"R".repeat(79)}🧪 tail`,
+        scheduledFor: T(0),
+      },
+      text: "routine run",
+      attachments: [],
+      replyToMessageId: null,
+      createdAt: T(3),
+    },
+    {
+      id: "m4",
+      sender: { kind: "user" },
+      senderMember: { id: "", name: "nobody" },
+      text: "with file",
+      attachments: [fileOf("att-1", "notes.txt", "${root}/shared/Transfers/m4/notes.txt")],
+      replyToMessageId: null,
+      createdAt: T(4),
+    },
+    {
+      id: "m5",
+      sender: { kind: "bot", botId: "a1" },
+      text: "legacy answer",
+      attachments: [],
+      replyToMessageId: "m2",
+      expectsReply: false,
+      createdAt: T(5),
+    },
+  ],
+  deliveries: [
+    { id: "d1", messageId: "m1", recipientBotId: "a1", status: "queued", turnId: null, error: null, createdAt: T(1) },
+    {
+      id: "d2",
+      messageId: "m2",
+      recipientBotId: "a1",
+      status: "running",
+      turnId: "turn-old",
+      error: null,
+      createdAt: T(2),
+    },
+    {
+      id: "d3",
+      messageId: "m3",
+      recipientAgentId: "a1",
+      queueOrder: 7,
+      status: "completed",
+      turnId: "turn-r",
+      error: null,
+      createdAt: T(3),
+    },
+    {
+      id: "d4",
+      messageId: "m4",
+      recipientAgentId: "a1",
+      status: "queued",
+      turnId: null,
+      error: null,
+      createdAt: T(4),
+      finishedEditOutcomes: {
+        "edit-old": { action: "save", saveHash: saveHash(ODD_TEXT, ["att-1"], ["draft-x"]) },
+        "edit-empty": { action: "save", saveHash: saveHash("", [], []) },
+        "edit-cancel": { action: "cancel" },
+      },
+    },
+    { id: "d5", messageId: "m1", recipientAgentId: "a2", status: "queued", turnId: null, error: null, createdAt: T(1) },
+    { id: "d6", messageId: "m5", recipientBotId: "a2", status: "starting", turnId: null, error: null, createdAt: T(5) },
+    {
+      id: "d7",
+      messageId: "m4",
+      recipientAgentId: "a3",
+      status: "queued",
+      editId: "edit-live",
+      turnId: null,
+      error: null,
+      createdAt: T(4),
+    },
+  ],
+  drafts: [
+    {
+      ...fileOf("draft-keep", "keep.txt", "${root}/userData/attachment-drafts/draft-keep/keep.txt"),
+      preserveOnRestart: true,
+      createdAt: T(6),
+    },
+    { ...fileOf("draft-drop", "drop.txt", "${root}/userData/attachment-drafts/draft-drop/drop.txt"), createdAt: T(6) },
+    {
+      ...fileOf("draft-edit", "edit.txt", "${root}/userData/attachment-drafts/draft-edit/edit.txt"),
+      ownerEditId: "edit-live",
+      createdAt: T(6),
+    },
+  ],
+  pausedBotIds: ["a3"],
+  idempotency: { "legacy-key": "m1", "gone-key": "m-missing" },
+  reactions: [
+    { botId: "a1", messageId: "m1", emoji: "👍", updatedAt: T(7) },
+    { agentId: "a1", messageId: "m2", emoji: "🎉", actor: { kind: "bot", botId: "a2" }, updatedAt: T(8) },
+  ],
+};
+// Version 2: generated files of an older app (`ownerBotId`), an agent reaction, queue orders kept.
+const LEGACY_V2 = {
+  version: 2,
+  messages: [
+    {
+      id: "g1",
+      sender: { kind: "agent", agentId: "a1" },
+      text: "made a file",
+      attachments: [],
+      replyToMessageId: null,
+      createdAt: T(10),
+    },
+  ],
+  deliveries: [
+    {
+      id: "gd1",
+      messageId: "g1",
+      recipientAgentId: "a2",
+      queueOrder: 3,
+      status: "completed",
+      turnId: "turn-g",
+      error: null,
+      createdAt: T(10),
+    },
+  ],
+  drafts: [],
+  generatedAttachments: [
+    fileOf("gen-1", "chart.txt", "${root}/userData/generated/gen-1/chart.txt", {
+      ownerBotId: "a1",
+      ownerThreadId: null,
+    }),
+    fileOf("gen-2", "old.txt", "${root}/userData/generated/gen-2/old.txt", {
+      ownerAgentId: "a1",
+      ownerThreadId: "thread-1",
+      deletedAt: T(11),
+    }),
+  ],
+  pausedAgentIds: [],
+  idempotency: {},
+  reactions: [
+    { agentId: "a2", messageId: "g1", emoji: "❤️", actor: { kind: "agent", agentId: "a1" }, updatedAt: T(12) },
+  ],
+};
+const LEGACY_EMPTY_V3 = {
+  version: 3,
+  messages: [],
+  deliveries: [],
+  drafts: [],
+  generatedAttachments: [],
+  pausedAgentIds: [],
+  idempotency: {},
+  reactions: [],
+};
+
 type Step = { op: string; args?: unknown[]; save?: string };
 const scenarios: Array<{ name: string; steps: Step[] }> = [
   {
@@ -64,8 +275,16 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "enqueue", args: [send(["a1"], "  hello  ", { idempotencyKey: "k1" })], save: "r1" },
       { op: "enqueue", args: [send(["a1"], "again", { idempotencyKey: "k1" })] },
       { op: "enqueue", args: [send(["a1", "a2", "a1"], "two")], save: "r2" },
-      { op: "enqueue", args: [{ sender: agent("a2"), recipientAgentIds: ["a1"], text: "from a2", requesterIds: ["a9"] }], save: "r3" },
-      { op: "enqueue", args: [send(["a1"], "no reply", { expectsReply: false, replyToMessageId: "${r1.messageId}" })], save: "r4" },
+      {
+        op: "enqueue",
+        args: [{ sender: agent("a2"), recipientAgentIds: ["a1"], text: "from a2", requesterIds: ["a9"] }],
+        save: "r3",
+      },
+      {
+        op: "enqueue",
+        args: [send(["a1"], "no reply", { expectsReply: false, replyToMessageId: "${r1.messageId}" })],
+        save: "r4",
+      },
       { op: "listQueue", args: ["a1"] },
       { op: "listQueue", args: ["a2"] },
       { op: "queuedPositions" },
@@ -83,7 +302,16 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "nextQueued", args: ["a1"] },
       {
         op: "reorderQueue",
-        args: ["a1", ["${r5.deliveries.0.id}", "${r4.deliveries.0.id}", "${r3.deliveries.0.id}", "${r2.deliveries.0.id}", "${r1.deliveries.0.id}"]],
+        args: [
+          "a1",
+          [
+            "${r5.deliveries.0.id}",
+            "${r4.deliveries.0.id}",
+            "${r3.deliveries.0.id}",
+            "${r2.deliveries.0.id}",
+            "${r1.deliveries.0.id}",
+          ],
+        ],
       },
       { op: "listQueue", args: ["a1"] },
       { op: "nextQueued", args: ["a1"] },
@@ -117,7 +345,14 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "markRunning", args: ["${r1.deliveries.0.id}", "turn-1"] },
       { op: "findDeliveriesByTurn", args: ["a1", "turn-1"] },
       { op: "unresolvedDeliveries" },
-      { op: "markTerminal", args: ["${r1.deliveries.0.id}", "interrupted", "Stopped: token sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"] },
+      {
+        op: "markTerminal",
+        args: [
+          "${r1.deliveries.0.id}",
+          "interrupted",
+          "Stopped: token sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789",
+        ],
+      },
       { op: "markTerminal", args: ["${r1.deliveries.0.id}", "completed", null] },
       { op: "markStarting", args: ["${r2.deliveries.0.id}"] },
       { op: "restoreQueued", args: ["${r2.deliveries.0.id}"] },
@@ -177,7 +412,11 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "writeBase64", args: ["src/pixel.png", PNG] },
       { op: "writeFile", args: ["src/more.md", "# more"] },
       { op: "prepareAttachments", args: [["${root}/src/notes.txt", "${root}/src/pixel.png"]], save: "d1" },
-      { op: "enqueue", args: [send(["a1", "a2"], "see the files", { draftIds: ["${d1.0.id}", "${d1.1.id}"] })], save: "r1" },
+      {
+        op: "enqueue",
+        args: [send(["a1", "a2"], "see the files", { draftIds: ["${d1.0.id}", "${d1.1.id}"] })],
+        save: "r1",
+      },
       { op: "enqueue", args: [send(["a1"], "reuse", { draftIds: ["${d1.0.id}"] })] },
       { op: "listQueue", args: ["a1"], save: "q1" },
       { op: "beginQueueEdit", args: ["a1", "${r1.deliveries.0.id}", "edit-1"] },
@@ -192,13 +431,39 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       },
       {
         op: "updateQueuedMessage",
-        args: ["a1", "${r1.deliveries.0.id}", " edited text ", ["${q1.deliveries.0.attachments.1.id}"], ["${d2.0.id}"], "edit-1", { id: "member-1", name: "Ada" }],
+        args: [
+          "a1",
+          "${r1.deliveries.0.id}",
+          " edited text ",
+          ["${q1.deliveries.0.attachments.1.id}"],
+          ["${d2.0.id}"],
+          "edit-1",
+          { id: "member-1", name: "Ada" },
+        ],
       },
       {
         op: "updateQueuedMessage",
-        args: ["a1", "${r1.deliveries.0.id}", "edited text", [], ["${d2.0.id}"], "edit-1", { id: "member-1", name: "Ada" }],
+        args: [
+          "a1",
+          "${r1.deliveries.0.id}",
+          "edited text",
+          [],
+          ["${d2.0.id}"],
+          "edit-1",
+          { id: "member-1", name: "Ada" },
+        ],
       },
-      { op: "matchesFinishedQueueSave", args: ["a1", "${r1.deliveries.0.id}", "edit-1", " edited text ", ["${q1.deliveries.0.attachments.1.id}"], ["${d2.0.id}"]] },
+      {
+        op: "matchesFinishedQueueSave",
+        args: [
+          "a1",
+          "${r1.deliveries.0.id}",
+          "edit-1",
+          " edited text ",
+          ["${q1.deliveries.0.attachments.1.id}"],
+          ["${d2.0.id}"],
+        ],
+      },
       { op: "finishedQueueEditAction", args: ["a1", "${r1.deliveries.0.id}", "edit-1"] },
       { op: "finishQueueEdit", args: ["a1", "${r1.deliveries.0.id}", "edit-1"] },
       { op: "listQueue", args: ["a1"] },
@@ -223,27 +488,33 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "prepareAttachments", args: [["${root}/src/slow.txt"]], save: "d1" },
       {
         op: "race",
-        args: [[
-          { op: "enqueue", args: [send(["a1"], "slow send", { draftIds: ["${d1.0.id}"] })] },
-          { op: "enqueue", args: [send(["a1"], "fast send")] },
-        ]],
+        args: [
+          [
+            { op: "enqueue", args: [send(["a1"], "slow send", { draftIds: ["${d1.0.id}"] })] },
+            { op: "enqueue", args: [send(["a1"], "fast send")] },
+          ],
+        ],
       },
       { op: "listQueue", args: ["a1"] },
       {
         op: "race",
-        args: [[
-          { op: "enqueue", args: [send(["a1"], "same key", { idempotencyKey: "same" })] },
-          { op: "enqueue", args: [send(["a1"], "same key twice", { idempotencyKey: "same" })] },
-        ]],
+        args: [
+          [
+            { op: "enqueue", args: [send(["a1"], "same key", { idempotencyKey: "same" })] },
+            { op: "enqueue", args: [send(["a1"], "same key twice", { idempotencyKey: "same" })] },
+          ],
+        ],
       },
       { op: "writeFile", args: ["src/late.txt", "late"] },
       { op: "prepareAttachments", args: [["${root}/src/late.txt"]], save: "d2" },
       {
         op: "race",
-        args: [[
-          { op: "enqueue", args: [send(["a2"], "to a deleted agent", { draftIds: ["${d2.0.id}"] })] },
-          { op: "block", args: ["a2"] },
-        ]],
+        args: [
+          [
+            { op: "enqueue", args: [send(["a2"], "to a deleted agent", { draftIds: ["${d2.0.id}"] })] },
+            { op: "block", args: ["a2"] },
+          ],
+        ],
       },
       { op: "enqueue", args: [send(["a2"], "while blocked")] },
       { op: "release", args: ["a2"] },
@@ -254,30 +525,401 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "prepareAttachments", args: [["${root}/src/edit.txt"]], save: "d3" },
       {
         op: "race",
-        args: [[
-          { op: "updateQueuedMessage", args: ["a2", "${r2.deliveries.0.id}", "edited", [], ["${d3.0.id}"], "edit-1"] },
-          { op: "cancelNow", args: ["a2", "${r2.deliveries.0.id}"] },
-          { op: "beginQueueEdit", args: ["a2", "${r2.deliveries.0.id}", "edit-2"] },
-          { op: "updateQueuedMessage", args: ["a2", "${r2.deliveries.0.id}", "again", [], [], "edit-1"] },
-        ]],
+        args: [
+          [
+            {
+              op: "updateQueuedMessage",
+              args: ["a2", "${r2.deliveries.0.id}", "edited", [], ["${d3.0.id}"], "edit-1"],
+            },
+            { op: "cancelNow", args: ["a2", "${r2.deliveries.0.id}"] },
+            { op: "beginQueueEdit", args: ["a2", "${r2.deliveries.0.id}", "edit-2"] },
+            { op: "updateQueuedMessage", args: ["a2", "${r2.deliveries.0.id}", "again", [], [], "edit-1"] },
+          ],
+        ],
       },
       { op: "listQueue", args: ["a2"] },
       { op: "markStarting", args: ["${r2.deliveries.0.id}"] },
       {
         op: "race",
-        args: [[
-          { op: "markRunning", args: ["${r2.deliveries.0.id}", "turn-1"] },
-          { op: "markTerminal", args: ["${r2.deliveries.0.id}", "interrupted", "Stopped."] },
-          { op: "cancel", args: ["a2", "${r2.deliveries.0.id}"] },
-        ]],
+        args: [
+          [
+            { op: "markRunning", args: ["${r2.deliveries.0.id}", "turn-1"] },
+            { op: "markTerminal", args: ["${r2.deliveries.0.id}", "interrupted", "Stopped."] },
+            { op: "cancel", args: ["a2", "${r2.deliveries.0.id}"] },
+          ],
+        ],
       },
       { op: "listActiveQueues", args: [["a1", "a2"], {}] },
     ],
   },
+  {
+    name: "legacy-import",
+    steps: [
+      { op: "writeFile", args: ["userData/attachment-drafts/draft-keep/keep.txt", "data"] },
+      { op: "writeFile", args: ["userData/attachment-drafts/draft-drop/drop.txt", "data"] },
+      { op: "writeFile", args: ["userData/attachment-drafts/draft-edit/edit.txt", "data"] },
+      { op: "writeFile", args: ["userData/attachment-drafts/stray/stray.txt", "data"] },
+      { op: "writeFile", args: ["shared/Transfers/m4/notes.txt", "data"] },
+      { op: "writeFile", args: ["userData/mailbox.json", `﻿${JSON.stringify(LEGACY_V1)}\n`] },
+      { op: "start" },
+      { op: "listQueue", args: ["a1"] },
+      { op: "listQueue", args: ["a2"] },
+      { op: "listQueue", args: ["a3"] },
+      { op: "listActiveQueues", args: [["a1", "a2", "a3"], {}] },
+      { op: "agentsWithEditHolds" },
+      { op: "receiptForKey", args: ["legacy-key"] },
+      { op: "receiptForKey", args: ["gone-key"] },
+      { op: "reactionsFor", args: ["a1"] },
+      { op: "matchesFinishedQueueSave", args: ["a1", "d4", "edit-old", ODD_TEXT, ["att-1"], ["draft-x"]] },
+      { op: "matchesFinishedQueueSave", args: ["a1", "d4", "edit-old", "other", ["att-1"], ["draft-x"]] },
+      { op: "matchesFinishedQueueSave", args: ["a1", "d4", "edit-empty", "", [], []] },
+      { op: "matchesFinishedQueueSave", args: ["a1", "d4", "edit-cancel", "", [], []] },
+      { op: "finishedQueueEditAction", args: ["a1", "d4", "edit-cancel"] },
+      { op: "unresolvedDeliveries" },
+      { op: "requeueAfterRestart", args: ["d6", false] },
+      { op: "recoverAsInterrupted", args: ["d2", "The app restarted."] },
+      { op: "start" },
+      { op: "listQueue", args: ["a2"] },
+      { op: "enqueue", args: [send(["a1"], "after import")] },
+      { op: "listQueue", args: ["a1"] },
+      { op: "finishQueueEdit", args: ["a3", "d7", "edit-live"] },
+      { op: "start" },
+      { op: "listQueue", args: ["a3"] },
+    ],
+  },
+  {
+    name: "legacy-import-v2",
+    steps: [
+      { op: "writeFile", args: ["userData/legacy-backup-v1/mailbox.json", "an older backup"] },
+      { op: "chmod", args: ["userData/legacy-backup-v1/mailbox.json", "644"] },
+      { op: "writeFile", args: ["userData/generated/gen-1/chart.txt", "data"] },
+      { op: "writeFile", args: ["userData/mailbox.json", JSON.stringify(LEGACY_V2)] },
+      { op: "start" },
+      { op: "listQueue", args: ["a2"] },
+      { op: "listStoredFiles" },
+      { op: "reactionsFor", args: ["a2"] },
+      { op: "start" },
+      { op: "listStoredFiles" },
+    ],
+  },
+  {
+    name: "legacy-unreadable",
+    steps: [
+      { op: "writeFile", args: ["userData/mailbox.json", "{not json"] },
+      { op: "start" },
+      { op: "writeFile", args: ["userData/mailbox.json", JSON.stringify({ ...LEGACY_EMPTY_V3, version: 4 })] },
+      { op: "start" },
+      {
+        op: "writeFile",
+        args: [
+          "userData/mailbox.json",
+          JSON.stringify({
+            ...LEGACY_EMPTY_V3,
+            messages: [
+              {
+                id: "x1",
+                sender: { kind: "user" },
+                text: "kept?",
+                attachments: [],
+                replyToMessageId: null,
+                createdAt: T(1),
+              },
+            ],
+            reactions: [
+              { agentId: "a1", messageId: "x1", emoji: "thumbs-up", actor: { kind: "user" }, updatedAt: T(2) },
+            ],
+          }),
+        ],
+      },
+      { op: "start" },
+      { op: "writeFile", args: ["userData/mailbox.json", JSON.stringify({ ...LEGACY_EMPTY_V3, idempotency: [] })] },
+      { op: "start" },
+      { op: "writeFile", args: ["userData/mailbox.json", "\u0000\u0000 \n"] },
+      { op: "start" },
+      { op: "listQueue", args: ["a1"] },
+      { op: "writeFile", args: ["userData/mailbox.json", JSON.stringify({ ...LEGACY_V1, drafts: [] })] },
+      { op: "start" },
+      { op: "listQueue", args: ["a1"] },
+    ],
+  },
+  {
+    name: "stored-rows",
+    steps: [
+      { op: "start" },
+      { op: "enqueue", args: [send(["a1"], "one")], save: "r1" },
+      { op: "enqueue", args: [send(["a1"], "two")], save: "r2" },
+      { op: "enqueue", args: [{ sender: agent("a2"), recipientAgentIds: ["a1"], text: "three" }], save: "r3" },
+      { op: "writeFile", args: ["src/keep.txt", "keep"] },
+      { op: "writeFile", args: ["src/drop.txt", "drop"] },
+      { op: "prepareAttachments", args: [["${root}/src/keep.txt", "${root}/src/drop.txt"]], save: "d1" },
+      { op: "beginQueueEdit", args: ["a1", "${r2.deliveries.0.id}", "edit-1"] },
+      { op: "prepareAttachments", args: [["${root}/src/keep.txt"]], save: "d2" },
+      { op: "retainQueueEditAttachments", args: ["a1", "${r2.deliveries.0.id}", "edit-1", ["${d2.0.id}"]] },
+      {
+        op: "sql",
+        args: [
+          "UPDATE projection_deliveries SET delivery_json = json_remove(delivery_json, '$.queueOrder') WHERE delivery_id = '${r1.deliveries.0.id}'",
+        ],
+      },
+      {
+        op: "sql",
+        args: [
+          'UPDATE projection_mailbox_messages SET message_json = json_set(message_json, \'$.sender\', json(\'{"kind":"bot","botId":"a2"}\')) WHERE message_id = \'${r3.messageId}\'',
+        ],
+      },
+      {
+        op: "sql",
+        args: [
+          "UPDATE projection_attachments SET metadata_json = json_set(metadata_json, '$.preserveOnRestart', json('true')) WHERE attachment_id = '${d1.0.id}'",
+        ],
+      },
+      { op: "start" },
+      { op: "listQueue", args: ["a1"] },
+      { op: "agentsWithEditHolds" },
+      { op: "start" },
+      { op: "writeFile", args: ["userData/attachment-drafts/bad-draft/bad.txt", "bad"] },
+      {
+        op: "sql",
+        args: [
+          "INSERT INTO projection_mailbox_messages VALUES ('broken', 'user', NULL, 'x', NULL, '2025-12-06T05:00:00.000Z', '{\"id\":\"broken\",\"text\":5}', 0)",
+        ],
+      },
+      {
+        op: "sql",
+        args: [
+          'INSERT INTO projection_deliveries VALUES (\'broken-d\', \'broken\', \'a1\', \'queued\', NULL, NULL, \'2025-12-06T05:00:00.000Z\', \'{"id":"broken-d","messageId":"broken","recipientAgentId":"a1","queueOrder":9,"status":"queued","turnId":null,"error":null,"createdAt":"2025-12-06T05:00:00.000Z"}\', 0)',
+        ],
+      },
+      {
+        op: "sql",
+        args: [
+          'INSERT INTO projection_deliveries VALUES (\'odd-d\', \'${r1.messageId}\', \'a3\', \'paused\', NULL, NULL, \'2025-12-06T05:00:00.000Z\', \'{"id":"odd-d","messageId":"${r1.messageId}","recipientAgentId":"a3","status":"paused","turnId":null,"error":null,"createdAt":"2025-12-06T05:00:00.000Z"}\', 0)',
+        ],
+      },
+      {
+        op: "sql",
+        args: [
+          "INSERT INTO projection_attachments VALUES ('bad-draft', 'draft', 'bad-draft', 'bad.txt', '${root}/userData/attachment-drafts/bad-draft/bad.txt', '{\"id\":\"bad-draft\"}', '2025-12-06T05:00:00.000Z', 0)",
+        ],
+      },
+      {
+        op: "sql",
+        args: [
+          "INSERT INTO projection_reactions VALUES ('a1', '${r2.messageId}', 'thumbs-up', 'user', '', '2025-12-06T05:00:00.000Z', 0)",
+        ],
+      },
+      {
+        op: "sql",
+        args: [
+          "UPDATE projection_queue_state SET metadata_json = json_set(metadata_json, '$.idempotency.brokenkey', 'broken', '$.idempotency.goodkey', '${r1.messageId}') WHERE agent_id = '__mailbox__'",
+        ],
+      },
+      { op: "start" },
+      { op: "listQueue", args: ["a1"] },
+      { op: "listQueue", args: ["a3"] },
+      { op: "receiptForKey", args: ["brokenkey"] },
+      { op: "receiptForKey", args: ["goodkey"] },
+      { op: "enqueue", args: [send(["a1"], "four")] },
+      { op: "start" },
+      { op: "listQueue", args: ["a1"] },
+    ],
+  },
+  {
+    name: "retries",
+    steps: [
+      { op: "start" },
+      { op: "enqueue", args: [{ sender: agent("a2"), recipientAgentIds: ["a1"], text: "please check" }], save: "req" },
+      { op: "markStarting", args: ["${req.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${req.deliveries.0.id}", "turn-a1"] },
+      {
+        op: "enqueue",
+        args: [
+          {
+            sender: agent("a1"),
+            recipientAgentIds: ["a2"],
+            text: "checked",
+            replyToMessageId: "${req.messageId}",
+            expectsReply: false,
+          },
+        ],
+        save: "ans",
+      },
+      { op: "markTerminal", args: ["${req.deliveries.0.id}", "interrupted", "stopped"] },
+      { op: "getDelivery", args: ["${req.deliveries.0.id}"] },
+      { op: "markStarting", args: ["${ans.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${ans.deliveries.0.id}", "turn-a2"] },
+      { op: "markRunning", args: ["${ans.deliveries.0.id}", "turn-a2"] },
+      { op: "start" },
+      { op: "unresolvedDeliveries" },
+      { op: "requeueAfterRestart", args: ["${ans.deliveries.0.id}", true] },
+      { op: "requeueAfterRestart", args: ["${ans.deliveries.0.id}", false] },
+      { op: "requeueAfterRestart", args: ["${ans.deliveries.0.id}", false] },
+      { op: "markStarting", args: ["${ans.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${ans.deliveries.0.id}", "turn-a2b"] },
+      { op: "requeueAfterRestart", args: ["${ans.deliveries.0.id}", false] },
+      {
+        op: "requeueRefused",
+        args: ["${ans.deliveries.0.id}", { turnId: "turn-a2b", workSteps: "step 1", previousTurnIds: ["turn-a2"] }],
+      },
+      { op: "listQueue", args: ["a2"] },
+      { op: "markStarting", args: ["${ans.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${ans.deliveries.0.id}", "turn-a2c"] },
+      { op: "markTerminal", args: ["${ans.deliveries.0.id}", "completed", null] },
+      { op: "requeueRefused", args: ["${ans.deliveries.0.id}", null, true] },
+      { op: "requeueRefused", args: ["${ans.deliveries.0.id}", null, true] },
+      { op: "requeueRefused", args: ["missing", null, false] },
+      { op: "listQueue", args: ["a2"] },
+      {
+        op: "enqueue",
+        args: [
+          {
+            sender: {
+              kind: "routine",
+              routineId: "r1",
+              runId: "run-1",
+              routineName: "Daily",
+              scheduledFor: "2025-12-06T05:00:00.000Z",
+            },
+            recipientAgentIds: ["a3"],
+            text: "routine",
+          },
+        ],
+        save: "rt",
+      },
+      { op: "markStarting", args: ["${rt.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${rt.deliveries.0.id}", "turn-r"] },
+      { op: "requeueAfterRestart", args: ["${rt.deliveries.0.id}", false] },
+      { op: "requeueAfterRestart", args: ["${rt.deliveries.0.id}", true] },
+      { op: "enqueue", args: [send(["a4"], "plan work")], save: "plan" },
+      { op: "enqueue", args: [send(["a4"], "later")], save: "later" },
+      { op: "markStarting", args: ["${plan.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${plan.deliveries.0.id}", "p-1"] },
+      { op: "requeueForPlan", args: ["${plan.deliveries.0.id}", "p-1"] },
+      { op: "listQueue", args: ["a4"] },
+      { op: "reorderQueue", args: ["a4", ["${later.deliveries.0.id}", "${plan.deliveries.0.id}"]] },
+      { op: "reorderQueue", args: ["a4", ["${plan.deliveries.0.id}"]] },
+      { op: "planContinuationsToStartWith", args: ["${plan.deliveries.0.id}"] },
+      { op: "nextQueued", args: ["a4"] },
+      { op: "markStarting", args: ["${plan.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${plan.deliveries.0.id}", "p-2"] },
+      { op: "requeueForPlan", args: ["${plan.deliveries.0.id}", "p-2"] },
+      { op: "settlePlanContinuations", args: ["a4", "other-task"] },
+      { op: "settlePlanContinuations", args: ["a4"] },
+      { op: "getDelivery", args: ["${plan.deliveries.0.id}"] },
+      { op: "enqueue", args: [send(["a5"], "run")], save: "s1" },
+      { op: "enqueue", args: [send(["a5"], "steer")], save: "s2" },
+      { op: "markStarting", args: ["${s1.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${s1.deliveries.0.id}", "t-1"] },
+      { op: "markSteerFallback", args: ["${s2.deliveries.0.id}", "steer-failed"] },
+      { op: "listQueue", args: ["a5"] },
+      { op: "markSteering", args: ["${s2.deliveries.0.id}", "t-1"] },
+      { op: "steeredIntoOtherWork", args: ["${s2.deliveries.0.id}"] },
+      { op: "moveSteerToTurn", args: ["a5", "${s2.deliveries.0.id}"] },
+      { op: "moveSteerToTurn", args: ["a5", "${s2.deliveries.0.id}"] },
+      { op: "findDeliveriesByTurn", args: ["a5", "t-1"] },
+      { op: "markTerminal", args: ["${s1.deliveries.0.id}", "completed", null] },
+      { op: "restoreUnsteered", args: ["${s2.deliveries.0.id}", "t-1"] },
+      {
+        op: "enqueue",
+        args: [{ sender: agent("a6"), recipientAgentIds: ["a7"], text: "do it", requesterIds: ["member-9"] }],
+        save: "f1",
+      },
+      { op: "markStarting", args: ["${f1.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${f1.deliveries.0.id}", "t-f"] },
+      {
+        op: "markTerminal",
+        args: [
+          "${f1.deliveries.0.id}",
+          "failed",
+          "The provider failed: sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789",
+        ],
+      },
+      { op: "answerFailedRequest", args: ["${f1.deliveries.0.id}", false, true] },
+      { op: "answerFailedRequest", args: ["${f1.deliveries.0.id}", false, true] },
+      { op: "listQueue", args: ["a6"] },
+      { op: "enqueue", args: [{ sender: agent("a6"), recipientAgentIds: ["a8"], text: "second" }], save: "f2" },
+      { op: "markStarting", args: ["${f2.deliveries.0.id}"] },
+      { op: "markRunning", args: ["${f2.deliveries.0.id}", "t-g"] },
+      { op: "recoverAsInterrupted", args: ["${f2.deliveries.0.id}", "The app restarted."] },
+      { op: "answerFailedRequest", args: ["${f2.deliveries.0.id}", false, false] },
+      { op: "answerFailedRequest", args: ["${f2.deliveries.0.id}", true, false, [], ["a6"]] },
+      { op: "answerFailedRequest", args: ["${f2.deliveries.0.id}", true, false] },
+      { op: "receiptForKey", args: ["failed-request:${f2.deliveries.0.id}"] },
+      { op: "forgetIdempotencyKeys", args: ["failed-request:", "2025-12-06T05:46:00.000Z"] },
+      { op: "receiptForKey", args: ["failed-request:${f1.deliveries.0.id}"] },
+      { op: "forgetIdempotencyKeys", args: ["failed-request:", "2100-01-01T00:00:00.000Z"] },
+      { op: "receiptForKey", args: ["failed-request:${f2.deliveries.0.id}"] },
+      { op: "enqueue", args: [send(["a1"], "keyed", { idempotencyKey: "kr" })] },
+      { op: "start" },
+      { op: "enqueue", args: [send(["a1"], "keyed again", { idempotencyKey: "kr" })] },
+      { op: "block", args: ["a9"] },
+      { op: "block", args: ["a9"] },
+      { op: "release", args: ["a9"] },
+      { op: "enqueue", args: [send(["a9"], "after one release")] },
+    ],
+  },
+  {
+    name: "tasks",
+    steps: [
+      { op: "start" },
+      { op: "enqueue", args: [send(["a1"], "plain")], save: "p" },
+      { op: "enqueue", args: [send(["a1"], "task it")], save: "t" },
+      { op: "moveToTask", args: ["a1", "${t.deliveries.0.id}", "task-1"] },
+      { op: "moveToTask", args: ["a1", "${t.deliveries.0.id}", "task-2"] },
+      { op: "moveToTask", args: ["a1", "missing", "task-1"] },
+      { op: "enqueue", args: [send(["a1", "a2"], "two recipients")], save: "two" },
+      { op: "moveToTask", args: ["a1", "${two.deliveries.0.id}", "task-1"] },
+      { op: "enqueue", args: [send(["a1"], "direct task", { taskId: "task-1" })], save: "dt" },
+      { op: "enqueue", args: [send(["a1", "a2"], "task to two", { taskId: "task-1" })] },
+      {
+        op: "enqueue",
+        args: [{ sender: agent("a2"), recipientAgentIds: ["a1"], text: "teammate in task", taskId: "task-1" }],
+        save: "tm",
+      },
+      {
+        op: "enqueue",
+        args: [{ sender: agent("a1"), recipientAgentIds: ["a1"], text: "own note", taskId: "task-1" }],
+        save: "own",
+      },
+      { op: "queuedTaskIds", args: ["a1"] },
+      { op: "taskWork", args: ["a1"] },
+      { op: "nextQueued", args: ["a1"] },
+      { op: "nextQueued", args: ["a1", "task-1"] },
+      { op: "laneQueuedIds", args: ["a1", "task-1"] },
+      { op: "laneQueuedIds", args: ["a1", null] },
+      { op: "userMessagesToStartWith", args: ["${p.deliveries.0.id}"] },
+      { op: "listQueue", args: ["a1"] },
+      { op: "returnTaskAnswers", args: ["a1", "task-1"] },
+      { op: "returnTaskAnswers", args: ["a1", "task-1"] },
+      { op: "queuedTaskIds", args: ["a1"] },
+      { op: "markStarting", args: ["${dt.deliveries.0.id}"] },
+      { op: "deleteTaskMessages", args: ["a1", "task-1"] },
+      { op: "restoreQueued", args: ["${dt.deliveries.0.id}"] },
+      { op: "deleteTaskMessages", args: ["a1", "task-1"] },
+      { op: "deleteTaskMessages", args: ["a1", "task-9"] },
+      { op: "setReaction", args: ["a1", "${dt.messageId}", { kind: "user" }, "👍"] },
+      { op: "cancel", args: ["a1", "${t.deliveries.0.id}"] },
+      { op: "cancel", args: ["a1", "${dt.deliveries.0.id}"] },
+      { op: "deleteTaskMessages", args: ["a1", "task-1"] },
+      { op: "cancel", args: ["a1", "${own.deliveries.0.id}"] },
+      { op: "deleteTaskMessages", args: ["a1", "task-1"] },
+      { op: "listQueue", args: ["a1"] },
+      { op: "taskWork", args: ["a1"] },
+      { op: "queuedTaskIds", args: ["a1"] },
+    ],
+  },
 ];
 
+/// The normalization of both sides: the folder is `<root>`, each UUID `<uuid:n>` and each queue save hash (a hash of
+/// raw UUIDs) `<hash:n>`, n in the order of first appearance. `peek` gives the same text without numbering new ones
+/// (`<uuid:?>`): the sort key of the file list, whose raw order follows the random UUIDs.
 function normalizer(root: string) {
   const ids = new Map<string, number>();
+  const hashes = new Map<string, number>();
+  const hash = (value: string) => {
+    if (!hashes.has(value)) hashes.set(value, hashes.size + 1);
+    return `<hash:${hashes.get(value)}>`;
+  };
   const text = (value: string) =>
     value
       .split(root)
@@ -286,14 +928,46 @@ function normalizer(root: string) {
         const key = id.toLowerCase();
         if (!ids.has(key)) ids.set(key, ids.size + 1);
         return `<uuid:${ids.get(key)}>`;
-      });
+      })
+      .replace(SAVE_HASH, (_, head: string, value: string) => `${head}${hash(value)}"`);
   const norm = (value: unknown): unknown => {
     if (typeof value === "string") return text(value);
     if (Array.isArray(value)) return value.map(norm);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [text(key), norm(item)]));
+    if (value && typeof value === "object")
+      return Object.fromEntries(
+        Object.entries(value).map(([key, item]) => [
+          text(key),
+          key === "saveHash" && typeof item === "string" && /^[0-9a-f]{64}$/.test(item) ? hash(item) : norm(item),
+        ]),
+      );
     return value;
   };
-  return norm;
+  const peek = (value: string) =>
+    value
+      .split(root)
+      .join("<root>")
+      .replace(UUID, (id) => (ids.has(id.toLowerCase()) ? `<uuid:${ids.get(id.toLowerCase())}>` : "<uuid:?>"));
+  return { norm, peek };
+}
+
+/// The files sorted by their normalized text (code unit order), so that the order does not follow the random UUIDs.
+function sortedFiles(files: string[], peek: (value: string) => string): string[] {
+  const keyed = files.map((file) => [peek(file), file] as const);
+  keyed.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+  return keyed.map(([, file]) => file);
+}
+
+/// The bytes with each copy of the root folder's path as `<root>`, so a size does not depend on the temporary folder.
+function withoutRoot(bytes: Buffer, root: string): Buffer {
+  const needle = Buffer.from(root);
+  const parts: Buffer[] = [];
+  let start = 0;
+  for (let at = bytes.indexOf(needle); at >= 0; at = bytes.indexOf(needle, start)) {
+    parts.push(bytes.subarray(start, at), Buffer.from("<root>"));
+    start = at + needle.length;
+  }
+  parts.push(bytes.subarray(start));
+  return Buffer.concat(parts);
 }
 
 function listFiles(root: string): string[] {
@@ -310,8 +984,9 @@ function listFiles(root: string): string[] {
         found.push(`${relative}/ ${mode}`);
         walk(path, relative);
       } else {
-        const bytes = readFileSync(path);
-        const shown = bytes.length <= 400 && !bytes.includes(0) ? JSON.stringify(bytes.toString("utf8")) : `${bytes.length} bytes`;
+        const bytes = withoutRoot(readFileSync(path), root);
+        const shown =
+          bytes.length <= 400 && !bytes.includes(0) ? JSON.stringify(bytes.toString("utf8")) : `${bytes.length} bytes`;
         found.push(`${relative} ${mode} ${shown}`);
       }
     }
@@ -326,7 +1001,8 @@ function plain(value: unknown): unknown {
   if (value instanceof Map) return Object.fromEntries([...value.entries()].map(([key, item]) => [key, plain(item)]));
   if (value instanceof Set) return [...value].map(plain);
   if (Array.isArray(value)) return value.map(plain);
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)]));
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)]));
   return value;
 }
 
@@ -364,7 +1040,7 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
   const userData = join(root, "userData");
   const shared = join(root, "shared");
   mkdirSync(userData, { recursive: true });
-  const norm = normalizer(root);
+  const { norm, peek } = normalizer(root);
   const saved = new Map<string, unknown>();
   const lookup = (path: string): unknown => {
     const [name, ...keys] = path.split(".");
@@ -377,10 +1053,13 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
       if (value === "${root}") return root;
       const whole = /^\$\{([a-z0-9]+(?:\.[A-Za-z0-9]+)*)\}$/.exec(value);
       if (whole && whole[1] !== "root") return lookup(whole[1] as string);
-      return value.replace(/\$\{root\}/g, root).replace(/\$\{([a-z0-9]+(?:\.[A-Za-z0-9]+)*)\}/g, (_, path) => String(lookup(path)));
+      return value
+        .replace(/\$\{root\}/g, root)
+        .replace(/\$\{([a-z0-9]+(?:\.[A-Za-z0-9]+)*)\}/g, (_, path) => String(lookup(path)));
     }
     if (Array.isArray(value)) return value.map(fill);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item)]));
+    if (value && typeof value === "object")
+      return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item)]));
     return value;
   };
   let db: any = null;
@@ -435,6 +1114,29 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
         return null;
       case "listActiveQueues":
         return store.listActiveQueues(args[0], new Map(Object.entries(args[1])));
+      case "sql":
+        // A change of the stored rows between two starts (rows of an older app version, unreadable rows).
+        (db.connection ?? db.core?.connection).exec(args[0]);
+        return null;
+      case "chmod":
+        chmodSync(path(args[0]), Number.parseInt(args[1], 8));
+        return null;
+      case "answerFailedRequest":
+        // taskOpen: the task ids of args[3]; agentExists: every agent but those of args[4].
+        return store.answerFailedRequest(
+          args[0],
+          (taskId: string) => (args[3] ?? []).includes(taskId),
+          (agentId: string) => !(args[4] ?? []).includes(agentId),
+          args[1] ?? false,
+          args[2] ?? false,
+        );
+      case "forgetIdempotencyKeys":
+        return store.forgetIdempotencyKeys(args[0], new Date(args[1]));
+      case "settlePlanContinuations":
+        // args[1] absent: every lane (taskId undefined).
+        return args.length > 1
+          ? store.settlePlanContinuations(args[0], args[1])
+          : store.settlePlanContinuations(args[0]);
       case "race":
         return (async () => {
           const started = (args[0] as Step[]).map((step) => begin(step.op, fill(step.args ?? [])));
@@ -479,15 +1181,23 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
       if (events.length > 0) lastSequence = Number(events[events.length - 1].sequence);
       entry.events = norm(events.map((row) => JSON.parse(row.row)));
       const receipts = (
-        connection.prepare("SELECT command_id, json_array(command_id, result_json) AS row FROM orchestration_command_receipts ORDER BY first_sequence, command_id").all() as any[]
+        connection
+          .prepare(
+            "SELECT command_id, json_array(command_id, result_json) AS row FROM orchestration_command_receipts ORDER BY first_sequence, command_id",
+          )
+          .all() as any[]
       ).filter((row) => !seenReceipts.has(row.command_id));
       for (const row of receipts) seenReceipts.add(row.command_id);
       entry.receipts = norm(receipts.map((row) => JSON.parse(row.row)));
       const snapshot: Record<string, unknown> = {};
       for (const [key, sql] of Object.entries(TABLES))
-        snapshot[key] = (connection.prepare(sql).all() as any[]).map((row) => JSON.parse(Object.values(row)[0] as string));
-      snapshot.files = listFiles(root);
-      for (const [key, value] of Object.entries(snapshot)) {
+        snapshot[key] = (connection.prepare(sql).all() as any[]).map((row) =>
+          JSON.parse(Object.values(row)[0] as string),
+        );
+      snapshot.files = null;
+      for (const [key, listed] of Object.entries(snapshot)) {
+        // The files are sorted when their turn comes: after the tables, whose new UUIDs are numbered first.
+        const value = key === "files" ? sortedFiles(listFiles(root), peek) : listed;
         const raw = JSON.stringify(value);
         if (previous[key] === raw) continue;
         previous[key] = raw;
@@ -512,8 +1222,24 @@ const DECODERS: Record<string, (value: unknown) => unknown> = {
 };
 const long = "x".repeat(129);
 const ids = (count: number) => Array.from({ length: count }, (_, index) => `id-${index}`);
-const save = (more: Record<string, unknown>) => ({ agentId: "a1", action: "save", deliveryId: "d1", editId: "e1", text: "t", keepAttachmentIds: [], attachmentDraftIds: [], ...more });
-const update = (more: Record<string, unknown>) => ({ agentId: "a1", deliveryId: "d1", text: "t", keepAttachmentIds: [], attachmentDraftIds: [], ...more });
+const save = (more: Record<string, unknown>) => ({
+  agentId: "a1",
+  action: "save",
+  deliveryId: "d1",
+  editId: "e1",
+  text: "t",
+  keepAttachmentIds: [],
+  attachmentDraftIds: [],
+  ...more,
+});
+const update = (more: Record<string, unknown>) => ({
+  agentId: "a1",
+  deliveryId: "d1",
+  text: "t",
+  keepAttachmentIds: [],
+  attachmentDraftIds: [],
+  ...more,
+});
 const DECODER_CASES: Array<[string, unknown]> = [
   ["agent:list-queue", "a1"],
   ["agent:list-queue", ""],
@@ -539,9 +1265,18 @@ const DECODER_CASES: Array<[string, unknown]> = [
   ["agent:cancel-queued-message", { agentId: "a1", deliveryId: long }],
   ["agent:edit-queued-message", { agentId: "a1", action: "begin", deliveryId: "d1", editId: "e1", text: "dropped" }],
   ["agent:edit-queued-message", { agentId: "a1", action: "cancel", deliveryId: "d1", editId: "e1" }],
-  ["agent:edit-queued-message", { agentId: "a1", action: "retain-attachments", deliveryId: "d1", editId: "e1", attachmentDraftIds: ids(10) }],
-  ["agent:edit-queued-message", { agentId: "a1", action: "retain-attachments", deliveryId: "d1", editId: "e1", attachmentDraftIds: ids(11) }],
-  ["agent:edit-queued-message", { agentId: "a1", action: "retain-attachments", deliveryId: "d1", editId: "e1", attachmentDraftIds: [""] }],
+  [
+    "agent:edit-queued-message",
+    { agentId: "a1", action: "retain-attachments", deliveryId: "d1", editId: "e1", attachmentDraftIds: ids(10) },
+  ],
+  [
+    "agent:edit-queued-message",
+    { agentId: "a1", action: "retain-attachments", deliveryId: "d1", editId: "e1", attachmentDraftIds: ids(11) },
+  ],
+  [
+    "agent:edit-queued-message",
+    { agentId: "a1", action: "retain-attachments", deliveryId: "d1", editId: "e1", attachmentDraftIds: [""] },
+  ],
   ["agent:edit-queued-message", save({ keepAttachmentIds: ["k1"], attachmentDraftIds: ["d1"] })],
   ["agent:edit-queued-message", save({ keepAttachmentIds: ids(5), attachmentDraftIds: ids(6) })],
   ["agent:edit-queued-message", save({ text: "y".repeat(100_001) })],
@@ -584,5 +1319,11 @@ const decoders = DECODER_CASES.map(([method, payload]) => {
 
 const recorded = [];
 for (const scenario of scenarios) recorded.push(await runScenario(scenario));
-writeFileSync(join(out, "mailbox-store.json"), `${JSON.stringify({ tables: TABLES, decoders, scenarios: recorded }, null, 1)}\n`);
-console.log(`recorded ${recorded.length} scenarios, ${recorded.reduce((sum, scenario) => sum + scenario.steps.length, 0)} steps`);
+const fixture = join(out, "mailbox-store.json");
+writeFileSync(fixture, `${JSON.stringify({ tables: TABLES, decoders, scenarios: recorded }, null, 1)}\n`);
+// The pre-commit hook formats JSON with biome: format here too, so a new recording is byte-identical to the committed one.
+if (spawnSync("biome", ["format", "--write", fixture], { stdio: "inherit" }).status !== 0)
+  throw new Error("biome format failed (run `. $OBC/tools/env.sh` first)");
+console.log(
+  `recorded ${recorded.length} scenarios, ${recorded.reduce((sum, scenario) => sum + scenario.steps.length, 0)} steps`,
+);

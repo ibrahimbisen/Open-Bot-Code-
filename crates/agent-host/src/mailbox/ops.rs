@@ -226,7 +226,7 @@ impl MailboxStore {
         if input.voice_recording_draft_id.is_some() {
             let valid = voice_draft.as_ref().is_some_and(|voice| {
                 !truthy(voice, "ownerEditId")
-                    && sender_kind(&input.sender) == "user"
+                    && s(&input.sender, "kind") == "user"
                     && !drafts.iter().any(|d| s(d, "id") == s(voice, "id"))
                     && super::names::playable_media_kind(s(voice, "mimeType")) == Some("audio")
             });
@@ -297,12 +297,12 @@ impl MailboxStore {
         }
         message.insert("id".into(), json!(message_id));
         message.insert("sender".into(), stored_sender(&input.sender));
-        if sender_kind(&input.sender) == "user"
+        if s(&input.sender, "kind") == "user"
             && let Some(member) = input.sender_member.clone().filter(|v| super::state::js_truthy(Some(v)))
         {
             message.insert("senderMember".into(), member);
         }
-        if sender_kind(&input.sender) == "agent"
+        if s(&input.sender, "kind") == "agent"
             && let Some(ids) = input.requester_ids.as_ref().filter(|ids| !ids.is_empty())
         {
             message.insert("requesterIds".into(), json!(ids));
@@ -387,7 +387,7 @@ impl MailboxStore {
 
     /// `#answerReturn(input, recipients)`.
     fn answer_return_of(&self, input: &EnqueueInput, recipients: &[String]) -> Option<Value> {
-        if sender_kind(&input.sender) != "agent" {
+        if s(&input.sender, "kind") != "agent" {
             return None;
         }
         let reply = input.reply_to_message_id.as_deref().filter(|r| !r.is_empty())?;

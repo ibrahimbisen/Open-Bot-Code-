@@ -23,11 +23,15 @@ fn fixture() -> Value {
     codebot_agent_host::files::js_json_parse(&std::fs::read_to_string(path).expect("fixture")).expect("fixture JSON")
 }
 
-/// The normalization of the recorder (`normalizer(root)`): the folder is `<root>`, each UUID `<uuid:n>`.
+/// The normalization of the recorder (`normalizer(root)`): the folder is `<root>`, each UUID `<uuid:n>` and each queue
+/// save hash `<hash:n>` (n in the order of first appearance); `peek` numbers no new UUID (`<uuid:?>`).
 struct Normalizer {
     root: String,
     ids: HashMap<String, usize>,
+    hashes: HashMap<String, usize>,
     uuid: Regex,
+    save_hash: Regex,
+    hex64: Regex,
 }
 
 impl Normalizer {
@@ -35,8 +39,17 @@ impl Normalizer {
         Self {
             root: root.display().to_string(),
             ids: HashMap::new(),
+            hashes: HashMap::new(),
             uuid: Regex::new(r"(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap(),
+            save_hash: Regex::new(r#"("saveHash":")([0-9a-f]{64})""#).unwrap(),
+            hex64: Regex::new(r"^[0-9a-f]{64}$").unwrap(),
         }
+    }
+
+    fn hash(&mut self, value: &str) -> String {
+        let next = self.hashes.len() + 1;
+        let number = *self.hashes.entry(value.to_string()).or_insert(next);
+        format!("<hash:{number}>")
     }
 
     fn text(&mut self, value: &str) -> String {
@@ -53,7 +66,31 @@ impl Normalizer {
             last = end;
         }
         out.push_str(&rooted[last..]);
-        out
+        let found: Vec<(usize, usize, String, String)> = self
+            .save_hash
+            .captures_iter(&out)
+            .map(|c| (c.get(0).unwrap().start(), c.get(0).unwrap().end(), c[1].to_string(), c[2].to_string()))
+            .collect();
+        let mut masked = String::new();
+        let mut last = 0;
+        for (start, end, head, value) in found {
+            masked.push_str(&out[last..start]);
+            let hash = self.hash(&value);
+            masked.push_str(&format!("{head}{hash}\""));
+            last = end;
+        }
+        masked.push_str(&out[last..]);
+        masked
+    }
+
+    fn peek(&self, value: &str) -> String {
+        let rooted = value.replace(&self.root, "<root>");
+        self.uuid
+            .replace_all(&rooted, |m: &regex::Captures<'_>| match self.ids.get(&m[0].to_lowercase()) {
+                Some(number) => format!("<uuid:{number}>"),
+                None => "<uuid:?>".to_string(),
+            })
+            .into_owned()
     }
 
     fn value(&mut self, value: &Value) -> Value {
@@ -63,15 +100,26 @@ impl Normalizer {
             Value::Object(map) => {
                 let mut out = Map::new();
                 for (key, item) in map {
-                    let key = self.text(key);
-                    let item = self.value(item);
-                    out.insert(key, item);
+                    let name = self.text(key);
+                    let item = match item {
+                        Value::String(hash) if key == "saveHash" && self.hex64.is_match(hash) => Value::String(self.hash(hash)),
+                        _ => self.value(item),
+                    };
+                    out.insert(name, item);
                 }
                 Value::Object(out)
             }
             other => other.clone(),
         }
     }
+}
+
+/// `sortedFiles(files, peek)`: the files in the order of their normalized text (UTF-16 code units, as JavaScript).
+fn sorted_files(files: Vec<Value>, norm: &Normalizer) -> Vec<Value> {
+    let mut keyed: Vec<(Vec<u16>, Value)> =
+        files.into_iter().map(|file| (norm.peek(file.as_str().unwrap_or_default()).encode_utf16().collect(), file)).collect();
+    keyed.sort_by(|left, right| left.0.cmp(&right.0));
+    keyed.into_iter().map(|(_, file)| file).collect()
 }
 
 fn base64(text: &str) -> Vec<u8> {
@@ -93,9 +141,27 @@ fn base64(text: &str) -> Vec<u8> {
 }
 
 /// `listFiles(root)`: every path under the folder, sorted by name in each folder, without the database files.
+/// `withoutRoot(bytes, root)`: each copy of the root folder's path is `<root>`, so a size does not depend on the
+/// temporary folder.
+fn without_root(bytes: &[u8], root: &str) -> Vec<u8> {
+    let needle = root.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        if !needle.is_empty() && bytes[at..].starts_with(needle) {
+            out.extend_from_slice(b"<root>");
+            at += needle.len();
+        } else {
+            out.push(bytes[at]);
+            at += 1;
+        }
+    }
+    out
+}
+
 fn list_files(root: &Path) -> Vec<Value> {
     use std::os::unix::fs::PermissionsExt;
-    fn walk(folder: &Path, prefix: &str, found: &mut Vec<Value>) {
+    fn walk(folder: &Path, prefix: &str, root: &str, found: &mut Vec<Value>) {
         let mut names: Vec<String> =
             std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort();
@@ -110,10 +176,14 @@ fn list_files(root: &Path) -> Vec<Value> {
             if meta.file_type().is_symlink() {
                 found.push(json!(format!("{relative} -> {}", std::fs::read_link(&path).unwrap().display())));
             } else if meta.is_dir() {
+                // Known deviation of codebot-db (AGENT-STORE's request of 2026-12-10 in integration-health.md):
+                // `CodeBotDb::open_with` sets the user data folder to 0700, where TS `mkdir(.., { recursive: true,
+                // mode: 0o700 })` keeps the mode of the folder that exists (the recorder made it, 755).
+                let mode = if relative == "userData" { String::from("755") } else { mode };
                 found.push(json!(format!("{relative}/ {mode}")));
-                walk(&path, &relative, found);
+                walk(&path, &relative, root, found);
             } else {
-                let bytes = std::fs::read(&path).unwrap();
+                let bytes = without_root(&std::fs::read(&path).unwrap(), root);
                 let shown = match std::str::from_utf8(&bytes) {
                     Ok(text) if bytes.len() <= 400 && !bytes.contains(&0) => serde_json::to_string(text).unwrap(),
                     _ => format!("{} bytes", bytes.len()),
@@ -123,7 +193,7 @@ fn list_files(root: &Path) -> Vec<Value> {
         }
     }
     let mut found = Vec::new();
-    walk(root, "", &mut found);
+    walk(root, "", &root.display().to_string(), &mut found);
     found
 }
 
@@ -184,6 +254,23 @@ fn mailbox_step<'a>(mailbox: &'a Mailbox, op: &str, args: Vec<Value>) -> StepFut
                     )
                     .await?;
                 Value::Null
+            }
+            "deleteTaskMessages" => {
+                mailbox.delete_task_messages(&text(a, 0), &text(a, 1), io).await?;
+                Value::Null
+            }
+            "answerFailedRequest" => {
+                // taskOpen: the task ids of a[3]; agentExists: every agent but those of a[4].
+                let (open, missing) = (strings(a, 3), strings(a, 4));
+                let flag = |index: usize| a.get(index).and_then(Value::as_bool).unwrap_or(false);
+                let answered = mailbox.answer_failed_request(
+                    &text(a, 0),
+                    |task| open.iter().any(|id| id == task),
+                    |agent| !missing.iter().any(|id| id == agent),
+                    flag(1),
+                    flag(2),
+                )?;
+                some(answered.map(Value::String))
             }
             "block" => {
                 mailbox.with(|m| m.block_agent_deliveries(&text(a, 0)));
@@ -277,6 +364,51 @@ fn mailbox_step<'a>(mailbox: &'a Mailbox, op: &str, args: Vec<Value>) -> StepFut
                         m.recover_as_interrupted(&text(a, 0), &text(a, 1))?;
                         Value::Null
                     }
+                    "reactionsFor" => {
+                        Value::Object(m.reactions_for(&text(a, 0)).into_iter().map(|(id, items)| (id, Value::Array(items))).collect())
+                    }
+                    "listStoredFiles" => Value::Array(m.list_stored_files()),
+                    "requeueRefused" => {
+                        let resume = a.get(1).filter(|value| !value.is_null()).cloned();
+                        m.requeue_refused(&text(a, 0), resume, a.get(2).and_then(Value::as_bool).unwrap_or(false))?;
+                        Value::Null
+                    }
+                    "requeueForPlan" => {
+                        m.requeue_for_plan(&text(a, 0), &text(a, 1))?;
+                        Value::Null
+                    }
+                    "settlePlanContinuations" => {
+                        let lane = (a.len() > 1).then(|| a[1].as_str());
+                        json!(m.settle_plan_continuations(&text(a, 0), lane)?)
+                    }
+                    "planContinuationsToStartWith" => Value::Array(m.plan_continuations_to_start_with(&text(a, 0))?),
+                    "userMessagesToStartWith" => Value::Array(m.user_messages_to_start_with(&text(a, 0))?),
+                    "markSteerFallback" => {
+                        m.mark_steer_fallback(&text(a, 0), &text(a, 1))?;
+                        Value::Null
+                    }
+                    "steeredIntoOtherWork" => json!(m.steered_into_other_work(&text(a, 0))),
+                    "moveSteerToTurn" => json!(m.move_steer_to_turn(&text(a, 0), &text(a, 1))?),
+                    "forgetIdempotencyKeys" => {
+                        let cutoff = codebot_runtime::turn_lifecycle::util::date_parse(&text(a, 1)).map_or(f64::NAN, |ms| ms as f64);
+                        m.forget_idempotency_keys(&text(a, 0), cutoff);
+                        Value::Null
+                    }
+                    "moveToTask" => {
+                        m.move_to_task(&text(a, 0), &text(a, 1), &text(a, 2))?;
+                        Value::Null
+                    }
+                    "returnTaskAnswers" => json!(m.return_task_answers(&text(a, 0), &text(a, 1))?),
+                    "queuedTaskIds" => json!(m.queued_task_ids(&text(a, 0))),
+                    "laneQueuedIds" => json!(m.lane_queued_ids(&text(a, 0), opt_text(a, 1).as_deref())),
+                    "taskWork" => Value::Object(
+                        m.task_work(&text(a, 0))
+                            .into_iter()
+                            .map(|(id, work)| {
+                                (id, json!({ "queuedMessages": work.queued_messages, "queue": work.queue, "active": work.active }))
+                            })
+                            .collect(),
+                    ),
                     unknown => panic!("unknown op {unknown}"),
                 })
             })?,
@@ -285,10 +417,19 @@ fn mailbox_step<'a>(mailbox: &'a Mailbox, op: &str, args: Vec<Value>) -> StepFut
     })
 }
 
-/// Polls `future` once (it runs until it waits).
-fn poll_once(future: &mut StepFuture<'_>) {
+/// Polls `future` once (it runs until it waits): its outcome when it is done already.
+fn poll_once(future: &mut StepFuture<'_>) -> Option<Result<Value, AgentError>> {
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    let _ = future.as_mut().poll(&mut context);
+    match future.as_mut().poll(&mut context) {
+        std::task::Poll::Ready(outcome) => Some(outcome),
+        std::task::Poll::Pending => None,
+    }
+}
+
+/// A step of a race after its first poll: done (a sync method), or waiting.
+enum Started<'a> {
+    Done(Result<Value, AgentError>),
+    Waiting(StepFuture<'a>),
 }
 
 const TABLE_KEYS: [&str; 6] = ["messages", "deliveries", "attachments", "queueState", "reactions", "outbox"];
@@ -382,6 +523,17 @@ impl Replay {
                 self.now += args[0].as_i64().unwrap();
                 Ok(Value::Null)
             }
+            "sql" => {
+                let sql = text(args, 0);
+                self.db().with(|db| db.connection().execute_batch(&sql).map_err(Into::into))?;
+                Ok(Value::Null)
+            }
+            "chmod" => {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = u32::from_str_radix(&text(args, 1), 8).unwrap();
+                std::fs::set_permissions(self.root.join(text(args, 0)), std::fs::Permissions::from_mode(mode)).unwrap();
+                Ok(Value::Null)
+            }
             "writeFile" | "writeBase64" => {
                 let path = self.root.join(text(args, 0));
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -400,15 +552,21 @@ impl Replay {
                     })
                     .collect();
                 let mailbox = self.mailbox.as_ref().expect("started");
-                let mut started: Vec<StepFuture<'_>> = Vec::new();
+                let mut started: Vec<Started<'_>> = Vec::new();
                 for (op, args) in steps {
                     let mut future = mailbox_step(mailbox, &op, args);
-                    poll_once(&mut future);
-                    started.push(future);
+                    started.push(match poll_once(&mut future) {
+                        Some(outcome) => Started::Done(outcome),
+                        None => Started::Waiting(future),
+                    });
                 }
                 let mut outcomes = Vec::new();
-                for future in started {
-                    outcomes.push(match future.await {
+                for step in started {
+                    let outcome = match step {
+                        Started::Done(outcome) => outcome,
+                        Started::Waiting(future) => future.await,
+                    };
+                    outcomes.push(match outcome {
                         Ok(value) => json!({ "result": value }),
                         Err(error) => json!({ "error": error_value(&error) }),
                     });
@@ -480,8 +638,10 @@ impl Replay {
             let sql = self.tables[key].as_str().expect("table SQL").to_string();
             snapshot.push((key, Value::Array(self.rows(&sql))));
         }
-        snapshot.push(("files", Value::Array(list_files(&self.root))));
-        for (key, value) in snapshot {
+        snapshot.push(("files", Value::Null));
+        for (key, listed) in snapshot {
+            // The files are sorted when their turn comes: after the tables, whose new UUIDs are numbered first.
+            let value = if key == "files" { Value::Array(sorted_files(list_files(&self.root), norm)) } else { listed };
             let raw = value.to_string();
             if self.previous.get(key) == Some(&raw) {
                 continue;
@@ -567,5 +727,5 @@ async fn the_rust_mailbox_replays_the_typescript_mailbox() {
         failures.extend(replay(scenario, &fixture["tables"]).await);
     }
     codebot_db::schema::set_test_now_millis(None);
-    assert!(failures.is_empty(), "{} differences:\n{}", failures.len(), failures.iter().take(25).cloned().collect::<Vec<_>>().join("\n"));
+    assert!(failures.is_empty(), "{} differences:\n{}", failures.len(), failures.iter().take(80).cloned().collect::<Vec<_>>().join("\n"));
 }
