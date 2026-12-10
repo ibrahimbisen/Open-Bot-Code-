@@ -1,0 +1,511 @@
+//! Live pages in the Tauri app, owner AUTH-B: the native views of `codebot_cloud_sync::live` (Electron
+//! `src/main/live-pages/live-page-view.ts`, `live-page-preview-renderer.ts` and `src/preload/live-page.ts`).
+//!
+//! - A page is a child web view of the main window (`live-page-<host>`), in its own ephemeral data store, white,
+//!   hidden until the renderer places it. Its init script (`bridge.js`, made from the preload by `make-bridge.ts`)
+//!   installs the app storage shim or the doc bridge and sends the page messages, clicked links and gestures through
+//!   the Tauri IPC (`ipc_invoke` with the `codebot-live-page:*` channels), which [`guard`] answers.
+//! - The `codebot-live` scheme serves the pages ([`ViewEvents::respond`]) and the previews
+//!   ([`PreviewPage::respond`]), each only to its own web view. The app seed is the first script of the served page
+//!   (Electron sends it with `sendSync` from the preload); a doc's seed is its kind.
+//! - A preview is a hidden 1024x640 window (`live-page-preview-<host>`), captured after it settles (macOS).
+//!
+//! Off unless `CODEBOT_TAURI_LIVE_PAGES=1` ([`enabled`]); [`guard`] is always on: a live page may only send its own
+//! bridge messages and every other call from it is refused.
+//!
+//! Known gaps (see `docs/rust-migration/status/auth-b.md`): WKWebView has no per-request filter, so
+//! `allows_request` (the public-network rule) is not applied to network requests; the main frame flag of a
+//! navigation and the focus of a page are not known; a renderer crash is not reported; the main window's zoom is 1;
+//! Windows serves custom schemes as `http://codebot-live.localhost`, so the per-page hosts do not work there yet;
+//! previews are drawn on macOS only.
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::time::Duration;
+
+use codebot_core::channels::live_pages::api::drawing::{Picture, PreviewPage};
+use codebot_core::channels::live_pages::api::previews::doctype_length;
+use codebot_core::channels::live_pages::api::view::{
+    self as live, NativeView, NativeViews, Navigation, PageKind, Rect, SchemeAnswer, ViewEvents, WindowEvent,
+    WindowFacts, WindowListener,
+};
+use serde_json::Value;
+use tauri::http::Response;
+use tauri::ipc::{Invoke, InvokeBody};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, PermissionResponse};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Webview, WebviewBuilder, WebviewUrl, WebviewWindow, Wry};
+
+#[cfg(target_os = "macos")]
+mod macos;
+
+/// The labels of the page and preview web views. [`guard`] refuses their calls.
+pub const LABEL_PREFIX: &str = "live-page-";
+const PREVIEW_LABEL_PREFIX: &str = "live-page-preview-";
+/// `LIVE_PAGE_SCHEME`.
+pub const SCHEME: &str = "codebot-live";
+const MAIN_LABEL: &str = crate::shell::MAIN_LABEL;
+const BRIDGE: &str = include_str!("bridge.js");
+const KIND_MARK: &str = "__CODEBOT_LIVE_KIND__";
+const MESSAGE_CHANNEL: &str = "codebot-live-page:message";
+const LINK_CHANNEL: &str = "codebot-live-page:link";
+const INPUT_CHANNEL: &str = "codebot-live-page:input";
+/// `SETTLE_SCRIPT`: 500 ms and two frames after the load.
+const SETTLE: Duration = Duration::from_millis(600);
+/// How long a preview may take to load (the service stops the whole drawing after 8 s).
+const PREVIEW_LOAD_LIMIT: Duration = Duration::from_secs(7);
+const PREVIEW_WIDTH: f64 = 1024.0;
+const PREVIEW_HEIGHT: f64 = 640.0;
+
+/// `CODEBOT_TAURI_LIVE_PAGES=1` turns the page views and previews on (off by default while they are checked).
+pub fn enabled() -> bool {
+    matches!(std::env::var("CODEBOT_TAURI_LIVE_PAGES").ok().as_deref().map(str::trim), Some("1" | "true" | "on"))
+}
+
+/// A page or preview web view: untrusted content.
+pub fn is_live_page(label: &str) -> bool {
+    label.starts_with(LABEL_PREFIX)
+}
+
+struct Page {
+    label: String,
+    kind: PageKind,
+    events: Arc<dyn ViewEvents>,
+}
+
+#[derive(Default)]
+struct Registry {
+    pages: HashMap<String, Arc<Page>>,
+    previews: HashMap<String, (String, Arc<PreviewPage>)>,
+}
+
+static REGISTRY: LazyLock<Mutex<Registry>> = LazyLock::new(Mutex::default);
+
+fn registry() -> std::sync::MutexGuard<'static, Registry> {
+    REGISTRY.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn host_of(address: &str) -> Option<String> {
+    let url = url::Url::parse(address).ok()?;
+    (url.scheme() == SCHEME).then(|| url.host_str().map(str::to_owned)).flatten()
+}
+
+/// Registers the `codebot-live` scheme on the app's builder (one `main.rs` line, CORE3).
+pub fn register(builder: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
+    if !enabled() {
+        return builder;
+    }
+    builder.register_asynchronous_uri_scheme_protocol(SCHEME, |context, request, responder| {
+        let label = context.webview_label().to_owned();
+        let method = request.method().as_str().to_owned();
+        let address = request.uri().to_string();
+        tauri::async_runtime::spawn(async move {
+            responder.respond(response(answer(&label, &method, &address).await));
+        });
+    })
+}
+
+/// Installs the views (one `main.rs` line after the core starts, CORE3).
+pub fn start(app: &AppHandle) {
+    if enabled() {
+        live::install(Arc::new(TauriViews { app: app.clone(), preview: Mutex::new(None) }));
+    }
+}
+
+/// Wraps the app's invoke handler (`tauri::generate_handler!`, one `main.rs` change, CORE3): a live page reaches
+/// nothing but its bridge, whatever command it names. A custom scheme counts as a local origin in Tauri, so without
+/// this a page could call `ipc_invoke`.
+pub fn guard<F>(handler: F) -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static
+where
+    F: Fn(Invoke<Wry>) -> bool + Send + Sync + 'static,
+{
+    move |invoke| {
+        if is_live_page(invoke.message.webview_ref().label()) {
+            bridge(invoke);
+            true
+        } else {
+            handler(invoke)
+        }
+    }
+}
+
+/// The call of a page's bridge: `ipc_invoke` with `{channel, args: [value]}`.
+fn bridge(invoke: Invoke<Wry>) {
+    let refused = "This call is not allowed from a live page.";
+    let webview = invoke.message.webview();
+    let page = registry().pages.values().find(|page| page.label == webview.label()).cloned();
+    let call = match (invoke.message.command(), invoke.message.payload()) {
+        ("ipc_invoke", InvokeBody::Json(body)) => body
+            .get("channel")
+            .and_then(Value::as_str)
+            .map(|channel| (channel.to_owned(), body.get("args").and_then(|args| args.get(0)).cloned())),
+        _ => None,
+    };
+    let (Some(page), Some((channel, Some(value)))) = (page, call) else {
+        return invoke.resolver.reject(refused);
+    };
+    let frame = webview.url().map(|url| url.to_string()).unwrap_or_default();
+    match channel.as_str() {
+        MESSAGE_CHANNEL => {
+            let events = Arc::clone(&page.events);
+            tauri::async_runtime::spawn(async move { events.message(&frame, &value) });
+        }
+        LINK_CHANNEL => page.events.link(&frame, &value),
+        INPUT_CHANNEL => {
+            if let Some(kind) = value.as_str() {
+                page.events.input(kind);
+            }
+        }
+        _ => return invoke.resolver.reject(refused),
+    }
+    invoke.resolver.resolve(Value::Null);
+}
+
+fn not_found() -> SchemeAnswer {
+    SchemeAnswer { status: 404, headers: Vec::new(), body: Vec::new() }
+}
+
+/// The answer of a `codebot-live` request from the web view `label`.
+async fn answer(label: &str, method: &str, address: &str) -> SchemeAnswer {
+    let Some(host) = host_of(address) else { return not_found() };
+    let (page, preview) = {
+        let registry = registry();
+        (registry.pages.get(&host).cloned(), registry.previews.get(&host).cloned())
+    };
+    if let Some((owner, preview)) = preview {
+        return if owner == label { preview.respond(method, address) } else { not_found() };
+    }
+    let Some(page) = page.filter(|page| page.label == label) else { return not_found() };
+    let Some(mut answer) = page.events.respond(method, address).await else { return not_found() };
+    if answer.status == 200 {
+        // The seed is given once, to the first answer of a load (`LivePageView.seed`); a doc's seed is its kind.
+        let seed = page.events.seed(address);
+        if page.kind == PageKind::App
+            && seed.get("kind").and_then(Value::as_str) == Some("app")
+            && let Some(body) = with_seed(&answer.body, &seed)
+        {
+            answer.body = body;
+        }
+    }
+    answer
+}
+
+fn response(answer: SchemeAnswer) -> Response<Vec<u8>> {
+    let mut builder = Response::builder().status(answer.status);
+    for (name, value) in &answer.headers {
+        builder = builder.header(name, value);
+    }
+    builder.body(answer.body).unwrap_or_else(|_| Response::new(Vec::new()))
+}
+
+/// JSON for a classic script: `<`, U+2028 and U+2029 escaped.
+fn script_json(value: &Value) -> String {
+    serde_json::to_string(value)
+        .unwrap_or_else(|_| "null".into())
+        .replace('<', "\\u003c")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029")
+}
+
+/// The page with its seed script first (after the doctype, which must stay first): it calls the bridge's
+/// `__codebotLivePageSeed(storage, local, restore)`, which installs the storage shim and removes the script.
+fn with_seed(body: &[u8], seed: &Value) -> Option<Vec<u8>> {
+    let html = std::str::from_utf8(body).ok()?;
+    let text = |key: &str| seed.get(key).cloned().unwrap_or(Value::Null);
+    let script = format!(
+        "<script>window.__codebotLivePageSeed&&window.__codebotLivePageSeed({},{},{})</script>",
+        script_json(&text("storage")),
+        script_json(&text("local")),
+        script_json(&text("restore")),
+    );
+    let at = doctype_length(html);
+    Some(format!("{}{script}{}", &html[..at], &html[at..]).into_bytes())
+}
+
+struct TauriViews {
+    app: AppHandle,
+    preview: Mutex<Option<WebviewWindow>>,
+}
+
+impl TauriViews {
+    fn main(&self) -> Option<WebviewWindow> {
+        self.app.get_webview_window(MAIN_LABEL)
+    }
+}
+
+#[async_trait::async_trait]
+impl NativeViews for TauriViews {
+    fn main_window(&self) -> Option<WindowFacts> {
+        let window = self.main()?;
+        let scale = window.scale_factor().ok()?;
+        let size = window.inner_size().ok()?.to_logical::<f64>(scale);
+        let visible = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
+        Some(WindowFacts { zoom: 1.0, content_width: size.width, content_height: size.height, visible })
+    }
+
+    fn create_view(&self, origin: &str, kind: PageKind, events: Arc<dyn ViewEvents>) -> Option<Arc<dyn NativeView>> {
+        let window = self.app.get_window(MAIN_LABEL)?;
+        let host = host_of(origin)?;
+        let label = format!("{LABEL_PREFIX}{host}");
+        let started = Arc::new(AtomicBool::new(false));
+        let script = BRIDGE.replace(KIND_MARK, if kind == PageKind::App { "app" } else { "doc" });
+        let (navigation, opening, downloading) = (Arc::clone(&events), Arc::clone(&events), Arc::clone(&events));
+        let loading = Arc::clone(&started);
+        let builder = WebviewBuilder::new(&label, WebviewUrl::External(url::Url::parse("about:blank").ok()?))
+            .initialization_script(script)
+            .incognito(true)
+            .devtools(false)
+            .focused(false)
+            .background_color(tauri::window::Color(255, 255, 255, 255))
+            .disable_drag_drop_handler()
+            .on_navigation(move |url| {
+                if !loading.load(Ordering::SeqCst) {
+                    return url.as_str() == "about:blank";
+                }
+                navigation.will_navigate(url.as_str(), true, false) == Navigation::Allow
+            })
+            .on_new_window(move |url, _features| {
+                opening.new_window(url.as_str());
+                NewWindowResponse::Deny
+            })
+            .on_download(move |_webview, event| match event {
+                DownloadEvent::Requested { url, destination } => {
+                    let name = url.path_segments().and_then(|mut parts| parts.next_back()).unwrap_or("").to_owned();
+                    match downloading.download(url.as_str(), &name, 0) {
+                        Some(path) => {
+                            *destination = path;
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                DownloadEvent::Finished { .. } => {
+                    downloading.download_done();
+                    true
+                }
+                _ => false,
+            })
+            .on_permission_request(|_webview, _kind| PermissionResponse::Deny);
+        let page = Arc::new(Page { label: label.clone(), kind, events });
+        registry().pages.insert(host.clone(), page);
+        let Ok(webview) = window.add_child(builder, LogicalPosition::new(0.0, 0.0), LogicalSize::new(1.0, 1.0)) else {
+            registry().pages.remove(&host);
+            return None;
+        };
+        let _ = webview.hide();
+        Some(Arc::new(TauriView { host, webview, started, visible: AtomicBool::new(false) }))
+    }
+
+    fn focus_main(&self) {
+        if let Some(window) = self.main() {
+            let _ = window.set_focus();
+        }
+    }
+
+    fn watch_main_window(&self, listener: WindowListener) {
+        let Some(window) = self.main() else { return };
+        window.on_window_event(move |event| {
+            let event = match event {
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => WindowEvent::Resized,
+                tauri::WindowEvent::CloseRequested { .. } => WindowEvent::Closing,
+                tauri::WindowEvent::Destroyed => WindowEvent::Closed,
+                _ => return,
+            };
+            listener(event);
+        });
+    }
+
+    async fn draw_preview(&self, page: Arc<PreviewPage>) -> Result<Option<Picture>, String> {
+        if !cfg!(target_os = "macos") {
+            return Err("Previews are not drawn on this system yet.".into());
+        }
+        let host = host_of(page.url()).ok_or_else(|| "The preview address is not valid.".to_owned())?;
+        let label = format!("{PREVIEW_LABEL_PREFIX}{host}");
+        let address = url::Url::parse(page.url()).map_err(|error| error.to_string())?;
+        registry().previews.insert(host.clone(), (label.clone(), Arc::clone(&page)));
+        let drawn = self.draw(&label, address).await;
+        registry().previews.remove(&host);
+        self.cancel_preview();
+        drawn
+    }
+
+    fn encode_jpeg(&self, picture: &Picture, quality: u8) -> Option<Vec<u8>> {
+        #[cfg(target_os = "macos")]
+        return macos::jpeg(picture, quality);
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = (picture, quality);
+            None
+        }
+    }
+
+    fn cancel_preview(&self) {
+        let window = self.preview.lock().unwrap_or_else(PoisonError::into_inner).take();
+        if let Some(window) = window {
+            let _ = window.destroy();
+        }
+    }
+
+    fn downloads_folder(&self) -> Option<std::path::PathBuf> {
+        self.app.path().download_dir().ok()
+    }
+}
+
+impl TauriViews {
+    async fn draw(&self, label: &str, address: url::Url) -> Result<Option<Picture>, String> {
+        let (loaded, load) = tokio::sync::oneshot::channel::<()>();
+        let loaded = Mutex::new(Some(loaded));
+        let window = tauri::WebviewWindowBuilder::new(&self.app, label, WebviewUrl::External(address))
+            .visible(false)
+            .focused(false)
+            .skip_taskbar(true)
+            .decorations(false)
+            .inner_size(PREVIEW_WIDTH, PREVIEW_HEIGHT)
+            .incognito(true)
+            .devtools(false)
+            .background_color(tauri::window::Color(255, 255, 255, 255))
+            .on_navigation(|url| PreviewPage::allows_navigation(url.as_str(), true))
+            .on_new_window(|_url, _features| NewWindowResponse::Deny)
+            .on_download(|_webview, _event| false)
+            .on_permission_request(|_webview, _kind| PermissionResponse::Deny)
+            .on_page_load(move |_webview, payload| {
+                if payload.event() == PageLoadEvent::Finished
+                    && let Some(loaded) = loaded.lock().unwrap_or_else(PoisonError::into_inner).take()
+                {
+                    let _ = loaded.send(());
+                }
+            })
+            .build()
+            .map_err(|_| "The preview window did not open.".to_owned())?;
+        *self.preview.lock().unwrap_or_else(PoisonError::into_inner) = Some(window.clone());
+        match tokio::time::timeout(PREVIEW_LOAD_LIMIT, load).await {
+            Ok(Ok(())) => {}
+            _ => return Err("The preview page did not load.".into()),
+        }
+        tokio::time::sleep(SETTLE).await;
+        capture(&window).await
+    }
+}
+
+#[cfg(target_os = "macos")]
+async fn capture(window: &WebviewWindow) -> Result<Option<Picture>, String> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    window
+        .with_webview(move |platform| macos::capture(platform.ns_window(), platform.inner(), sender))
+        .map_err(|error| error.to_string())?;
+    receiver.await.map_err(|_| "The preview capture ended without an answer.".to_owned())?
+}
+
+#[cfg(not(target_os = "macos"))]
+async fn capture(_window: &WebviewWindow) -> Result<Option<Picture>, String> {
+    Err("Previews are not drawn on this system yet.".into())
+}
+
+struct TauriView {
+    host: String,
+    webview: Webview,
+    started: Arc<AtomicBool>,
+    visible: AtomicBool,
+}
+
+#[async_trait::async_trait]
+impl NativeView for TauriView {
+    fn navigate(&self, address: &str) {
+        self.started.store(true, Ordering::SeqCst);
+        if let Ok(url) = url::Url::parse(address) {
+            let _ = self.webview.navigate(url);
+        }
+    }
+
+    async fn run(&self, code: &str) -> Result<Value, String> {
+        let (sender, receiver) = tokio::sync::oneshot::channel::<String>();
+        let sender = Mutex::new(Some(sender));
+        self.webview
+            .eval_with_callback(code, move |result| {
+                if let Some(sender) = sender.lock().unwrap_or_else(PoisonError::into_inner).take() {
+                    let _ = sender.send(result);
+                }
+            })
+            .map_err(|error| error.to_string())?;
+        let text = receiver.await.map_err(|_| "The page script ended without an answer.".to_owned())?;
+        Ok(serde_json::from_str(&text).unwrap_or(Value::Null))
+    }
+
+    fn frame_url(&self) -> String {
+        self.webview.url().map(|url| url.to_string()).unwrap_or_default()
+    }
+
+    fn set_bounds(&self, bounds: Option<Rect>) {
+        match bounds {
+            Some(rect) => {
+                #[allow(clippy::cast_precision_loss)]
+                let (x, y, width, height) = (rect.x as f64, rect.y as f64, rect.width as f64, rect.height as f64);
+                let _ = self.webview.set_position(LogicalPosition::new(x, y));
+                let _ = self.webview.set_size(LogicalSize::new(width, height));
+                let _ = self.webview.show();
+                self.visible.store(true, Ordering::SeqCst);
+            }
+            None => {
+                let _ = self.webview.hide();
+                self.visible.store(false, Ordering::SeqCst);
+            }
+        }
+    }
+
+    fn is_visible(&self) -> bool {
+        self.visible.load(Ordering::SeqCst)
+    }
+
+    fn is_focused(&self) -> bool {
+        false
+    }
+
+    fn close(&self) {
+        registry().pages.remove(&self.host);
+        let _ = self.webview.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_page_labels_are_recognized() {
+        assert!(is_live_page("live-page-0123abcd"));
+        assert!(is_live_page("live-page-preview-0123abcd"));
+        assert!(!is_live_page("main"));
+        assert!(!is_live_page("chat-1"));
+        assert_eq!(host_of("codebot-live://abc123/1").as_deref(), Some("abc123"));
+        assert_eq!(host_of("https://abc123/1"), None);
+    }
+
+    #[test]
+    fn the_seed_script_comes_first_after_the_doctype() {
+        let seed = serde_json::json!({"kind": "app", "storage": "{\"a\":\"</script>\"}", "local": "{}", "restore": null});
+        let page = with_seed(b"<!doctype html><p>x</p>", &seed).unwrap();
+        let page = String::from_utf8(page).unwrap();
+        assert_eq!(
+            page,
+            "<!doctype html><script>window.__codebotLivePageSeed&&window.__codebotLivePageSeed(\
+             \"{\\\"a\\\":\\\"\\u003c/script>\\\"}\",\"{}\",null)</script><p>x</p>"
+        );
+        let page = String::from_utf8(with_seed(b"<p>\xe2\x80\xa8</p>", &seed).unwrap()).unwrap();
+        assert!(page.starts_with("<script>") && page.ends_with("<p>\u{2028}</p>"));
+        assert_eq!(script_json(&Value::String("\u{2028}<".into())), "\"\\u2028\\u003c\"");
+        assert!(with_seed(b"\xff", &seed).is_none());
+    }
+
+    #[test]
+    fn the_bridge_is_made_from_the_preload() {
+        let preload = include_str!("../../../../src/preload/live-page.ts");
+        for name in ["installAppShim", "boundPageDialogs", "installDocBridge", "linkAddress"] {
+            assert!(preload.contains(&format!("function {name}(")), "{name}");
+            assert!(BRIDGE.contains(&format!("function {name}(")), "{name}");
+        }
+        assert!(BRIDGE.contains(KIND_MARK));
+        for channel in [MESSAGE_CHANNEL, LINK_CHANNEL, INPUT_CHANNEL] {
+            assert!(BRIDGE.contains(channel), "{channel}");
+        }
+        assert!(BRIDGE.contains("__codebotLivePageSeed"));
+    }
+}
