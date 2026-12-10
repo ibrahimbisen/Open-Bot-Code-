@@ -59,8 +59,9 @@ codebot-migrate = { path = "../migrate" }
 codebot-db = { path = "../db" }
 rusqlite = { version = "0.43", features = ["bundled"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time", "net"] }
-# The web data profile of a data folder in the test mode: UUID v5 of its path (src/web_data.rs).
-uuid = { version = "1", features = ["v5"] }
+# The web data profile of a data folder in the test mode: UUID v5 of its path (src/web_data.rs). v4: the request ids of
+# the hidden reload (WS, `ws_groups/`, Electron's `randomUUID()`).
+uuid = { version = "1", features = ["v4", "v5"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"
 # The shell's log on stderr (`main.rs` `init_logging`; filter `CODEBOT_SHELL_LOG`).
@@ -87,7 +88,8 @@ notify-rust = "4"
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Devices_Display", "Win32_System_Registry", "Win32_System_Power", "Win32_System_Threading", "Win32_System_SystemServices", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_SystemInformation", "Wdk_System_SystemServices", "Win32_System_Diagnostics_Debug", "Win32_Storage_FileSystem"] }
+# `Win32_System_ProcessStatus`: `GetProcessMemoryInfo` for the page's `memoryMb` (WS, `ws_groups/process_memory.rs`).
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Devices_Display", "Win32_System_Registry", "Win32_System_Power", "Win32_System_Threading", "Win32_System_SystemServices", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_SystemInformation", "Wdk_System_SystemServices", "Win32_System_Diagnostics_Debug", "Win32_Storage_FileSystem", "Win32_System_ProcessStatus"] }
 # The stops of the WebView2 process (features/renderer_recovery.rs); the versions wry uses.
 webview2-com = "0.39"
 windows-core = "0.62"

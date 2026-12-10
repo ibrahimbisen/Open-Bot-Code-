@@ -75,16 +75,16 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
     note: "agent actions through the core's `agent:*` methods (`overlays/agents.rs`)",
   },
   hiddenReload: {
-    owner: "shell",
-    rust: "none",
-    note: "`memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo`",
+    owner: "shell (`ws_groups/`)",
+    rust: "parts",
+    note: "`memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` (Tauri: `shell:process-memory`)",
   },
   computerUse: {
     owner: "remote + os",
     rust: "parts",
     note: "cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links",
   },
-  macAutomation: { owner: "os", rust: "none", note: "Apple Events permission request" },
+  macAutomation: { owner: "os", rust: "all", note: "Apple Events permission request" },
   backgroundProcesses: { owner: "runtime", rust: "none", note: "`background-processes.ts`" },
   leftover: { owner: "core", rust: "none", note: "`leftover-limits/leftover-service.ts`" },
   slashCommands: {
@@ -174,7 +174,7 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   sharedTables: { owner: "db", rust: "none" },
   agentRoutines: { owner: "db (`routines.*`) + workflows", rust: "parts" },
   channelMemories: { owner: "db (`memory.*`)", rust: "parts" },
-  channelFolders: { owner: "workspace + db", rust: "parts" },
+  channelFolders: { owner: "workspace + db", rust: "all" },
   channelRoutines: { owner: "db (`routines.*`) + workflows", rust: "parts" },
   workflows: {
     owner: "workflows + db (`workflows.*`)",
@@ -191,8 +191,8 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   },
   agentFolders: {
     owner: "workspace",
-    rust: "parts",
-    note: "the core reads the agent folders from `codebot.db` (`app_config.rs`); choose and add are TS",
+    rust: "all",
+    note: "the core reads the agent folders from `codebot.db` (`app_config.rs`)",
   },
   agentInstructions: { owner: "core", rust: "none" },
   attachmentImports: { owner: "core", rust: "none" },
@@ -315,6 +315,12 @@ const SHELL_FEATURE_CHANNELS: Readonly<Record<string, string>> = {
 
 const EXTRA_CHANNELS: readonly { channel: string; kind: string; electron: string; note: string }[] = [
   {
+    channel: "shell:process-memory",
+    kind: "invoke",
+    electron: "none: the preload calls `process.getProcessMemoryInfo()`",
+    note: "`memoryMb` of the calling page for the shim (WS, `ws_groups/`)",
+  },
+  {
     channel: "codebot-live-page:seed",
     kind: "sendSync",
     electron: "`main/live-pages/live-page-host.ts`",
@@ -354,7 +360,7 @@ function stringsOfConst(path: string, name: string): string[] {
 }
 
 /** The channel groups of the core (`crates/core/src/channels/<group>.rs`): `GROUP.requests` and `GROUP.events`. */
-function channelGroups(): { file: string; name: string; requests: string[]; events: string[] }[] {
+function channelGroups(): { file: string; name: string; requests: string[]; events: string[]; remote: string[] }[] {
   const folder = "crates/core/src/channels";
   const strings = (block: string, field: string): string[] => {
     const at = block.search(new RegExp(`\\b${field}:\\s*&\\[`));
@@ -362,6 +368,15 @@ function channelGroups(): { file: string; name: string; requests: string[]; even
     const open = block.indexOf("&[", at);
     const close = block.indexOf("]", open);
     return [...block.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
+  };
+  // `remote`: a list, or a path to a list of the core (`crate::prefs::remote::AGENT_ADMIN`).
+  const remoteOf = (block: string): string[] => {
+    if (/\bremote:\s*&\[/.test(block)) return strings(block, "remote");
+    const path = /\bremote:\s*crate::([a-z_:]+)::([A-Z_]+)/.exec(block);
+    if (!path) throw new Error(`a GROUP of ${folder} has a \`remote\` that is neither a list nor a \`crate::\` path`);
+    const module = `crates/core/src/${(path[1] ?? "").replaceAll("::", "/")}`;
+    const file = existsSync(join(ROOT, `${module}.rs`)) ? `${module}.rs` : `${module}/mod.rs`;
+    return stringsOfConst(file, path[2] ?? "");
   };
   return readdirSync(join(ROOT, folder))
     .filter((file) => file.endsWith(".rs") && file !== "mod.rs" && file !== "tests.rs")
@@ -374,7 +389,13 @@ function channelGroups(): { file: string; name: string; requests: string[]; even
       const block = text.slice(start, text.indexOf("};", start));
       const name = /\bname:\s*"([a-zA-Z]+)"/.exec(block)?.[1];
       if (!name) throw new Error(`the GROUP of ${folder}/${file} has no name`);
-      return { file, name, requests: strings(block, "requests"), events: strings(block, "events") };
+      return {
+        file,
+        name,
+        requests: strings(block, "requests"),
+        events: strings(block, "events"),
+        remote: remoteOf(block),
+      };
     });
 }
 
@@ -475,6 +496,10 @@ for (const channel of stringsOfConst("crates/tauri-shell/src/routes.rs", "CHANNE
   tauriRequests.set(channel, "shell `routes.rs`");
 for (const channel of stringsOfConst("crates/tauri-shell/src/browser.rs", "CHANNELS"))
   tauriRequests.set(channel, "shell `browser.rs`");
+// WS's shell groups (the hidden reload, `shell:process-memory`), once the folder is in main.rs's module tree.
+const WS_GROUPS = "crates/tauri-shell/src/ws_groups/mod.rs";
+if (shellSources.some((source) => source.path === WS_GROUPS))
+  for (const channel of stringsOfConst(WS_GROUPS, "CHANNELS")) tauriRequests.set(channel, "shell `ws_groups/`");
 for (const channel of stringsOfConst("crates/core/src/domain_endpoints.rs", "RENDERER_METHODS"))
   tauriRequests.set(channel, "core renderer method");
 const groupModules = channelGroups();
@@ -492,6 +517,30 @@ const rendererEvents = new Set([
   ...stringsOfConst("crates/core/src/domain_endpoints.rs", "RENDERER_EVENTS"),
   ...groupModules.flatMap((group) => group.events),
 ]);
+/** The scoped channels that a core group routes to other servers itself (`GROUP.remote`, `channels::routes_remote`). */
+const routedRemote = new Set(groupModules.flatMap((group) => group.remote));
+/**
+ * RP-013 (`review-port.md`): the TAURI rows whose Electron handler sends a call for another server to that server
+ * (`remoteServers.request`), as REVIEW-PORT listed them in its test.
+ */
+const RP013_TEST = "crates/core/tests/qa_review_remote_routing.rs";
+const electronRoutesRemote = new Set(
+  existsSync(join(ROOT, RP013_TEST))
+    ? ["TAURI_ROWS_WITH_A_REMOTE_BRANCH", "FLIPPED_AT_0248_WITH_A_REMOTE_BRANCH"]
+        .filter((name) => read(RP013_TEST).includes(`const ${name}:`))
+        .flatMap((name) => stringsOfConst(RP013_TEST, name))
+    : [],
+);
+
+/**
+ * A scoped request that the core answers and no group routes: the shell answers the local server only and refuses every
+ * other server (`contract::require_local_server`). `rp013`: Electron routes it to the other server (a parity gap).
+ */
+function localOnly(endpoint: Endpoint, tauri: string | null): { rp013: boolean } | null {
+  if (endpoint.kind !== "request" || !endpoint.scoped || tauri === null || !tauri.startsWith("core ")) return null;
+  if (routedRemote.has(endpoint.channel)) return null;
+  return { rp013: electronRoutesRemote.has(endpoint.channel) };
+}
 
 function tauriAnswer(endpoint: Endpoint): string | null {
   if (endpoint.kind === "request") return tauriRequests.get(endpoint.channel) ?? null;
@@ -519,8 +568,17 @@ const rows = endpoints.map((endpoint) => {
   const tauri = tauriAnswer(endpoint);
   const electron =
     endpoint.kind === "request" ? (handlers.get(endpoint.group) ?? []) : eventSenders(endpoint.group, endpoint.name);
-  return { endpoint, tauri, electron, status: statusOf(endpoint, tauri) };
+  const status = statusOf(endpoint, tauri);
+  return { endpoint, tauri, electron, status, local: status === "TAURI" ? localOnly(endpoint, tauri) : null };
 });
+const localRows = rows.filter((row) => row.local !== null);
+const localCount = (list: readonly (typeof rows)[number][]) => {
+  const local = list.filter((row) => row.local !== null);
+  const rp013 = local.filter((row) => row.local?.rp013).length;
+  return local.length === 0 ? "" : rp013 === 0 ? `${local.length}` : `${local.length} (${rp013})`;
+};
+const localNote = (row: (typeof rows)[number]) =>
+  row.local === null ? "" : row.local.rp013 ? " (local server only; RP-013)" : " (local server only)";
 
 const statuses: Status[] = ["TAURI", "TAURI-FLAG", "PORT", "SHELL-FEAT"];
 const count = (list: readonly (typeof rows)[number][], status: Status) =>
@@ -548,12 +606,16 @@ lines.push(
   `Coverage: ${done} of ${inScope} channels in scope (${percent(done)}) are TAURI. With TAURI-FLAG: ${done + count(rows, "TAURI-FLAG")} (${percent(done + count(rows, "TAURI-FLAG"))}).`,
 );
 lines.push("");
+lines.push(
+  `Local server only: ${localRows.length} of the TAURI rows are scoped requests of the core that no group routes to another server (no \`GROUP.remote\`), so the shell refuses every other server. ${localRows.filter((row) => row.local?.rp013).length} of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).`,
+);
+lines.push("");
 lines.push("### By group");
 lines.push("");
 lines.push(
-  "| Group | Owner | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Note |",
+  "| Group | Owner | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Local only (RP-013) | Note |",
 );
-lines.push("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+lines.push("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
 for (const group of Object.keys(IPC_ENDPOINTS)) {
   const members = rows.filter((row) => row.endpoint.group === group);
   const plan = GROUPS[group];
@@ -561,7 +623,7 @@ for (const group of Object.keys(IPC_ENDPOINTS)) {
     .filter(Boolean)
     .join("; ");
   lines.push(
-    `| \`${group}\` | ${WORKERS[group] ?? "-"} | ${members.filter((row) => row.endpoint.kind === "request").length} | ${members.filter((row) => row.endpoint.kind === "event").length} | ${members.filter((row) => row.endpoint.scoped).length} | ${short(handlers.get(group) ?? [])} | ${plan?.owner ?? "-"} | ${plan?.rust ?? "-"} | ${statuses.map((status) => count(members, status)).join(" | ")} | ${note} |`,
+    `| \`${group}\` | ${WORKERS[group] ?? "-"} | ${members.filter((row) => row.endpoint.kind === "request").length} | ${members.filter((row) => row.endpoint.kind === "event").length} | ${members.filter((row) => row.endpoint.scoped).length} | ${short(handlers.get(group) ?? [])} | ${plan?.owner ?? "-"} | ${plan?.rust ?? "-"} | ${statuses.map((status) => count(members, status)).join(" | ")} | ${localCount(members)} | ${note} |`,
   );
 }
 lines.push("");
@@ -570,7 +632,9 @@ lines.push("");
 lines.push("| Channel | Kind | Electron | Status | Note |");
 lines.push("| --- | --- | --- | --- | --- |");
 for (const extra of EXTRA_CHANNELS)
-  lines.push(`| \`${extra.channel}\` | ${extra.kind} | ${extra.electron} | PORT | ${extra.note} |`);
+  lines.push(
+    `| \`${extra.channel}\` | ${extra.kind} | ${extra.electron} | ${tauriRequests.has(extra.channel) ? "TAURI" : "PORT"} | ${extra.note} |`,
+  );
 lines.push("");
 lines.push("Shell-only channels (the shell page calls them; Electron has no such channel):");
 lines.push("");
@@ -586,7 +650,7 @@ lines.push("| --- | --- | --- | --- | --- | --- | --- |");
 for (const row of rows) {
   const { endpoint } = row;
   const feature = shellFeature(endpoint);
-  const answer = row.tauri ?? `- (target: ${GROUPS[endpoint.group]?.owner ?? "-"})`;
+  const answer = row.tauri ? `${row.tauri}${localNote(row)}` : `- (target: ${GROUPS[endpoint.group]?.owner ?? "-"})`;
   lines.push(
     `| \`${endpoint.channel}\` | ${endpoint.kind} | \`${endpoint.group}.${endpoint.name}\` | ${endpoint.scoped ? "yes" : ""} | ${short(row.electron)} | ${answer} | ${row.status}${feature ? ` (${feature})` : ""} |`,
   );
