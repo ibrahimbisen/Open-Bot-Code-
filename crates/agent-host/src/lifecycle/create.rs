@@ -141,6 +141,33 @@ pub async fn create_agent_profile(host: &Arc<AgentHost>, input: &Map<String, Val
     Err(failure)
 }
 
+/// `createProjectAgent(input: ProjectAgentCreation)` (`projects:create`'s first agent, RP-016): the store makes the
+/// agent in the project with `description: ""` and `avatarHue: null`, then the workspace, the model (needs no model,
+/// no start), the role as `title` and the main thread. `agents-changed` follows a success and a failure; a failure
+/// removes the agent again (the rollback's own failure is ignored, as `Effect.result(deleteData)`).
+pub async fn create_project_agent(host: &Arc<AgentHost>, input: &Map<String, Value>) -> AgentResult<Agent> {
+    let mut fields = input.clone();
+    fields.insert("description".into(), Value::String(String::new()));
+    fields.insert("avatarHue".into(), Value::Null);
+    let mut agent = host.store()?.create_agent(&new_agent_input(&fields), None).await?;
+    let result: AgentResult<Agent> = (|| {
+        prepare_agent_workspace(&agent);
+        agent = assign_new_agent_model(host, agent.clone(), &fields, false, true)?;
+        let agent_id = crate::store::agent::id(&agent).to_string();
+        let mut update = Map::new();
+        update.insert("agentId".into(), Value::String(agent_id.clone()));
+        update.insert("title".into(), input.get("role").cloned().unwrap_or(Value::Null));
+        agent = host.store()?.update_agent(&update, None)?;
+        host.store()?.ensure_thread_id(&agent_id)?;
+        Ok(host.store()?.get(&agent_id).unwrap_or_else(|| agent.clone()))
+    })();
+    if result.is_err() {
+        let _ = removal::delete_agent_data(host, &agent).await;
+    }
+    let _ = super::emit_agents_changed(host);
+    result
+}
+
 /// The steps of `createAgentProfile` after the store made the agent; `agent` is the latest form of it.
 fn finish_profile(host: &Arc<AgentHost>, agent: &mut Agent, input: &Map<String, Value>) -> AgentResult<Agent> {
     prepare_agent_workspace(agent);

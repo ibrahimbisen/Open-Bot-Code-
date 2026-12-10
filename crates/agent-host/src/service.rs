@@ -99,6 +99,15 @@ impl AgentService for AgentHost {
         .await?)
     }
 
+    /// `createProjectAgent(input)` ([`crate::lifecycle::create::create_project_agent`], BOOT): an object input.
+    async fn create_project_agent(&self, input: Value) -> Result<Value, ServiceError> {
+        let Value::Object(input) = input else { return Err(AgentError::invalid("Invalid agent request.").into()) };
+        Ok(on_agent_thread(self, move |host| async move {
+            crate::lifecycle::create::create_project_agent(&host, &input).await.map(Value::Object)
+        })
+        .await?)
+    }
+
     async fn set_marketplace_source(&self, agent_id: &str, source: Value) -> Result<Value, ServiceError> {
         Ok(crate::lifecycle::service::set_marketplace_source(self, agent_id, source).await?)
     }
@@ -422,6 +431,23 @@ mod tests {
         let status = agents.get_status().await.expect("status");
         assert_eq!(status["phase"], "idle");
         assert_eq!(status["providers"][0]["state"], "not-started");
+    }
+
+    #[tokio::test]
+    async fn create_project_agent_makes_a_titled_agent_in_the_project() {
+        let services = AppServices::not_ready();
+        let host = host(services.clone());
+        services.install_agents(host.clone());
+        let agents = services.agents();
+        let input = json!({ "projectId": "project-1", "name": "Ada", "role": "Reviewer", "avatarSeed": "seed-1" });
+        let agent = agents.create_project_agent(input).await.expect("agent");
+        assert_eq!(agent["name"], "Ada");
+        assert_eq!(agent["title"], "Reviewer");
+        assert_eq!(agent["projectId"], "project-1");
+        assert_eq!(agent["description"], "");
+        let listed = agents.list_agents().await.expect("list");
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0]["id"], agent["id"]);
     }
 
     #[tokio::test]
