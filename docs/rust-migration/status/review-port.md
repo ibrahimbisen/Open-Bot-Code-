@@ -438,6 +438,15 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
 `prefs::tests::api_keys_reach_the_log_redaction` passes (`voice-shell-1.log`, 1 passed).
 ## Watch (not a bug yet; check when the named part lands)
 
+- W-19 (for SHELL-FEAT; 2026-12-10 04:50, SECURITY, low; read of the uncommitted `tauri-shell/src/features/protocols.rs`):
+  the headers match Electron (`Content-Security-Policy: sandbox` for `text/html`, `application/xhtml+xml`,
+  `image/svg+xml` as `chat-visual-protocol.ts:37`; `nosniff`; inline `Content-Disposition`; ranges 206/416). One
+  difference: `trusted_origin` (`:166`-`:176`) gives CORS read access to every `http://localhost:*` and
+  `127.0.0.1:*` origin in a debug build, and always to the Tauri origins. Electron's `isTrustedRendererUrl`
+  (`trusted-renderer.ts:1`-`:13`) trusts only the one dev server origin when `ELECTRON_RENDERER_URL` is set. All
+  test and QA runs use debug builds, and agents' dev servers run on localhost ports. Ask: trust only the configured
+  dev server origin (`devUrl`), as Electron does. Recheck when the file is committed.
+
 - W-18 (for PROV-ADMIN and CORE3; FYI QA-E2E; 2026-12-10 04:46, TEST SAFETY, high): a shell started with a fresh
   test data folder downloads Bun and OpenCode from the real npm registry at start. `provider-admin/src/admin.rs:383`-`:389`
   starts `ensure_tool_runtimes` when setup is not completed (always true in a new test profile) or MCP servers are on;
