@@ -388,6 +388,10 @@ already live in Tauri (`projects:*` registered). Fix: RT-WIRE3 passes the shared
 workspace-files stand-ins, and calls `set_project_workspace` for the boot recovery, with a test: an agent with full access in a `strict` project gets `lockLevel` `strict`, no shared root in
 the writable roots, and the project workspace as working folder. The `agent:*` rows are already TAURI; RP-016's fix (RT-WIRE3's working
 tree) makes them live, so this fix should land with it or before it.
+Recheck 04:40: unchanged (`workspace.rs:67`). AGENT-PROV's `6288d8711` says the same for the provider part:
+`failover.rs:11`, `:128` (`lock_enforced` uses the agent's own access, no project) and `providers/host_hooks.rs`
+(module text: `projectProviderUse().forcesOn` skipped, "no project provider use in the host"), so a project that
+forces a provider on does not either. Same source fixes both.
 
 ### RP-017: the flipped ports do not register their secrets for redaction (2026-12-10 03:05)
 
