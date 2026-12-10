@@ -239,7 +239,17 @@ const turn: Scenario = {
         userMessages: snapshot.messages.filter((message) => message.author === "user").length,
         activeTurnCleared: snapshot.activeTurnId === null,
       },
-      evidence: { ms, threadId: snapshot.threadId, replyAuthor: reply.author },
+      evidence: {
+        ms,
+        threadId: snapshot.threadId,
+        replyAuthor: reply.author,
+        messages: snapshot.messages.map((message) => ({
+          author: message.author,
+          turnId: message.turnId ?? null,
+          status: message.status,
+          text: message.text.slice(0, 60),
+        })),
+      },
     };
   },
 };

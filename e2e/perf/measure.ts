@@ -193,7 +193,7 @@ function errorText(error: unknown): string {
 
 // ---------------------------------------------------------------- Electron (A, B, H)
 
-async function electronSession(variant: string, rep: number, windowMode: WindowMode): Promise<Promise<void>> {
+async function electronSession(variant: string, rep: number, windowMode: WindowMode): Promise<{ tail: Promise<void> }> {
   const flags = variant === "B" ? B_FLAGS : {};
   const record: SessionRecord = {
     variant,
@@ -305,7 +305,7 @@ async function electronSession(variant: string, rep: number, windowMode: WindowM
       app = null;
       saveSession(record);
       await cleanup();
-      return Promise.resolve();
+      return { tail: Promise.resolve() };
     }
 
     // 2. one chat turn through the fake provider (the message holds the local page link for step 3).
@@ -422,12 +422,12 @@ async function electronSession(variant: string, rep: number, windowMode: WindowM
     if (app) record.quit = await app.quit(30_000).catch((e: unknown) => errorText(e));
     saveSession(record);
     await cleanup();
-    return Promise.resolve();
+    return { tail: Promise.resolve() };
   }
 
   // 5. the idle tail runs while the next session starts.
   const running = app;
-  return (async () => {
+  const tail = (async () => {
     try {
       await sleep(IDLE_MS);
       if (!running) return;
@@ -444,6 +444,7 @@ async function electronSession(variant: string, rep: number, windowMode: WindowM
     await cleanup();
     log(`${variant}${rep}: done`);
   })();
+  return { tail };
 }
 
 function set0(app: PerfElectron, root: string): ProcessSet {
@@ -550,7 +551,7 @@ function watchWebkit(): void {
   }
 }
 
-async function tauriSession(rep: number, mode: "base" | "velm"): Promise<Promise<void>> {
+async function tauriSession(rep: number, mode: "base" | "velm"): Promise<{ tail: Promise<void> }> {
   const variant = mode === "velm" ? "V" : "C";
   const key = `${variant}${rep}`;
   const record: SessionRecord = {
@@ -669,7 +670,7 @@ async function tauriSession(rep: number, mode: "base" | "velm"): Promise<Promise
       clearInterval(watcher);
       saveSession(record);
       log(`${key}: done`);
-      return Promise.resolve();
+      return { tail: Promise.resolve() };
     }
 
     await sleep(spawnedAt + 60_000 - Date.now());
@@ -688,10 +689,10 @@ async function tauriSession(rep: number, mode: "base" | "velm"): Promise<Promise
     clearInterval(watcher);
     record.quit = await stop();
     saveSession(record);
-    return Promise.resolve();
+    return { tail: Promise.resolve() };
   }
   activeTauri = null;
-  return (async () => {
+  const tail = (async () => {
     try {
       await sleep(IDLE_MS);
       const point = pointOk("idle10m", await samplePoint(set, spawnedAt));
@@ -704,6 +705,7 @@ async function tauriSession(rep: number, mode: "base" | "velm"): Promise<Promise
     saveSession(record);
     log(`${key}: done`);
   })();
+  return { tail };
 }
 
 // ---------------------------------------------------------------- orchestration
@@ -715,14 +717,14 @@ writeFileSync(
 const tails: Array<Promise<void>> = [];
 for (let rep = 1; rep <= RUNS; rep += 1) {
   for (const variant of PLAN) {
-    const tail =
+    const session =
       variant === "C" || variant === "V"
         ? await tauriSession(rep, variant === "V" ? "velm" : "base")
         : await electronSession(variant, rep, "transparent");
-    tails.push(tail);
+    tails.push(session.tail);
   }
 }
-for (let rep = 1; rep <= HIDDEN_RUNS; rep += 1) tails.push(await electronSession("H", rep, "hidden"));
+for (let rep = 1; rep <= HIDDEN_RUNS; rep += 1) tails.push((await electronSession("H", rep, "hidden")).tail);
 await Promise.all(tails);
 log(`all sessions done: ${OUT}`);
 process.exit(0);

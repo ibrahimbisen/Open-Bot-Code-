@@ -60,7 +60,6 @@ export const PROFILES: FlagProfile[] = [
     flags: { ...CORE, ...allDbAreas },
     sidecars: ["codebot-core", "codebot-main-db"],
     keepWorkerArgv: true,
-    optional: true,
     note: "As db-areas, but worker threads keep the inherited --inspect-brk: checks the app's own worker fix in db-sync.ts.",
   },
   {
