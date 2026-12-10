@@ -2,7 +2,7 @@
 //! `#memberRequesters`, `#fromRemoteMember`, `#servesTeammateRequest`) and the routine run of the turn
 //! (`#runRoutinePause`, `#endRoutineRunTurn`).
 use super::dispatch::Cx;
-use super::env::Res;
+use super::env::{Res, ToolEnv};
 use super::state::{RoutineRunTurn, RunEnd, RunPause};
 use serde_json::Value;
 
@@ -19,8 +19,12 @@ fn sender_kind(context: &Value) -> &str {
 
 /// `#remoteMember(messageId)`.
 pub fn remote_member(cx: &Cx<'_>, message_id: &str) -> Res<bool> {
-    match cx.env.sender_member(message_id)? {
-        Some(member) => cx.env.remote_person(member.get("id").and_then(Value::as_str).unwrap_or_default()),
+    remote_member_in(cx.env, message_id)
+}
+
+fn remote_member_in(env: &dyn ToolEnv, message_id: &str) -> Res<bool> {
+    match env.sender_member(message_id)? {
+        Some(member) => env.remote_person(member.get("id").and_then(Value::as_str).unwrap_or_default()),
         None => Ok(false),
     }
 }
@@ -92,8 +96,13 @@ pub fn member_requesters(cx: &Cx<'_>, agent_id: &str, turn_id: &str) -> Res<Vec<
 
 /// `#fromRemoteMember(agentId, turnId)`.
 pub fn from_remote_member(cx: &Cx<'_>, agent_id: &str, turn_id: &str) -> Res<bool> {
-    for context in cx.env.find_deliveries_by_turn(agent_id, turn_id)? {
-        if remote_member(cx, delivery_text(&context, "messageId"))? {
+    from_remote_member_in(cx.env, agent_id, turn_id)
+}
+
+/// [`from_remote_member`] with only the services (the engine's `velm.fromRemoteMember` port).
+pub fn from_remote_member_in(env: &dyn ToolEnv, agent_id: &str, turn_id: &str) -> Res<bool> {
+    for context in env.find_deliveries_by_turn(agent_id, turn_id)? {
+        if remote_member_in(env, delivery_text(&context, "messageId"))? {
             return Ok(true);
         }
     }

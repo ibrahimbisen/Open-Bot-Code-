@@ -2,7 +2,8 @@
 //! and data tools. `#rustTool(route, client, toolRequest)` and `RustToolRoute` of the TS, and the ports of scope
 //! `tools` that the engine calls back.
 use super::dispatch::Cx;
-use super::env::Res;
+use super::env::{Res, ToolEnv};
+use super::host_env::HostEnv;
 use super::request::ToolRequest;
 use crate::host::AgentHost;
 use crate::ports::PortResult;
@@ -70,8 +71,9 @@ fn table_failure(message: &str) -> PortResult {
     Ok(json!({ "ok": false, "message": format!("Error: {message}") }))
 }
 
-/// Registers the ports of scope `tools`. The MCP gateway's redaction for agents, the Velm guard, the sidebar layout, the
-/// channel ids and the shared tables are not parts of the Rust host yet: their ports fail as a not-ready app.
+/// Registers the ports of scope `tools`. The Velm guard and the sidebar layout answer from the host. The host has no
+/// MCP gateway (redaction for agents masks no MCP value), no channel (`ids.channels` is empty) and no shared tables
+/// part yet: the `tables.*` ports fail as a not-ready app.
 pub fn register_ports(host: &Arc<AgentHost>) {
     let ports = host.ports();
     let weak = Arc::downgrade(host);
@@ -104,10 +106,56 @@ pub fn register_ports(host: &Arc<AgentHost>) {
             Ok(Value::Array(ids))
         });
     }
-    for name in ["hooks.redactMcpForAgent", "velm.fromRemoteMember", "velm.visibleToMembers", "velm.externalOrChannel", "sidebar.getSnapshot", "sidebar.mutate", "ids.channels"] {
-        let part = name.to_string();
-        ports.answer(SCOPE, name, move |_| Err(super::env::not_ready(&part).message()));
+    {
+        let with_host = with_host.clone();
+        ports.answer(SCOPE, "hooks.redactMcpForAgent", move |request| {
+            let env = HostEnv::detached(&with_host()?);
+            env.redact_mcp_for_agent(request.str_arg(0)?).map(Value::String).map_err(|error| error.message())
+        });
     }
+    {
+        let with_host = with_host.clone();
+        ports.answer(SCOPE, "velm.fromRemoteMember", move |request| {
+            let env = HostEnv::detached(&with_host()?);
+            let remote = super::turn::from_remote_member_in(&env, request.str_arg(0)?, request.str_arg(1)?);
+            remote.map(Value::Bool).map_err(|error| error.message())
+        });
+    }
+    {
+        let with_host = with_host.clone();
+        ports.answer(SCOPE, "velm.visibleToMembers", move |request| {
+            let env = HostEnv::detached(&with_host()?);
+            env.crm_agent_visible_to_members(request.str_arg(0)?).map(Value::Bool).map_err(|error| error.message())
+        });
+    }
+    {
+        let with_host = with_host.clone();
+        ports.answer(SCOPE, "velm.externalOrChannel", move |request| {
+            let env = HostEnv::detached(&with_host()?);
+            let execution = env.public_thread_id(request.str_arg(0)?, request.str_arg(1)?).map_err(|error| error.message())?;
+            let external = env.link_for_thread(&execution).map_err(|error| error.message())?.is_some()
+                || env.channel_for_thread(&execution).map_err(|error| error.message())?.is_some();
+            Ok(Value::Bool(external))
+        });
+    }
+    {
+        let with_host = with_host.clone();
+        ports.answer(SCOPE, "sidebar.getSnapshot", move |_| {
+            let host = with_host()?;
+            crate::admin::with_layout(&host, |store| Ok(store.snapshot())).map_err(|error| error.message)
+        });
+    }
+    {
+        let with_host = with_host.clone();
+        ports.answer(SCOPE, "sidebar.mutate", move |request| {
+            let host = with_host()?;
+            let action = crate::admin::inputs::parse_sidebar_layout_action(request.arg(0)).map_err(|error| error.message)?;
+            // `knownIds` is `ids.agents` and `ids.channels`: the chat ids that `sidebarChatIds()` lists on this host.
+            crate::admin::mutate_sidebar_layout(&host, &action).map_err(|error| error.message)
+        });
+    }
+    // The Rust host has no channel service yet (AGENT-TASKS): it knows no channel, as `lifecycle::sidebar_chat_ids`.
+    ports.answer(SCOPE, "ids.channels", |_| Ok(Value::Array(Vec::new())));
     for name in ["tables.list", "tables.query", "tables.execute", "tables.remove"] {
         let part = name.to_string();
         ports.answer(SCOPE, name, move |_| table_failure(&super::env::not_ready(&part).message()));

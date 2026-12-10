@@ -80,7 +80,8 @@ fn parse(schema: &Z, arguments: Option<&Value>, report_input: bool) -> Res<Value
         None | Some(Value::Null) => &empty,
         Some(value) => value,
     };
-    schema.safe_parse(Some(value)).map_err(|issues| errors::invalid(issues, report_input))
+    let parsed = if report_input { schema.safe_parse_reporting(Some(value)) } else { schema.safe_parse(Some(value)) };
+    parsed.map_err(|issues| errors::invalid(issues, report_input))
 }
 
 fn string<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
@@ -180,7 +181,7 @@ pub async fn handle_codebot_tool(cx: &Cx<'_>, request: &ToolRequest, params: &Va
                 "This request came from an external chat, and a channel result cannot go back to it. Ask the channel members with send_message instead, then answer the one who asked.",
             ));
         }
-        let args = send_to_channel_schema().safe_parse(arguments).map_err(|issues| errors::invalid(issues, true))?;
+        let args = send_to_channel_schema().safe_parse_reporting(arguments).map_err(|issues| errors::invalid(issues, true))?;
         let sender_task = env.task_for_thread(&execution)?;
         let mut input = Map::new();
         input.insert("operationId".into(), json!(tool_call_idempotency_key(thread_id, turn_id, call_id)));

@@ -108,7 +108,7 @@ impl Z {
             Z::Refine(inner, check, message, at) => {
                 let before = issues.len();
                 let parsed = inner.parse(value, path, issues);
-                if aborted(&issues[before..]) {
+                if aborted(&issues[before..]) || capped(inner, value) {
                     return None;
                 }
                 let checked = match &parsed {
@@ -131,17 +131,15 @@ impl Z {
                 let Some(Value::Array(items)) = value else {
                     return S::array(S::Any).parse(value, path, issues);
                 };
-                let before = issues.len();
-                if let Some(min) = min
-                    && items.len() < *min
-                {
-                    issues.push(size(path, Code::TooSmall, "array", "items", *min, ">="));
-                }
+                // zod 4.6 `capSize`: an array longer than its maximum gets only the `too_big` issue, which aborts; its
+                // items are not parsed.
                 if let Some(max) = max
                     && items.len() > *max
                 {
                     issues.push(size(path, Code::TooBig, "array", "items", *max, "<="));
+                    return None;
                 }
+                let before = issues.len();
                 let mut out = Vec::new();
                 for (index, entry) in items.iter().enumerate() {
                     path.push(Seg::Idx(index));
@@ -150,6 +148,12 @@ impl Z {
                     if let Some(Some(parsed)) = parsed {
                         out.push(parsed);
                     }
+                }
+                // The length checks run after the items (they have a `when`, so item issues do not skip them).
+                if let Some(min) = min
+                    && items.len() < *min
+                {
+                    issues.push(size(path, Code::TooSmall, "array", "items", *min, ">="));
                 }
                 (issues.len() == before).then_some(Some(Value::Array(out)))
             }
@@ -226,6 +230,45 @@ impl Z {
                 ));
                 None
             }
+        }
+    }
+}
+
+/// An array schema whose input is longer than its maximum: its `too_big` issue aborts (zod's `capSize`).
+fn capped(schema: &Z, value: Option<&Value>) -> bool {
+    match (schema, value) {
+        (Z::Arr(_, _, Some(max)), Some(Value::Array(items))) => items.len() > *max,
+        _ => false,
+    }
+}
+
+impl Z {
+    /// `schema.safeParse(value, { reportInput: true })`: each issue also carries its `input` (the value that the
+    /// failing schema saw, after a trim), which zod's JSON shows after `message`.
+    pub fn safe_parse_reporting(&self, value: Option<&Value>) -> Result<Value, Vec<Issue>> {
+        self.safe_parse(value).map_err(|mut issues| {
+            for found in &mut issues {
+                if let Some(input) = self.input_at(value, &found.path) {
+                    found.fields.push(("input", input));
+                }
+            }
+            issues
+        })
+    }
+
+    /// The input of the schema at `path` (`None` is `undefined`, which JSON leaves out).
+    fn input_at(&self, value: Option<&Value>, path: &[Seg]) -> Option<Value> {
+        let value = value?;
+        match (self, path.split_first()) {
+            (Z::Opt(inner) | Z::Nullable(inner), _) => inner.input_at(Some(value), path),
+            (Z::Refine(inner, ..), _) => inner.input_at(Some(value), path),
+            (Z::Obj(shape, _), Some((Seg::Key(key), rest))) => {
+                let (_, member) = shape.iter().find(|(name, _)| name == key)?;
+                member.input_at(value.get(key.as_str()), rest)
+            }
+            (Z::Arr(item, ..), Some((Seg::Idx(index), rest))) => item.input_at(value.get(*index), rest),
+            (_, None) => Some(trimmed_like(self, value)),
+            _ => None,
         }
     }
 }

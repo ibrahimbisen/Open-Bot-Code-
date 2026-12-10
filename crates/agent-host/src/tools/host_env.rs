@@ -16,15 +16,29 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio_util::sync::CancellationToken;
 
-/// The services of one request: the host and the provider client of the request.
+/// The services of one request: the host and the provider client of the request (none for the ports of the Rust tools
+/// engine, which read only what needs no client).
 pub struct HostEnv {
     host: Arc<AgentHost>,
-    client: SharedClient,
+    client: Option<SharedClient>,
 }
 
 impl HostEnv {
     pub fn new(host: &Arc<AgentHost>, client: &SharedClient) -> Self {
-        Self { host: Arc::clone(host), client: SharedClient::clone(client) }
+        Self { host: Arc::clone(host), client: Some(SharedClient::clone(client)) }
+    }
+
+    /// The services without a client (the engine's ports).
+    pub fn detached(host: &Arc<AgentHost>) -> Self {
+        Self { host: Arc::clone(host), client: None }
+    }
+
+    fn shared_client(&self) -> Res<&SharedClient> {
+        self.client.as_ref().ok_or_else(|| ToolError::Failed("No client for the tool request.".to_string()))
+    }
+
+    fn mailbox<T>(&self, work: impl FnOnce(&mut crate::mailbox::store::MailboxStore) -> T) -> T {
+        self.host.mailbox().with(work)
     }
 
     fn conversation<R>(
@@ -35,7 +49,7 @@ impl HostEnv {
     }
 
     fn client_id(&self) -> String {
-        self.host.ports().client_id(&self.client)
+        self.client.as_ref().map(|client| self.host.ports().client_id(client)).unwrap_or_default()
     }
 }
 
@@ -168,23 +182,23 @@ impl ToolEnv for HostEnv {
     }
 
     fn surface_approval(&self, _client: &dyn ToolClient, request: &ToolRequest, kind: &str) -> Res<()> {
-        crate::attention::surface_approval(&self.host, &self.client, &request.server_request(), kind).map_err(thrown)
+        crate::attention::surface_approval(&self.host, self.shared_client()?, &request.server_request(), kind).map_err(thrown)
     }
 
     fn surface_legacy_approval(&self, _client: &dyn ToolClient, request: &ToolRequest) -> Res<()> {
-        crate::attention::surface_legacy_approval(&self.host, &self.client, &request.server_request()).map_err(thrown)
+        crate::attention::surface_legacy_approval(&self.host, self.shared_client()?, &request.server_request()).map_err(thrown)
     }
 
     fn surface_prompt(&self, _client: &dyn ToolClient, request: &ToolRequest) -> Res<()> {
-        crate::attention::surface_prompt(&self.host, &self.client, &request.server_request()).map_err(thrown)
+        crate::attention::surface_prompt(&self.host, self.shared_client()?, &request.server_request()).map_err(thrown)
     }
 
     fn surface_mcp_elicitation(&self, _client: &dyn ToolClient, request: &ToolRequest) -> Res<()> {
-        crate::attention::surface_mcp_elicitation(&self.host, &self.client, &request.server_request()).map_err(thrown)
+        crate::attention::surface_mcp_elicitation(&self.host, self.shared_client()?, &request.server_request()).map_err(thrown)
     }
 
     fn surface_dynamic_prompt(&self, _client: &dyn ToolClient, request: &ToolRequest) -> Res<()> {
-        crate::attention::surface_dynamic_prompt(&self.host, &self.client, &request.server_request()).map_err(thrown)
+        crate::attention::surface_dynamic_prompt(&self.host, self.shared_client()?, &request.server_request()).map_err(thrown)
     }
 
     fn surface_ui_block(
@@ -219,6 +233,247 @@ impl ToolEnv for HostEnv {
         })
         .map_err(|error| ToolError::Failed(error.message))?
         .map_err(thrown)
+    }
+
+    // ------------------------------------------------------------------ the mailbox (AGENT-MAILBOX)
+    fn find_deliveries_by_turn(&self, agent_id: &str, turn_id: &str) -> Res<Vec<Value>> {
+        self.mailbox(|mailbox| mailbox.find_deliveries_by_turn(agent_id, turn_id)).map_err(failed)
+    }
+
+    fn sender_member(&self, message_id: &str) -> Res<Option<Value>> {
+        Ok(self.mailbox(|mailbox| mailbox.sender_member(message_id)))
+    }
+
+    fn requester_ids(&self, message_id: &str) -> Res<Vec<String>> {
+        Ok(self.mailbox(|mailbox| mailbox.requester_ids(message_id)))
+    }
+
+    fn open_teammate_request_ids(&self, agent_id: &str, turn_id: &str) -> Res<Vec<String>> {
+        self.mailbox(|mailbox| mailbox.open_teammate_request_ids(agent_id, turn_id)).map_err(failed)
+    }
+
+    fn turn_serves_external_chat(&self, agent_id: &str, turn_id: &str) -> Res<bool> {
+        Ok(self.mailbox(|mailbox| mailbox.turn_serves_external_chat(agent_id, turn_id)))
+    }
+
+    fn answers_messaging_request(&self, agent_id: &str, turn_id: &str) -> Res<bool> {
+        Ok(self.mailbox(|mailbox| mailbox.answers_messaging_request(agent_id, turn_id)))
+    }
+
+    fn unresolved_deliveries(&self) -> Res<Vec<Value>> {
+        self.mailbox(|mailbox| mailbox.unresolved_deliveries()).map_err(failed)
+    }
+
+    fn list_queue(&self, agent_id: &str) -> Res<Value> {
+        self.mailbox(|mailbox| mailbox.list_queue(agent_id)).map_err(failed)
+    }
+
+    fn list_stored_files(&self) -> Res<Vec<Value>> {
+        Ok(self.mailbox(|mailbox| mailbox.list_stored_files()))
+    }
+
+    fn messaging_origin(&self, delivery_id: &str) -> Res<Option<Value>> {
+        Ok(self.mailbox(|mailbox| mailbox.messaging_origin(delivery_id)))
+    }
+
+    fn task_id_for_delivery(&self, delivery_id: &str) -> Res<Option<String>> {
+        Ok(self.mailbox(|mailbox| mailbox.task_id_for_delivery(delivery_id)))
+    }
+
+    fn reply_reference_message_id(&self, reference: &str) -> Res<Option<String>> {
+        Ok(self.mailbox(|mailbox| mailbox.reply_reference_message_id(reference)))
+    }
+
+    fn expects_reply(&self, message_id: &str) -> Res<bool> {
+        Ok(self.mailbox(|mailbox| mailbox.expects_reply(message_id)))
+    }
+
+    fn side_thread_waits_for(&self, agent_id: &str, message_id: &str) -> Res<bool> {
+        Ok(self.mailbox(|mailbox| mailbox.side_thread_waits_for(agent_id, message_id)))
+    }
+
+    fn answer_task_id(&self, agent_id: &str, request_id: &str, recipients: &[String]) -> Res<Option<String>> {
+        Ok(self.mailbox(|mailbox| mailbox.answer_task_id(agent_id, request_id, recipients)))
+    }
+
+    fn answer_return(&self, answered: &[String], recipients: &[String]) -> Res<Option<Value>> {
+        Ok(self.mailbox(|mailbox| mailbox.answer_return(answered, recipients)))
+    }
+
+    fn emit_queue(&self, agent_id: &str) -> Res<()> {
+        crate::mailbox::sync::emit_queue(&self.host, agent_id);
+        Ok(())
+    }
+
+    fn schedule_drain(&self, agent_id: &str) -> Res<()> {
+        self.host.schedule_drain(agent_id);
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------ channels and messaging
+    // The Rust host has no channel service and no messaging threads yet (AGENT-TASKS, MSG3): no thread is a channel
+    // task or an external chat there, and no channel turn or messaging-lane turn runs. These are the answers of the
+    // TypeScript stores for such a thread (as `lifecycle::sidebar_chat_ids`, which lists no channel).
+    fn channel_for_thread(&self, _thread_id: &str) -> Res<Option<String>> {
+        Ok(None)
+    }
+
+    fn link_for_thread(&self, _thread_id: &str) -> Res<Option<Value>> {
+        Ok(None)
+    }
+
+    /// `channels.hooks.remotePerson`: `HostService.channelPersonIsRemote` (SRV2).
+    fn remote_person(&self, person_id: &str) -> Res<bool> {
+        Ok(self.host.services().host().channel_person_is_remote(person_id))
+    }
+
+    /// `crmAgentVisibleToMembers`: `HostService.agentVisibleToMembers` (SRV2).
+    fn crm_agent_visible_to_members(&self, agent_id: &str) -> Res<bool> {
+        Ok(self.host.services().host().agent_visible_to_members(agent_id))
+    }
+
+    /// `personCanAdminister`: `HostService.personCanAdminister` (SRV2).
+    fn person_can_administer(&self, person_id: &str) -> Res<bool> {
+        Ok(self.host.services().host().person_can_administer(person_id))
+    }
+
+    // ------------------------------------------------------------------ waits, pins, memories (AGENT-TASKS, REV-BD)
+    fn waits_handle_tool(&self, params: &Value, caller: &Value) -> Res<Option<Value>> {
+        let agent_id = caller.get("agentId").and_then(Value::as_str).unwrap_or_default();
+        let in_execution = caller.get("inExecutionThread") == Some(&Value::Bool(true));
+        crate::waits::handle_tool(&self.host, params, agent_id, in_execution).map_err(failed)
+    }
+
+    fn waits_count_by_agent(&self) -> Res<Vec<(String, i64)>> {
+        crate::waits::count_by_agent(&self.host).map_err(failed)
+    }
+
+    fn pins_find_by_quote(
+        &self,
+        agent_id: &str,
+        thread_id: &str,
+        quote: &str,
+        exclude: &[String],
+        pinned: bool,
+    ) -> Res<Option<Value>> {
+        let exclude: HashSet<String> = exclude.iter().cloned().collect();
+        crate::pins::find_by_quote(&self.host, agent_id, thread_id, quote, &exclude, pinned).map_err(failed)
+    }
+
+    fn pins_set_by_agent<'a>(&'a self, input: &'a Value) -> Fut<'a, Value> {
+        let text = |key: &str| input.get(key).and_then(Value::as_str).unwrap_or_default();
+        let pinned = input.get("pinned") == Some(&Value::Bool(true));
+        super::env::ready(
+            crate::pins::set_by_agent(&self.host, text("agentId"), text("threadId"), text("messageId"), pinned)
+                .map_err(failed),
+        )
+    }
+
+    fn memories_handle_tool(&self, params: &Value, agent_id: &str, turn_unfinished: bool) -> Res<Option<Value>> {
+        let Some(call) = codebot_runtime::tools::ToolCall::from_json(params) else {
+            return Err(ToolError::Failed("Invalid dynamic tool request.".to_string()));
+        };
+        let redact = |text: &str| self.redact_mcp_for_agent(text).unwrap_or_else(|_| text.to_string());
+        Ok(self.host.memories().with(&self.host, |memories| memories.handle_tool(&call, agent_id, &redact, turn_unfinished)))
+    }
+
+    /// `#mcp.redactForAgent(text)`: `redactSecrets` of the text with the MCP gateway's values masked. The Rust host has
+    /// no MCP gateway yet (AGENT-ATTN), so no MCP value is masked here; the process redactor still knows the secrets
+    /// that the app registered.
+    fn redact_mcp_for_agent(&self, text: &str) -> Res<String> {
+        Ok(codebot_runtime::redaction::redact_secrets(text))
+    }
+
+    // ------------------------------------------------------------------ hooks (the turn route, the store)
+    fn list_agents(&self) -> Res<Vec<Value>> {
+        match crate::lifecycle::list_agents_value(&self.host).map_err(failed)? {
+            Value::Array(agents) => Ok(agents),
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    fn agent_defaults(&self) -> Res<Value> {
+        let store = self.host.store().map_err(failed)?;
+        Ok(store.agent_defaults())
+    }
+
+    fn runs_turn(&self, agent_id: &str) -> Res<bool> {
+        crate::conversation::runs_turn(&self.host, agent_id).map_err(failed)
+    }
+
+    fn turn_activity(&self, agent_id: &str, turn_id: Option<&str>) -> Res<(Option<f64>, Option<f64>)> {
+        let turns = self.host.turns();
+        Ok((turn_id.and_then(|turn| turns.turn_started_at(turn)), turns.last_event_at(agent_id)))
+    }
+
+    fn turn_unfinished(&self, turn_id: &str) -> Res<bool> {
+        let turns = self.host.turns();
+        Ok(turns.turn_started_at(turn_id).is_some() || turns.is_completing(turn_id))
+    }
+
+    fn started_task(&self, turn_id: &str) -> Res<()> {
+        self.host.turns().started_task(&self.host, turn_id);
+        Ok(())
+    }
+
+    fn request_no_update<'a>(
+        &'a self,
+        agent_id: &'a str,
+        thread_id: &'a str,
+        turn_id: &'a str,
+        channel_run: bool,
+    ) -> Fut<'a, Option<String>> {
+        Box::pin(async move {
+            let outcome = self
+                .host
+                .turns()
+                .request_no_update(&self.host, agent_id, thread_id, turn_id, channel_run)
+                .await
+                .map_err(ToolError::Failed)?;
+            Ok(outcome.as_str().map(str::to_string))
+        })
+    }
+
+    fn report_routine_failure<'a>(
+        &'a self,
+        agent_id: &'a str,
+        turn_id: &'a str,
+        reason: &'a str,
+        channel_run: bool,
+    ) -> Fut<'a, bool> {
+        Box::pin(async move {
+            self.host
+                .turns()
+                .report_routine_failure(&self.host, agent_id, turn_id, reason, channel_run)
+                .await
+                .map_err(ToolError::Failed)
+        })
+    }
+
+    fn request_new_chat(&self, agent_id: &str) -> Res<()> {
+        crate::engine_routes::limits::request_new_chat(&self.host, agent_id);
+        Ok(())
+    }
+
+    fn codex_subagent_parent(&self, child_thread_id: &str) -> Res<Option<Value>> {
+        Ok(self.host.turns().codex_subagent_parent(child_thread_id))
+    }
+
+    // ------------------------------------------------------------------ conversation snapshots
+    fn snapshot(&self, agent_id: &str) -> Res<Option<Value>> {
+        self.conversation(|runtime| runtime.snapshot(agent_id))?.map_err(ToolError::Failed)
+    }
+
+    fn working_snapshot(&self, agent_id: &str) -> Res<Option<Value>> {
+        self.conversation(|runtime| runtime.working_snapshot(agent_id))
+    }
+
+    fn working_channel_snapshots(&self, agent_id: &str) -> Res<Vec<Value>> {
+        self.conversation(|runtime| runtime.working_channel_snapshots(agent_id))
+    }
+
+    fn snapshot_with_turn(&self, agent_id: &str, turn_id: &str) -> Res<Option<Value>> {
+        self.conversation(|runtime| runtime.snapshot_with_turn(agent_id, turn_id))
     }
 
     fn rust_tool_owns<'a>(&'a self, tool: &'a str) -> Fut<'a, bool> {

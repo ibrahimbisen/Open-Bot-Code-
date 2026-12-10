@@ -53,7 +53,8 @@ impl Issue {
     /// The issue as zod's `JSON.stringify` shows it.
     pub fn to_json(&self) -> Value {
         let mut map = Map::new();
-        for (key, value) in &self.fields {
+        // `input` (an issue of a parse with `{ reportInput: true }`) comes after `message`, as zod puts it.
+        for (key, value) in self.fields.iter().filter(|(key, _)| *key != "input") {
             map.insert((*key).to_string(), value.clone());
         }
         let path: Vec<Value> = self
@@ -66,6 +67,9 @@ impl Issue {
             .collect();
         map.insert("path".into(), Value::Array(path));
         map.insert("message".into(), Value::String(self.message.clone()));
+        if let Some((_, input)) = self.fields.iter().find(|(key, _)| *key == "input") {
+            map.insert("input".into(), input.clone());
+        }
         Value::Object(map)
     }
 
