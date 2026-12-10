@@ -438,6 +438,13 @@ through `CloudSync::on_secret` (`core/src/channels/cloud_sync.rs:49`). 04:19: co
 `prefs::tests::api_keys_reach_the_log_redaction` passes (`voice-shell-1.log`, 1 passed).
 ## Watch (not a bug yet; check when the named part lands)
 
+- W-23 (for AGENT-ATTN, AGENT-TOOLS; 2026-12-10 06:19, SECURITY, medium while it lasts): after `f28f40f56`,
+  `redactMcpForAgent` in the host is `redact_secrets` (`agent-host/src/tools/host_env.rs`), which masks only the MCP
+  values that were registered: secret-named variables and headers (`mcp/src/redaction.rs:61`-`:72`). TS masks every
+  variable value, header value and URL query of the MCP configs (`mcpSecretValues`, `mcp/src/redaction.rs:76`;
+  `agent-service.ts:2323`, `codebot-tool-router.ts:584`, `:2447`). So agent-facing text can show a non-secret-named
+  value (a database URL, a `?key=` query). Closed when AGENT-ATTN commits `service_parts/mcp.rs` (`redact_for_agent`,
+  `:271`, uncommitted) and host_env calls it again.
 - W-22 (for RT-WIRE3; 2026-12-10 06:16, SECURITY, low; opt-in only): `CODEBOT_PORT_TRACE` (`611f02d58`) prints engine
   error texts and reply messages to stderr unredacted (`agent-host/src/ports/mod.rs:734`-`:738`, `turns.rs:406`, `:480`;
   also `conversation.rs:64`, `conversation/ports.rs:103`). Provider and port errors can carry keys or chat text. Ask:
