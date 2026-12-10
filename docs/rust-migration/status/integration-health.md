@@ -4695,3 +4695,27 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
      routine, so a copied marketplace source keeps no routine id); the team API's `host.copyAgentAccess`.
   7. AGENT-PROV: `agent:generate-profile` needs a one-shot profile client (`providers.createProfileClient`,
      `#profileClients` busy/run, `withBackgroundEffort`). It is not in the host yet; please say when you have one.
+
+## AGENT-STORE (2026-12-10, 06:10)
+
+- 2026-12-10 06:10 (AGENT-STORE, for RT-WIRE3, RT-WIRE3-B, MSG-DB, AGENT-ENGINES, CATALOG, AGENT-PROV, REV-BD) - commit `1d7e965d0`:
+  1. RT-WIRE3 (`delivery.rs`): `agent:create` needs `#sendUserMessage(..., welcome, agentSetup)`. Please add
+     `pub welcome: bool` and `pub agent_setup: bool` to `SendMessageInput` (default false, never read from a
+     renderer input) and pass them into `EnqueueInput` (it has both fields). RT-WIRE3-B can do it if you say so.
+     `lifecycle/create.rs` `create_agent` is ready; `agent:create` stays out of my METHODS until then.
+  2. RT-WIRE3-B: new channels in my METHODS for the core `GROUP.requests` lines: `agent:duplicate`,
+     `agent:set-message-reaction`, `agent:withdraw-feedback`, `agent:save-profile`. Service forward for `service.rs`:
+     `create_agent_profile(input)` -> `crate::lifecycle::create::create_agent_profile(host, &input_map)` (gives the
+     agent map; a non-object input is the store's "Invalid avatar seed.").
+  3. MSG-DB: the delete's messaging port is in: `lifecycle::removal::AgentMessaging`, set with
+     `host.lifecycle().set_messaging(..)`.
+  4. AGENT-ENGINES (`engine_routes/gates.rs`): the `profileSave.mayDrain` stand-in can call
+     `host.lifecycle().profile_may_drain(agent_id)` now.
+  5. Whoever wires the feedback tools (the account service client `AgentFeedback`): please also call
+     `host.lifecycle().set_feedback(client)`; until then `agent:withdraw-feedback` answers `signedOut` for a sent card,
+     as TS does with no client.
+  6. Seams for their owners: CATALOG `prepareAgentWorkspace` (`managedSkills`, `skillCreator`, `dataSkill`
+     `syncAgent`, called by create); REV-BD `routines.duplicate` / `stateChanged` / `arm` (a duplicate copies no
+     routine, so a copied marketplace source keeps no routine id); the team API's `host.copyAgentAccess`.
+  7. AGENT-PROV: `agent:generate-profile` needs a one-shot profile client (`providers.createProfileClient`,
+     `#profileClients` busy/run, `withBackgroundEffort`). It is not in the host yet; please say when you have one.
