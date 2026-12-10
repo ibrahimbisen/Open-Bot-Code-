@@ -220,10 +220,17 @@ iframe, the embed handshake, and the actions that open a board from other parts 
    exist there yet; the code takes the popover path where element full screen is missing, as in WKWebView.
 
 ## Not verified yet (needs the real app; no builds on this computer)
-- Chromium Local Network Access (Electron 45): if a fetch from the `codebot-app://app` iframe to
-  `http://127.0.0.1:<port>` asks for the `local-network-access` permission, `renderer-permissions.ts` refuses it
-  (it refuses every permission request from a subframe). Then the `src/main` owner must allow that permission for
-  the trusted renderer origin, also for the `/velm/` subframe.
+- Chromium Local Network Access (Electron 45): **checked 2026-12-10 04:52 (VA), dev run of the production bundle**
+  (`e2e/velm/run.sh`, check "Local Network Access"): the Velm page at `codebot-app://app` fetched
+  `http://127.0.0.1:<port>/api/v1/boards` with 200, and Chromium asked no `local-network-access` or
+  `loopback-network` question at all. Not run in a signed, packaged app (no packaged builds here).
+- **Electron presentation checks went native full screen (VA, 2026-12-10 04:55, `.codebot-build/velm-qa/va2`).**
+  ⇧⌘P's HTML full screen took the hidden test window into native macOS full screen twice (`enter-full-screen`,
+  though the harness sets `setFullScreenable(false)`), so "safety" failed and the later 7b/7c checks failed or hung
+  (full screen never left). REV-VOBC's 23:10 run had none of this; cause unknown (the run builds the shared working
+  tree; load ~45). The harness now leaves native full screen at once with the real `setFullScreen` (the stub made
+  its old guard a no-op; not rerun). Do not run the Electron presentation checks on a Mac someone is using until
+  this is understood: a full-screen window moves the screen to a new Space.
 - WKWebView: `location.origin` under `tauri://localhost` must not be `"null"` (Tauri's own IPC relies on that
   origin, so this is likely fine). The renderer shows "Velm is not available" for an opaque origin.
 - The Tauri electron shim must forward the three `velm:*` events and allow the `velm:*` methods (VC's requests
@@ -356,6 +363,10 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   ⌘Q (the page pushes an edit made just before, velmd stops in order, `runtime.json` is gone, no process is left, the
   board on disk has the edit). A/B switches: `QA_SKIP_SEARCH=1`, `QA_SKIP_SINGLE=1`, `QA_QUIT_CARET=close` (the new
   frame's name field shut before ⌘Q), `CODEBOT_TAURI_OVERLAYS=0`.
+- Electron (`QA_CORE=<codebot-core> e2e/velm/run.sh <out>`, core built from the HEAD export): 2026-12-10 04:52 (VA,
+  `.codebot-build/velm-qa/va2`): 7a ×2, deep link, Local Network Access, memory, 7e ×3, frame, 7b ⇧⌘P pass; the
+  rest failed after the window went native full screen (see "Not verified yet"). The Local Network Access check now
+  runs right after the board opens.
 - Last runs 2026-12-10 (VA), shell from an export of HEAD `950358601` (the working tree did not compile, see
   integration-health.md 04:08): 04:39 24/25 (`.codebot-build/velm-tauri/va7`): all pass but ⌘Q; 04:16 23/24 with
   search skipped (`va2`). Before: 01:02 and 01:04, 24/24 twice (REV-VOBC, before the search check).

@@ -39,6 +39,8 @@ function startHook(launcher: string): string {
   const { app, BrowserWindow, Notification, session, shell } = require("electron");
   globalThis.__velmQa = { htmlFullScreen: [], windowFullScreen: [], external: [], permissions: {} };
   const qa = globalThis.__velmQa;
+  // The real one, kept before the stub below: a window that still goes native full screen is taken out at once.
+  const leaveFullScreen = BrowserWindow.prototype.setFullScreen;
   try { shell.openExternal = async (url) => { qa.external.push(String(url)); }; } catch {}
   // Every permission question the app's own handlers answer (session-configuration.ts), counted by kind, name,
   // requesting page and answer: Chromium's Local Network Access asks before a page reaches a loopback address.
@@ -68,7 +70,7 @@ function startHook(launcher: string): string {
     try { window.setFullScreenable(false); } catch {}
     window.on("enter-full-screen", () => {
       qa.windowFullScreen.push("enter");
-      try { window.setFullScreen(false); } catch {}
+      try { leaveFullScreen.call(window, false); } catch {}
     });
     try {
       window.webContents.on("enter-html-full-screen", () => qa.htmlFullScreen.push("enter"));
@@ -436,6 +438,37 @@ async function run(): Promise<void> {
       return state;
     });
 
+    // Right after the board opens: the later presentation checks can leave the window stuck in full screen.
+    await check(
+      "Local Network Access: the Velm page under codebot-app:// reaches velmd on loopback, never refused",
+      async () => {
+        const shell = velmShell(page);
+        if (!shell) throw new Error("no Velm page");
+        const origin = await shell.evaluate(() => location.origin);
+        if (origin !== "codebot-app://app")
+          throw new Error(`the Velm page is served from ${origin}, not the app's origin`);
+        // A call the page makes now, as the board's own calls do (embed.js adds the token to every API call).
+        const reached = await shell.evaluate(async (base) => {
+          const response = await fetch(`${base}/api/v1/boards`, { cache: "no-store" });
+          return { url: base, status: response.status };
+        }, api);
+        if (!/^http:\/\/127\.0\.0\.1:\d+$/u.test(reached.url) || reached.status !== 200) {
+          throw new Error(JSON.stringify(reached));
+        }
+        // Read after the call, so its question (if Chromium asks one) is counted.
+        const qa = await readQa(inspectorPort);
+        const local = Object.entries(qa.permissions).filter(([key]) => LOCAL_NETWORK.test(key));
+        const refused = local.filter(([key]) => key.endsWith(" false"));
+        if (refused.length > 0) throw new Error(JSON.stringify({ refused, local }));
+        return {
+          origin,
+          reached,
+          localNetwork: local.length > 0 ? local : "no Local Network Access question was asked",
+          questions: qa.permissions,
+        };
+      },
+    );
+
     await check(
       "memory: Velm tab visible, hidden 30 s, shown again; frames stop while hidden and come back at once",
       async () => {
@@ -638,7 +671,10 @@ async function run(): Promise<void> {
         (value) => value.outer.presenting && value.outer.fullscreen !== null,
         15_000,
       );
-      await page.evaluate(() => document.exitFullscreen());
+      // Not awaited in the page: when the window's full screen is stuck, exitFullscreen() never settles.
+      await page.evaluate(() => {
+        void document.exitFullscreen().catch(() => undefined);
+      });
       const off = await waitFor(
         "presentation over",
         () => velmState(page),
@@ -753,36 +789,6 @@ async function run(): Promise<void> {
       );
       return off.outer;
     });
-
-    await check(
-      "Local Network Access: the Velm page under codebot-app:// reaches velmd on loopback, never refused",
-      async () => {
-        const shell = velmShell(page);
-        if (!shell) throw new Error("no Velm page");
-        const origin = await shell.evaluate(() => location.origin);
-        if (origin !== "codebot-app://app")
-          throw new Error(`the Velm page is served from ${origin}, not the app's origin`);
-        // A call the page makes now, as the board's own calls do (embed.js adds the token to every API call).
-        const reached = await shell.evaluate(async (base) => {
-          const response = await fetch(`${base}/api/v1/boards`, { cache: "no-store" });
-          return { url: base, status: response.status };
-        }, api);
-        if (!/^http:\/\/127\.0\.0\.1:\d+$/u.test(reached.url) || reached.status !== 200) {
-          throw new Error(JSON.stringify(reached));
-        }
-        // Read after the call, so its question (if Chromium asks one) is counted.
-        const qa = await readQa(inspectorPort);
-        const local = Object.entries(qa.permissions).filter(([key]) => LOCAL_NETWORK.test(key));
-        const refused = local.filter(([key]) => key.endsWith(" false"));
-        if (refused.length > 0) throw new Error(JSON.stringify({ refused, local }));
-        return {
-          origin,
-          reached,
-          localNetwork: local.length > 0 ? local : "no Local Network Access question was asked",
-          questions: qa.permissions,
-        };
-      },
-    );
 
     await check("safety: the native window never went full screen", async () => {
       const qa = await readQa(inspectorPort);
