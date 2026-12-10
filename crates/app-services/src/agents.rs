@@ -1099,6 +1099,139 @@ pub trait AgentService: Send + Sync {
         not_ready()
     }
 
+    /// `RoutineScheduler.enqueueRun(run)` (routine-scheduler.ts): the due routine run (`{ id, agentId, routineId,
+    /// deliveryId, scheduledFor, status }`, the core scheduler's enqueue event) goes into the agent's mailbox (the
+    /// usage-limit skip, the routine's thread, `mailbox.enqueue` with a `routine` sender). The core routine consumer
+    /// (`crates/core/src/routine_consumer.rs`) calls it and answers the scheduler. Not ready: fails (the consumer stays
+    /// off while the agent host has not installed this).
+    async fn enqueue_routine_run(&self, run: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    // instanceTransfer (AUTH-B): `InstanceTransferAgents` and `InstanceTransferSettings` of
+    // `src/main/instance-transfer-service.ts`. The settings and channel members are not AgentService methods in TS
+    // (application-services.ts gives them from other services); they are here so the transfer has one service.
+
+    /// `importRoutineRuns(agentId, routineId, runs: ImportedRoutineRun[]): string[]` (the new run ids). Not ready: fails.
+    async fn import_routine_runs(&self, agent_id: &str, routine_id: &str, runs: Vec<Value>) -> Result<Vec<String>, ServiceError> {
+        not_ready()
+    }
+
+    /// `importChannelRoutineRuns(channelId, routineId, runs: ImportedRoutineRun[]): string[]`. Not ready: fails.
+    async fn import_channel_routine_runs(
+        &self,
+        channel_id: &str,
+        routine_id: &str,
+        runs: Vec<Value>,
+    ) -> Result<Vec<String>, ServiceError> {
+        not_ready()
+    }
+
+    /// `setAgentHidden(input: SetAgentHiddenInput)`. Not ready: fails.
+    async fn set_agent_hidden(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `readTransferHistory(agentId): HistoryThread[]`. Not ready: fails.
+    async fn read_transfer_history(&self, agent_id: &str) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `resolveTransferFile(attachmentId): { path, mimeType, name } | null`. Not ready: fails.
+    async fn resolve_transfer_file(&self, attachment_id: &str) -> Result<Option<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `importTransferHistory(input: ImportHistoryThreadInput, readerId): void`. Not ready: fails.
+    async fn import_transfer_history(&self, input: Value, reader_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// The channel service's `ids(): string[]`. Not ready: fails.
+    async fn channel_ids(&self) -> Result<Vec<String>, ServiceError> {
+        not_ready()
+    }
+
+    /// The channel service's `setImage(channelId, image: AvatarImageInput | null): Channel`. Not ready: fails.
+    async fn set_channel_image(&self, channel_id: &str, image: Option<AvatarImage>) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `providersOff(): AgentProviderId[]` (`providerUse.off()`). Not ready: fails.
+    async fn providers_off(&self) -> Result<Vec<String>, ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `signedInProviders(): AgentProviderId[]` (available, not off, signed in). Not ready:
+    /// fails.
+    async fn signed_in_providers(&self) -> Result<Vec<String>, ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `sidebar(): SidebarLayoutSnapshot` (`sidebarLayout.getSnapshot()`). Not ready: fails.
+    async fn sidebar_layout(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `mutateSidebar(action: SidebarLayoutAction): SidebarLayoutSnapshot`
+    /// (`sidebarLayout.mutate(action, service.sidebarChatIds())`). Not ready: fails.
+    async fn mutate_sidebar_layout(&self, action: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `routineFlowLinks(agentId): RoutineFlowLink[]`. Not ready: fails.
+    async fn routine_flow_links(&self, agent_id: &str) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `connectRoutineFlow(input: ConnectRoutineFlowInput)`. Not ready: fails.
+    async fn connect_routine_flow(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `routineFlowPositions(agentId): RoutineFlowPosition[]`. Not ready: fails.
+    async fn routine_flow_positions(&self, agent_id: &str) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `saveRoutineFlowPosition(input)`. Not ready: fails.
+    async fn save_routine_flow_position(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `customProviders(): CustomProviderSummary[]`. Not ready: fails.
+    async fn custom_providers(&self) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// The transfer settings' `customAgents(): CustomAgentSummary[]`. Not ready: fails.
+    async fn custom_agents(&self) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    // MSG3 (messaging): the deletion check, the sidebar chat ids and the approvals of a messaging lane.
+
+    /// `ensureAgentDeletable(agentId): void` (the removal's `ensureDeletable`). Not ready: fails.
+    async fn ensure_agent_deletable(&self, agent_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `sidebarChatIds(): Set<string>`: the channel ids and the agent ids. Not ready: fails.
+    async fn sidebar_chat_ids(&self) -> Result<Vec<String>, ServiceError> {
+        not_ready()
+    }
+
+    /// `respondToApproval(input: RespondToApprovalInput, responder?: ApprovalResponder)` (`responder`: `{ owner,
+    /// phone?, person?: { id, canAdminister } }`). Not ready: fails.
+    async fn respond_to_approval(&self, input: Value, responder: Option<Value>) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `approvalExecutionThreadId(requestId: string | number): string | undefined`. Not ready: none.
+    async fn approval_execution_thread_id(&self, request_id: Value) -> Option<String> {
+        None
+    }
+
     /// The mailbox's `getDelivery(deliveryId)` as the workflows' `delivery` dependency gives it: `{ status, turnId,
     /// error }` of the delivery, or none. Not ready: none.
     async fn workflow_delivery(&self, delivery_id: &str) -> Option<Value> {
@@ -1196,7 +1329,7 @@ pub trait AgentService: Send + Sync {
         not_ready()
     }
 
-    /// `initializeAgent()`: `agentInitialization.start()` of `src/main/index.ts` (`app:save-setup`).
+    /// The `initializeAgent` hook of `app:save-setup`: `agentInitialization.start()` of `src/main/index.ts` (`app:save-setup`).
     async fn initialize_agent(&self) -> Result<(), ServiceError> {
         not_ready()
     }
