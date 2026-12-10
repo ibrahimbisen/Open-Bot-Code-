@@ -8,12 +8,14 @@
 //! - `server`: request routing, cancellation, backpressure, shutdown.
 //! - `sidecar`: the process main loop shared by the `codebot-core` binary (crate `codebot-core`).
 //! - `handlers`: built-in `ping`, `echo` and debug endpoints.
+//! - `process`: child programs without a console window on Windows (Node's `windowsHide`).
 //! - `stub` and `conformance`: fixture replay (see `tests/conformance`).
 pub mod conformance;
 pub mod framing;
 pub mod handlers;
 /// Lenient reading of lines that JavaScript wrote (crate `codebot-line-json`).
 pub use codebot_line_json as line_json;
+pub mod process;
 pub mod protocol;
 pub mod runtime;
 pub mod server;

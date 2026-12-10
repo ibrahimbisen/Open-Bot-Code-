@@ -30,6 +30,34 @@ impl EventSink {
     pub async fn emit(&self, event: impl Into<String>, payload: Value) -> bool {
         self.0.send(Outgoing::event(event, payload)).await.is_ok()
     }
+
+    /// A sink whose events stay in this process: the receiver gets each emitted event as `Outgoing::Event`. For a
+    /// consumer inside the app (the routine scheduler's enqueue events, `crate::routine_consumer` of the core) in
+    /// place of a bridge client. A capacity of 0 counts as 1.
+    pub fn channel(capacity: usize) -> (EventSink, mpsc::Receiver<Outgoing>) {
+        let (sender, receiver) = mpsc::channel(capacity.max(1));
+        (EventSink(sender), receiver)
+    }
+}
+
+#[cfg(test)]
+mod event_sink_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_channel_sink_hands_its_events_to_the_receiver() {
+        let (sink, mut receiver) = EventSink::channel(0);
+        assert!(sink.emit("workflows:scheduler.enqueue", json!({ "run": { "id": "r1" } })).await);
+        match receiver.recv().await {
+            Some(Outgoing::Event { event, payload }) => {
+                assert_eq!(event, "workflows:scheduler.enqueue");
+                assert_eq!(payload, json!({ "run": { "id": "r1" } }));
+            }
+            _ => panic!("an event"),
+        }
+        drop(receiver);
+        assert!(!sink.emit("late", Value::Null).await, "a closed receiver refuses the event");
+    }
 }
 
 pub struct Call {
