@@ -61,9 +61,13 @@ Picture rows stay the overlays' (ISLAND-DOCK).
   - Team computer proxy: p4-team (the serving end of the computer exit and the mux); not in my scope.
   - Full smoke: Electron with the browser flags is blocked on this Mac by W-15 (a Rust-flag Electron opens the real
     Keychain; `e2e/run.ts` refuses it until CORE3's fix). Tauri: see the e2e line below.
-  Next, in this order: (1) Tauri e2e `browser` (the command below) once the shell builds again (it failed on
-  SHELL-FEAT's in-progress `features/protocols.rs`, not on browser.rs); (2) `cargo clippy -p codebot-tauri-shell
-  --no-deps`; (3) commit `BrowserLiveView.tsx`/`browser-panel.css` when the hook is green; (4) the gaps listed above.
+  Tauri e2e `browser` (run `browser-port-1`, debug shell of 04:56 with the fix): **pass** in 15 s, 6 of 6 steps,
+  quit clean, no Chrome or shell left (the crash of `tauri-port-4` is gone).
+  `cargo clippy -p codebot-tauri-shell --no-deps --tests` could not run (another stream's `codebot-host` did not
+  compile at 05:20); the debug build of the shell has no warning in `browser.rs`. Run it again first.
+  Next, in this order: (1) commit `BrowserLiveView.tsx`/`browser-panel.css` when the hook is green; (2) the gaps
+  listed above, as their parts are ported (agent tabs and per-agent profiles first, with RT-WIRE3); (3) the Electron
+  smoke with `CODEBOT_RUST_BROWSER*` once W-15 is fixed (`e2e/run.sh --profiles browser`).
   Tauri e2e command (data stays in `$OBC/data/browser-port/`): `TMPDIR=$OBC/data/browser-port/e2e-N
   CODEBOT_E2E_SHELL_BIN=$OBC/target/slot4/debug/codebot-tauri-shell node node_modules/tsx/dist/cli.mjs e2e/run.ts
   --tauri-only --tauri-mode app --tauri-scenarios browser --tauri-baseline none --run-id browser-port-N`.

@@ -690,12 +690,26 @@ fn browser(app: &AppHandle) -> Option<Arc<Browser>> {
     app.try_state::<Arc<Browser>>().map(|state| state.inner().clone())
 }
 
-/// A request of the renderer (`sender`: the webview label).
+/// A request of the renderer (`sender`: the webview label). Each request runs as its own task, so the browser's calls
+/// start on a fresh worker stack and not on top of the frames of `ipc_invoke` (a debug build overflowed the 2 MiB
+/// `tokio-rt-worker` stack at `browser:open`, QA-E2E `tauri-port-4`; see `crates/browser/tests/app_stack.rs`).
 pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) -> Result<Value, String> {
     let Some(browser) = browser(app) else {
         return Err(format!("{}{channel}", crate::ipc_log::NOT_IMPLEMENTED));
     };
-    browser.answer(sender, channel, args.first()).await.map_err(rejection)
+    let (sender, channel, payload) = (sender.to_owned(), channel.to_owned(), args.first().cloned());
+    let task = tauri::async_runtime::spawn(async move { browser.answer(&sender, &channel, payload.as_ref()).await });
+    match task.await {
+        Ok(answer) => answer.map_err(rejection),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// `services.browser.visible`: the browser panel is shown (false before the service started). For WS's hidden reload
+/// (`ws_groups`, the `browser` blocker of `index.ts` 634); unused until that lands.
+#[allow(dead_code)]
+pub fn visible(app: &AppHandle) -> bool {
+    browser(app).and_then(|browser| browser.service.get().cloned()).is_some_and(|service| service.visible())
 }
 
 /// The window `label` of the overlays is the Picture in Picture target now, or none is (`setPictureInPictureWindow`).
