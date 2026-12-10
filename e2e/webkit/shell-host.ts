@@ -52,6 +52,27 @@ export interface ShellHostResult {
   ipc: TauriIpcChannel[] | null;
   webData: TauriWebData | null;
   egressBlocked: string[];
+  effects: Record<string, number>;
+}
+
+interface EffectLine {
+  effect?: string;
+}
+
+export function effectsFromLog(text: string): Record<string, number> {
+  const effects: Record<string, number> = {};
+  for (const line of text.split("\n")) {
+    const at = line.indexOf("[shell-effect] ");
+    if (at < 0) continue;
+    try {
+      const parsed: EffectLine | null = JSON.parse(line.slice(at + 15));
+      const effect = typeof parsed?.effect === "string" ? parsed.effect : "unknown";
+      effects[effect] = (effects[effect] ?? 0) + 1;
+    } catch {
+      effects.unreadable = (effects.unreadable ?? 0) + 1;
+    }
+  }
+  return effects;
 }
 
 interface WindowRow {
@@ -126,6 +147,7 @@ export async function runShellHost(options: ShellHostOptions): Promise<ShellHost
     ipc: null,
     webData: null,
     egressBlocked: [],
+    effects: {},
   };
   if (process.platform !== "darwin") return { ...result, status: "blocked", error: "The shell host is macOS only." };
   if (!existsSync(options.binary)) return { ...result, status: "missing", error: `No shell at ${options.binary}.` };
@@ -149,7 +171,7 @@ export async function runShellHost(options: ShellHostOptions): Promise<ShellHost
     const velmd = join(root, "velmd");
     copyFileSync(options.velmd, velmd);
     chmodSync(velmd, 0o755);
-    Object.assign(velm, { CODEBOT_VELM: "1", CODEBOT_VELMD_PATH: velmd, CODEBOT_SHELL_TEST_SAVE_DIR: saves });
+    Object.assign(velm, { CODEBOT_VELM: "1", CODEBOT_VELMD_PATH: velmd });
   }
   writeFileSync(join(drop, "project", "README.md"), "# dropped folder\n");
   writeFileSync(join(drop, "notes.md"), "# dropped file\n");
@@ -230,6 +252,8 @@ export async function runShellHost(options: ShellHostOptions): Promise<ShellHost
     CODEBOT_SHELL_TEST_RENDER: "1",
     CODEBOT_SHELL_TEST_DROP_WEB_DATA: "1",
     CODEBOT_SHELL_TEST_PICK_COLOR: PICKED_COLOUR,
+    CODEBOT_SHELL_TEST_SAVE_DIR: saves,
+    CODEBOT_SHELL_TEST_OPEN_PATHS: join(drop, "project"),
     CODEBOT_SHELL_LOG: "info",
     SPIKE_MODE: options.mode,
     SPIKE_EVAL_FILE: script,
@@ -326,6 +350,7 @@ export async function runShellHost(options: ShellHostOptions): Promise<ShellHost
   result.webData = { ...webDataFromLog(text), storeSeen };
   result.webData.storeLeft = storeThere(result.webData.profile);
   result.egressBlocked = egress.blockedHosts();
+  result.effects = effectsFromLog(text);
   await egress.close().catch(() => undefined);
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await rm(root, { recursive: true, force: true }).catch(() => undefined);

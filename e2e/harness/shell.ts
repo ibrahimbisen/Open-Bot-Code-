@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { CARGO_TARGET, REPO } from "./paths";
 import type { Json } from "./scenario";
 
-export const SHELL_BINARY = join(
-  CARGO_TARGET,
-  "debug",
-  process.platform === "win32" ? "codebot-tauri-shell.exe" : "codebot-tauri-shell",
-);
+const SHELL_NAME = process.platform === "win32" ? "codebot-tauri-shell.exe" : "codebot-tauri-shell";
+export const BUILT_SHELL = join(CARGO_TARGET, "debug", SHELL_NAME);
+export const KEPT_SHELL = join(REPO, ".codebot-build", "e2e", "shell-bin", SHELL_NAME);
+export const SHELL_BINARY =
+  process.env.CODEBOT_E2E_SHELL_BIN ?? (existsSync(BUILT_SHELL) || !existsSync(KEPT_SHELL) ? BUILT_SHELL : KEPT_SHELL);
 export const SHELL_PAGE_DIST = join(REPO, "crates", "tauri-shell", "web", "dist", "index.html");
 export const SHELL_OWNER = "CORE3 (Tauri shell)";
 

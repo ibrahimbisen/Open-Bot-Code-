@@ -12,6 +12,7 @@ import { TELEGRAM_CHAT_ID, TELEGRAM_TOKEN } from "../mocks/telegram";
 
 const STEP_MS = 15_000;
 const EVENT_MS = 1_500;
+const LOAD_MS = 30_000;
 export const NOT_READY = "<not-ready:";
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu;
 const ISO_TIME = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?/gu;
@@ -31,9 +32,16 @@ interface StepResult {
   missing?: boolean;
 }
 
+interface StepRun {
+  results: Record<string, StepResult>;
+  readyState: string;
+  loadWaitMs: number;
+}
+
 interface PortArea {
   id: string;
   title: string;
+  flagged?: Record<string, string>;
   prepare?: (context: ScenarioContext) => Promise<void>;
   steps: (context: ScenarioContext) => PortStep[];
 }
@@ -42,26 +50,19 @@ export function notReadyChannel(value: unknown): string | null {
   return typeof value === "string" && value.startsWith(NOT_READY) ? value.slice(NOT_READY.length, -1) : null;
 }
 
-async function runSteps(context: ScenarioContext, steps: PortStep[]): Promise<Record<string, StepResult>> {
+async function runSteps(context: ScenarioContext, steps: PortStep[]): Promise<StepRun> {
   const text = await context.page.evaluate(
-    async ({ stepsJson, stepMs, eventMs }) => {
+    async ({ stepsJson, stepMs, eventMs, loadMs }) => {
+      const loadStart = performance.now();
+      while (document.readyState !== "complete" && performance.now() - loadStart < loadMs)
+        await new Promise((done) => setTimeout(done, 100));
+      const readyState = document.readyState;
+      if (readyState === "complete" && performance.now() - loadStart > 1)
+        await new Promise((done) => setTimeout(done, 250));
+      const loadWaitMs = Math.round(performance.now() - loadStart);
       type Value = string | number | boolean | null | Value[] | { [key: string]: Value };
       const list: { key: string; path: string; args?: Value[]; event?: string }[] = JSON.parse(stepsJson);
       const results: Record<string, { value?: Value; error?: string; events?: Value[]; missing?: boolean }> = {};
-      const toValue = (raw: unknown): Value => JSON.parse(JSON.stringify(raw ?? null) ?? "null");
-      const pick = (value: Value | undefined, name: string): Value | undefined =>
-        typeof value === "object" && value !== null && !Array.isArray(value) ? value[name] : undefined;
-      const resolve = (arg: Value): Value | undefined => {
-        if (typeof arg === "string" && arg.startsWith("$ref:")) {
-          const [key = "", ...path] = arg.slice(5).split(".");
-          return path.reduce<Value | undefined>((value, part) => pick(value, part), results[key]?.value);
-        }
-        if (Array.isArray(arg)) return arg.map((entry) => resolve(entry) ?? null);
-        if (typeof arg === "object" && arg !== null)
-          return Object.fromEntries(Object.entries(arg).map(([key, value]) => [key, resolve(value) ?? null]));
-        return arg;
-      };
-      const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
       for (const step of list) {
         let owner: object = window;
         let target: unknown = window.codebot;
@@ -85,16 +86,27 @@ async function runSteps(context: ScenarioContext, steps: PortStep[]): Promise<Re
             subscribe = Object.entries(subscribe).find(([name]) => name === part)?.[1];
           }
           if (typeof subscribe === "function")
-            stop = subscribe.call(eventOwner, (payload: unknown) => events.push(toValue(payload)));
+            stop = subscribe.call(eventOwner, (payload: unknown) =>
+              events.push(JSON.parse(JSON.stringify(payload ?? null) ?? "null")),
+            );
         }
+        const args: Value[] = JSON.parse(JSON.stringify(step.args ?? []), (_name: string, value: Value) => {
+          if (typeof value !== "string" || !value.startsWith("$ref:")) return value;
+          const [key = "", ...path] = value.slice(5).split(".");
+          let found: Value | undefined = results[key]?.value;
+          for (const part of path)
+            found = typeof found === "object" && found !== null && !Array.isArray(found) ? found[part] : undefined;
+          return found ?? null;
+        });
         const entry: { value?: Value; error?: string; events?: Value[] } = {};
         let timer: ReturnType<typeof setTimeout> | undefined;
         const late = new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new Error(`no answer within ${stepMs} ms`)), stepMs);
         });
         try {
-          const args = (step.args ?? []).map((arg) => resolve(arg) ?? null);
-          entry.value = toValue(await Promise.race([Promise.resolve(target.apply(owner, args)), late]));
+          entry.value = JSON.parse(
+            JSON.stringify((await Promise.race([Promise.resolve(target.apply(owner, args)), late])) ?? null) ?? "null",
+          );
         } catch (error) {
           entry.error = error instanceof Error ? error.message : String(error);
         } finally {
@@ -102,18 +114,18 @@ async function runSteps(context: ScenarioContext, steps: PortStep[]): Promise<Re
         }
         if (step.event) {
           const end = performance.now() + eventMs;
-          while (events.length === 0 && performance.now() < end) await pause(50);
-          await pause(100);
+          while (events.length === 0 && performance.now() < end) await new Promise((done) => setTimeout(done, 50));
+          await new Promise((done) => setTimeout(done, 100));
           entry.events = events.slice();
           if (typeof stop === "function") stop();
         }
         results[step.key] = entry;
       }
-      return JSON.stringify(results);
+      return JSON.stringify({ results, readyState, loadWaitMs });
     },
-    { stepsJson: JSON.stringify(steps), stepMs: STEP_MS, eventMs: EVENT_MS },
+    { stepsJson: JSON.stringify(steps), stepMs: STEP_MS, eventMs: EVENT_MS, loadMs: LOAD_MS },
   );
-  const parsed: Record<string, StepResult> = JSON.parse(text);
+  const parsed: StepRun = JSON.parse(text);
   return parsed;
 }
 
@@ -196,7 +208,7 @@ function portScenario(area: PortArea): Scenario {
     async run(context): Promise<ScenarioReturn> {
       await area.prepare?.(context);
       const steps = area.steps(context);
-      const results = await runSteps(context, steps);
+      const { results, readyState, loadWaitMs } = await runSteps(context, steps);
       const pairs = placeholders(context);
       const outcome: Outcome = {};
       const notReady = new Set<string>();
@@ -206,7 +218,7 @@ function portScenario(area: PortArea): Scenario {
         if (channel) notReady.add(channel);
         outcome[step.key] = value;
       }
-      return { outcome, evidence: { steps: steps.length, notReady: [...notReady] } };
+      return { outcome, evidence: { steps: steps.length, notReady: [...notReady], readyState, loadWaitMs } };
     },
   };
 }
@@ -326,6 +338,7 @@ const SERVERS: PortArea = {
 const MESSAGING: PortArea = {
   id: "port-messaging",
   title: "Messaging: direct mode, the platform overviews, the WhatsApp link state, a direct probe against the mock",
+  flagged: { directMode: "CODEBOT_RUST_MESSAGING", probe: "CODEBOT_RUST_MESSAGING" },
   steps: () => [
     { key: "directMode", path: "messaging.getDirectMode" },
     { key: "telegram", path: "messaging.getTelegramOverview" },
@@ -404,16 +417,12 @@ const CATALOG: PortArea = {
   ],
 };
 
-export const PORT_SCENARIOS: Scenario[] = [
-  PREFS,
-  PROJECTS,
-  AUTH,
-  SERVERS,
-  MESSAGING,
-  PROVIDER_ADMIN,
-  VOICE,
-  CONNECTORS,
-  CATALOG,
-].map(portScenario);
+const AREAS = [PREFS, PROJECTS, AUTH, SERVERS, MESSAGING, PROVIDER_ADMIN, VOICE, CONNECTORS, CATALOG];
+
+export const PORT_SCENARIOS: Scenario[] = AREAS.map(portScenario);
+
+export const PORT_FLAGGED_STEPS: Record<string, Record<string, string>> = Object.fromEntries(
+  AREAS.map((area) => [area.id, area.flagged ?? {}]),
+);
 
 export const PORT_SCENARIO_IDS = PORT_SCENARIOS.map((scenario) => scenario.id);

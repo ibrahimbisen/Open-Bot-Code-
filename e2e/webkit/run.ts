@@ -485,6 +485,12 @@ async function shellCheck(): Promise<void> {
   if (refused.length > 0) note("shell", `channels the shell does not implement yet: ${refused.join(", ")}`);
   for (const row of failed) note("shell", `channel ${row.channel} failed ${row.failed} time(s): ${row.message ?? ""}`);
   if (shell.egressBlocked.length > 0) note("shell", `blocked network hosts: ${shell.egressBlocked.join(", ")}`);
+  const effects = Object.entries(shell.effects);
+  if (effects.length > 0)
+    note(
+      "shell",
+      `shell effects held back by the test mode: ${effects.map(([name, count]) => `${name} ${count}`).join(", ")}`,
+    );
   if (app) {
     judgeAppPage(out);
     return;

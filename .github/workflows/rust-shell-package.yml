@@ -107,6 +107,14 @@ jobs:
           echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
+      # The voice runtime of this platform, bundled as `voice/runtime` (electron-builder.yml `extraResources`); see
+      # crates/tauri-shell/tools/stage-voice-runtime.ts.
+      - name: Prepare the voice runtime
+        shell: bash
+        run: |
+          bun scripts/prepare-voice.ts --runtime-only
+          bun crates/tauri-shell/tools/stage-voice-runtime.ts
+
       - name: Build the installer
         working-directory: crates/tauri-shell
         shell: bash

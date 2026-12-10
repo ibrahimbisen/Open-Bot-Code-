@@ -977,6 +977,11 @@ void (async () => {
         if (wanted(name))
           await w.step(name, async () => w.skip(`no dark appearance in this host: ${dark.unsupported}`));
     } else {
+      await w.waitFor(
+        () => matchMedia("(prefers-color-scheme: dark)").matches,
+        5_000,
+        `the dark appearance (${JSON.stringify(dark)})`,
+      );
       await w.settle(800);
       for (const [name, open] of darkScreens) await screen(name, open);
       await window.__runner.call({ cmd: "appearance", dark: false });

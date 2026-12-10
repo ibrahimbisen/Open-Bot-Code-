@@ -1,8 +1,17 @@
 import { execFile, spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir, userInfo } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseArgs, promisify } from "node:util";
 import { startEgressProxy } from "../mocks/egress-proxy";
 import { startTelegramMock } from "../mocks/telegram";
@@ -21,7 +30,7 @@ import {
   type ScenarioResult,
   Skipped,
 } from "./scenario";
-import { SHELL_BINARY, SHELL_PAGE_DIST } from "./shell";
+import { BUILT_SHELL, KEPT_SHELL, SHELL_BINARY, SHELL_PAGE_DIST } from "./shell";
 import { StepServer, TauriPage } from "./step-server";
 import { ipcFromLog, TAURI_OWNER, TAURI_SCENARIOS, type TauriResult, tauriFolder, webDataFromLog } from "./tauri";
 
@@ -66,6 +75,7 @@ const result: TauriResult = {
   owner: TAURI_OWNER,
   mode,
   render: values.render === true,
+  binary: SHELL_BINARY === KEPT_SHELL ? "kept copy" : SHELL_BINARY === BUILT_SHELL ? "built" : SHELL_BINARY,
   binaryBuiltAt: timeOf(SHELL_BINARY),
   pageBuiltAt: timeOf(SHELL_PAGE_DIST),
   startedAt: new Date(started).toISOString(),
@@ -97,6 +107,10 @@ function finish(status: TauriResult["status"], error: string | null): never {
 
 if (process.platform !== "darwin") finish("blocked", "The Tauri run reads the macOS window list: macOS only.");
 if (!existsSync(SHELL_BINARY)) finish("missing", `No shell binary at ${SHELL_BINARY}.`);
+if (SHELL_BINARY === BUILT_SHELL && Date.now() - statSync(BUILT_SHELL).mtimeMs > 60_000) {
+  mkdirSync(dirname(KEPT_SHELL), { recursive: true });
+  copyFileSync(BUILT_SHELL, KEPT_SHELL);
+}
 const others = processTable().filter((row) => executableName(row.command) === "codebot-tauri-shell");
 if (others.length > 0) finish("blocked", `Another Tauri shell runs (pid ${others.map((row) => row.pid).join(", ")}).`);
 

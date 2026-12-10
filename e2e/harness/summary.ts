@@ -236,7 +236,7 @@ export function summaryMarkdown(runId: string, builtAt: string | null, summary: 
 export function tauriPassed(summary: RunSummary): boolean {
   if (!summary.tauri) return true;
   if (summary.tauri.status === "fail") return false;
-  return compareTauri(summary.tauri, summary.tauriBaseline?.scenarios ?? null).every(
+  return compareTauri(summary.tauri, summary.tauriBaseline ?? null).every(
     (row) => row.comparison !== "regression" && row.comparison !== "differs",
   );
 }
@@ -308,7 +308,8 @@ export function writeSummary(runDir: string, runId: string, names: string[], bui
   summary.tauri = readTauriResult(runDir);
   const off = results.get("off");
   summary.tauriBaseline =
-    readTauriBaseline(runDir) ?? (off ? { name: "off", startedAt: off.startedAt, scenarios: off.scenarios } : null);
+    readTauriBaseline(runDir) ??
+    (off ? { name: "off", flags: off.profile.flags, startedAt: off.startedAt, scenarios: off.scenarios } : null);
   writeTauriCoverage(runDir);
   writeFileSync(join(runDir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   const markdown = summaryMarkdown(runId, builtAt, summary);

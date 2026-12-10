@@ -137,8 +137,7 @@
           return invoke("shell_test_snapshot", { name: request.name });
         case "appearance":
           try {
-            await invoke("shell_test_appearance", { dark: request.dark });
-            return { ok: true };
+            return { ok: true, ...(await invoke("shell_test_appearance", { dark: request.dark })) };
           } catch (error) {
             if (missing(error)) return { unsupported: errorText(error) };
             throw error;
