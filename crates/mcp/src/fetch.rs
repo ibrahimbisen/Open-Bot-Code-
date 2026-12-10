@@ -356,6 +356,18 @@ async fn node_fetch(request: FetchRequest, clients: Clients) -> Result<FetchResp
     }
     let parsed = url::Url::parse(&request.url)
         .map_err(|_| Failure::type_error(format!("Failed to parse URL from {}", request.url)))?;
+    // Building the request checks the headers first (`new Request`), before the scheme and port checks of the fetch.
+    let mut checked: Vec<String> = Vec::new();
+    for (name, value) in &request.headers {
+        let lower = name.to_ascii_lowercase();
+        if !header_value_ok(value) {
+            return Err(Failure::type_error(format!("Headers.append: \"{value}\" is an invalid header value.")));
+        }
+        if reqwest::header::HeaderName::from_bytes(lower.as_bytes()).is_err() {
+            return Err(Failure::type_error(format!("Headers.append: \"{name}\" is an invalid header name.")));
+        }
+        checked.push(lower);
+    }
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(Failure::type_error("fetch failed").with_cause(Failure::error("unknown scheme")));
     }
@@ -371,16 +383,9 @@ async fn node_fetch(request: FetchRequest, clients: Clients) -> Result<FetchResp
         .map_err(|_| Failure::type_error(format!("'{}' is not a valid HTTP method.", request.method)))?;
     let mut builder = client.request(method.clone(), parsed.as_str());
     let mut names: Vec<String> = Vec::new();
-    for (name, value) in &request.headers {
-        let lower = name.to_ascii_lowercase();
-        if !header_value_ok(value) {
-            return Err(Failure::type_error(format!("Headers.append: \"{value}\" is an invalid header value.")));
-        }
-        if reqwest::header::HeaderName::from_bytes(lower.as_bytes()).is_err() {
-            return Err(Failure::type_error(format!("Headers.append: \"{name}\" is an invalid header name.")));
-        }
-        names.retain(|known| *known != lower);
-        names.push(lower);
+    for lower in &checked {
+        names.retain(|known| known != lower);
+        names.push(lower.clone());
     }
     for name in &names {
         if let Some(value) = request.header(name) {
