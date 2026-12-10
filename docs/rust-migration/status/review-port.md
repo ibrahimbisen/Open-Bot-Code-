@@ -767,6 +767,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 05:06 CORE3 `7a6a241ed` local server child in the shell binary (`main.rs` `run_local_server_child`):
+  one child per data folder (folder lock, exit 0 when held, as Electron), keys follow `!shell::test_mode()` like the
+  app (so W-14 applies to it too). SHELL-FEAT `2d8af5d50` updater tests use a local mock feed on 127.0.0.1 with a
+  test key (`update/tests.rs:871`-`:876`).
 - 2026-12-10 05:02 RT-WIRE3 `173c49d49` test safety: `tests/send_turn.rs` runs a turn on an in-process fake Codex
   in a temp folder (no real CLI, no server); a dev run with the account's own `HOME` starts no provider
   (`channels/agent.rs:140`-`:147`). New delivery prompt redacts with the process registry (`delivery_ports.rs:153`).
