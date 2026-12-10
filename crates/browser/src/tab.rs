@@ -319,7 +319,15 @@ struct Inner {
     site_sign_in: std::sync::atomic::AtomicBool,
     /// Commands sent to every tab right after it is attached (user agent override, location shim): `(method, params)`.
     attach_commands: Mutex<Vec<(String, Value)>>,
+    /// Counts the browser's own `Target.targetCreated`/`targetInfoChanged` of pages: a title read that started before
+    /// one of them is older than what it would overwrite (`refresh_infos`).
+    info_seq: AtomicU64,
 }
+
+/// How often the address and title of the tabs are read again while there are tabs (`refresh_infos`): Chrome reports
+/// navigations (`Target.targetInfoChanged`) but no title change, so a title a page sets later (`document.title`) shows
+/// within this time. The load of a page reads it at once.
+const INFO_POLL: Duration = Duration::from_secs(2);
 
 /// Most documents (page + frame processes) one snapshot reads, like TS `MAX_SNAPSHOT_FRAMES`.
 const MAX_SNAPSHOT_FRAMES: usize = 12;
@@ -419,11 +427,13 @@ impl Browser {
             auth_answers: Mutex::default(),
             site_sign_in: false.into(),
             attach_commands: Mutex::default(),
+            info_seq: AtomicU64::new(0),
         });
         let rx = cdp.subscribe();
         let b = Browser { inner };
         let pump = tokio::spawn(pump(Arc::downgrade(&b.inner), rx, b.inner.token.clone()));
         *b.inner.pump.lock().unwrap() = Some(pump);
+        tokio::spawn(poll_infos(Arc::downgrade(&b.inner), b.inner.token.clone()));
         cdp.send("Target.setDiscoverTargets", json!({"discover": true}), None)
             .await?;
         if let Some(dir) = &o.download_dir {
@@ -699,6 +709,62 @@ impl Browser {
     }
 }
 
+/// Read the address and title of one tab (`Target.getTargetInfo`) or of all tabs (`Target.getTargets`) from the browser
+/// and report each that changed (`TabUpdated`). A read that a navigation overtook is dropped (the next one is newer).
+async fn refresh_infos(inner: std::sync::Weak<Inner>, target: Option<String>) {
+    let Some(i) = inner.upgrade() else { return };
+    let (cdp, seq) = (i.cdp.clone(), i.info_seq.load(Ordering::Relaxed));
+    drop(i);
+    let infos: Vec<TabInfo> = match &target {
+        Some(id) => match cdp.send("Target.getTargetInfo", json!({"targetId": id}), None).await {
+            Ok(v) => vec![tab_info(&v["targetInfo"])],
+            Err(_) => return,
+        },
+        None => match cdp.send("Target.getTargets", json!({}), None).await {
+            Ok(v) => v["targetInfos"].as_array().map(|a| a.iter().filter(|t| t["type"] == "page").map(tab_info).collect()).unwrap_or_default(),
+            Err(_) => return,
+        },
+    };
+    let Some(i) = inner.upgrade() else { return };
+    let mut changed = vec![];
+    {
+        let mut tabs = i.tabs.lock().unwrap();
+        if i.info_seq.load(Ordering::Relaxed) != seq {
+            return;
+        }
+        for info in infos {
+            let Some(known) = tabs.get_mut(&info.target_id) else { continue };
+            if known.url == info.url && known.title == info.title {
+                continue;
+            }
+            known.url = info.url;
+            known.title = info.title;
+            changed.push(known.clone());
+        }
+    }
+    for info in changed {
+        let _ = i.events.send(BrowserEvent::TabUpdated(info));
+    }
+}
+
+/// `refresh_infos` of every tab each `INFO_POLL` while the browser has tabs (a title set by the page's script later).
+async fn poll_infos(inner: std::sync::Weak<Inner>, token: CancellationToken) {
+    let mut tick = tokio::time::interval(INFO_POLL);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            _ = token.cancelled() => return,
+            _ = tick.tick() => {}
+        }
+        match inner.upgrade() {
+            None => return,
+            Some(i) if i.tabs.lock().unwrap().is_empty() => continue,
+            Some(_) => {}
+        }
+        refresh_infos(inner.clone(), None).await;
+    }
+}
+
 async fn pump(
     inner: std::sync::Weak<Inner>,
     mut rx: broadcast::Receiver<Event>,
@@ -725,6 +791,7 @@ async fn pump(
                         .unwrap_or("")
                         .contains(HIDDEN_TAB_MARK) =>
             {
+                inner.info_seq.fetch_add(1, Ordering::Relaxed);
                 let info = tab_info(&p["targetInfo"]);
                 let created = inner
                     .tabs
@@ -755,6 +822,14 @@ async fn pump(
                         inner.by_session.lock().unwrap().remove(&st.session);
                     }
                     let _ = inner.events.send(BrowserEvent::TabClosed { target_id: id });
+                }
+            }
+            // The page's title is known once its `<title>` is parsed (and again after an in-page navigation): read it
+            // from the browser, which sends no event for a title.
+            "Page.domContentEventFired" | "Page.loadEventFired" | "Page.navigatedWithinDocument" => {
+                let target = ev.session_id.as_deref().and_then(|s| inner.by_session.lock().unwrap().get(s).map(|t| t.target_id.clone()));
+                if let Some(target) = target {
+                    jobs.spawn(refresh_infos(Arc::downgrade(&inner), Some(target)));
                 }
             }
             "Target.targetInfoChanged" if p["targetInfo"]["type"] == "iframe" => {

@@ -454,7 +454,17 @@ impl Host {
         }
         let (mut rx, out, limits, host) = (b.events(), self.out.clone(), self.limits.clone(), Arc::downgrade(self));
         let fwd = tokio::spawn(async move {
-            while let Ok(e) = rx.recv().await {
+            loop {
+                // A forwarder that fell behind skips what it missed and goes on (it must never stop: the app would get
+                // no tab, title, dialog or download event again).
+                let e = match rx.recv().await {
+                    Ok(e) => e,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(missed)) => {
+                        eprintln!("browser: {missed} browser events were dropped (the app read them too slowly)");
+                        continue;
+                    }
+                    Err(_) => break,
+                };
                 // Tab bookkeeping: a popup joins the family (and the owner) of the tab that opened it;
                 // a tab that closes on its own (`window.close()`) is remembered with its reason.
                 match &e {
