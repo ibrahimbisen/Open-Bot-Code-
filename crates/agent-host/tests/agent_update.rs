@@ -6,7 +6,10 @@
 //! The providers that a scenario has `ready` are started first through the real provider runtime, on fake CLIs (a
 //! fixed CLI lookup and a client that answers `initialize` and `account/read`, and fails `model/list` so the model list
 //! stays the fallback list, as in the recorder). The runtime's own `status` events are left out (the recorder's
-//! providers stand-in has none), and the runtime snapshot is compared by its type.
+//! providers stand-in has none), and the runtime snapshot is compared by its type. The `reach`, `fail` and `complete`
+//! steps call the host's usage-limit gate as the recorder calls the TypeScript `UsageLimitGate` (a hold, a spent
+//! balance or a provider error, the end of a limit). The scenarios with provider `accounts` need ProviderAccounts,
+//! which the host does not have yet: an ignored test replays them.
 //!
 //! Then the agent's identity across provider switches and restarts: the same agent id, the same main thread, the old
 //! provider sessions kept (inactive), after an idle switch, a queued switch, a provider exit and a new host on the same
@@ -30,6 +33,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::sync::mpsc;
+
+/// The reset time of the recorder's `reach` steps (2100-01-01).
+const FAR_RESET: f64 = 4_102_444_800.0;
 
 fn fixture() -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/agent-update.json");
@@ -358,6 +364,19 @@ async fn run_step(host: Arc<AgentHost>, step: Value, agent_id: String, initiatin
             })?;
             json!(active)
         }
+        "reach" => {
+            host.usage_limits().reached(&agent_id, Some(FAR_RESET), step.get("model").and_then(Value::as_str));
+            Value::Null
+        }
+        "fail" => {
+            let spent = step.get("spent").and_then(Value::as_bool).unwrap_or(false);
+            host.usage_limits().failed(&agent_id, step.get("model").and_then(Value::as_str), None, spent, false, false);
+            Value::Null
+        }
+        "complete" => {
+            host.usage_limits().completed(&agent_id, step.get("model").and_then(Value::as_str));
+            Value::Null
+        }
         other => panic!("unknown step {other}"),
     })
 }
@@ -380,7 +399,12 @@ fn step_events(events: Vec<Value>) -> Vec<Value> {
 /// database replays the receipt of `""` and writes nothing after the first one (integration-health, AGENT-STORE 03:55
 /// item 2; AGENT-PROV 04:40). The second model-switch marker then comes back with the old revision and is not stored.
 /// For these steps the `revision` of the `conversation` event is not compared. Remove the entries when it is fixed.
-const MARKER_NOT_STORED: &[(&str, usize)] = &[("usage limit moves", 2), ("usage limit moves", 8)];
+const MARKER_NOT_STORED: &[(&str, usize)] = &[
+    ("usage limit moves", 2),
+    ("usage limit moves", 8),
+    ("held and spent balance", 8),
+    ("held and spent balance", 10),
+];
 
 fn without_revisions(events: &Value) -> Value {
     let mut events = events.clone();
@@ -466,13 +490,38 @@ async fn replay(scenario: &Value) -> Vec<String> {
     failures
 }
 
+/// A scenario whose providers have added accounts (the recorder's ProviderAccounts stand-in).
+fn has_accounts(scenario: &Value) -> bool {
+    scenario.get("accounts").and_then(Value::as_object).is_some_and(|accounts| !accounts.is_empty())
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn agent_updates_match_the_electron_app() {
     let fixture = fixture();
     let mut failures = Vec::new();
     for scenario in fixture["scenarios"].as_array().expect("scenarios") {
-        failures.extend(replay(scenario).await);
+        if !has_accounts(scenario) {
+            failures.extend(replay(scenario).await);
+        }
     }
+    assert!(failures.is_empty(), "{} differences:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// The account changes (an added account, an unknown one, back to the default while busy, leaving a limited
+/// account). The host has no ProviderAccounts yet (`has_provider_account` is always false, `status/agent-prov.md`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "ProviderAccounts is not in the host yet: an added account is refused"]
+async fn account_changes_match_the_electron_app() {
+    let fixture = fixture();
+    let mut failures = Vec::new();
+    let mut replayed = 0;
+    for scenario in fixture["scenarios"].as_array().expect("scenarios") {
+        if has_accounts(scenario) {
+            replayed += 1;
+            failures.extend(replay(scenario).await);
+        }
+    }
+    assert!(replayed > 0, "the fixture has account scenarios");
     assert!(failures.is_empty(), "{} differences:\n{}", failures.len(), failures.join("\n"));
 }
 

@@ -4,6 +4,7 @@
       "name": "fields and models on one provider",
       "off": [],
       "ready": [],
+      "accounts": {},
       "agents": ["a1", "a2"],
       "steps": [
         {
@@ -288,7 +289,7 @@
             }
           ],
           "sessions": [],
-          "trace": ["usageLimits.chosen <agent:1>"]
+          "trace": []
         },
         {
           "op": "update",
@@ -1754,6 +1755,7 @@
       "name": "a model change updates the active provider session",
       "off": [],
       "ready": [],
+      "accounts": {},
       "agents": ["a1"],
       "steps": [
         {
@@ -1918,7 +1920,7 @@
               "state": "active"
             }
           ],
-          "trace": ["usageLimits.chosen <agent:1>"]
+          "trace": []
         },
         {
           "op": "update",
@@ -2095,6 +2097,7 @@
       "name": "switch the provider and keep the thread",
       "off": [],
       "ready": ["codex", "claude"],
+      "accounts": {},
       "agents": ["a1", "a2"],
       "steps": [
         {
@@ -2353,8 +2356,7 @@
             "readWorkSteps codex-thread-1",
             "unloadAgentThreads <agent:1>",
             "scheduleDrain <agent:1>",
-            "scheduleDrain <agent:1>",
-            "usageLimits.chosen <agent:1>"
+            "scheduleDrain <agent:1>"
           ]
         },
         {
@@ -2582,8 +2584,7 @@
             "readWorkSteps claude-session-1",
             "unloadAgentThreads <agent:1>",
             "scheduleDrain <agent:1>",
-            "scheduleDrain <agent:1>",
-            "usageLimits.chosen <agent:1>"
+            "scheduleDrain <agent:1>"
           ]
         },
         {
@@ -2731,8 +2732,7 @@
             "ensureProvider claude",
             "unloadAgentThreads <agent:2>",
             "scheduleDrain <agent:2>",
-            "scheduleDrain <agent:2>",
-            "usageLimits.chosen <agent:2>"
+            "scheduleDrain <agent:2>"
           ]
         },
         {
@@ -2814,6 +2814,7 @@
       "name": "a busy agent queues or refuses the switch",
       "off": [],
       "ready": ["codex", "claude"],
+      "accounts": {},
       "agents": ["a1"],
       "steps": [
         {
@@ -3018,7 +3019,7 @@
               "state": "active"
             }
           ],
-          "trace": ["usageLimits.chosen <agent:1>"]
+          "trace": []
         },
         {
           "op": "apply",
@@ -3168,7 +3169,7 @@
               "state": "active"
             }
           ],
-          "trace": ["ensureProvider claude", "scheduleDrain <agent:1>", "usageLimits.chosen <agent:1>"]
+          "trace": ["ensureProvider claude", "scheduleDrain <agent:1>"]
         },
         {
           "op": "update",
@@ -3403,7 +3404,7 @@
               "state": "active"
             }
           ],
-          "trace": ["scheduleDrain <agent:1>", "usageLimits.chosen <agent:1>"]
+          "trace": ["scheduleDrain <agent:1>"]
         },
         {
           "op": "update",
@@ -3504,7 +3505,7 @@
               "state": "active"
             }
           ],
-          "trace": ["ensureProvider claude", "scheduleDrain <agent:1>", "usageLimits.chosen <agent:1>"]
+          "trace": ["ensureProvider claude", "scheduleDrain <agent:1>"]
         },
         {
           "op": "update",
@@ -3635,12 +3636,7 @@
               "state": "active"
             }
           ],
-          "trace": [
-            "ensureProvider claude",
-            "unloadAgentThreads <agent:1>",
-            "scheduleDrain <agent:1>",
-            "usageLimits.chosen <agent:1>"
-          ]
+          "trace": ["ensureProvider claude", "unloadAgentThreads <agent:1>", "scheduleDrain <agent:1>"]
         },
         {
           "op": "update",
@@ -3800,6 +3796,7 @@
       "name": "usage limit moves",
       "off": [],
       "ready": [],
+      "accounts": {},
       "agents": ["a1", "a2", "a3"],
       "steps": [
         {
@@ -5766,9 +5763,2557 @@
       ]
     },
     {
+      "name": "held and spent balance",
+      "off": [],
+      "ready": [],
+      "accounts": {},
+      "agents": ["a1", "a2"],
+      "steps": [
+        {
+          "op": "thread",
+          "agent": "a1",
+          "result": "codebot-thread-<agent:1>",
+          "events": [],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": null,
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": null,
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            }
+          ],
+          "sessions": [],
+          "trace": []
+        },
+        {
+          "op": "thread",
+          "agent": "a2",
+          "result": "codebot-thread-<agent:2>",
+          "events": [],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            }
+          ],
+          "sessions": [],
+          "trace": []
+        },
+        {
+          "op": "seed",
+          "agent": "a2",
+          "input": {
+            "model": "gpt-5.6-sol"
+          },
+          "result": {
+            "id": "<agent:2>",
+            "name": "Agent a2",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-5.6-sol",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:2>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null
+          },
+          "events": [],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-sol",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            }
+          ],
+          "sessions": [],
+          "trace": []
+        },
+        {
+          "op": "reach",
+          "agent": "a1",
+          "note": "a usage limit holds a1",
+          "result": null,
+          "events": [
+            {
+              "type": "runtime-snapshot"
+            },
+            {
+              "type": "usage-limit-reached",
+              "agentId": "<agent:1>",
+              "provider": "codex",
+              "resetsAt": 4102444800,
+              "agentCount": 1
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-sol",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            }
+          ],
+          "sessions": [],
+          "trace": ["held <agent:1>"]
+        },
+        {
+          "op": "update",
+          "agent": "a1",
+          "input": {
+            "name": "Held name"
+          },
+          "note": "a field while held",
+          "result": {
+            "id": "<agent:1>",
+            "name": "Held name",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-6-luna",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:1>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null
+          },
+          "events": [
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-sol",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:2>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Held name",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null
+                }
+              ]
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-sol",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            }
+          ],
+          "sessions": [],
+          "trace": ["unloadAgentThreads <agent:1>"]
+        },
+        {
+          "op": "update",
+          "agent": "a1",
+          "input": {
+            "backupModels": {
+              "automatic": false,
+              "order": [
+                {
+                  "provider": "codex",
+                  "model": "gpt-5.6-terra"
+                }
+              ]
+            }
+          },
+          "note": "backup models while held",
+          "result": {
+            "id": "<agent:1>",
+            "name": "Held name",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-6-luna",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:1>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null,
+            "backupModels": {
+              "automatic": false,
+              "order": [
+                {
+                  "provider": "codex",
+                  "model": "gpt-5.6-terra"
+                }
+              ]
+            }
+          },
+          "events": [
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-sol",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:2>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Held name",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "backupModels": {
+                    "automatic": false,
+                    "order": [
+                      {
+                        "provider": "codex",
+                        "model": "gpt-5.6-terra"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "type": "runtime-snapshot"
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-sol",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "backupModels": {
+                "automatic": false,
+                "order": [
+                  {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra"
+                  }
+                ]
+              }
+            }
+          ],
+          "sessions": [],
+          "trace": ["scheduleDrain <agent:1>"]
+        },
+        {
+          "op": "apply",
+          "agent": "a1",
+          "input": {
+            "model": "gpt-5.6-terra",
+            "leaveUsageLimit": true
+          },
+          "move": null,
+          "note": "leave the held model",
+          "result": {
+            "id": "<agent:1>",
+            "name": "Held name",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-5.6-terra",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:1>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null,
+            "backupModels": {
+              "automatic": false,
+              "order": [
+                {
+                  "provider": "codex",
+                  "model": "gpt-5.6-terra"
+                }
+              ]
+            },
+            "usageLimitReturn": {
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low"
+            }
+          },
+          "events": [
+            {
+              "type": "conversation",
+              "snapshot": {
+                "agentId": "<agent:1>",
+                "threadId": "codebot-thread-<agent:1>",
+                "activeTurnId": null,
+                "revision": 11,
+                "messages": [
+                  {
+                    "id": "model-switch-<uuid>",
+                    "author": "system",
+                    "source": "system",
+                    "text": "Usage limit reached. Switched to GPT-5.6 Terra.",
+                    "createdAt": "<time>",
+                    "status": "completed",
+                    "itemType": "model-switch:usage-limit"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-sol",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:2>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Held name",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-terra",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "backupModels": {
+                    "automatic": false,
+                    "order": [
+                      {
+                        "provider": "codex",
+                        "model": "gpt-5.6-terra"
+                      }
+                    ]
+                  },
+                  "usageLimitReturn": {
+                    "provider": "codex",
+                    "model": "gpt-6-luna",
+                    "reasoningEffort": "low"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "runtime-snapshot"
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-sol",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "backupModels": {
+                "automatic": false,
+                "order": [
+                  {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra"
+                  }
+                ]
+              },
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [],
+          "trace": ["channels.noteModelSwitch <agent:1> model-switch:usage-limit", "scheduleDrain <agent:1>"]
+        },
+        {
+          "op": "fail",
+          "agent": "a2",
+          "spent": true,
+          "note": "the balance of a2's model is spent",
+          "result": null,
+          "events": [
+            {
+              "type": "runtime-snapshot"
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-sol",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "backupModels": {
+                "automatic": false,
+                "order": [
+                  {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra"
+                  }
+                ]
+              },
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [],
+          "trace": []
+        },
+        {
+          "op": "apply",
+          "agent": "a2",
+          "input": {
+            "model": "gpt-5.6-terra",
+            "leaveUsageLimit": true
+          },
+          "move": "provider-error",
+          "note": "fail over from a spent balance",
+          "result": {
+            "id": "<agent:2>",
+            "name": "Agent a2",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-5.6-terra",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:2>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null
+          },
+          "events": [
+            {
+              "type": "conversation",
+              "snapshot": {
+                "agentId": "<agent:2>",
+                "threadId": "codebot-thread-<agent:2>",
+                "activeTurnId": null,
+                "revision": 13,
+                "messages": [
+                  {
+                    "id": "model-switch-<uuid>",
+                    "author": "system",
+                    "source": "system",
+                    "text": "GPT-5.6 Sol has no credits left. Switched to GPT-5.6 Terra. To use it again, add credits and then select it.",
+                    "createdAt": "<time>",
+                    "status": "completed",
+                    "itemType": "model-switch:provider-error"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-terra",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:2>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Held name",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-terra",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "backupModels": {
+                    "automatic": false,
+                    "order": [
+                      {
+                        "provider": "codex",
+                        "model": "gpt-5.6-terra"
+                      }
+                    ]
+                  },
+                  "usageLimitReturn": {
+                    "provider": "codex",
+                    "model": "gpt-6-luna",
+                    "reasoningEffort": "low"
+                  }
+                }
+              ]
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "backupModels": {
+                "automatic": false,
+                "order": [
+                  {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra"
+                  }
+                ]
+              },
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [],
+          "trace": ["channels.noteModelSwitch <agent:2> model-switch:provider-error"]
+        },
+        {
+          "op": "fail",
+          "agent": "a2",
+          "spent": false,
+          "note": "a provider error on the new model",
+          "result": null,
+          "events": [
+            {
+              "type": "runtime-snapshot"
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "backupModels": {
+                "automatic": false,
+                "order": [
+                  {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra"
+                  }
+                ]
+              },
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [],
+          "trace": []
+        },
+        {
+          "op": "apply",
+          "agent": "a2",
+          "input": {
+            "model": "gpt-5.6-luna",
+            "leaveUsageLimit": true
+          },
+          "move": "provider-error",
+          "note": "fail over from an error",
+          "result": {
+            "id": "<agent:2>",
+            "name": "Agent a2",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-5.6-luna",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:2>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null,
+            "usageLimitReturn": {
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "cause": "provider-error"
+            }
+          },
+          "events": [
+            {
+              "type": "conversation",
+              "snapshot": {
+                "agentId": "<agent:2>",
+                "threadId": "codebot-thread-<agent:2>",
+                "activeTurnId": null,
+                "revision": 15,
+                "messages": [
+                  {
+                    "id": "model-switch-<uuid>",
+                    "author": "system",
+                    "source": "system",
+                    "text": "GPT-5.6 Sol has no credits left. Switched to GPT-5.6 Terra. To use it again, add credits and then select it.",
+                    "createdAt": "<time>",
+                    "status": "completed",
+                    "itemType": "model-switch:provider-error"
+                  },
+                  {
+                    "id": "model-switch-<uuid>",
+                    "author": "system",
+                    "source": "system",
+                    "text": "Provider error. Switched to GPT-5.6 Luna.",
+                    "createdAt": "<time>",
+                    "status": "completed",
+                    "itemType": "model-switch:provider-error"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:2>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "usageLimitReturn": {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra",
+                    "reasoningEffort": "low",
+                    "cause": "provider-error"
+                  }
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Held name",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-terra",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "backupModels": {
+                    "automatic": false,
+                    "order": [
+                      {
+                        "provider": "codex",
+                        "model": "gpt-5.6-terra"
+                      }
+                    ]
+                  },
+                  "usageLimitReturn": {
+                    "provider": "codex",
+                    "model": "gpt-6-luna",
+                    "reasoningEffort": "low"
+                  }
+                }
+              ]
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-5.6-terra",
+                "reasoningEffort": "low",
+                "cause": "provider-error"
+              }
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "backupModels": {
+                "automatic": false,
+                "order": [
+                  {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra"
+                  }
+                ]
+              },
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [],
+          "trace": ["channels.noteModelSwitch <agent:2> model-switch:provider-error"]
+        },
+        {
+          "op": "update",
+          "agent": "a2",
+          "input": {
+            "model": "gpt-6-luna"
+          },
+          "note": "a move onto the held model",
+          "result": {
+            "id": "<agent:2>",
+            "name": "Agent a2",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-6-luna",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:2>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null
+          },
+          "events": [
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:2>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Held name",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-terra",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "backupModels": {
+                    "automatic": false,
+                    "order": [
+                      {
+                        "provider": "codex",
+                        "model": "gpt-5.6-terra"
+                      }
+                    ]
+                  },
+                  "usageLimitReturn": {
+                    "provider": "codex",
+                    "model": "gpt-6-luna",
+                    "reasoningEffort": "low"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "runtime-snapshot"
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "backupModels": {
+                "automatic": false,
+                "order": [
+                  {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra"
+                  }
+                ]
+              },
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [],
+          "trace": ["settleHeldQueues"]
+        },
+        {
+          "op": "complete",
+          "agent": "a2",
+          "note": "a turn completes: the limit ends",
+          "result": null,
+          "events": [
+            {
+              "type": "runtime-snapshot"
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "backupModels": {
+                "automatic": false,
+                "order": [
+                  {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra"
+                  }
+                ]
+              },
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [],
+          "trace": ["scheduleDrain <agent:2>", "released codex gpt-6-luna"]
+        },
+        {
+          "op": "update",
+          "agent": "a2",
+          "input": {
+            "name": "Free again"
+          },
+          "note": "a field after the release",
+          "result": {
+            "id": "<agent:2>",
+            "name": "Free again",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-6-luna",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:2>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null
+          },
+          "events": [
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Free again",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:2>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Held name",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-5.6-terra",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "backupModels": {
+                    "automatic": false,
+                    "order": [
+                      {
+                        "provider": "codex",
+                        "model": "gpt-5.6-terra"
+                      }
+                    ]
+                  },
+                  "usageLimitReturn": {
+                    "provider": "codex",
+                    "model": "gpt-6-luna",
+                    "reasoningEffort": "low"
+                  }
+                }
+              ]
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Free again",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Held name",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-5.6-terra",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "backupModels": {
+                "automatic": false,
+                "order": [
+                  {
+                    "provider": "codex",
+                    "model": "gpt-5.6-terra"
+                  }
+                ]
+              },
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [],
+          "trace": ["unloadAgentThreads <agent:2>"]
+        }
+      ]
+    },
+    {
+      "name": "an account change",
+      "off": [],
+      "ready": ["codex"],
+      "accounts": {
+        "codex": [
+          {
+            "id": "a00000000000000a1",
+            "label": "Work",
+            "email": "work@example.test"
+          }
+        ]
+      },
+      "agents": ["a1", "a2"],
+      "steps": [
+        {
+          "op": "thread",
+          "agent": "a1",
+          "result": "codebot-thread-<agent:1>",
+          "events": [],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": null,
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": null,
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            }
+          ],
+          "sessions": [],
+          "trace": []
+        },
+        {
+          "op": "session",
+          "agent": "a1",
+          "provider": "codex",
+          "external": "codex-thread-1",
+          "result": {
+            "id": "<uuid>",
+            "threadId": "codebot-thread-<agent:1>",
+            "provider": "codex",
+            "externalSessionId": "codex-thread-1",
+            "model": "gpt-6-luna",
+            "effort": "low",
+            "state": "active",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resumeCursor": "codex-thread-1"
+          },
+          "events": [],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": null,
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": null,
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            }
+          ],
+          "sessions": [
+            {
+              "threadId": "codebot-thread-<agent:1>",
+              "provider": "codex",
+              "externalSessionId": "codex-thread-1",
+              "model": "gpt-6-luna",
+              "effort": "low",
+              "state": "active"
+            }
+          ],
+          "trace": []
+        },
+        {
+          "op": "update",
+          "agent": "a1",
+          "input": {
+            "providerAccountId": "a00000000000000a1"
+          },
+          "note": "an added account",
+          "result": {
+            "id": "<agent:1>",
+            "name": "Agent a1",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-6-luna",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:1>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null,
+            "providerAccountId": "a00000000000000a1"
+          },
+          "events": [
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": null,
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": null,
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Agent a1",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "providerAccountId": "a00000000000000a1"
+                }
+              ]
+            },
+            {
+              "type": "agent-tasks-changed",
+              "snapshot": {
+                "agentId": "<agent:1>",
+                "tasks": [],
+                "limit": 4
+              }
+            },
+            {
+              "type": "runtime-snapshot"
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": null,
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": null,
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1"
+            }
+          ],
+          "sessions": [
+            {
+              "threadId": "codebot-thread-<agent:1>",
+              "provider": "codex",
+              "externalSessionId": "codex-thread-1",
+              "model": "gpt-6-luna",
+              "effort": "low",
+              "state": "inactive"
+            }
+          ],
+          "trace": [
+            "ensureProvider codex",
+            "readWorkSteps codex-thread-1",
+            "scheduleDrain <agent:1>",
+            "scheduleDrain <agent:1>"
+          ]
+        },
+        {
+          "op": "update",
+          "agent": "a1",
+          "input": {
+            "providerAccountId": "a00000000000000b2"
+          },
+          "note": "an unknown account",
+          "error": {
+            "message": "This ChatGPT account is not on this computer. Refresh and try again.",
+            "reference": null
+          },
+          "events": [],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": null,
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": null,
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1"
+            }
+          ],
+          "sessions": [
+            {
+              "threadId": "codebot-thread-<agent:1>",
+              "provider": "codex",
+              "externalSessionId": "codex-thread-1",
+              "model": "gpt-6-luna",
+              "effort": "low",
+              "state": "inactive"
+            }
+          ],
+          "trace": []
+        },
+        {
+          "op": "busy",
+          "agent": "a1",
+          "turn": "turn-busy-1",
+          "result": "turn-busy-1",
+          "events": [],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": null,
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": null,
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1"
+            }
+          ],
+          "sessions": [
+            {
+              "threadId": "codebot-thread-<agent:1>",
+              "provider": "codex",
+              "externalSessionId": "codex-thread-1",
+              "model": "gpt-6-luna",
+              "effort": "low",
+              "state": "inactive"
+            }
+          ],
+          "trace": []
+        },
+        {
+          "op": "update",
+          "agent": "a1",
+          "input": {
+            "providerAccountId": null
+          },
+          "note": "back to the default while busy",
+          "result": {
+            "id": "<agent:1>",
+            "name": "Agent a1",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-6-luna",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:1>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null,
+            "providerAccountId": "a00000000000000a1",
+            "pendingRuntime": {
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low"
+            }
+          },
+          "events": [
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": null,
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": null,
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Agent a1",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "providerAccountId": "a00000000000000a1",
+                  "pendingRuntime": {
+                    "provider": "codex",
+                    "model": "gpt-6-luna",
+                    "reasoningEffort": "low"
+                  }
+                }
+              ]
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": null,
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": null,
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1",
+              "pendingRuntime": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [
+            {
+              "threadId": "codebot-thread-<agent:1>",
+              "provider": "codex",
+              "externalSessionId": "codex-thread-1",
+              "model": "gpt-6-luna",
+              "effort": "low",
+              "state": "inactive"
+            }
+          ],
+          "trace": ["ensureProvider codex", "scheduleDrain <agent:1>"]
+        },
+        {
+          "op": "thread",
+          "agent": "a2",
+          "result": "codebot-thread-<agent:2>",
+          "events": [],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1",
+              "pendingRuntime": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [
+            {
+              "threadId": "codebot-thread-<agent:1>",
+              "provider": "codex",
+              "externalSessionId": "codex-thread-1",
+              "model": "gpt-6-luna",
+              "effort": "low",
+              "state": "inactive"
+            }
+          ],
+          "trace": []
+        },
+        {
+          "op": "update",
+          "agent": "a2",
+          "input": {
+            "providerAccountId": "a00000000000000a1"
+          },
+          "note": "a2 on the added account",
+          "result": {
+            "id": "<agent:2>",
+            "name": "Agent a2",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-6-luna",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:2>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null,
+            "providerAccountId": "a00000000000000a1"
+          },
+          "events": [
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:2>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "providerAccountId": "a00000000000000a1"
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Agent a1",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "providerAccountId": "a00000000000000a1",
+                  "pendingRuntime": {
+                    "provider": "codex",
+                    "model": "gpt-6-luna",
+                    "reasoningEffort": "low"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "agent-tasks-changed",
+              "snapshot": {
+                "agentId": "<agent:2>",
+                "tasks": [],
+                "limit": 4
+              }
+            },
+            {
+              "type": "runtime-snapshot"
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1"
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1",
+              "pendingRuntime": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [
+            {
+              "threadId": "codebot-thread-<agent:1>",
+              "provider": "codex",
+              "externalSessionId": "codex-thread-1",
+              "model": "gpt-6-luna",
+              "effort": "low",
+              "state": "inactive"
+            }
+          ],
+          "trace": ["ensureProvider codex", "scheduleDrain <agent:2>", "scheduleDrain <agent:2>"]
+        },
+        {
+          "op": "reach",
+          "agent": "a2",
+          "note": "the work account reaches its limit",
+          "result": null,
+          "events": [
+            {
+              "type": "runtime-snapshot"
+            },
+            {
+              "type": "usage-limit-reached",
+              "agentId": "<agent:2>",
+              "provider": "codex",
+              "resetsAt": 4102444800,
+              "agentCount": 2
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1"
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1",
+              "pendingRuntime": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [
+            {
+              "threadId": "codebot-thread-<agent:1>",
+              "provider": "codex",
+              "externalSessionId": "codex-thread-1",
+              "model": "gpt-6-luna",
+              "effort": "low",
+              "state": "inactive"
+            }
+          ],
+          "trace": ["held <agent:2> <agent:1>"]
+        },
+        {
+          "op": "apply",
+          "agent": "a2",
+          "input": {
+            "providerAccountId": null,
+            "leaveUsageLimit": true
+          },
+          "move": null,
+          "note": "leave the limited account",
+          "result": {
+            "id": "<agent:2>",
+            "name": "Agent a2",
+            "title": "",
+            "description": "",
+            "notifications": true,
+            "provider": "codex",
+            "model": "gpt-6-luna",
+            "reasoningEffort": "low",
+            "access": "full",
+            "computerUse": true,
+            "threadId": "codebot-thread-<agent:2>",
+            "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+            "preview": "No messages yet",
+            "updatedAt": "<time>",
+            "avatarSeed": "seed-1",
+            "avatarHue": null,
+            "avatarUrl": null,
+            "usageLimitReturn": {
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "providerAccountId": "a00000000000000a1",
+              "reasoningEffort": "low"
+            }
+          },
+          "events": [
+            {
+              "type": "conversation",
+              "snapshot": {
+                "agentId": "<agent:2>",
+                "threadId": "codebot-thread-<agent:2>",
+                "activeTurnId": null,
+                "revision": 14,
+                "messages": [
+                  {
+                    "id": "model-switch-<uuid>",
+                    "author": "system",
+                    "source": "system",
+                    "text": "Usage limit reached. Switched to GPT-6 Luna.",
+                    "createdAt": "<time>",
+                    "status": "completed",
+                    "itemType": "model-switch:usage-limit"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "agents-changed",
+              "agents": [
+                {
+                  "id": "<agent:2>",
+                  "name": "Agent a2",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:2>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "usageLimitReturn": {
+                    "provider": "codex",
+                    "model": "gpt-6-luna",
+                    "providerAccountId": "a00000000000000a1",
+                    "reasoningEffort": "low"
+                  }
+                },
+                {
+                  "id": "<agent:1>",
+                  "name": "Agent a1",
+                  "title": "",
+                  "description": "",
+                  "notifications": true,
+                  "provider": "codex",
+                  "model": "gpt-6-luna",
+                  "reasoningEffort": "low",
+                  "access": "full",
+                  "computerUse": true,
+                  "threadId": "codebot-thread-<agent:1>",
+                  "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+                  "preview": "No messages yet",
+                  "updatedAt": "<time>",
+                  "avatarSeed": "seed-1",
+                  "avatarHue": null,
+                  "avatarUrl": null,
+                  "providerAccountId": "a00000000000000a1",
+                  "pendingRuntime": {
+                    "provider": "codex",
+                    "model": "gpt-6-luna",
+                    "reasoningEffort": "low"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "agent-tasks-changed",
+              "snapshot": {
+                "agentId": "<agent:2>",
+                "tasks": [],
+                "limit": 4
+              }
+            },
+            {
+              "type": "runtime-snapshot"
+            }
+          ],
+          "agents": [
+            {
+              "id": "<agent:2>",
+              "name": "Agent a2",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:2>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:2>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "usageLimitReturn": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "providerAccountId": "a00000000000000a1",
+                "reasoningEffort": "low"
+              }
+            },
+            {
+              "id": "<agent:1>",
+              "name": "Agent a1",
+              "title": "",
+              "description": "",
+              "notifications": true,
+              "provider": "codex",
+              "model": "gpt-6-luna",
+              "reasoningEffort": "low",
+              "access": "full",
+              "computerUse": true,
+              "threadId": "codebot-thread-<agent:1>",
+              "workspacePath": "<root>/home/CodeBot/Agents/<agent:1>",
+              "preview": "No messages yet",
+              "updatedAt": "<time>",
+              "avatarSeed": "seed-1",
+              "avatarHue": null,
+              "avatarUrl": null,
+              "providerAccountId": "a00000000000000a1",
+              "pendingRuntime": {
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "reasoningEffort": "low"
+              }
+            }
+          ],
+          "sessions": [
+            {
+              "threadId": "codebot-thread-<agent:1>",
+              "provider": "codex",
+              "externalSessionId": "codex-thread-1",
+              "model": "gpt-6-luna",
+              "effort": "low",
+              "state": "inactive"
+            }
+          ],
+          "trace": [
+            "ensureProvider codex",
+            "channels.noteModelSwitch <agent:2> model-switch:usage-limit",
+            "scheduleDrain <agent:2>",
+            "scheduleDrain <agent:2>"
+          ]
+        }
+      ]
+    },
+    {
       "name": "an off provider",
       "off": ["claude"],
       "ready": ["codex"],
+      "accounts": {},
       "agents": ["a1"],
       "steps": [
         {
@@ -5881,7 +8426,7 @@
             }
           ],
           "sessions": [],
-          "trace": ["usageLimits.chosen <agent:1>"]
+          "trace": []
         }
       ]
     }

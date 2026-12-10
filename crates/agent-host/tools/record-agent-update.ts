@@ -12,7 +12,11 @@
 //   provider status, no added account or pool, `requireProviderOn` as ProviderRuntime does it, and `ensureProvider`
 //   that succeeds for the scenario's `ready` providers (the Rust replay starts fake CLIs for them);
 // - an empty mailbox (no delivery), no channel task, no custom endpoint (`#endpoints.available()` is the provider
-//   list), no person pool, an open usage-limit gate, no work steps to carry over, no duplication in progress;
+//   list), no person pool, no work steps to carry over, no duplication in progress;
+// - the REAL UsageLimitGate over the store: its `emit` and `emitRuntimeSnapshot` hooks are the events of the step,
+//   `scheduleDrain`, `held` and `released` go to `trace`, and `readUsage` reads nothing (the steps name the reset);
+// - provider accounts: none, unless the scenario lists `accounts` (the Rust host has no ProviderAccounts yet: those
+//   scenarios are replayed by an ignored test until it does);
 // - drain, browser tabs, attention and the runtime snapshot: the calls are kept in `trace` (not compared); the
 //   runtime snapshot event is kept as `{ type: "runtime-snapshot" }`.
 //
@@ -64,6 +68,7 @@ const { customAgentIdOfModel, agentProviderDescriptor, AGENT_PROVIDERS } = await
 const { lockEnforced } = await import(join(root, "src/backend/lock/lock-level.ts"));
 const { canConfineProcesses } = await import(join(root, "src/backend/process-confinement.ts"));
 const { sortConversationMessages } = await import(join(root, "packages/contracts/src/conversation-order.ts"));
+const { UsageLimitGate } = await import(join(root, "src/backend/agent/usage-limit-gate.ts"));
 const { CLAUDE_API_KEY_ACCOUNT_ID } = await import(
   join(root, "packages/contracts/src/team-protocol/claude-api-key-v1.ts")
 );
@@ -133,8 +138,11 @@ function usageLimitOf(choice: any): any {
   return { provider: choice.provider, accountId: agentProviderAccount(choice), model: choice.model };
 }
 
+/// A reset time far in the future (2100-01-01), the same on every run.
+const FAR_RESET = 4_102_444_800;
+
 type Step = {
-  op: "update" | "apply" | "seed" | "thread" | "session" | "busy";
+  op: "update" | "apply" | "seed" | "thread" | "session" | "busy" | "reach" | "fail" | "complete";
   agent: string;
   input?: Record<string, unknown>;
   initiating?: string;
@@ -143,9 +151,18 @@ type Step = {
   provider?: string;
   external?: string;
   turn?: string;
+  model?: string | null;
+  spent?: boolean;
   note?: string;
 };
-type Scenario = { name: string; off?: string[]; ready?: string[]; agents: string[]; steps: Step[] };
+type Scenario = {
+  name: string;
+  off?: string[];
+  ready?: string[];
+  accounts?: Record<string, { id: string; label: string; email: string }[]>;
+  agents: string[];
+  steps: Step[];
+};
 
 const scenarios: Scenario[] = [
   {
@@ -342,6 +359,73 @@ const scenarios: Scenario[] = [
     ],
   },
   {
+    name: "held and spent balance",
+    agents: ["a1", "a2"],
+    steps: [
+      { op: "thread", agent: "a1" },
+      { op: "thread", agent: "a2" },
+      { op: "seed", agent: "a2", input: { model: "gpt-5.6-sol" } },
+      { op: "reach", agent: "a1", note: "a usage limit holds a1" },
+      { op: "update", agent: "a1", input: { name: "Held name" }, note: "a field while held" },
+      {
+        op: "update",
+        agent: "a1",
+        input: { backupModels: { automatic: false, order: [{ provider: "codex", model: "gpt-5.6-terra" }] } },
+        note: "backup models while held",
+      },
+      {
+        op: "apply",
+        agent: "a1",
+        input: { model: "gpt-5.6-terra", leaveUsageLimit: true },
+        move: null,
+        note: "leave the held model",
+      },
+      { op: "fail", agent: "a2", spent: true, note: "the balance of a2's model is spent" },
+      {
+        op: "apply",
+        agent: "a2",
+        input: { model: "gpt-5.6-terra", leaveUsageLimit: true },
+        move: "provider-error",
+        note: "fail over from a spent balance",
+      },
+      { op: "fail", agent: "a2", spent: false, note: "a provider error on the new model" },
+      {
+        op: "apply",
+        agent: "a2",
+        input: { model: "gpt-5.6-luna", leaveUsageLimit: true },
+        move: "provider-error",
+        note: "fail over from an error",
+      },
+      { op: "update", agent: "a2", input: { model: "gpt-6-luna" }, note: "a move onto the held model" },
+      { op: "complete", agent: "a2", note: "a turn completes: the limit ends" },
+      { op: "update", agent: "a2", input: { name: "Free again" }, note: "a field after the release" },
+    ],
+  },
+  {
+    name: "an account change",
+    ready: ["codex"],
+    accounts: { codex: [{ id: "a00000000000000a1", label: "Work", email: "work@example.test" }] },
+    agents: ["a1", "a2"],
+    steps: [
+      { op: "thread", agent: "a1" },
+      { op: "session", agent: "a1", provider: "codex", external: "codex-thread-1" },
+      { op: "update", agent: "a1", input: { providerAccountId: "a00000000000000a1" }, note: "an added account" },
+      { op: "update", agent: "a1", input: { providerAccountId: "a00000000000000b2" }, note: "an unknown account" },
+      { op: "busy", agent: "a1", turn: "turn-busy-1" },
+      { op: "update", agent: "a1", input: { providerAccountId: null }, note: "back to the default while busy" },
+      { op: "thread", agent: "a2" },
+      { op: "update", agent: "a2", input: { providerAccountId: "a00000000000000a1" }, note: "a2 on the added account" },
+      { op: "reach", agent: "a2", note: "the work account reaches its limit" },
+      {
+        op: "apply",
+        agent: "a2",
+        input: { providerAccountId: null, leaveUsageLimit: true },
+        move: null,
+        note: "leave the limited account",
+      },
+    ],
+  },
+  {
     name: "an off provider",
     off: ["claude"],
     ready: ["codex"],
@@ -410,10 +494,15 @@ async function runScenario(scenario: Scenario) {
   );
   const providers = {
     listModels: () => catalog.list().filter((model: any) => !off.has(model.provider)),
-    status: () => ({ providers: clone(initialRows) }),
+    status: () => ({
+      providers: clone(initialRows).map((row: any) =>
+        scenario.accounts?.[row.id] ? { ...row, accounts: clone(scenario.accounts[row.id]) } : row,
+      ),
+    }),
     accountModels: () => [],
     accountPool: () => null,
-    hasProviderAccount: () => false,
+    hasProviderAccount: (provider: string, accountId: string) =>
+      (scenario.accounts?.[provider] ?? []).some((account) => account.id === accountId),
     preferredProvider: () => "codex",
     preferredModel: () => null,
     requireProviderOn: (provider: string) => {
@@ -426,14 +515,20 @@ async function runScenario(scenario: Scenario) {
         if (!ready.has(provider)) throw new Error(`The recorder has no ${provider} provider.`);
       }),
   };
-  const usageLimits = {
-    mayDrain: () => true,
-    isSpent: () => false,
-    chosen: (agentId: string) => trace.push(`usageLimits.chosen ${agentId}`),
-  };
   const drain = { scheduleDrain: (agentId: string) => trace.push(`scheduleDrain ${agentId}`) };
   const listAgents = () => store.list();
   const emitRuntimeSnapshot = () => emit({ type: "runtime-snapshot" });
+  const usageLimits = new UsageLimitGate({
+    store,
+    hooks: {
+      emit,
+      emitRuntimeSnapshot,
+      scheduleDrain: (agentId: string) => drain.scheduleDrain(agentId),
+      readUsage: () => Effect.succeed(null),
+      held: (agentIds: readonly string[]) => Effect.sync(() => trace.push(`held ${agentIds.join(" ")}`)),
+      released: (limit: any) => Effect.sync(() => trace.push(`released ${limit.provider} ${limit.model}`)),
+    },
+  });
   const emitError = (code: string, error: any, agentId?: string) =>
     emit({
       type: "error",
@@ -588,7 +683,7 @@ async function runScenario(scenario: Scenario) {
     ];
     const idleRefusal = (previous: any) => {
       const hasPendingWork =
-        move === null && usageLimits.mayDrain()
+        move === null && usageLimits.mayDrain(input.agentId)
           ? emptyMailbox.hasUnfinishedDelivery(input.agentId)
           : emptyMailbox.hasStartedDelivery(input.agentId);
       const activeTurn =
@@ -657,7 +752,7 @@ async function runScenario(scenario: Scenario) {
       if (
         requestedAccount &&
         input.providerAccountId !== undefined &&
-        (!requestedProvider || !providers.hasProviderAccount())
+        (!requestedProvider || !providers.hasProviderAccount(requestedProvider, requestedAccount))
       )
         throw new AgentSettingsRefused(
           sourceText("error.provider.accountNotFound", {
@@ -750,7 +845,7 @@ async function runScenario(scenario: Scenario) {
         reasoningEffort: queuedEffort(input.reasoningEffort ?? queued.reasoningEffort, queuedModel),
       });
     }
-    const wasHeld = !usageLimits.mayDrain();
+    const wasHeld = !usageLimits.mayDrain(input.agentId);
     const captures: any[] = [];
     if (handoverNeeded && requestedProvider && previous) {
       await runCauseEffect(providers.ensureProvider(requestedProvider));
@@ -772,7 +867,8 @@ async function runScenario(scenario: Scenario) {
         : undefined;
     const moved = previousChoice && nextChoice && !sameAgentModelChoice(previousChoice, nextChoice);
     const leaving = Boolean(moved && input.leaveUsageLimit && (wasHeld || failingOver));
-    const spentBalance = failingOver && previousChoice !== undefined && usageLimits.isSpent();
+    const spentBalance =
+      failingOver && previousChoice !== undefined && usageLimits.isSpent(usageLimitOf(previousChoice));
     const returnTo =
       leaving && previous && previousChoice
         ? (previous.usageLimitReturn ??
@@ -846,7 +942,7 @@ async function runScenario(scenario: Scenario) {
       tasks.changed(agent.id);
       drain.scheduleDrain(agent.id);
     }
-    const isHeld = !usageLimits.mayDrain();
+    const isHeld = !usageLimits.mayDrain(agent.id);
     if (providerChanged || wasHeld !== isHeld) emitRuntimeSnapshot();
     if (wasHeld && !isHeld) {
       drain.scheduleDrain(agent.id);
@@ -864,7 +960,8 @@ async function runScenario(scenario: Scenario) {
     applyAgentUpdate(withoutRuntimeFields(input), initiatingAgentId);
   const modelChosen = (before: any, after: any) => {
     const chosen = (agent: any) => agent.pendingRuntime ?? agentModelChoice(agent);
-    if (before && !sameAgentModelChoice(chosen(before), chosen(after))) usageLimits.chosen(after.id);
+    if (before && !sameAgentModelChoice(chosen(before), chosen(after)))
+      usageLimits.chosen(after.id, usageLimitOf(chosen(after)));
   };
   const updateAgent = async (input: any, initiatingAgentId?: string, queueWhileBusy = true) => {
     const before = store.get(input.agentId);
@@ -956,6 +1053,15 @@ async function runScenario(scenario: Scenario) {
           result = db.readActiveTurnId(agentId, threadId);
           break;
         }
+        case "reach":
+          await runCauseEffect(usageLimits.reached(agentId, FAR_RESET, step.model ?? null));
+          break;
+        case "fail":
+          usageLimits.failed(agentId, step.model ?? null, null, step.spent ?? false);
+          break;
+        case "complete":
+          await runCauseEffect(usageLimits.completed(agentId, step.model ?? null));
+          break;
       }
       outcome = { result: result === undefined ? null : clone(result) };
     } catch (error: any) {
@@ -975,7 +1081,15 @@ async function runScenario(scenario: Scenario) {
       }),
     );
   }
+  await runCauseEffect(usageLimits.dispose());
   db.close?.();
   rmSync(folder, { recursive: true, force: true });
-  return { name: scenario.name, off: scenario.off ?? [], ready: scenario.ready ?? [], agents: scenario.agents, steps };
+  return {
+    name: scenario.name,
+    off: scenario.off ?? [],
+    ready: scenario.ready ?? [],
+    accounts: scenario.accounts ?? {},
+    agents: scenario.agents,
+    steps,
+  };
 }
