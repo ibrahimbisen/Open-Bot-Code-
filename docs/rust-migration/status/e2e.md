@@ -700,6 +700,7 @@ harness, not the app, and are not filed.
 | 12-10 05:55 | `qb4` | 11:19Z | storage, maintenance (`qab-storage`, 6) | same but exports | exports: Electron waits on the native save dialog (no answer in 20 s), Tauri's test mode cancels (`saved: false`); harness, not filed |
 | 12-10 05:55 | `qb4` | 11:19Z | providerDetection, localModelServers, acpRegistry (`qab-client-b`, 5) | same but `test` text | `localModelServers.test` of 127.0.0.1:9: Electron goes through the harness proxy ("not reachable"), Tauri the sandbox ("refused the connection"); harness, not filed |
 | 12-10 06:00 | `qb5` | 11:19Z | providerAdmin (`qab-provider-admin`, after 308c330b0) | differs (AGENT-PROV) | the `hermes` row is there from the first read (fixed); it stays `ready` because the agent host keeps Hermes `not-started` (filed 05:25) |
+| 12-10 06:05 | `qb6` | 11:19Z | rerun: hostAdmin, host/events, servers, voice, livePages, vault | same but 1 | only `events:list-activity` (SRV2, open) |
 | 12-10 04:50 | `headless-1` | 10:38Z | HEADLESS local server child (shell binary, `SMOKE_REAL=1`) | pass | READY with a loopback `apiUrl`, Team API answers (426 for an unknown route), account directory taken, stop with exit 0 |
 | 12-10 04:39 | VA `va7` | VA's velm-qa shell | Velm tab (`e2e/velm/run.sh --tauri`, VA's run) | 24/25 | only "⌘Q quits in order" fails; cause known (wry child web view, `velm-tab.md`); not rerun by QA-E2E-B to avoid a second shell beside VA |
 
