@@ -178,9 +178,13 @@ The CRM was listed under MESSAGING (`crm/crm-store.ts`, plus `crm-source-store.t
 - Single SQL source: `codebot_app_catalog::crm` (CATALOG, Tauri side) has its own copy of the same read statements;
   asked to use `codebot_db::crm::{customer_columns, payment_select, statement, find_sql}`. The agent view has no Rust
   port yet; whoever ports it should use `find_sql` and the `customerPayments:*` and `agentPayments:*` entries.
-- Tests: `src/main/rust-bridge/db-crm-routing.test.ts` ((a) 31+ reads on Rust equal the TS statements on the same
-  file, `setState` writes the same row; (b) inside a TS transaction no Rust call and rollback works; (c) off), unit
-  tests in `crm.rs` (names with parts, `find_sql` numbering).
+- Tests: `src/main/rust-bridge/db-crm-routing.test.ts`: (a) the reads on Rust equal the TS statements on the same
+  file, first with dates visible, then with dates private; the test requires that all 49 statements of `crm.rs` ran on
+  Rust (every name-with-parts variant, cursors included; `agentPayments:l:*:*:plain` cannot run), and each of the four
+  `setState` statements writes the same row; (b) inside a TS transaction no Rust call and rollback works; (c) off.
+  Recorded parity: the same file writes `crates/db/tests/slices_a/crm.json` (the seeded rows, then 278 calls with the
+  rows the TS statement gave, needs no helper binary) and `slices_a.rs` `crm_reads_match_typescript` replays it.
+  Unit tests in `crm.rs` (names with parts, `find_sql` numbering), `tests/crm_area.rs`.
 
 ## Routine errors, schedule hook, concurrent delete (Phase 7 batch 3)
 - `codebot_db::routines::INPUT_ERROR` (`"\u{1}input\u{1}"`, same value as `crates/runtime` `INPUT_ERROR`) prefixes bad-input errors: unknown owner kind, `Invalid time value`, a new schedule that does not parse, `This routine no longer exists.`. The TS bridge strips it (`db-sync.ts`, sets `data.reason = "input"`). Stored-data errors stay unmarked (storage failures).
@@ -209,40 +213,44 @@ Next, in order:
 Open requests: integration-health "2026-12-10 04:00 REV-BD" (CORE3 commits and Cargo.lock edge, access store for the host, preview protocol, bytes form, coverage notes).
 
 
-## Handoff: P4-DB (2026-12-10 05:30, commits cc5ef82de, c923d5945)
+## Handoff: P4-DB (2026-12-10 06:00; commits cc5ef82de, c923d5945, e9eca14fe, 5c2eb1ad3 and the "recorded reads" commit)
 Done:
 - The 4 requests to the db owner (cc5ef82de): `open_with` makes missing folders 0700 and keeps the mode of an existing
   one; `latest_roster_agents` turns lone surrogate escapes into U+FFFD before parsing; the receipts of agent and
-  channel memory saves have no owner key (as TS); `db:channels.markRead` takes the caller's decoded channel as
-  `result` for its receipt (`channel-store.ts` passes it). Answers in integration-health, "P4-DB".
-- CRM area (c923d5945), see "CRM" above: reads and `setState` behind `CODEBOT_RUST_DB_CRM`; writes stay TS.
+  channel memory saves have no owner key (as TS; `tests/memory.rs` `memory_receipts_hold_the_bare_entry_...`);
+  `db:channels.markRead` takes the caller's decoded channel as `result` for its receipt (`channel-store.ts` passes it).
+  Answers in integration-health, "P4-DB".
+- CRM area (c923d5945), see "CRM" above: reads and `setState` behind `CODEBOT_RUST_DB_CRM`; writes stay TS. The routing
+  test runs all 49 statements on Rust; the reads are also a recorded fixture (`slices_a/crm.json`).
+- Mailbox catalogue: recorded fixture `slices_a/mailbox.json` from `db-mailbox-routing.test.ts`, replayed by
+  `slices_a.rs` `mailbox_catalogue_matches_typescript` (all 9 statements, 21 calls).
 - The summary at the top of this file is corrected: areas 3 to 9 are done (DB-A, DB-B), CLIENTS has no SQL, SHELL is
-  the lift; the CRM is the one store left.
+  the lift; the CRM writes are the one store part left.
 Next, in order:
 1. CRM writes: needs the decision in `main-db-plan.md` "CRM writes" (way A asked of CATALOG and the manager). Then:
    CRM rules in `crates/db`, `db:crm.apply|propose|sourceInsert|sourceDelete|sourceApply`, route the
-   `CrmStore.transaction` bodies, routing test (b) for a write.
-2. Recorded TS fixtures for the channel writes, the mailbox catalogue and the CRM reads (today they are proven by
-   routing tests that compare with TS live, not by a fixture `cargo test` replays). Way: in
-   `db-agentstate-parity.test.ts`, run each store call once with a capturing `rust` stub that records the
-   `db:*` params and throws, put the `randomUUID` counter and the fake clock back, then run the TS path for the result
-   (`Recorder.late`); replay in `crates/db/tests/slices_a.rs`.
+   `CrmStore.transaction` bodies, routing test (b) for a write, a recorded write fixture.
+2. Recorded TS fixture for the channel writes (the one area still proven only by the live routing test). Their params
+   hold ids and times TS makes inside the call, so they need a capturing `rust` stub: run each store call once with a
+   stub that records the `db:channels.*` params and throws, put the `randomUUID` counter and the fake clock back, run
+   the TS path for the result (`Recorder.late` in `db-agentstate-parity.test.ts`), replay in `slices_a.rs`.
 3. The guard lift (SHELL), after 1.
 Open problems:
-- My integration-health note is in the working tree only: the file holds other streams' uncommitted text, so I did not
+- My integration-health notes are in the working tree only: the file holds other streams' uncommitted text, so I did not
   commit it.
 - Not run by me: `cargo test -p codebot-core --test agent_groups_parity` (step 84 should now match) and the agent-host
-  tests that mark the old deviations (`tests/store.rs`, `tests/channel_store.rs`; their overrides still pass).
-- Build hazard found: a git worktree of this repo built into the same `target/slotN` leaves artifacts newer than the
-  repo's edits, and cargo then reuses them (a stale `codebot-db` lib without the new `Areas.crm`). Touch the edited
-  files, or build a worktree in its own target dir.
+  tests that mark the old deviations (`tests/store.rs`, `tests/channel_store.rs`; their overrides should still pass).
+- Build hazard: a git worktree of this repo built into a shared `target/slotN` leaves artifacts with the repo's hashes
+  and newer mtimes than its uncommitted edits; cargo then serves the worktree's code as fresh. Build a worktree with
+  its own `--target-dir`. Details and the slot 3 clean-up in integration-health.
 How to run the tests:
-- `$OBC/tools/heavy.sh cargo test -p codebot-db --offline` (99 passed, 2 ignored) and
+- `$OBC/tools/heavy.sh cargo test -p codebot-db --offline` (102 passed, 2 ignored) and
   `$OBC/tools/heavy.sh cargo clippy -p codebot-db --all-targets --offline` (clean).
 - Copy `target/slotN/debug/codebot-main-db` to `$OBC/data/p4-db/bin/`, then
   `CODEBOT_MAIN_DB_BIN=$OBC/data/p4-db/bin/codebot-main-db $OBC/tools/heavy.sh node node_modules/vitest/vitest.mjs run
-  src/main/rust-bridge/db-crm-routing.test.ts src/main/rust-bridge/db-channelstore-routing.test.ts
-  src/main/rust-bridge/db-channels-routing.test.ts src/main/rust-bridge/db-areas-routing.test.ts
-  src/main/rust-bridge/db-agentstate-routing.test.ts src/main/rust-bridge/db-slices-parity.test.ts` (6 files, 30 tests,
-  none skipped). The routing tests skip silently without the helper: check the count.
+  src/main/rust-bridge/db- src/main/rust-bridge/app-catalog-crm.test.ts src/backend/crm-migration.test.ts`
+  (27 files and 177 tests passed; `db-roundtrip.test.ts` skips by design, it needs a cargo driver). The routing tests
+  skip silently without the helper: check the count.
+- Fixtures: `CODEBOT_DB_WRITE_SLICE_FIXTURES=1` on `db-crm-routing.test.ts` / `db-mailbox-routing.test.ts` writes
+  `crates/db/tests/slices_a/crm.json` / `mailbox.json`; without it the tests check the files are current.
 - `tsc --noEmit -p tsconfig.rust-bridge.json` (0 errors) and biome on the changed files (clean).

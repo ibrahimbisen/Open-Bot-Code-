@@ -2,7 +2,8 @@
 //! (stream DB-A: agent waits, agent thread records, conversation runtime rows, channel-store writes, mailbox reads)
 //! through the `db:*` endpoint layer on fresh temp databases: seed SQL, then calls, then table dumps. Results and dumps
 //! must equal what TypeScript produced. Regenerate: `CODEBOT_DB_WRITE_SLICE_FIXTURES=1 node
-//! node_modules/vitest/vitest.mjs run src/main/rust-bridge/db-agentstate-parity.test.ts`.
+//! node_modules/vitest/vitest.mjs run src/main/rust-bridge/db-agentstate-parity.test.ts`. `crm.json` and `mailbox.json`
+//! come the same way from `db-crm-routing.test.ts` and `db-mailbox-routing.test.ts` (P4-DB).
 
 use codebot_db::endpoints::MainDb;
 use rusqlite::types::ValueRef;
@@ -188,18 +189,19 @@ fn replay(scenario: &Value) {
     }
 }
 
-fn scenarios() -> Vec<Value> {
-    let text = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/slices_a/fixtures.json"
-    ))
-    .unwrap();
+fn scenarios(file: &str) -> Vec<Value> {
+    let path = format!("{}/tests/slices_a/{file}", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(path).unwrap();
     serde_json::from_str(&text).unwrap()
 }
 
-fn run(name: &str) {
-    let all = scenarios();
+fn run_in(file: &str, name: &str) {
+    let all = scenarios(file);
     replay(all.iter().find(|s| s["name"] == name).expect("scenario"));
+}
+
+fn run(name: &str) {
+    run_in("fixtures.json", name);
 }
 
 #[test]
@@ -210,4 +212,18 @@ fn agent_waits_match_typescript() {
 #[test]
 fn agent_threads_match_typescript() {
     run("agent-threads");
+}
+
+/// `crm.json` comes from `src/main/rust-bridge/db-crm-routing.test.ts` (P4-DB): the CRM rows the TS writes made, then
+/// every `db:crm.q` statement variant and `db:crm.find` with what the TypeScript statement returned.
+#[test]
+fn crm_reads_match_typescript() {
+    run_in("crm.json", "crm-reads");
+}
+
+/// `mailbox.json`: the seed rows of `db-mailbox-routing.test.ts`, then every `db:mailbox.q` statement with what the
+/// TypeScript statement returned.
+#[test]
+fn mailbox_catalogue_matches_typescript() {
+    run_in("mailbox.json", "mailbox-reads");
 }

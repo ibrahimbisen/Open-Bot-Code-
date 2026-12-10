@@ -195,3 +195,39 @@ fn reads_a_typescript_file() {
     let check: String = db.connection().query_row("PRAGMA quick_check", [], |r| r.get(0)).unwrap();
     assert_eq!(check, "ok");
 }
+
+/// TS `MemoryStore.save` keeps the bare entry its dispatch callback returns as the receipt: the owner key
+/// (`agentId`, `channelId`) is only added to the event payload, never to the receipt.
+#[test]
+fn memory_receipts_hold_the_bare_entry_without_the_owner_key() {
+    let (db, _keep, _) = open();
+    let receipt = |aggregate: &str| -> serde_json::Value {
+        let text: String = db
+            .connection()
+            .query_row(
+                "SELECT r.result_json FROM orchestration_command_receipts r
+                   JOIN orchestration_events e ON e.sequence = r.first_sequence
+                  WHERE e.aggregate_type = ?",
+                [aggregate],
+                |row| row.get(0),
+            )
+            .unwrap();
+        serde_json::from_str(&text).unwrap()
+    };
+    let keys = |value: &serde_json::Value| -> Vec<String> { value.as_object().unwrap().keys().cloned().collect() };
+    let bare = ["id", "text", "origin", "sourceTurnId", "createdAt", "updatedAt"];
+
+    let agent = AgentMemoryStore::new(&db).create_manual("agent-a", "likes tea").unwrap();
+    assert_eq!(agent.agent_id.as_deref(), Some("agent-a"), "the function result keeps agentId");
+    let stored = receipt("agent-memory");
+    assert_eq!(keys(&stored), bare);
+    assert_eq!(stored["id"], agent.id.as_str());
+    assert_eq!(stored["text"], "likes tea");
+
+    db.connection().execute("INSERT INTO projection_channels (channel_id, channel_json) VALUES ('c1', '{}')", []).unwrap();
+    let channel = codebot_db::channel_memory::ChannelMemoryStore::new(&db).create_manual("c1", "standup at 9").unwrap();
+    assert_eq!(channel.channel_id, "c1");
+    let stored = receipt("channel-memory");
+    assert_eq!(keys(&stored), bare);
+    assert_eq!(stored["id"], channel.id.as_str());
+}

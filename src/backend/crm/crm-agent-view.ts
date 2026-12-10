@@ -195,7 +195,7 @@ function limitOf(limit: number | undefined): number {
 }
 
 /** The input of `db:crm.find` (crates/db/src/crm.rs `FindInput`): the resolved parts of a customer search. */
-interface FindParts {
+export interface FindParts {
   today: string;
   query: boolean;
   text?: { fields: string; pattern: string };
@@ -208,7 +208,7 @@ interface FindParts {
 }
 
 /** The statement of a customer search; `find_sql` in crates/db/src/crm.rs builds the same text. */
-function findStatement(parts: FindParts): { sql: string; values: Bound[] } {
+export function findStatement(parts: FindParts): { sql: string; values: Bound[] } {
   const values: Bound[] = [parts.today];
   const param = (value: Bound) => {
     values.push(value);

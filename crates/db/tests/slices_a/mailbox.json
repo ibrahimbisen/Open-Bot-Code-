@@ -1,0 +1,401 @@
+[
+  {
+    "name": "mailbox-reads",
+    "steps": [
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'T', ?, ?, 0)",
+        "params": ["t1", "a1", "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z"]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_threads (thread_id, agent_id, title, created_at, updated_at, last_event_sequence) VALUES (?, ?, 'T', ?, ?, 0)",
+        "params": ["t2", "a2", "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z"]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_thread_messages (thread_id, message_id, author, status, item_type, created_at, ordinal,\n         message_json, last_event_sequence, group_start, group_first, group_id, turn_rank, turn_id)\n       VALUES (?, ?, ?, 'completed', ?, ?, ?, ?, 0, ?, 1, ?, 0, ?)",
+        "params": [
+          "t1",
+          "m1",
+          "user",
+          "message",
+          "2026-12-01T08:00:00.000Z",
+          0,
+          "{\"id\":\"m1\",\"text\":\"héllo\"}",
+          "2026-12-01T08:00:00.000Z",
+          "g0",
+          "turn1"
+        ]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_thread_messages (thread_id, message_id, author, status, item_type, created_at, ordinal,\n         message_json, last_event_sequence, group_start, group_first, group_id, turn_rank, turn_id)\n       VALUES (?, ?, ?, 'completed', ?, ?, ?, ?, 0, ?, 1, ?, 0, ?)",
+        "params": [
+          "t1",
+          "turn1:assistant",
+          "assistant",
+          "message",
+          "2026-12-01T08:01:00.000Z",
+          1,
+          "{\"id\":\"turn1:assistant\",\"text\":\"done\",\"attachments\":[{\"id\":\"x\"}]}",
+          "2026-12-01T08:01:00.000Z",
+          "g1",
+          "turn1"
+        ]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_thread_messages (thread_id, message_id, author, status, item_type, created_at, ordinal,\n         message_json, last_event_sequence, group_start, group_first, group_id, turn_rank, turn_id)\n       VALUES (?, ?, ?, 'completed', ?, ?, ?, ?, 0, ?, 1, ?, 0, ?)",
+        "params": [
+          "t1",
+          "turn1:reasoning",
+          "assistant",
+          "reasoning",
+          "2026-12-01T08:02:00.000Z",
+          2,
+          "{\"id\":\"turn1:reasoning\"}",
+          "2026-12-01T08:02:00.000Z",
+          "g2",
+          "turn1"
+        ]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_thread_messages (thread_id, message_id, author, status, item_type, created_at, ordinal,\n         message_json, last_event_sequence, group_start, group_first, group_id, turn_rank, turn_id)\n       VALUES (?, ?, ?, 'completed', ?, ?, ?, ?, 0, ?, 1, ?, 0, ?)",
+        "params": [
+          "t1",
+          "turn1:narration:1",
+          "assistant",
+          "commentary",
+          "2026-12-01T08:03:00.000Z",
+          3,
+          "{\"id\":\"turn1:narration:1\"}",
+          "2026-12-01T08:03:00.000Z",
+          "g3",
+          "turn1"
+        ]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_thread_messages (thread_id, message_id, author, status, item_type, created_at, ordinal,\n         message_json, last_event_sequence, group_start, group_first, group_id, turn_rank, turn_id)\n       VALUES (?, ?, ?, 'completed', ?, ?, ?, ?, 0, ?, 1, ?, 0, ?)",
+        "params": [
+          "t1",
+          "turn2:assistant",
+          "assistant",
+          "question_prompt",
+          "2026-12-01T08:04:00.000Z",
+          4,
+          "{\"id\":\"turn2:assistant\"}",
+          "2026-12-01T08:04:00.000Z",
+          "g4",
+          "turn2"
+        ]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_thread_messages (thread_id, message_id, author, status, item_type, created_at, ordinal,\n         message_json, last_event_sequence, group_start, group_first, group_id, turn_rank, turn_id)\n       VALUES (?, ?, ?, 'completed', ?, ?, ?, ?, 0, ?, 1, ?, 0, ?)",
+        "params": [
+          "t1",
+          "m3",
+          "user",
+          "message",
+          "2026-12-01T08:05:00.000Z",
+          5,
+          "{\"id\":\"m3\"}",
+          "2026-12-01T08:05:00.000Z",
+          "g5",
+          null
+        ]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_provider_sessions (id, thread_id, provider, external_session_id, model, effort, state, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, ?, 'm', 'e', ?, ?, ?, 0)",
+        "params": ["s1", "t1", "claude", "ext-1", "active", "2026-12-01T08:00:00.000Z", "2026-12-01T09:00:00.000Z"]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_provider_sessions (id, thread_id, provider, external_session_id, model, effort, state, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, ?, 'm', 'e', ?, ?, ?, 0)",
+        "params": ["s2", "t2", "claude", "ext-2", "inactive", "2026-12-01T08:00:00.000Z", "2026-12-01T09:01:00.000Z"]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO projection_provider_sessions (id, thread_id, provider, external_session_id, model, effort, state, created_at, updated_at, last_event_sequence) VALUES (?, ?, ?, ?, 'm', 'e', ?, ?, ?, 0)",
+        "params": ["s3", "t2", "codex", "ext-3", "active", "2026-12-01T08:00:00.000Z", "2026-12-01T09:02:00.000Z"]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO provider_history_imports (session_id, thread_id, provider, external_session_id, cursor_json, state, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)",
+        "params": ["h1", "t1", "claude", "ext-1", "complete", "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z"]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO provider_history_imports (session_id, thread_id, provider, external_session_id, cursor_json, state, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)",
+        "params": ["h2", "t2", "codex", "ext-3", "active", "2026-12-01T08:00:00.000Z", "2026-12-01T08:00:00.000Z"]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO provider_history_turns (session_id, turn_id, turn_status, turn_started_at, complete, imported, updated_at) VALUES (?, ?, NULL, NULL, ?, ?, ?)",
+        "params": ["h1", "turn1", 1, 1, "2026-12-01T08:00:00.000Z"]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO provider_history_turns (session_id, turn_id, turn_status, turn_started_at, complete, imported, updated_at) VALUES (?, ?, NULL, NULL, ?, ?, ?)",
+        "params": ["h2", "turn9", 1, 0, "2026-12-01T08:00:00.000Z"]
+      },
+      {
+        "kind": "sql",
+        "sql": "INSERT INTO provider_history_turns (session_id, turn_id, turn_status, turn_started_at, complete, imported, updated_at) VALUES (?, ?, NULL, NULL, ?, ?, ?)",
+        "params": ["h2", "turn8", 0, 0, "2026-12-01T08:00:00.000Z"]
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "threadMessages",
+          "args": ["t1"]
+        },
+        "result": [
+          {
+            "message_json": "{\"id\":\"m1\",\"text\":\"héllo\"}"
+          },
+          {
+            "message_json": "{\"id\":\"turn1:assistant\",\"text\":\"done\",\"attachments\":[{\"id\":\"x\"}]}"
+          },
+          {
+            "message_json": "{\"id\":\"turn1:reasoning\"}"
+          },
+          {
+            "message_json": "{\"id\":\"turn1:narration:1\"}"
+          },
+          {
+            "message_json": "{\"id\":\"turn2:assistant\"}"
+          },
+          {
+            "message_json": "{\"id\":\"m3\"}"
+          }
+        ]
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "threadMessages",
+          "args": ["none"]
+        },
+        "result": []
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "chatsOfSessions",
+          "args": ["a1", "claude"]
+        },
+        "result": [
+          {
+            "session_id": "ext-1",
+            "thread_id": "t1"
+          }
+        ]
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "chatsOfSessions",
+          "args": ["a2", "claude"]
+        },
+        "result": []
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "chatsOfSessions",
+          "args": ["a2", "codex"]
+        },
+        "result": [
+          {
+            "session_id": "ext-3",
+            "thread_id": "t2"
+          }
+        ]
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "historyImportSession",
+          "args": ["claude", "ext-1"]
+        },
+        "result": {
+          "session_id": "h1",
+          "state": "complete",
+          "thread_id": "t1"
+        }
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "historyImportSession",
+          "args": ["claude", "nope"]
+        },
+        "result": null
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "providerSession",
+          "args": ["claude", "ext-2"]
+        },
+        "result": {
+          "id": "s2",
+          "thread_id": "t2"
+        }
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "providerSession",
+          "args": ["grok", "x"]
+        },
+        "result": null
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "turnWaiting",
+          "args": ["h1"]
+        },
+        "result": null
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "turnWaiting",
+          "args": ["h2"]
+        },
+        "result": {
+          "waiting": 1
+        }
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "storedTurnReport",
+          "args": ["t1", "turn1"]
+        },
+        "result": {
+          "found": 1
+        }
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "storedTurnReport",
+          "args": ["t1", "turn2"]
+        },
+        "result": {
+          "found": 1
+        }
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "storedTurnReport",
+          "args": ["t1", "turn3"]
+        },
+        "result": null
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "storedPromptTurnId",
+          "args": ["t1", "m1"]
+        },
+        "result": {
+          "turn_id": "turn1"
+        }
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "storedPromptTurnId",
+          "args": ["t1", "m3"]
+        },
+        "result": null
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "storedPromptTurnId",
+          "args": ["t1", "turn1:assistant"]
+        },
+        "result": null
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "narrationIdentity",
+          "args": ["t1", "turn1", 16, "turn1:narration:"]
+        },
+        "result": [
+          {
+            "message_id": "turn1:narration:1"
+          }
+        ]
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "narrationIdentity",
+          "args": ["t1", "turn2", 16, "turn2:narration:"]
+        },
+        "result": []
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "storedTurnMessages",
+          "args": ["t1", "turn1:assistant", "turn1:reasoning", "m9"]
+        },
+        "result": [
+          {
+            "message_json": "{\"id\":\"turn1:assistant\",\"text\":\"done\",\"attachments\":[{\"id\":\"x\"}]}"
+          },
+          {
+            "message_json": "{\"id\":\"turn1:reasoning\"}"
+          }
+        ]
+      },
+      {
+        "kind": "call",
+        "method": "db:mailbox.q",
+        "params": {
+          "op": "storedTurnMessages",
+          "args": ["t1", "m1"]
+        },
+        "result": [
+          {
+            "message_json": "{\"id\":\"m1\",\"text\":\"héllo\"}"
+          }
+        ]
+      }
+    ]
+  }
+]
