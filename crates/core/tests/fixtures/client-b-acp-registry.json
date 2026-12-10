@@ -1,0 +1,3547 @@
+{
+  "parsers": {
+    "id": [
+      {
+        "input": null,
+        "error": "Invalid registry agent ID."
+      },
+      {
+        "input": 3,
+        "error": "Invalid registry agent ID."
+      },
+      {
+        "input": "",
+        "error": "Invalid registry agent ID."
+      },
+      {
+        "input": "a",
+        "ok": "a"
+      },
+      {
+        "input": "A.b_c-1",
+        "ok": "A.b_c-1"
+      },
+      {
+        "input": "-a",
+        "error": "Invalid registry agent ID."
+      },
+      {
+        "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "ok": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "error": "Invalid registry agent ID."
+      },
+      {
+        "input": "a b",
+        "error": "Invalid registry agent ID."
+      },
+      {
+        "input": "é",
+        "error": "Invalid registry agent ID."
+      }
+    ],
+    "query": [
+      {
+        "input": null,
+        "error": "Invalid registry search."
+      },
+      {
+        "input": "",
+        "ok": ""
+      },
+      {
+        "input": " Alpha ",
+        "ok": " Alpha "
+      },
+      {
+        "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "ok": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "error": "Invalid registry search."
+      },
+      {
+        "input": 5,
+        "error": "Invalid registry search."
+      }
+    ],
+    "install": [
+      {
+        "input": null,
+        "error": "Invalid registry installation request."
+      },
+      {
+        "input": {},
+        "error": "Invalid registry installation request."
+      },
+      {
+        "input": {
+          "registryId": "alpha",
+          "customAgentId": "alpha"
+        },
+        "ok": {
+          "registryId": "alpha",
+          "customAgentId": "alpha"
+        }
+      },
+      {
+        "input": {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "name": "Mine",
+          "distribution": "uvx"
+        },
+        "ok": {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "name": "Mine",
+          "distribution": "uvx"
+        }
+      },
+      {
+        "input": {
+          "registryId": "alpha",
+          "customAgentId": "Alpha"
+        },
+        "error": "Invalid registry installation request."
+      },
+      {
+        "input": {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "name": " "
+        },
+        "error": "Invalid registry installation request."
+      },
+      {
+        "input": {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "Invalid registry installation request."
+      },
+      {
+        "input": {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "distribution": "pip"
+        },
+        "error": "Invalid registry installation request."
+      },
+      {
+        "input": {
+          "registryId": "-bad",
+          "customAgentId": "alpha"
+        },
+        "error": "Invalid registry agent ID."
+      },
+      {
+        "input": {
+          "registryId": 3,
+          "customAgentId": 3
+        },
+        "error": "Invalid registry installation request."
+      },
+      {
+        "input": {
+          "customAgentId": "alpha"
+        },
+        "error": "Invalid registry agent ID."
+      }
+    ]
+  },
+  "catalogs": [
+    {
+      "name": "valid entries, bad ones skipped, duplicates dropped",
+      "body": "{\"version\":\"1\",\"agents\":[{\"id\":\"alpha\",\"name\":\"Alpha\",\"version\":\"1.0.0\",\"description\":\"d\",\"distribution\":{\"npx\":{\"package\":\"alpha@1.0.0\"}}},{\"id\":\"alpha\",\"name\":\"Second alpha\",\"version\":\"2\",\"description\":\"d\",\"distribution\":{}},{\"id\":\"Bad\",\"name\":\"x\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{}},{\"id\":\"web\",\"name\":\"W\",\"version\":\"1\",\"description\":\"d\",\"website\":\"http://insecure\",\"distribution\":{}},{\"id\":\"web2\",\"name\":\"W\",\"version\":\"1\",\"description\":\"d\",\"website\":\"https://u:p@x\",\"distribution\":{}},{\"id\":\"lic\",\"name\":\"L\",\"version\":\"1\",\"description\":\"d\",\"license\":\"MIT\",\"website\":\"https://ok.example/x\",\"distribution\":{}},{\"id\":\"npm-bad\",\"name\":\"N\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{\"npx\":{\"package\":\"alpha\"}}},{\"id\":\"npm-scoped\",\"name\":\"N\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{\"npx\":{\"package\":\"@s/x@v1.2.3-rc.1+b\",\"args\":[\"--acp\"],\"env\":{\"A_1\":\"v\"}}}},{\"id\":\"uv-eq\",\"name\":\"U\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{\"uvx\":{\"package\":\"tool==1.2.3\"}}},{\"id\":\"uv-bad\",\"name\":\"U\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{\"uvx\":{\"package\":\"tool>=1.2.3\"}}},{\"id\":\"env-bad\",\"name\":\"E\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{\"npx\":{\"package\":\"a@1.0.0\",\"env\":{\"1X\":\"v\"}}}},{\"id\":\"arg-bad\",\"name\":\"A\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{\"npx\":{\"package\":\"a@1.0.0\",\"args\":[\"a\\nb\"]}}},{\"id\":\"bin\",\"name\":\"B\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{\"binary\":{\"darwin-aarch64\":{\"archive\":\"https://x/a.zip\",\"cmd\":\"./a\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"}}}},{\"id\":\"bin-sha\",\"name\":\"B\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{\"binary\":{\"darwin-aarch64\":{\"archive\":\"https://x/a.zip\",\"cmd\":\"./a\",\"sha256\":\"xyz\"}}}},{\"id\":\"bin-http\",\"name\":\"B\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{\"binary\":{\"darwin-aarch64\":{\"archive\":\"http://x/a.zip\",\"cmd\":\"./a\"}}}},{\"id\":\"extra\",\"name\":\"X\",\"version\":\"1\",\"description\":\"d\",\"extra\":true,\"distribution\":{\"npx\":{\"package\":\"a@1.0.0\",\"extra\":1}}},\"not an object\",{\"id\":\"long\",\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"version\":\"1\",\"description\":\"d\",\"distribution\":{}}]}",
+      "ok": [
+        {
+          "id": "alpha",
+          "name": "Alpha",
+          "version": "1.0.0",
+          "description": "d",
+          "distribution": {
+            "npx": {
+              "package": "alpha@1.0.0"
+            }
+          }
+        },
+        {
+          "id": "lic",
+          "name": "L",
+          "version": "1",
+          "description": "d",
+          "website": "https://ok.example/x",
+          "license": "MIT",
+          "distribution": {}
+        },
+        {
+          "id": "npm-scoped",
+          "name": "N",
+          "version": "1",
+          "description": "d",
+          "distribution": {
+            "npx": {
+              "package": "@s/x@v1.2.3-rc.1+b",
+              "args": ["--acp"],
+              "env": {
+                "A_1": "v"
+              }
+            }
+          }
+        },
+        {
+          "id": "uv-eq",
+          "name": "U",
+          "version": "1",
+          "description": "d",
+          "distribution": {
+            "uvx": {
+              "package": "tool==1.2.3"
+            }
+          }
+        },
+        {
+          "id": "env-bad",
+          "name": "E",
+          "version": "1",
+          "description": "d",
+          "distribution": {
+            "npx": {
+              "package": "a@1.0.0",
+              "env": {}
+            }
+          }
+        },
+        {
+          "id": "bin",
+          "name": "B",
+          "version": "1",
+          "description": "d",
+          "distribution": {
+            "binary": {
+              "darwin-aarch64": {
+                "archive": "https://x/a.zip",
+                "cmd": "./a",
+                "sha256": "abababababababababababababababababababababababababababababababab"
+              }
+            }
+          }
+        },
+        {
+          "id": "extra",
+          "name": "X",
+          "version": "1",
+          "description": "d",
+          "distribution": {
+            "npx": {
+              "package": "a@1.0.0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "not json",
+      "body": "{",
+      "error": "JSON Parse error: Expected '}'"
+    },
+    {
+      "name": "no agents",
+      "body": "{\"version\":\"1\"}",
+      "error": "The ACP registry returned invalid data."
+    },
+    {
+      "name": "too many agents",
+      "body": "{\"agents\":[{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}]}",
+      "error": "The ACP registry returned invalid data."
+    },
+    {
+      "name": "not https in the end",
+      "body": "{\"agents\":[]}",
+      "url": "http://cdn.example/registry.json",
+      "error": "The ACP registry is not available. Try again."
+    },
+    {
+      "name": "http error",
+      "body": "nope",
+      "status": 503,
+      "error": "The ACP registry is not available. Try again."
+    }
+  ],
+  "entries": [
+    {
+      "id": "alpha",
+      "name": "Alpha Agent",
+      "version": "1.0.0",
+      "description": "Talks ACP",
+      "website": "https://alpha.example",
+      "license": "MIT",
+      "distribution": {
+        "npx": {
+          "package": "alpha@1.0.0",
+          "args": ["--acp"],
+          "env": {
+            "ALPHA_TOKEN": "tok-secret-1"
+          }
+        }
+      }
+    },
+    {
+      "id": "beta",
+      "name": "  ",
+      "version": "2.1.0",
+      "description": "Beta tool",
+      "distribution": {
+        "binary": {
+          "darwin-aarch64": {
+            "archive": "https://dl.example/darwin-aarch64.tar.gz",
+            "cmd": "./beta",
+            "env": {
+              "BETA_KEY": "beta-key-value"
+            }
+          },
+          "darwin-x86_64": {
+            "archive": "https://dl.example/darwin-x86_64.tar.gz",
+            "cmd": "./beta",
+            "env": {
+              "BETA_KEY": "beta-key-value"
+            }
+          },
+          "linux-aarch64": {
+            "archive": "https://dl.example/linux-aarch64.tar.gz",
+            "cmd": "./beta",
+            "env": {
+              "BETA_KEY": "beta-key-value"
+            }
+          },
+          "linux-x86_64": {
+            "archive": "https://dl.example/linux-x86_64.tar.gz",
+            "cmd": "./beta",
+            "env": {
+              "BETA_KEY": "beta-key-value"
+            }
+          },
+          "windows-aarch64": {
+            "archive": "https://dl.example/windows-aarch64.tar.gz",
+            "cmd": "./beta",
+            "env": {
+              "BETA_KEY": "beta-key-value"
+            }
+          },
+          "windows-x86_64": {
+            "archive": "https://dl.example/windows-x86_64.tar.gz",
+            "cmd": "./beta",
+            "env": {
+              "BETA_KEY": "beta-key-value"
+            }
+          }
+        },
+        "uvx": {
+          "package": "beta@2.1.0"
+        }
+      }
+    },
+    {
+      "id": "gamma",
+      "name": "Gamma",
+      "version": "0.1.0",
+      "description": "Fails to install",
+      "distribution": {
+        "uvx": {
+          "package": "gamma==0.1.0",
+          "env": {
+            "GAMMA_SECRET": "gamma-secret-value",
+            "SHORT": "abc"
+          }
+        }
+      }
+    },
+    {
+      "id": "delta",
+      "name": "Delta",
+      "version": "3.0.0",
+      "description": "Slow",
+      "distribution": {
+        "npx": {
+          "package": "delta@3.0.0"
+        }
+      }
+    },
+    {
+      "id": "omega",
+      "name": "Omega",
+      "version": "1.0.0",
+      "description": "Only for another computer",
+      "distribution": {
+        "binary": {
+          "plan9-mips": {
+            "archive": "https://x/o.zip",
+            "cmd": "o"
+          }
+        }
+      }
+    }
+  ],
+  "steps": [
+    {
+      "do": "search",
+      "query": "",
+      "result": {
+        "ok": [
+          {
+            "id": "alpha",
+            "name": "Alpha Agent",
+            "version": "1.0.0",
+            "description": "Talks ACP",
+            "website": "https://alpha.example",
+            "license": "MIT",
+            "distributions": ["npx"],
+            "installedVersion": null,
+            "customAgentId": null
+          },
+          {
+            "id": "beta",
+            "name": "  ",
+            "version": "2.1.0",
+            "description": "Beta tool",
+            "website": null,
+            "license": null,
+            "distributions": ["binary", "uvx"],
+            "installedVersion": null,
+            "customAgentId": null
+          },
+          {
+            "id": "gamma",
+            "name": "Gamma",
+            "version": "0.1.0",
+            "description": "Fails to install",
+            "website": null,
+            "license": null,
+            "distributions": ["uvx"],
+            "installedVersion": null,
+            "customAgentId": null
+          },
+          {
+            "id": "delta",
+            "name": "Delta",
+            "version": "3.0.0",
+            "description": "Slow",
+            "website": null,
+            "license": null,
+            "distributions": ["npx"],
+            "installedVersion": null,
+            "customAgentId": null
+          },
+          {
+            "id": "omega",
+            "name": "Omega",
+            "version": "1.0.0",
+            "description": "Only for another computer",
+            "website": null,
+            "license": null,
+            "distributions": [],
+            "installedVersion": null,
+            "customAgentId": null
+          }
+        ]
+      },
+      "calls": [],
+      "records": null,
+      "versions": [],
+      "agents": []
+    },
+    {
+      "do": "installed",
+      "result": {
+        "ok": []
+      },
+      "calls": [],
+      "records": null,
+      "versions": [],
+      "agents": []
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "alpha",
+        "customAgentId": "alpha"
+      },
+      "result": {
+        "ok": {
+          "agents": [
+            {
+              "id": "alpha",
+              "name": "Alpha Agent",
+              "command": "{root}/acp-registry/versions/{g1}/runtime/alpha",
+              "args": ["--acp"],
+              "envNames": ["ALPHA_TOKEN"],
+              "usagePrompt": null
+            }
+          ],
+          "restart": "not-running"
+        }
+      },
+      "calls": [
+        "prepare alpha npx {root}/acp-registry/versions/{g1}",
+        "save {\"id\":\"alpha\",\"name\":\"Alpha Agent\",\"command\":\"{root}/acp-registry/versions/{g1}/runtime/alpha\",\"args\":[\"--acp\"],\"env\":[{\"name\":\"ALPHA_TOKEN\",\"value\":\"tok-secret-1\"}],\"usagePrompt\":null} expected=null"
+      ],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        }
+      ],
+      "versions": ["{g1}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "search",
+      "query": " ALPHA ",
+      "result": {
+        "ok": [
+          {
+            "id": "alpha",
+            "name": "Alpha Agent",
+            "version": "1.0.0",
+            "description": "Talks ACP",
+            "website": "https://alpha.example",
+            "license": "MIT",
+            "distributions": ["npx"],
+            "installedVersion": "1.0.0",
+            "customAgentId": "alpha"
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        }
+      ],
+      "versions": ["{g1}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "search",
+      "query": "beta tool",
+      "result": {
+        "ok": [
+          {
+            "id": "beta",
+            "name": "  ",
+            "version": "2.1.0",
+            "description": "Beta tool",
+            "website": null,
+            "license": null,
+            "distributions": ["binary", "uvx"],
+            "installedVersion": null,
+            "customAgentId": null
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        }
+      ],
+      "versions": ["{g1}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "installed",
+      "result": {
+        "ok": [
+          {
+            "registryId": "alpha",
+            "customAgentId": "alpha",
+            "version": "1.0.0",
+            "distribution": "npx"
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        }
+      ],
+      "versions": ["{g1}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "alpha",
+        "customAgentId": "alpha",
+        "name": "Ignored"
+      },
+      "result": {
+        "ok": {
+          "agents": [
+            {
+              "id": "alpha",
+              "name": "Alpha Agent",
+              "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+              "args": ["--acp"],
+              "envNames": ["ALPHA_TOKEN"],
+              "usagePrompt": null
+            }
+          ],
+          "restart": "not-running"
+        }
+      },
+      "calls": [
+        "prepare alpha npx {root}/acp-registry/versions/{g2}",
+        "save {\"id\":\"alpha\",\"name\":\"Alpha Agent\",\"command\":\"{root}/acp-registry/versions/{g2}/runtime/alpha\",\"args\":[\"--acp\"],\"env\":[{\"name\":\"ALPHA_TOKEN\",\"value\":\"tok-secret-1\"}],\"usagePrompt\":null} expected={root}/acp-registry/versions/{g1}/runtime/alpha"
+      ],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        }
+      ],
+      "versions": ["{g1}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "beta",
+        "customAgentId": "beta-x",
+        "distribution": "uvx"
+      },
+      "result": {
+        "ok": {
+          "agents": [
+            {
+              "id": "alpha",
+              "name": "Alpha Agent",
+              "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+              "args": ["--acp"],
+              "envNames": ["ALPHA_TOKEN"],
+              "usagePrompt": null
+            },
+            {
+              "id": "beta-x",
+              "name": "beta",
+              "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+              "args": [],
+              "envNames": [],
+              "usagePrompt": null
+            }
+          ],
+          "restart": "not-running"
+        }
+      },
+      "calls": [
+        "prepare beta uvx {root}/acp-registry/versions/{g3}",
+        "save {\"id\":\"beta-x\",\"name\":\"beta\",\"command\":\"{root}/acp-registry/versions/{g3}/runtime/beta\",\"args\":[],\"env\":[],\"usagePrompt\":null} expected=null"
+      ],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "beta",
+        "customAgentId": "beta-y",
+        "name": "Mine"
+      },
+      "result": {
+        "ok": {
+          "agents": [
+            {
+              "id": "alpha",
+              "name": "Alpha Agent",
+              "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+              "args": ["--acp"],
+              "envNames": ["ALPHA_TOKEN"],
+              "usagePrompt": null
+            },
+            {
+              "id": "beta-x",
+              "name": "beta",
+              "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+              "args": [],
+              "envNames": [],
+              "usagePrompt": null
+            },
+            {
+              "id": "beta-y",
+              "name": "Mine",
+              "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+              "args": [],
+              "envNames": ["BETA_KEY"],
+              "usagePrompt": null
+            }
+          ],
+          "restart": "not-running"
+        }
+      },
+      "calls": [
+        "prepare beta binary {root}/acp-registry/versions/{g4}",
+        "save {\"id\":\"beta-y\",\"name\":\"Mine\",\"command\":\"{root}/acp-registry/versions/{g4}/runtime/beta\",\"args\":[],\"env\":[{\"name\":\"BETA_KEY\",\"value\":\"beta-key-value\"}],\"usagePrompt\":null} expected=null"
+      ],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "omega",
+        "customAgentId": "omega"
+      },
+      "result": {
+        "error": "This agent is not in the ACP registry."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "nope",
+        "customAgentId": "nope"
+      },
+      "result": {
+        "error": "This agent is not in the ACP registry."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "alpha",
+        "customAgentId": "alpha",
+        "distribution": "binary"
+      },
+      "result": {
+        "error": "This agent is not in the ACP registry."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "alpha",
+        "customAgentId": "codex"
+      },
+      "result": {
+        "error": "An agent ID must be lowercase letters, digits or `-`, and cannot be the ID of a built-in provider."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "agent",
+      "agent": {
+        "id": "manual",
+        "name": "Manual",
+        "command": "/bin/manual",
+        "args": [],
+        "envNames": [],
+        "usagePrompt": null
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "alpha",
+        "customAgentId": "manual"
+      },
+      "result": {
+        "error": "The custom agent changed during installation. Try again."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "gamma",
+        "customAgentId": "gamma"
+      },
+      "result": {
+        "error": "uv failed: token •••, short abc, uv-err"
+      },
+      "calls": ["prepare gamma uvx {root}/acp-registry/versions/{g5}"],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "status",
+      "result": {
+        "ok": [
+          {
+            "registryId": "omega",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "nope",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "alpha",
+            "state": "failed",
+            "message": "The custom agent changed during installation. Try again."
+          },
+          {
+            "registryId": "gamma",
+            "state": "failed",
+            "message": "uv failed: token •••, short abc, uv-err"
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "saveFailure",
+      "when": "before",
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "alpha",
+        "customAgentId": "alpha-2"
+      },
+      "result": {
+        "error": "The custom agent could not be saved."
+      },
+      "calls": [
+        "prepare alpha npx {root}/acp-registry/versions/{g6}",
+        "save {\"id\":\"alpha-2\",\"name\":\"Alpha Agent\",\"command\":\"{root}/acp-registry/versions/{g6}/runtime/alpha\",\"args\":[\"--acp\"],\"env\":[{\"name\":\"ALPHA_TOKEN\",\"value\":\"tok-secret-1\"}],\"usagePrompt\":null} expected=null"
+      ],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "saveFailure",
+      "when": "after",
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "alpha",
+        "customAgentId": "alpha-3"
+      },
+      "result": {
+        "error": "The agent runtime did not restart."
+      },
+      "calls": [
+        "prepare alpha npx {root}/acp-registry/versions/{g7}",
+        "save {\"id\":\"alpha-3\",\"name\":\"Alpha Agent\",\"command\":\"{root}/acp-registry/versions/{g7}/runtime/alpha\",\"args\":[\"--acp\"],\"env\":[{\"name\":\"ALPHA_TOKEN\",\"value\":\"tok-secret-1\"}],\"usagePrompt\":null} expected=null",
+        "remove alpha-3"
+      ],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "saveFailure",
+      "when": "after",
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "alpha",
+        "customAgentId": "alpha"
+      },
+      "result": {
+        "error": "The agent runtime did not restart."
+      },
+      "calls": [
+        "prepare alpha npx {root}/acp-registry/versions/{g8}",
+        "save {\"id\":\"alpha\",\"name\":\"Alpha Agent\",\"command\":\"{root}/acp-registry/versions/{g8}/runtime/alpha\",\"args\":[\"--acp\"],\"env\":[{\"name\":\"ALPHA_TOKEN\",\"value\":\"tok-secret-1\"}],\"usagePrompt\":null} expected={root}/acp-registry/versions/{g2}/runtime/alpha",
+        "save {\"id\":\"alpha\",\"name\":\"Alpha Agent\",\"command\":\"{root}/acp-registry/versions/{g2}/runtime/alpha\",\"args\":[\"--acp\"],\"env\":[{\"name\":\"ALPHA_TOKEN\",\"value\":null}],\"usagePrompt\":null} expected={root}/acp-registry/versions/{g8}/runtime/alpha"
+      ],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "status",
+      "result": {
+        "ok": [
+          {
+            "registryId": "omega",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "nope",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "alpha",
+            "state": "failed",
+            "message": "The agent runtime did not restart."
+          },
+          {
+            "registryId": "gamma",
+            "state": "failed",
+            "message": "uv failed: token •••, short abc, uv-err"
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "slowInstall",
+      "input": {
+        "registryId": "delta",
+        "customAgentId": "delta"
+      },
+      "calls": ["prepare delta npx {root}/acp-registry/versions/{g9}"],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g9}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "status",
+      "result": {
+        "ok": [
+          {
+            "registryId": "omega",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "nope",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "alpha",
+            "state": "failed",
+            "message": "The agent runtime did not restart."
+          },
+          {
+            "registryId": "gamma",
+            "state": "failed",
+            "message": "uv failed: token •••, short abc, uv-err"
+          },
+          {
+            "registryId": "delta",
+            "state": "installing",
+            "message": null
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g9}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "delta",
+        "customAgentId": "delta-2"
+      },
+      "result": {
+        "error": "An installation is already in progress for this agent."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g9}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "remove",
+      "registryId": "delta",
+      "result": {
+        "error": "Wait for the agent installation and active ACP work to finish before you remove it."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g9}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "cancel",
+      "registryId": "delta",
+      "result": {
+        "ok": null
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "awaitSlow",
+      "result": {
+        "error": "The agent installation was cancelled."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "status",
+      "result": {
+        "ok": [
+          {
+            "registryId": "omega",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "nope",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "alpha",
+            "state": "failed",
+            "message": "The agent runtime did not restart."
+          },
+          {
+            "registryId": "gamma",
+            "state": "failed",
+            "message": "uv failed: token •••, short abc, uv-err"
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "cancel",
+      "registryId": "nothing",
+      "result": {
+        "ok": null
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g1}", "{g4}", "{g2}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "remove",
+      "registryId": "alpha",
+      "result": {
+        "ok": null
+      },
+      "calls": ["runtime removal [\"alpha\",\"alpha\"]"],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha",
+          "removed": true
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "removed": true
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "installed",
+      "result": {
+        "ok": [
+          {
+            "registryId": "beta",
+            "customAgentId": "beta-x",
+            "version": "2.1.0",
+            "distribution": "uvx"
+          },
+          {
+            "registryId": "beta",
+            "customAgentId": "beta-y",
+            "version": "2.1.0",
+            "distribution": "binary"
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha",
+          "removed": true
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "removed": true
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "search",
+      "query": "alpha",
+      "result": {
+        "ok": [
+          {
+            "id": "alpha",
+            "name": "Alpha Agent",
+            "version": "1.0.0",
+            "description": "Talks ACP",
+            "website": "https://alpha.example",
+            "license": "MIT",
+            "distributions": ["npx"],
+            "installedVersion": null,
+            "customAgentId": "alpha"
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha",
+          "removed": true
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "removed": true
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "remove",
+      "registryId": "nothing",
+      "result": {
+        "ok": null
+      },
+      "calls": ["runtime removal []"],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "catalogFails",
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "search",
+      "query": "",
+      "result": {
+        "error": "The ACP registry is not available. Try again."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "install",
+      "input": {
+        "registryId": "alpha",
+        "customAgentId": "alpha-4"
+      },
+      "result": {
+        "error": "The ACP registry is not available. Try again."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "status",
+      "result": {
+        "ok": [
+          {
+            "registryId": "omega",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "nope",
+            "state": "failed",
+            "message": "This agent is not in the ACP registry."
+          },
+          {
+            "registryId": "alpha",
+            "state": "failed",
+            "message": "The ACP registry is not available. Try again."
+          },
+          {
+            "registryId": "gamma",
+            "state": "failed",
+            "message": "uv failed: token •••, short abc, uv-err"
+          }
+        ]
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g1}",
+          "command": "{root}/acp-registry/versions/{g1}/runtime/alpha"
+        },
+        {
+          "registryId": "alpha",
+          "customAgentId": "alpha",
+          "version": "1.0.0",
+          "distribution": "npx",
+          "removed": true,
+          "generation": "{g2}",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-x",
+          "version": "2.1.0",
+          "distribution": "uvx",
+          "generation": "{g3}",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta"
+        },
+        {
+          "registryId": "beta",
+          "customAgentId": "beta-y",
+          "version": "2.1.0",
+          "distribution": "binary",
+          "generation": "{g4}",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "badRecords",
+      "calls": [],
+      "records": [
+        {
+          "registryId": "x"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "installed",
+      "result": {
+        "error": "The ACP registry returned invalid data."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "x"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    },
+    {
+      "do": "search",
+      "query": "",
+      "result": {
+        "error": "The ACP registry returned invalid data."
+      },
+      "calls": [],
+      "records": [
+        {
+          "registryId": "x"
+        }
+      ],
+      "versions": ["{g3}", "{g4}"],
+      "agents": [
+        {
+          "id": "alpha",
+          "name": "Alpha Agent",
+          "command": "{root}/acp-registry/versions/{g2}/runtime/alpha",
+          "args": ["--acp"],
+          "envNames": ["ALPHA_TOKEN"],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-x",
+          "name": "beta",
+          "command": "{root}/acp-registry/versions/{g3}/runtime/beta",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        },
+        {
+          "id": "beta-y",
+          "name": "Mine",
+          "command": "{root}/acp-registry/versions/{g4}/runtime/beta",
+          "args": [],
+          "envNames": ["BETA_KEY"],
+          "usagePrompt": null
+        },
+        {
+          "id": "manual",
+          "name": "Manual",
+          "command": "/bin/manual",
+          "args": [],
+          "envNames": [],
+          "usagePrompt": null
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,241 @@
-//! `localServers` (`IPC_ENDPOINTS.localServers`), owner WS. Electron: `src/main/ipc/local-server-handlers.ts`.
+//! `localServers` (`IPC_ENDPOINTS.localServers`), owner WS. Electron: `src/main/ipc/local-server-handlers.ts` and the
+//! `LocalServers` wiring of `src/main/application-services.ts`.
+//!
+//! The service is `codebot_workspace_app::local_servers::service::LocalServers` (parity tests:
+//! `crates/workspace-app/tests/local_servers.rs`). This module gives it the app's parts: the remote server manager,
+//! the account, the secret cipher, real child processes, the trash and the log. The group installs it into the core's
+//! life ([`crate::lifecycle::local_servers`]): `load`, `initialize` and `accountChanged` at the start, `stop` at the
+//! quit. A local server child has none (`localServerChild || serverModeEnvironment ? null`): its channels then fail
+//! with "This process has no servers of its own.".
+//!
+//! Not yet: the remote server manager of the Rust core has no `attachLocalServer` / `detachLocalServer` (SRV1, asked
+//! in integration-health.md), so a started server is stopped again after its ready line ("did not start").
 //!
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
-use super::{Context, Group};
+use super::servers::app_servers;
+use super::{Context, Group, MAC_SECURE_STORAGE_UNAVAILABLE};
+use crate::lifecycle::local_servers::{LifeFuture, LocalServerLife, install_local_servers};
+use codebot_app_services::{AppServices, AuthRequest, ServiceError};
 use codebot_bridge::server::Registry;
+use codebot_services::Cipher;
+use codebot_workspace_app::local_servers::service::{
+    AccountPort, CipherPort, Fut, LocalServers, LocalServersOptions, LogPort, ServersPort,
+};
+use codebot_workspace_app::local_servers::{self, lines::sandbox_arguments, process};
+use codebot_workspace_app::spawned;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::Arc;
 
-pub const GROUP: Group = Group { name: "localServers", requests: &[], remote: &[], events: &[], register };
+pub const GROUP: Group = Group {
+    name: "localServers",
+    requests: &["local-servers:create", "local-servers:restart", "local-servers:delete"],
+    remote: &[],
+    events: &[],
+    register,
+};
 
-fn register(_registry: &mut Registry, _context: &Context) {}
+/// `localServers` of the app: `None` in a local server child.
+struct Shared(Option<Arc<LocalServers>>);
+
+/// The servers on this computer (made once per app; `None` in a local server child).
+pub fn local_server_service(context: &Context) -> Option<Arc<LocalServers>> {
+    context.shared(|context| Shared(context.local_server_child.is_none().then(|| build(context)))).0.clone()
+}
+
+fn register(registry: &mut Registry, context: &Context) {
+    let servers = local_server_service(context);
+    if let Some(servers) = &servers {
+        install_local_servers(context, Arc::new(Life(Arc::clone(servers))));
+        // `centralAuth.on("changed", () => Effect.runFork(localServers.accountChanged()))`.
+        let changed = Arc::clone(servers);
+        context
+            .services
+            .account_events()
+            .subscribe(move |name, _| {
+                if name == "changed"
+                    && let Ok(runtime) = tokio::runtime::Handle::try_current()
+                {
+                    let servers = Arc::clone(&changed);
+                    runtime.spawn(async move { servers.account_changed().await });
+                }
+            })
+            .keep();
+        // `remoteServers.setThisComputerMembersListener((serverId) => localServers.sendMembers(serverId))`.
+        let members = Arc::clone(servers);
+        app_servers(context)
+            .manager
+            .set_this_computer_members_listener(move |server_id| members.send_members(server_id));
+    }
+    for channel in local_servers::CHANNELS {
+        let servers = servers.clone();
+        registry.register(channel, move |call| {
+            let servers = servers.clone();
+            spawned(async move {
+                local_servers::call(servers.as_ref(), &call.method, &call.params).await.map_err(ServiceError::new)
+            })
+        });
+    }
+}
+
+fn build(context: &Context) -> Arc<LocalServers> {
+    let user_data = context.user_data.clone();
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let executable = std::env::current_exe().map(|path| path.to_string_lossy().into_owned()).unwrap_or_default();
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    LocalServers::new(LocalServersOptions {
+        registry_path: user_data.join(local_servers::registry::LOCAL_SERVERS_FILE),
+        user_data_root: user_data.join("local-servers"),
+        agent_root: home.unwrap_or_default().join("CodeBot").join("Servers"),
+        runtime_root: codebot_provider_admin::admin::runtime_root(&user_data),
+        executable,
+        args: sandbox_arguments(&argv),
+        parent_env: std::env::vars().collect(),
+        windows: cfg!(windows),
+        servers: Arc::new(Servers(context.clone())),
+        account: Arc::new(Account(context.services.clone())),
+        cipher: Arc::new(SecretCipher(context.cipher(MAC_SECURE_STORAGE_UNAVAILABLE))),
+        spawn: Arc::new(process::ProcessSpawn),
+        log: Arc::new(Log),
+        system: Arc::new(process::OsSystem { trash: Arc::new(trash) }),
+    })
+}
+
+/// `shell.trashItem(path)`.
+fn trash(path: PathBuf) -> Result<(), String> {
+    codebot_workspace::desktop::Desktop::trash(&codebot_workspace::desktop::SystemDesktop, &path)
+}
+
+struct Life(Arc<LocalServers>);
+
+impl LocalServerLife for Life {
+    fn load(&self) -> LifeFuture<'_> {
+        self.0.load();
+        Box::pin(async { Ok(()) })
+    }
+    fn initialize(&self) -> LifeFuture<'_> {
+        Box::pin(async move {
+            self.0.initialize().await;
+            Ok(())
+        })
+    }
+    fn account_changed(&self) -> LifeFuture<'_> {
+        Box::pin(async move {
+            self.0.account_changed().await;
+            Ok(())
+        })
+    }
+    fn stop(&self) -> LifeFuture<'_> {
+        Box::pin(async move {
+            self.0.stop().await;
+            Ok(())
+        })
+    }
+}
+
+/// The remote server manager of the app.
+struct Servers(Context);
+
+impl ServersPort for Servers {
+    fn set_this_computer_servers(&self, server_ids: Vec<String>) {
+        app_servers(&self.0).manager.set_this_computer_servers(server_ids);
+    }
+    fn set_registered_this_computer_servers(&self, server_ids: Vec<String>) {
+        app_servers(&self.0).manager.set_registered_this_computer_servers(server_ids);
+    }
+    fn attach_local_server(&self, _input: Value) -> Fut<'_, Result<Value, String>> {
+        // SRV1: `RemoteServerManager::attach_local_server` (remote-server-manager.ts `attachLocalServer`).
+        Box::pin(async { Err("The remote server manager cannot join a server on this computer yet.".to_owned()) })
+    }
+    fn detach_local_server(&self, _server_id: String, _forget: bool) -> Fut<'_, Result<(), String>> {
+        // SRV1: `RemoteServerManager::detach_local_server`; nothing is attached until then.
+        Box::pin(async { Ok(()) })
+    }
+}
+
+/// `account` of the `LocalServers` options (`centralAuth`).
+struct Account(AppServices);
+
+impl AccountPort for Account {
+    fn account_id(&self) -> Fut<'_, Option<String>> {
+        Box::pin(async move {
+            let state = self.0.account().get_state().await.ok()?;
+            if state["status"] != "signed_in" {
+                return None;
+            }
+            state["user"]["id"].as_str().map(str::to_owned)
+        })
+    }
+    fn register(&self, input: Value) -> Fut<'_, Result<(), String>> {
+        Box::pin(async move {
+            self.0.account().register_remote_host(input).await.map(|_| ()).map_err(|error| error.message)
+        })
+    }
+    fn credential(&self, host_id: String) -> Fut<'_, Option<String>> {
+        Box::pin(async move {
+            self.0.account().host_site_credential(&host_id).await.map(|credential| credential.machine_token)
+        })
+    }
+    fn list_members(&self, host_id: String) -> Fut<'_, Result<Vec<Value>, String>> {
+        Box::pin(async move { self.0.account().list_remote_members(&host_id).await.map_err(|error| error.message) })
+    }
+    fn remove(&self, host_id: String) -> Fut<'_, Result<(), String>> {
+        // Electron also counts a 403 or 404 (`isHostNotOnAccount`) as removed; the Rust account error has no status.
+        Box::pin(
+            async move { self.0.account().remove_owned_remote_host(&host_id).await.map_err(|error| error.message) },
+        )
+    }
+    fn api_origin(&self) -> Fut<'_, String> {
+        Box::pin(async move {
+            let api = self.0.account().resolve_api_url("/").await.unwrap_or_default();
+            url::Url::parse(&api).map(|api| api.origin().ascii_serialization()).unwrap_or_default()
+        })
+    }
+    fn request_authorized(&self, path: String, init: Value) -> Fut<'_, Result<Value, String>> {
+        Box::pin(async move {
+            let headers = init["headers"].as_object().map_or_else(Vec::new, |headers| {
+                headers
+                    .iter()
+                    .map(|(name, value)| (name.clone(), value.as_str().unwrap_or_default().to_owned()))
+                    .collect()
+            });
+            let request = AuthRequest {
+                method: init["method"].as_str().unwrap_or("GET").to_owned(),
+                headers,
+                body: init["body"].as_str().map(str::to_owned),
+                form: None,
+            };
+            self.0.account().request_authorized(&path, request, None).await.map_err(|error| error.message)
+        })
+    }
+    fn download_authorized(&self, path: String) -> Fut<'_, Result<Vec<u8>, String>> {
+        Box::pin(async move { self.0.account().download_authorized(&path, None).await.map_err(|error| error.message) })
+    }
+}
+
+/// `safeStorageCipher("error.app.macSecureStorageUnavailable")`.
+struct SecretCipher(codebot_services::secret_cipher::AppCipher);
+
+impl CipherPort for SecretCipher {
+    fn encrypt(&self, plain: &str) -> Result<Vec<u8>, String> {
+        self.0.encrypt(plain).map_err(|error| error.message)
+    }
+    fn decrypt(&self, bytes: &[u8]) -> Result<String, String> {
+        self.0.decrypt(bytes).map_err(|error| error.message)
+    }
+}
+
+/// `logger.info(message)`, `logger.warn(message, detail)`.
+struct Log;
+
+impl LogPort for Log {
+    fn info(&self, message: &str) {
+        tracing::info!("{message}");
+    }
+    fn warn(&self, message: &str, detail: Option<Value>) {
+        match detail {
+            Some(detail) => tracing::warn!(%detail, "{message}"),
+            None => tracing::warn!("{message}"),
+        }
+    }
+}

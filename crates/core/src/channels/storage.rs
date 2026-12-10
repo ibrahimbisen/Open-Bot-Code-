@@ -1,17 +1,21 @@
-//! `storage` (`IPC_ENDPOINTS.storage`), owner CORE3. Electron: `src/main/ipc/storage-handlers.ts`.
+//! `storage` (`IPC_ENDPOINTS.storage`), owner CORE3-B (from CORE3). Electron: `src/main/ipc/storage-handlers.ts`.
 //!
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
 //!
-//! `storage:get-machine-metrics` and `:get-machine-load` are the shell's (`routes.rs`). The other channels need the
-//! storage scanner (`StorageUsageService`, `LibraryFoldersService`) and are not ported yet; `storage:open-location`
-//! is here.
+//! `storage:get-machine-metrics` and `:get-machine-load` are the shell's (`routes.rs`). Here: the disk, the agent's
+//! folder and the provider runtimes that can go (`providerRuntimes.removableRuntimes()` of PROV-ADMIN's
+//! `ProviderRuntimeManager`). Not ported yet: the storage scanner (`StorageUsageService`: `storage:get-usage`,
+//! `:delete-file`, `:clear`), `LibraryFoldersService` (`:get-library-folders`, `:change-library-folders`) and
+//! `storage:open-file` (`openAttachmentForServer`).
 use super::{Context, Group};
 use crate::agent_groups::{Failure, inputs};
 use codebot_app_services::{AppServices, RemoteRequestInit};
 use codebot_bridge::protocol::RpcError;
 use codebot_bridge::server::{Call, Registry};
 use serde_json::{Map, Value, json};
+use codebot_provider_admin::manager::RemovableRuntimes;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// `storage:get-disk`: the free and whole size of the disk that holds the data folder (`storage.disk()`).
 pub const GET_DISK: &str = "storage:get-disk";
@@ -23,6 +27,10 @@ pub const DISK_CAPABILITY: &str = "storage-disk-v1";
 pub const DISK_ROUTE: &str = "/v1/storage/disk";
 /// `storage:open-location`: opens the agent's workspace folder in the file manager (`shell.openPath`).
 pub const OPEN_LOCATION: &str = "storage:open-location";
+/// `storage:get-removable-runtimes`, `storage:remove-removable-runtimes`: `{ bytes, providers }` of the old runtime
+/// versions and the downloads of providers that are off.
+pub const GET_REMOVABLE_RUNTIMES: &str = "storage:get-removable-runtimes";
+pub const REMOVE_REMOVABLE_RUNTIMES: &str = "storage:remove-removable-runtimes";
 /// `sourceText("error.storage.agentMissing")`.
 pub const AGENT_MISSING: &str = "The agent does not exist.";
 /// `Number.MAX_SAFE_INTEGER`.
@@ -30,7 +38,12 @@ const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
 
 pub const GROUP: Group = Group {
     name: "storage",
-    requests: &["storage:get-disk", "storage:open-location"],
+    requests: &[
+        "storage:get-disk",
+        "storage:open-location",
+        "storage:get-removable-runtimes",
+        "storage:remove-removable-runtimes",
+    ],
     remote: &["storage:get-disk"],
     events: &[],
     register,
@@ -42,6 +55,24 @@ fn register(registry: &mut Registry, context: &Context) {
     let disk_services = services.clone();
     registry.register(GET_DISK, move |call: Call| get_disk(data.clone(), disk_services.clone(), call.params));
     registry.register(OPEN_LOCATION, move |call: Call| open_location(services.clone(), call.params));
+    let admin = super::provider_admin::provider_admin(context);
+    let reader = Arc::clone(&admin);
+    registry.register(GET_REMOVABLE_RUNTIMES, move |_call: Call| {
+        let admin = Arc::clone(&reader);
+        async move { Ok::<_, RpcError>(removable(&admin.runtimes().removable_runtimes().await)) }
+    });
+    registry.register(REMOVE_REMOVABLE_RUNTIMES, move |_call: Call| {
+        let admin = Arc::clone(&admin);
+        async move {
+            let left = admin.runtimes().remove_removable_runtimes().await.map_err(RpcError::from)?;
+            Ok::<_, RpcError>(removable(&left))
+        }
+    });
+}
+
+/// `RemovableRuntimes` as the renderer reads it.
+fn removable(runtimes: &RemovableRuntimes) -> Value {
+    json!({ "bytes": runtimes.bytes, "providers": runtimes.providers })
 }
 
 /// `parseOpenStorageLocationInput`, then the agent's `workspacePath` through `shell.openPath`: its error text, if
@@ -128,6 +159,12 @@ fn byte_count(value: &Value) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn removable_runtimes_are_bytes_and_providers() {
+        let runtimes = RemovableRuntimes { bytes: 42, providers: vec!["codex", "grok"] };
+        assert_eq!(removable(&runtimes), json!({ "bytes": 42, "providers": ["codex", "grok"] }));
+    }
 
     #[test]
     fn the_location_request_is_that_of_the_contract() {

@@ -1,11 +1,13 @@
 //! `projects` (`IPC_ENDPOINTS.projects`), owner WF-PORT. Electron: `src/main/ipc/project-handlers.ts`. The project
 //! service and its handlers are in `codebot_workflow_app` (`projects`); `projects:choose-folder` opens the folder
-//! dialog of the shell (`context.services.shell()`).
+//! dialog of the shell (`context.services.shell()`) through the app's one `FolderPicker`. The projects are the source of
+//! the shared `ProjectContexts` (W-12).
 //!
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
 use super::{Context, Group};
 use codebot_bridge::server::Registry;
-use codebot_workflow_app::{WorkflowApp, WorkflowAppConfig};
+use codebot_workflow_app::{PickFuture, WorkflowApp, WorkflowAppConfig};
+use codebot_workspace_app::ports::{FolderPicker, ProjectContexts};
 use std::sync::Arc;
 
 pub const GROUP: Group = Group {
@@ -36,7 +38,31 @@ pub const GROUP: Group = Group {
         "projects:list-activity",
         "projects:choose-folder",
     ],
-    remote: &[],
+    remote: &[
+        "projects:list",
+        "projects:get",
+        "projects:create",
+        "projects:update",
+        "projects:set-provider-use",
+        "projects:archive",
+        "projects:restore",
+        "projects:delete",
+        "projects:add-folder",
+        "projects:remove-folder",
+        "projects:create-agent",
+        "projects:update-agent",
+        "projects:add-agent",
+        "projects:set-agent-workspace",
+        "projects:remove-agent",
+        "projects:list-chats",
+        "projects:get-chat",
+        "projects:search-chats",
+        "projects:start-chat",
+        "projects:set-chat-archived",
+        "projects:set-chat-pinned",
+        "projects:set-chat-runtime",
+        "projects:list-activity",
+    ],
     events: &["projects:changed", "projects:chats-changed", "projects:activity-changed"],
     register,
 };
@@ -64,6 +90,19 @@ pub(crate) fn projects(context: &Context) -> Arc<Projects> {
 
 fn register(registry: &mut Registry, context: &Context) {
     let app = Arc::clone(&projects(context).0);
+    // `pickFolder`: one folder dialog of the app at a time, shared with the agent and channel folders.
+    let picker = context.shared(|_| FolderPicker::default());
+    let shell_services = context.services.clone();
+    app.set_folder_picker(Arc::new(move |options: serde_json::Value| -> PickFuture {
+        let picker = Arc::clone(&picker);
+        let shell = shell_services.shell();
+        Box::pin(async move { picker.pick(shell, options).await })
+    }));
+    // `setAgentProjectContextSource((agentId) => this.#contextOf(agentId))` (the project service's constructor), read
+    // by the agent folders; `setAgentProjectContextSource(() => null)` when the projects stop.
+    let contexts = context.shared(|_| ProjectContexts::default());
+    let source = app.project_contexts();
+    contexts.set(Arc::new(move |agent_id: &str| source.agent_project_context(agent_id)));
     codebot_workflow_app::register(registry, &app);
     // Electron starts the project service with the app (`projects.start()`), before the window asks for the list.
     let starting = Arc::clone(&app);
@@ -93,5 +132,8 @@ fn register(registry: &mut Registry, context: &Context) {
             }
         })
         .keep();
-    context.on_shutdown(TEARDOWN_ORDER, "the projects", move || async move { app.stop() });
+    context.on_shutdown(TEARDOWN_ORDER, "the projects", move || async move {
+        app.stop();
+        contexts.clear();
+    });
 }

@@ -38,20 +38,26 @@ async fn rp009_a_crm_change_reaches_the_app_windows() {
     tokio::spawn(serve(BufReader::new(sr), sw, services.registry, ServerConfig::default(), CancellationToken::new()));
     let (cr, mut write) = tokio::io::split(client);
     let mut lines = BufReader::new(cr).lines();
+    // The app's renderer is connected: an agent channel call first, so the host keeps the connection for its events
+    // (`AgentHost::remember`; without it the host sends to no window, as Electron with no window). Its answer does not
+    // matter here.
+    let connect = json!({ "id": 1, "method": "agent:get-sidebar-layout", "params": { "serverId": "local" } });
+    write.write_all(format!("{connect}\n").as_bytes()).await.unwrap();
     let params = json!({ "serverId": "local", "payload": { "enabled": true } });
-    let request = json!({ "id": 1, "method": "crm:set-settings", "params": params });
+    let request = json!({ "id": 2, "method": "crm:set-settings", "params": params });
     write.write_all(format!("{request}\n").as_bytes()).await.unwrap();
-    let answer = loop {
-        let line = tokio::time::timeout(Duration::from_secs(10), lines.next_line()).await.unwrap().unwrap().unwrap();
+    // The event may come as an `agent:event` frame on this connection (the host's path) or through the app events
+    // (`Context::emit`, the core's path): either counts.
+    let mut answer = Value::Null;
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while tokio::time::Instant::now() < deadline && !(answer != Value::Null && crm_changed(&events)) {
+        let Ok(Ok(Some(line))) = tokio::time::timeout(Duration::from_millis(200), lines.next_line()).await else { continue };
         let message: Value = serde_json::from_str(&line).unwrap();
-        if message["id"] == 1 {
-            break message;
+        if message["id"] == 2 {
+            answer = message;
+        } else if let Some(name) = message["event"].as_str() {
+            events.lock().unwrap().push((name.to_string(), message["payload"].clone()));
         }
-    };
-    let mut waited = 0;
-    while !crm_changed(&events) && waited < 20 {
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        waited += 1;
     }
     tokio::time::timeout(Duration::from_secs(10), background.shutdown()).await.expect("the background stops");
     assert_eq!(answer["result"], json!({ "enabled": true }), "{answer}");
