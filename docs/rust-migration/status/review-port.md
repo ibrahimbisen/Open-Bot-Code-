@@ -8,24 +8,27 @@ Kept by REVIEW-PORT (independent reviewer). Each bug has a failing test, marked 
 Severity: critical (trust boundary, data loss, secret leak), high (wrong data written or a boot channel broken), medium
 (wrong result or event that the user sees), low (edge case, text, order).
 
-## Handoff (REVIEW-PORT, 2026-12-10 04:38)
+## Handoff (REVIEW-PORT, 2026-12-10 04:51)
 
-- Open: RP-003 (shell part; `cargo test -p codebot-tauri-shell --bin codebot-tauri-shell windows::` with
-  `CODEBOT_SHELL_TEST=1`, run `shell-3.log`; two earlier runs stopped on SHELL-FEAT's untracked `protocols.rs`),
-  RP-005, RP-006 (Windows run), RP-009 (CRM notice), RP-013 ((a) 26 and (b) 112 pass on the working tree at 04:33,
-  recheck on the committed tree; (c) 66 `agent:*`/`background-processes:*` rows, RT-WIRE3), RP-014/RP-015 (Windows
-  run), RP-016 (host installed but not started before the first renderer agent call; RT-WIRE3), RP-017 (MSG3,
-  Bitwarden; CATALOG and CONN fixes still uncommitted), RP-018 (project lock), RP-019 (workflow folders text),
-  RP-020 (low: only seams of other parts left), RP-021 (template publish secret check; CATALOG fix in working tree,
-  they removed the test's ignore), RP-022 (turn engine and ACP facade redactors never get the registered secrets;
-  RT-WIRE3, CLIENT).
-- Test safety: W-14, W-15 (CORE3 fix still open: Electron passes `--system-key-store` to the sidecar in e2e too),
-  W-16 (notification previews, phone pushes, `workflows:export-file` when ported).
-- Next: review SHELL-FEAT `features/protocols.rs` when it commits (attachment ids, `sandbox` CSP for documents,
-  `nosniff`, ranges); recheck RP-013 (a)(b) on the committed tree; RP-021 and RP-017 when CATALOG commits; the
-  `git log` review every ~45 minutes (last: 04:36).
-- Logs: `$OBC/logs/review-port/` (`core-qa-2.log`, `templates-1.log`, `agent-delete-1.log`, `shell-3.log`,
-  `voice-shell-1.log`, `local-only-*.txt`).
+- Fixed this hour: RP-003 (shell `windows::` 5 passed), RP-021 (`1b07fa0ba`, test passes without `#[ignore]`).
+- Open: RP-005, RP-006 (Windows run), RP-009 (CRM notice), RP-013 ((a) 26 and (b) 112 pass on the working tree at
+  04:33; PREFS `prefs/remote.rs`, WF-PORT `workflows/remote.rs`, CONN vault still uncommitted; (c) 66
+  `agent:*`/`background-processes:*` rows, RT-WIRE3), RP-014/RP-015 (Windows run), RP-016 (host starts only at the
+  first renderer agent call; RT-WIRE3), RP-017 (MSG3 private redactor still in `messaging-app/src/app.rs:116` after
+  `63e269b78`; Bitwarden part staged by CONN, 4 places left; CATALOG custom agents/CRM uncommitted), RP-018 (project
+  lock; also the provider part, AGENT-PROV `failover.rs:128`), RP-019, RP-020 (low), RP-022 (unchanged:
+  `runtime/src/turn_lifecycle.rs:332`, `providers/src/acp_facade.rs:382`).
+- Security, needs a user decision: W-17 (renderer file paths: import/upload, outside previews, folder grants, browser
+  drops, external-link app path; TS and Rust alike; proposal: opaque ids from main-side dialogs and drops).
+- Test safety: W-14 (debug shell uses the real key store outside test mode; unchanged), W-15 (guarded by QA-E2E),
+  W-16, W-18 (a by-hand shell run downloads Bun/OpenCode from npm; PROV-ADMIN, CORE3), W-19 (low, SHELL-FEAT protocol
+  CORS origin in debug builds; file uncommitted).
+- Running: `msg-qa-2.log` (`cargo test -p codebot-messaging-app --test qa_review_secrets -- --ignored`, RP-017 MSG3),
+  waiting for a cargo lane.
+- Next: RP-013 (a)(b) on the committed tree; RP-017 when MSG3/CONN/CATALOG commit; SHELL-FEAT `protocols.rs` when
+  committed (W-19); the `git log` review every ~45 minutes (last: 04:51).
+- Logs: `$OBC/logs/review-port/` (`core-qa-2.log`, `templates-2.log`, `shell-3.log`, `msg-qa-2.log`,
+  `agent-delete-1.log`).
 
 ## Open
 
