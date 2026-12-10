@@ -110,6 +110,7 @@ Rules of the split:
 | Cloud speech (xAI, ElevenLabs) | `cloud_speech.rs` | Done |
 | Live voice (`voice:start-live`, `stop-live`, `keep-recording`, `voice:live-event`) | `live.rs`, through `AgentService` and `RemoteServers` of `codebot_app_services` | Done; the windows are tracked through `sender`, `voice:live.release` and `voice:live.destroyed` (CORE3 `windows.rs`) |
 | `#liveVoiceRelayed` and the drain port `hooks.liveVoiceRelayed` | `crates/agent-host/src/live_voice.rs` | Done; it answers `null` until the agent service's live voice engine runs |
+| The agent service's live voice engine (`LiveVoice` of `src/backend/agent/live-voice.ts`): session start and stop, the SDP offer and answer (the audio itself goes over WebRTC between the renderer and OpenAI), transcripts, the `codebot.ask_agent` relay, answers said aloud (`thread/realtime/appendSpeech`), queued notice, long-answer summaries, aborted requests, `ended` events | `crates/agent-host/src/live_voice/engine.rs` (engine), `js_text.rs` (JS string rules, `speechTextFromMarkdown`), `toolless.rs` (`startToolless`, `toollessConfig`, `stopToolless`, temp folder), `host_hooks.rs` (`LiveVoiceService`: the hooks over the host, `observe` before each agent event) | Done and tested; not reachable yet: needs the host slot, the `service.rs` forwarding and the seams (`LiveVoiceSeams`: relay, send, summarize, other accounts) from RT-WIRE3 and AGENT-PROV |
 
 Tests: each one replays fixtures recorded from the real TypeScript code, using test audio that the recorder generates
 and local mocks only.
@@ -122,39 +123,51 @@ and local mocks only.
 - `tests/live_parity.rs` (`ts/record-live.ts` with the preload `ts/voice-b-electron-stub.ts`, `ts-live.json`) has 26
   cases. It calls the real handlers through `ipcMain.handle`, with a fake agent service, fake remote servers and fake
   windows.
+- `crates/agent-host/tests/live_voice_parity.rs` (`crates/agent-host/tests/ts/record-live-voice.ts`,
+  `ts-live-voice.json`) has 50 engine cases and 20 `speechTextFromMarkdown` cases. The recorder drives the real
+  `LiveVoice` class with fake hooks, one fake Codex app-server client per session and a fake clock (2 s, 20 s); the
+  test replays the steps on the Rust engine and compares, after each step, the client calls (requests, answers to
+  server requests, start, notify), the hook calls, the live events and the ends of start, stop and dispose. A client's
+  `stop` is compared as a count per step (TypeScript calls it before the `ended` event, Rust in a task). A changed
+  fixture value makes the test fail (checked).
 
-Open: local live voice needs RT-WIRE3 to forward `AgentService::{start_live_voice, stop_live_voice,
-prepare_voice_recording}`, to port the live voice engine (`src/backend/agent/live-voice.ts`), and to publish
-`liveVoice` on `agent_events` (the ask is in `integration-health.md`). For remote live voice, SRV1 already publishes
-`liveVoice` on `server_events` (`crates/servers/src/events.rs`).
+### Handoff (VOICE-B, 2026-12-10, second session)
 
-### Handoff (VOICE-B, 2026-12-10, work paused)
-
-- Done, with tests passing: `stream_parity` (2/2), `server_parity` (2/2), `cloud_speech_parity` (2/2) and
-  `live_parity` (2/2), plus the lib unit tests of stream, server, cloud_speech and live. All fixtures are recorded.
+- Done:
+  - Baseline green: `cargo test -p codebot-voice --lib --test live_parity --test stream_parity --test server_parity
+    --test cloud_speech_parity` (22 lib + 4 x 2), `cargo clippy -p codebot-voice --all-targets -- -D warnings` clean.
+  - The live voice engine port (commits `ebfb2f1e2`, recorder `dd2d13146`): `cargo test -p codebot-agent-host --test live_voice_parity` 2/2
+    (50 + 20 cases), `cargo test -p codebot-agent-host --lib -- live_voice` 6/6 (the `LiveVoiceRelayed` store and port
+    tests of the first session now run too).
+  - `live_voice::install(host)` returns the `LiveVoiceService` and registers its `observe` as a before-stage of
+    `#emit` (the only before-stage so far; later stages keep the TS order: restart activity, usage pools, live voice,
+    steer after turn start, browser).
+  - The voice group's 34 rows stay TAURI (`ipc-coverage.ts`: 920 of 995 TAURI); no channel changed.
 - Not finished:
-  - `cargo clippy -p codebot-voice -p codebot-agent-host --lib --tests -- -D warnings` was stopped before it ended,
-    so it still needs a run.
-  - The unit tests of `crates/agent-host/src/live_voice.rs` (`LiveVoiceRelayed::{record, get}`, `register_ports`,
-    `install`, `live_voice_relayed`) have not run. The last try failed on others' code: `reads.rs:122` uses
-    `crate::mailbox`, which is behind `mailbox-wip`. The module itself compiled (`cargo check -p
-    codebot-agent-host --lib --tests` was clean before that break).
+  - `cargo clippy -p codebot-agent-host --all-targets -- -D warnings` stops on two lints in RT-WIRE3's files
+    (`conversation.rs:112` redundant closure, `host.rs:622` collapsible if). With those two lints allowed, see below.
 - Next steps, in order:
-  1. Run clippy as above.
-  2. Run `cargo test -p codebot-agent-host --lib -- live_voice`.
-  3. Confirm that AGENT-ENGINES uses `live_voice::live_voice_relayed` for the queue-controls steer.
-  4. If RT-WIRE3 wants it, port the agent service's live voice engine (`src/backend/agent/live-voice.ts`). Its
-     `send` hook must record into the `Arc<LiveVoiceRelayed>` that `live_voice::install` returns.
-- Open requests:
-  - RT-WIRE3: forward the three `AgentService` live voice methods, port the engine, and publish `liveVoice` on
-    `agent_events`.
-  - CORE3: done (`windows.rs`).
-  - SRV1: done.
-- Edits outside `crates/voice`: `crates/agent-host/src/lib.rs` (`pub mod live_voice;` and `live_voice::install(host);`
-  in `install_parts`), and in `crates/voice/src/live.rs`, set and map handling for a session id that comes twice.
-- VOICE's state: as of its last messages, VOICE owns the other rows, `Cargo.toml` (it added `tokio` test-util and
-  `async-trait` as dev-dependencies) and `rpc.rs`. It changed `http.rs` CALLS to `.no_proxy()` and the voice-server
-  regexes to `(?i-u)`. Its own handoff is VOICE's to write.
+  1. When RT-WIRE3 adds the host slot and the `service.rs` forwarding, and the seams are installed: an end-to-end
+     test over `AgentService::start_live_voice` with a fake Codex client from the seams (the engine cases already
+     cover the behavior).
+  2. Read `integration-health.md` for answers to the 2026-12-10 VOICE-B request.
+- Open requests (all in `integration-health.md`, 2026-12-10 VOICE-B, the newest entry):
+  - RT-WIRE3: host slot for `LiveVoiceService`, `service.rs` forwarding of `start_live_voice` / `stop_live_voice`,
+    `LiveVoiceSeams::send` (`#sendUserMessage` with `relayed`, recording into `relayed()`), `dispose` at the stop.
+  - AGENT-PROV: `LiveVoiceSeams::{relay, summarize, other_accounts}` (Codex profile client, side model,
+    `generateTextWithoutTools`, `otherCodexAccounts`).
+  - AGENT-MAILBOX / AGENT-ENGINES: the runtime steer port `live_voice_relayed` has no host answer; use
+    `live_voice::live_voice_relayed`.
+- How to run the tests (from `repo`, env from `tools/env.sh`):
+  - `$OBC/tools/heavy.sh cargo test -p codebot-voice --offline --lib --test live_parity --test stream_parity --test
+    server_parity --test cloud_speech_parity`
+  - `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --test live_voice_parity`
+  - `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --lib -- live_voice`
+  - Record again: `$OBC/tools/heavy.sh bun crates/agent-host/tests/ts/record-live-voice.ts` (deterministic: two runs
+    give the same file).
+- Edits outside `crates/voice`: `crates/agent-host/src/live_voice.rs` and `crates/agent-host/src/live_voice/` (mine),
+  `crates/agent-host/src/lib.rs` (`pub mod live_voice;` and `live_voice::install(host);`, first session). The
+  first-session note on VOICE's `Cargo.toml`, `rpc.rs` and `http.rs` still holds.
 
 ## Handoff (VOICE, 2026-12-10, second session)
 
