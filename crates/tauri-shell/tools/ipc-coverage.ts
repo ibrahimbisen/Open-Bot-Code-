@@ -53,11 +53,7 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
     rust: "parts",
     note: "Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS",
   },
-  providerRuntimes: {
-    owner: "providers",
-    rust: "none",
-    note: "`provider-runtime-manager.ts` (provider CLI downloads)",
-  },
+  providerRuntimes: { owner: "provider-admin (`crates/provider-admin`)", rust: "all" },
   voice: { owner: "new crate or core", rust: "none", note: "speech models, transcription, live voice" },
   dynamicIsland: {
     owner: "shell `overlays/` + runtime",
@@ -97,7 +93,7 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
     rust: "most",
     note: "the marketplace calls (`skill-marketplace-service.ts`) are TS",
   },
-  customProviders: { owner: "providers", rust: "none", note: "`custom-provider-store.ts`" },
+  customProviders: { owner: "provider-admin (`crates/provider-admin`)", rust: "all" },
   providerDetection: {
     owner: "services (`models.*`)",
     rust: "parts",
@@ -110,11 +106,7 @@ const GROUPS: Readonly<Record<string, GroupPlan>> = {
   },
   acpRegistry: { owner: "providers", rust: "none", note: "`acp-registry.ts` (search, install)" },
   customAgents: { owner: "services (`agents.*`, secret stores)", rust: "most" },
-  providerAdmin: {
-    owner: "providers, claude, services",
-    rust: "parts",
-    note: "code login, credentials and provider instances are TS",
-  },
+  providerAdmin: { owner: "provider-admin (`crates/provider-admin`)", rust: "all" },
   messaging: {
     owner: "messaging, whatsapp",
     rust: "most",
@@ -240,7 +232,7 @@ const WORKERS: Readonly<Record<string, string>> = {
   app: "CORE3",
   maintenance: "CORE3",
   providers: "CLIENT",
-  providerRuntimes: "CLIENT",
+  providerRuntimes: "PROV-ADMIN",
   voice: "VOICE",
   dynamicIsland: "ISLAND-DOCK",
   browserDock: "ISLAND-DOCK",
@@ -252,12 +244,12 @@ const WORKERS: Readonly<Record<string, string>> = {
   leftover: "CATALOG",
   slashCommands: "CLIENT",
   skills: "CATALOG",
-  customProviders: "CLIENT",
+  customProviders: "PROV-ADMIN",
   providerDetection: "CLIENT",
   localModelServers: "CLIENT",
   acpRegistry: "CLIENT",
   customAgents: "CATALOG",
-  providerAdmin: "CLIENT",
+  providerAdmin: "PROV-ADMIN",
   messaging: "MSG3",
   hostAdmin: "HOSTADMIN",
   cloudSync: "AUTH-B",
@@ -592,7 +584,8 @@ function shellFeature(endpoint: Endpoint): string | undefined {
 function statusOf(endpoint: Endpoint, tauri: string | null): Exclude<Status, "TAURI-FLAG"> {
   if (!GROUPS[endpoint.group]) throw new Error(`group ${endpoint.group} has no plan in ipc-coverage.ts`);
   if (!WORKERS[endpoint.group]) throw new Error(`group ${endpoint.group} has no owner (WORKERS) in ipc-coverage.ts`);
-  if (shellFeature(endpoint)) return "SHELL-FEAT";
+  // A shell feature row counts once the shell answers it (SHELL-FEAT, 04:15: the updater); before, it is out of scope.
+  if (shellFeature(endpoint)) return tauri === null ? "SHELL-FEAT" : "TAURI";
   if (tauri === null) return "PORT";
   // The overlay windows are on by default (`overlays::enabled`; `CODEBOT_TAURI_OVERLAYS=0` turns them off).
   return "TAURI";
