@@ -1,0 +1,32 @@
+[package]
+name = "codebot-workflow-app"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The app channels of projects, workflows, routine results and the routine feed for the app without a TypeScript main process (the Tauri shell)"
+
+[lib]
+name = "codebot_workflow_app"
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+codebot-app-services = { path = "../app-services" }
+codebot-bridge = { path = "../bridge" }
+codebot-db = { path = "../db" }
+codebot-workflows = { path = "../workflows" }
+# The same SQLite build as codebot-db (one connection, shared through `MainDb`).
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+# preserve_order: answers keep the key order of the TypeScript objects; float_roundtrip: numbers read exactly.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
+uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
+tracing = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
