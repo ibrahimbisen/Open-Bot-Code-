@@ -236,6 +236,10 @@ impl HostApp {
                 service.unbind_changed_account(None);
                 return;
             }
+            // `services.remoteServers.syncRemoteHosts()` after `applySignedInAccount`, before the host start.
+            if let Err(error) = this.services.servers().sync_remote_hosts().await {
+                tracing::error!(error = %error.message, "Unable to synchronize the joined servers");
+            }
             let host = service.get_status();
             if host.configured && host.enabled_on_launch {
                 drop(_gate);

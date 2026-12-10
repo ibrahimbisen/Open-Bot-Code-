@@ -72,3 +72,46 @@ async fn account_routes_redeem_through_the_shared_account() {
     let (code, failed) = post(port, "/v1/auth/account", &json!({ "accountTicket": "used" })).await;
     assert_eq!((code, &failed["error"]), (500, &json!("Request failed.")));
 }
+
+/// The servers of the app: counts `syncRemoteHosts()`.
+struct Servers(Arc<std::sync::atomic::AtomicUsize>);
+
+#[async_trait]
+impl codebot_app_services::RemoteServers for Servers {
+    async fn sync_remote_hosts(&self) -> Result<(), ServiceError> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+/// `index.ts` `forwardCentralAuth`: a signed-in state (sign-in, profile edit) synchronizes the joined servers
+/// (`GET /v2/remote/hosts/`); a signed-out state does not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_signed_in_state_synchronizes_the_remote_hosts() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let services = AppServices::not_ready();
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    services.install_servers(Arc::new(Servers(Arc::clone(&calls))));
+    let app = HostApp::new(folder.path(), services.clone(), None);
+    app.bind();
+    let user = json!({ "id": "acct-1", "email": "ada@example.test", "name": "Ada" });
+    let seen = |expected: usize| {
+        let calls = Arc::clone(&calls);
+        async move {
+            for _ in 0..100 {
+                if calls.load(std::sync::atomic::Ordering::SeqCst) == expected {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            panic!("sync_remote_hosts ran {} times, expected {expected}", calls.load(std::sync::atomic::Ordering::SeqCst));
+        }
+    };
+    services.account_events().publish("changed", &json!([{ "status": "signed_in", "user": user }]));
+    seen(1).await;
+    services.account_events().publish("changed", &json!([{ "status": "signed_in", "user": user }]));
+    seen(2).await;
+    services.account_events().publish("changed", &json!([{ "status": "signed_out" }]));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 2);
+}

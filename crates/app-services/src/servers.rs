@@ -161,6 +161,12 @@ pub trait RemoteServers: Send + Sync {
         not_found()
     }
 
+    /// `syncRemoteHosts()` as far as this app has it: the account's host list is fetched (`GET /v2/remote/hosts/`), as
+    /// the signed-in branch of `index.ts` does. No servers: nothing to synchronize.
+    async fn sync_remote_hosts(&self) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
     /// `forgetSavedPictures()`: the saved pictures of the joined servers are removed (Electron's sign-out in
     /// `index.ts`). No servers: nothing is saved.
     async fn forget_saved_pictures(&self) {}

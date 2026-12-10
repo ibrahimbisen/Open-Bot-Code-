@@ -168,6 +168,10 @@ impl RemoteServers for RemoteServerManager {
             .map_err(service_error)
     }
 
+    async fn sync_remote_hosts(&self) -> Result<(), ServiceError> {
+        RemoteServerManager::sync_remote_hosts(self).await.map_err(service_error)
+    }
+
     async fn forget_saved_pictures(&self) {
         RemoteServerManager::forget_saved_pictures(self).await;
     }

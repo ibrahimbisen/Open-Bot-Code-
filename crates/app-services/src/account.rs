@@ -276,6 +276,11 @@ pub trait CentralAuth: Send + Sync {
         Err(sign_in_required())
     }
 
+    /// `listRemoteHosts()`: `GET /v2/remote/hosts/` (`RemoteHostSummary[]`, as JSON). Signed out: no token.
+    async fn list_remote_hosts(&self) -> Result<Vec<Value>, ServiceError> {
+        Err(sign_in_required())
+    }
+
     /// `removeOwnedRemoteHost(hostId)` (`DELETE /v2/remote/hosts/<id>/`; the `remove` of `LocalServerAccount`). A host
     /// that is not on the account (`isHostNotOnAccount`) fails with the reference `http/403/...` or `http/404/...`.
     async fn remove_owned_remote_host(&self, host_id: &str) -> Result<(), ServiceError> {

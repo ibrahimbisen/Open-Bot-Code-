@@ -407,6 +407,17 @@ impl RemoteServerManager {
         Ok(Value::Object(out))
     }
 
+    /// `syncRemoteHosts()` as far as this app has it (`#syncWebRtcHostsOnce`): the account's host list is fetched
+    /// (`transport.listHosts()`, `GET /v2/remote/hosts/`), at the same moments as in TS. The reconcile of the list
+    /// with the saved servers (`reconcileWebRtcHosts`, key handovers, member limit) needs the WebRTC transport and is
+    /// not ported.
+    pub async fn sync_remote_hosts(&self) -> Outcome<()> {
+        let inner = &self.0;
+        let _operation = inner.owned()?;
+        inner.config.services.account().list_remote_hosts().await?;
+        Ok(())
+    }
+
     /// `join({ inviteUrl })`.
     pub async fn join(&self, invite_url: &str) -> Outcome<Value> {
         let inner = &self.0;

@@ -17,6 +17,7 @@ path = "src/lib.rs"
 codebot-app-services = { path = "../app-services" }
 codebot-bridge = { path = "../bridge" }
 # The UI block rules of the router's cards (AGENT-TOOLS: `tools`).
+codebot-claude = { path = "../claude" }
 codebot-contracts = { path = "../contracts" }
 codebot-db = { path = "../db" }
 # The provider clients (Codex app-server), the model catalog and the CLI checks of ProviderRuntime (AGENT-PROV).

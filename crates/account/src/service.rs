@@ -157,6 +157,10 @@ impl AccountService for CentralAuth {
         CentralAuth::list_remote_members(self, host_id).await.map_err(service_error)
     }
 
+    async fn list_remote_hosts(&self) -> Result<Vec<Value>, ServiceError> {
+        CentralAuth::list_remote_hosts(self).await.map_err(service_error)
+    }
+
     async fn remove_owned_remote_host(&self, host_id: &str) -> Result<(), ServiceError> {
         CentralAuth::remove_owned_remote_host(self, host_id).await.map_err(service_error)
     }

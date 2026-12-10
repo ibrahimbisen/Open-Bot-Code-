@@ -17,6 +17,7 @@
 //! Owner: AGENT-PROV.
 pub mod acp_client;
 pub mod catalog;
+pub mod claude_client;
 pub mod cli;
 pub mod client;
 pub mod diagnostics;
@@ -272,6 +273,9 @@ impl ClientFactory for DriverFactory {
                 config.extra_env.extend(variables);
                 config.config_overrides = overrides;
                 Ok(Arc::new(client::CodexRuntimeClient::new(config)))
+            }
+            "claude" if claude_client::selected() => {
+                Ok(Arc::new(claude_client::ClaudeRuntimeClient::create(cli, request_timeout, context)))
             }
             other => acp_client::create(other, cli, request_timeout, context).ok_or_else(|| {
                 crate::texts::text_with(

@@ -882,6 +882,7 @@ dependencies = [
  "codebot-app-services",
  "codebot-bridge",
  "codebot-catalog",
+ "codebot-claude",
  "codebot-contracts",
  "codebot-db",
  "codebot-mcp",
