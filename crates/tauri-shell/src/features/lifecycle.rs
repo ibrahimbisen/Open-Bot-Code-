@@ -121,6 +121,11 @@ pub fn quitting(app: &AppHandle) -> bool {
     life(app).is_some_and(|early| early.life.quitting())
 }
 
+/// True while the close question of the main window is open (`closeConfirmationOpen`).
+pub fn close_confirmation_open(app: &AppHandle) -> bool {
+    life(app).is_some_and(|early| early.life.close_confirmation_open.load(Ordering::SeqCst))
+}
+
 /// `showMainWindow`: not after the quit started; macOS shows the app first; a minimized window comes back. The test
 /// mode (`shell::test_mode`) never shows or focuses a window.
 pub fn show_main_window(app: &AppHandle, window: &WebviewWindow) {

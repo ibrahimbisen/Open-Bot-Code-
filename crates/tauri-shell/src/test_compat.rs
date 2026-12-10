@@ -7,11 +7,11 @@
 //!   handler, the `tauri://drag-*` events, the shim and `shell_drop_path_kinds`); a text goes to WebKit.
 //! - `shell_test_appearance`: the app's appearance (dark, light or the system's), for the walk's dark screens.
 //! - [`pick_answer`]: the answer of `shell_pick_color` in the test mode (`CODEBOT_SHELL_TEST_PICK_COLOR`).
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::{shell, test_render};
 
@@ -203,7 +203,8 @@ async fn appearance(_webview: &tauri::Webview, _dark: Option<bool>) -> Result<Va
 }
 
 /// Whether `path` is one of the paths of `data` (for the tests).
-pub fn carries(data: &DragData, path: &Path) -> bool {
+#[cfg(test)]
+pub fn carries(data: &DragData, path: &std::path::Path) -> bool {
     matches!(data, DragData::Paths(paths) if paths.iter().any(|own| own == path))
 }
 
@@ -602,6 +603,8 @@ mod macos {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+    use std::path::Path;
 
     #[test]
     fn an_enter_step_takes_paths_or_a_text() {

@@ -31,6 +31,7 @@ pub mod start_recovery;
 pub mod text;
 pub mod tray;
 pub mod update_feed;
+pub mod workflow_notices;
 pub mod window_state;
 
 use std::path::Path;
@@ -300,6 +301,8 @@ pub fn start(app: &AppHandle, user_data: &Path) {
     if let (Some(native), Some(started)) = (app.try_state::<Arc<crate::native::Native>>(), app.try_state::<Started>()) {
         native.updates().start(started.update_feed.current().url.is_some());
     }
+    // `workflows.on("notice", forwardWorkflowNotice)`.
+    workflow_notices::start(app);
     #[cfg(target_os = "macos")]
     keys::install(app);
     power::start(app);

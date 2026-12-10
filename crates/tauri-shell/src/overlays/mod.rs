@@ -23,12 +23,15 @@ pub mod pointer;
 pub mod screens;
 mod tauri_host;
 
+// The window settings of each system are open to the shell's other overlay-like windows (WS-B's Computer Use
+// highlight): `macos::configure` (non-activating panel, level, spaces), `forward_pointer`; `windows_os` (tool window,
+// no activation, shape); `linux::configure_overlay`, `set_input_shape`.
 #[cfg(target_os = "linux")]
-mod linux;
+pub(crate) mod linux;
 #[cfg(target_os = "macos")]
-mod macos;
+pub(crate) mod macos;
 #[cfg(windows)]
-mod windows_os;
+pub(crate) mod windows_os;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};

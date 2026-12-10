@@ -113,6 +113,12 @@ impl Routes {
         }
     }
 
+    /// The notification preference now (`notificationPreference.get()`), for the shell's own desktop notifications
+    /// (`features::workflow_notices`).
+    pub async fn notification_preference(&self) -> NotificationPreference {
+        self.notifications.lock().await.get()
+    }
+
     /// `requestNotificationPermission`: on macOS the first time notifications are on, mark it and show the welcome
     /// notification (that is what makes macOS ask for permission).
     async fn request_permission<E: Effects>(

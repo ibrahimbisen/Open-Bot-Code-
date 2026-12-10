@@ -6,12 +6,17 @@
 //!   `voice:start-live` and `voice:stop-live` from `sender` (`watchLiveOwner(event.sender, ...)`). The shell writes the
 //!   caller's web view label there and replaces a value that the page sent ([`stamp`]), so a page never acts for
 //!   another window.
+//!   `local-model-servers:watch` reads it from `subscriber` too (`${event.sender.id}:${watchId}` of
+//!   `src/main/ipc/local-model-servers-handlers.ts`).
 //! - To whom: `explorer:changed` goes to the watching window only (`notify(event.sender)`). The core names it in the
 //!   `subscriber` field, which the shell removes before the page sees the change ([`addressed`]).
+//!   `local-model-servers:statuses` comes as `{ subscriber, payload }`: that window gets the `payload` only.
 //! - The end of a page: a window that starts to load another document (`did-start-navigation` of the main frame, not
 //!   in the same document) or loses its web content process (`render-process-gone`) ends its watches
 //!   (`workspace:explorer.release`) and its live voice sessions (`voice:live.release`). A window that closes
-//!   (`destroyed`) ends them too, with `voice:live.destroyed`, which also fails a live start that it still waits for.
+//!   (`destroyed`) ends them too, with `voice:live.destroyed`, which also fails a live start that it still waits for,
+//!   and ends its local model server watches (`local-model-servers:watch.release`; a reload keeps them, as Electron's
+//!   `sender.once("destroyed")`).
 //! - The main window's focus: `mainWindowFocus` `[focused]` on `AppServices::shell_events()` for the account's profile
 //!   refresh (`mainWindow.on("focus")` and `on("blur")` of `src/main/application-services.ts`, and once at the start
 //!   when the main window has the focus). A value is sent only when it changes.
@@ -19,6 +24,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 use codebot_app_services::MAIN_WINDOW_FOCUS;
+use codebot_core::channels::local_model_servers;
 use serde_json::{Value, json};
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
 use tauri::{AppHandle, Manager, Webview, Window, WindowEvent};
@@ -30,15 +36,20 @@ use crate::shell;
 const SUBSCRIBER: &str = "subscriber";
 
 /// For each core channel that keeps state for each window: the field of its params that names the calling window.
-pub const CALLER_FIELDS: [(&str, &str); 4] = [
+pub const CALLER_FIELDS: [(&str, &str); 5] = [
     ("explorer:watch", SUBSCRIBER),
     ("explorer:unwatch", SUBSCRIBER),
     ("voice:start-live", codebot_voice::live::SENDER_FIELD),
     ("voice:stop-live", codebot_voice::live::SENDER_FIELD),
+    ("local-model-servers:watch", local_model_servers::SUBSCRIBER),
 ];
 
 /// The event of the core that goes to one window only, named in its `subscriber` field.
 const WINDOW_EVENT: &str = "explorer:changed";
+
+/// The statuses of a local model server watch: `{ subscriber, payload }`, the window gets `payload`
+/// (`codebot_core::channels::local_model_servers`).
+const LOCAL_MODEL_STATUSES: &str = "local-model-servers:statuses";
 
 /// The core method that ends every watch of a window (`explorer.unwatchAll(id)`).
 pub const EXPLORER_RELEASE: &str = "workspace:explorer.release";
@@ -57,6 +68,12 @@ pub fn stamp(channel: &str, label: &str, mut params: Value) -> Value {
 /// The window that an event of the core is for, when it goes to one window only. The field that names it is removed
 /// from the event: the page gets the event of Electron.
 pub fn addressed(channel: &str, value: &mut Value) -> Option<String> {
+    if channel == LOCAL_MODEL_STATUSES {
+        let map = value.as_object_mut()?;
+        let Some(Value::String(label)) = map.get(local_model_servers::SUBSCRIBER).cloned() else { return None };
+        *value = map.remove("payload").unwrap_or(Value::Null);
+        return Some(label);
+    }
     if channel != WINDOW_EVENT {
         return None;
     }
@@ -66,11 +83,16 @@ pub fn addressed(channel: &str, value: &mut Value) -> Option<String> {
     }
 }
 
-/// The core calls that end what a window holds. `closed`: the window closed; else it loads another document or lost
-/// its web content process.
-pub fn release_calls(label: &str, closed: bool) -> [(&'static str, Value); 2] {
+/// The core calls that end what a window holds. `closed`: the window closed (its local model server watches end
+/// too); else it loads another document or lost its web content process.
+pub fn release_calls(label: &str, closed: bool) -> Vec<(&'static str, Value)> {
     let voice = if closed { codebot_voice::rpc::LIVE_DESTROYED } else { codebot_voice::rpc::LIVE_RELEASE };
-    [(EXPLORER_RELEASE, json!({ SUBSCRIBER: label })), (voice, json!({ "owner": label }))]
+    let mut calls = vec![(EXPLORER_RELEASE, json!({ SUBSCRIBER: label })), (voice, json!({ "owner": label }))];
+    if closed {
+        let field = local_model_servers::SUBSCRIBER;
+        calls.push((local_model_servers::RELEASE, json!({ field: label })));
+    }
+    calls
 }
 
 /// Sends the calls of [`release_calls`] to the core, in order, without waiting. Nothing before the core starts.
@@ -171,6 +193,12 @@ mod tests {
         let mut other = json!({ "subscriber": "main" });
         assert_eq!(addressed("voice:live-event", &mut other), None);
         assert_eq!(other, json!({ "subscriber": "main" }));
+        // The statuses of a local model server watch: the window gets the payload only.
+        let mut statuses = json!({ "subscriber": "chat-2", "payload": [{ "id": "ollama", "state": "online" }] });
+        assert_eq!(addressed(LOCAL_MODEL_STATUSES, &mut statuses).as_deref(), Some("chat-2"));
+        assert_eq!(statuses, json!([{ "id": "ollama", "state": "online" }]));
+        assert!(local_model_servers::GROUP.events.contains(&LOCAL_MODEL_STATUSES));
+        assert_eq!(stamp("local-model-servers:watch", "chat-2", json!({ "watchId": "w" }))["subscriber"], "chat-2");
     }
 
     #[test]
@@ -180,9 +208,17 @@ mod tests {
             [
                 ("workspace:explorer.release", json!({ "subscriber": "chat-1" })),
                 ("voice:live.destroyed", json!({ "owner": "chat-1" })),
+                ("local-model-servers:watch.release", json!({ "subscriber": "chat-1" })),
             ]
         );
-        assert_eq!(release_calls("main", false)[1], ("voice:live.release", json!({ "owner": "main" })));
+        // A new page keeps its local model server watches (Electron ends them when the window is destroyed only).
+        assert_eq!(
+            release_calls("main", false),
+            [
+                ("workspace:explorer.release", json!({ "subscriber": "main" })),
+                ("voice:live.release", json!({ "owner": "main" })),
+            ]
+        );
     }
 
     #[test]

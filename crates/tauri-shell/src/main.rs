@@ -52,6 +52,8 @@ mod update;
 mod velm;
 mod velm_save;
 mod windows;
+// WS's shell channels: `hidden-reload:answer` and `shell:process-memory` (the calling window's memory).
+mod ws_groups;
 // The web data of the windows in the test mode: a store per data folder, removed at the quit when asked.
 mod web_data;
 use core::Core;
@@ -126,6 +128,9 @@ async fn dispatch(
     }
     if browser::handles(&channel) {
         return browser::call(&app, webview.label(), &channel, &args).await;
+    }
+    if ws_groups::handles(&channel) {
+        return ws_groups::call(&app, webview.label(), &channel, &args).await;
     }
     if native::handles(&channel) {
         return native::call(&app, &native, &channel, &args).await;
@@ -207,13 +212,30 @@ async fn velm_save_file(
     Ok(json!({ "saved": saved }))
 }
 
-/// Renderer reports probe results / first paint. Writes JSON next to `SPIKE_REPORT_DIR` when set.
+/// The probe reports of the pages (`spike_report`) are a tool of development and test runs: a debug build, or the
+/// test mode (`CODEBOT_SHELL_TEST`). A release build outside the test mode refuses them (W-17 item 6).
+fn spike_report_allowed(debug_build: bool, test_mode: bool) -> bool {
+    debug_build || test_mode
+}
+
+/// The file of the report `kind` in `dir`: the page names it, so a plain name only (no folder, no `/` or `\`, no
+/// absolute path), as the render test's snapshots (`test_render::check_name`, W-17 item 6).
+fn spike_report_file(dir: &std::path::Path, kind: &str) -> Result<PathBuf, String> {
+    test_render::check_name(kind)?;
+    Ok(dir.join(format!("{kind}.json")))
+}
+
+/// Renderer reports probe results / first paint. Writes JSON next to `SPIKE_REPORT_DIR` when set. Debug builds and the
+/// test mode only ([`spike_report_allowed`]).
 #[tauri::command]
 fn spike_report(kind: String, data: String) -> Result<Value, String> {
+    if !spike_report_allowed(cfg!(debug_assertions), shell::test_mode()) {
+        return Err("spike_report is only available in debug builds and the test mode.".to_owned());
+    }
     let since_start_ms = STARTED.get().map_or(0, |t| t.elapsed().as_millis());
     eprintln!("[spike] {kind} at +{since_start_ms} ms: {} bytes", data.len());
     if let Ok(dir) = std::env::var("SPIKE_REPORT_DIR") {
-        let path = PathBuf::from(dir).join(format!("{kind}.json"));
+        let path = spike_report_file(std::path::Path::new(&dir), &kind)?;
         let body = format!("{{\"since_process_start_ms\":{since_start_ms},\"data\":{data}}}");
         std::fs::write(path, body).map_err(|e| e.to_string())?;
     }
@@ -324,6 +346,8 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
     features::start(handle, &user_data_dir(handle));
     // The agents' browser and the saved tabs (the browser program starts with the first tab).
     browser::start(handle, user_data_dir(handle));
+    // The hidden reload watch of the main window (WS; only when its policy is on).
+    ws_groups::start(handle);
     shell::open_main_window(handle)?;
     // The account's profile refresh hears of the main window's focus (`windows`): now, when it has the focus.
     windows::main_window_opened(handle);
@@ -400,6 +424,9 @@ fn main() {
     }
     // The app's context (its version, its resources); made once, because it holds the web assets.
     let context = tauri::generate_context!();
+    // The sign-in page file of the e2e runs (`CODEBOT_E2E_SIGN_IN_PAGE_FILE`, Electron's `signInPageOpener`): read
+    // once and taken out of the environment, so child processes do not get it. While the process has one thread.
+    codebot_core::channels::auth::take_sign_in_page_file();
     // A local server child (Electron's `localServerChild`: the desktop app started this executable with the
     // `CODEBOT_LOCAL_SERVER_*` variables; `codebot_local_server`, owner HEADLESS) runs the headless server only: no
     // windows, no Tauri. `take_child` sets variables, so it runs while the process has one thread.
@@ -531,4 +558,28 @@ fn main() {
         tauri::RunEvent::Reopen { .. } => features::lifecycle::on_reopen(handle),
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// W-17 item 6: the page names the report file, so only a plain name is written, inside `SPIKE_REPORT_DIR`.
+    #[test]
+    fn a_spike_report_is_written_only_under_a_plain_name() {
+        let dir = std::path::Path::new("/reports");
+        assert_eq!(spike_report_file(dir, "first-paint"), Ok(dir.join("first-paint.json")));
+        assert_eq!(spike_report_file(dir, "e2e-hello"), Ok(dir.join("e2e-hello.json")));
+        for kind in ["", "../escape", "a/b", "a\\b", "/etc/passwd", "C:\\x", "..\\up", "name with space", "x".repeat(200).as_str()] {
+            assert!(spike_report_file(dir, kind).is_err(), "{kind:?} must be refused");
+        }
+    }
+
+    /// W-17 item 6: a release build outside the test mode refuses the reports.
+    #[test]
+    fn spike_reports_only_in_debug_builds_and_the_test_mode() {
+        assert!(spike_report_allowed(true, false));
+        assert!(spike_report_allowed(false, true));
+        assert!(!spike_report_allowed(false, false));
+    }
 }

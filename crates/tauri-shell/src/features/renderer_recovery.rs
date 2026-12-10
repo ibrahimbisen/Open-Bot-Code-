@@ -11,6 +11,11 @@
 //! `on_web_content_process_terminate` in `main.rs`, no reason: a crash, a kill or the memory limit), Windows
 //! WebView2 `ProcessFailed` (kind "render process exited", with its reason), Linux WebKitGTK `web-process-terminated`
 //! (with its reason).
+//!
+//! The hidden reload of the main window (WS, `ws_groups/hidden_reload.rs`) reads the page's state here:
+//! `can_reload_main` (`canReload`), `main_page_busy` (`isLoading() || isCrashed()`), `main_page_navigated_at` (the
+//! last navigation) and runs `reload_main_in_new_process` (`reloadInNewRenderer`).
+use std::future::Future;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -26,6 +31,10 @@ pub const RELOAD_MAX: usize = 3;
 pub const RELOAD_WINDOW: Duration = Duration::from_millis(60_000);
 /// `RESTARTED_RENDERER_QUERY`.
 pub const RESTARTED_QUERY: &str = "restarted";
+/// `RENDERER_EXIT_WAIT_MS`: how long `reloadInNewRenderer` waits for the ended process.
+pub const EXIT_WAIT: Duration = Duration::from_millis(5_000);
+/// How often the wait looks at the page's state.
+const EXIT_POLL: Duration = Duration::from_millis(25);
 
 /// `RenderProcessGoneDetails.reason` of the platform's stop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +81,9 @@ pub struct State {
     crashed: bool,
     dialog_open: bool,
     ask_when_shown: bool,
+    loading: bool,
+    navigated_at: Option<Instant>,
+    expected_exit: bool,
 }
 
 impl State {
@@ -86,15 +98,22 @@ impl State {
     pub fn load_started(&mut self) {
         self.crashed = false;
         self.ask_when_shown = false;
+        self.loading = true;
     }
 
     pub fn load_finished(&mut self) {
         self.first_load_pending = false;
+        self.loading = false;
     }
 
-    /// The `render-process-gone` handler.
+    /// The `render-process-gone` handler. An expected stop (`isExpectedRendererExit`, the hidden reload's own) marks
+    /// the page stopped and nothing else.
     pub fn gone(&mut self, now: Instant, quitting: bool, reason: Reason) -> Step {
         self.crashed = true;
+        self.loading = false;
+        if self.expected_exit {
+            return Step::Ignore;
+        }
         self.reloads.retain(|time| now.saturating_duration_since(*time) < RELOAD_WINDOW);
         if quitting || self.first_load_pending || !reason.reloadable() {
             return Step::Ignore;
@@ -132,6 +151,16 @@ impl State {
     pub fn shown(&mut self) -> bool {
         std::mem::take(&mut self.ask_when_shown)
     }
+
+    /// `canReload` without `isQuitting` and `closeConfirmationOpen` (the lifecycle's flags).
+    pub fn can_reload(&self) -> bool {
+        !self.first_load_pending && !self.dialog_open
+    }
+
+    /// `contents.isLoading() || contents.isCrashed()`.
+    pub fn busy(&self) -> bool {
+        self.loading || self.crashed
+    }
 }
 
 /// The app state of this module.
@@ -152,9 +181,156 @@ pub fn window_made(window: &WebviewWindow) {
     watch(window);
 }
 
-/// `Builder::on_page_load` of the main page.
+/// `Builder::on_page_load` of the main page. A started load is the page's navigation (`did-navigate`).
 pub fn page_load(app: &AppHandle, started: bool) {
-    with_state(app, |state| if started { state.load_started() } else { state.load_finished() });
+    with_state(app, |state| {
+        if started {
+            state.load_started();
+            state.navigated_at = Some(Instant::now());
+        } else {
+            state.load_finished();
+        }
+    });
+}
+
+/// `canReload` of the main window: `!isQuitting() && !firstLoadPending && !rendererStoppedDialogOpen &&
+/// !closeConfirmationOpen`.
+pub fn can_reload_main(app: &AppHandle) -> bool {
+    !super::lifecycle::quitting(app)
+        && !super::lifecycle::close_confirmation_open(app)
+        && with_state(app, |state| state.can_reload()).unwrap_or(false)
+}
+
+/// `contents.isLoading() || contents.isCrashed()` of the main page.
+pub fn main_page_busy(app: &AppHandle) -> bool {
+    with_state(app, |state| state.busy()).unwrap_or(false)
+}
+
+/// The time of the main page's last navigation (`did-navigate`).
+pub fn main_page_navigated_at(app: &AppHandle) -> Option<Instant> {
+    with_state(app, |state| state.navigated_at).flatten()
+}
+
+/// `reloadInNewRenderer`: when the main page has no content process of its own (none, or one it shares with another
+/// web view), it loads again in the same process (`loadRenderer(window, { restarted: true })`). Else the stop is
+/// expected (`expectRendererExit`: no log, no count, no question), the process ends, the reload waits for the stop
+/// (at most `RENDERER_EXIT_WAIT_MS`) and the page loads again with `restarted=1`.
+pub fn reload_main_in_new_process(app: &AppHandle) -> impl Future<Output = Result<(), String>> + Send + 'static {
+    let app = app.clone();
+    async move {
+        let Some(window) = app.get_webview_window(shell::MAIN_LABEL) else {
+            return Err("The main window is gone.".to_owned());
+        };
+        let own = own_content_process(&app, &window).await;
+        let Some(pid) = own else {
+            tracing::info!("The main window shares its renderer process, so it loads again in the same process.");
+            return load_restarted(&app);
+        };
+        with_state(&app, |state| {
+            state.expected_exit = true;
+            state.crashed = false;
+        });
+        let ended = end_process(pid);
+        if ended.is_ok() {
+            let deadline = Instant::now() + EXIT_WAIT;
+            while Instant::now() < deadline && with_state(&app, |state| !state.crashed).unwrap_or(false) {
+                tokio::time::sleep(EXIT_POLL).await;
+            }
+        }
+        with_state(&app, |state| state.expected_exit = false);
+        ended?;
+        if app.get_webview_window(shell::MAIN_LABEL).is_none() {
+            return Ok(());
+        }
+        load_restarted(&app)
+    }
+}
+
+/// The content process of the main page when no other web view uses it.
+async fn own_content_process(app: &AppHandle, window: &WebviewWindow) -> Option<i32> {
+    let main = app.get_webview(window.label())?;
+    let pid = content_process_id(&main).await?;
+    for other in app.webviews().into_values() {
+        if other.label() != main.label() && content_process_id(&other).await == Some(pid) {
+            return None;
+        }
+    }
+    Some(pid)
+}
+
+/// The content process of a page (`getOSProcessId`): macOS `_webProcessIdentifier`. Windows (WebView2 shares one
+/// renderer between pages of a profile) and Linux (WebKitGTK names no process) give none, so the page loads again in
+/// its process.
+async fn content_process_id(webview: &tauri::Webview) -> Option<i32> {
+    #[cfg(target_os = "macos")]
+    {
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        webview.with_webview(move |platform| {
+            let _ = sender.send(mac::content_process(platform.inner()));
+        }).ok()?;
+        tokio::time::timeout(Duration::from_secs(10), receiver).await.ok()?.ok()?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = webview;
+        None
+    }
+}
+
+/// `contents.forcefullyCrashRenderer()`.
+#[cfg(unix)]
+#[allow(unsafe_code)]
+fn end_process(pid: i32) -> Result<(), String> {
+    if pid <= 0 || pid == std::process::id() as i32 {
+        return Err("The page has no content process of its own.".to_owned());
+    }
+    // SAFETY: `kill` only sends a signal to the given process id.
+    if unsafe { libc::kill(pid, libc::SIGKILL) } == 0 {
+        Ok(())
+    } else {
+        Err(format!("The renderer process could not be ended: {}", std::io::Error::last_os_error()))
+    }
+}
+
+#[cfg(not(unix))]
+fn end_process(_pid: i32) -> Result<(), String> {
+    Err("The renderer process cannot be ended on this system.".to_owned())
+}
+
+/// `loadRenderer(window, { restarted: true })` on the main thread.
+fn load_restarted(app: &AppHandle) -> Result<(), String> {
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let Some(window) = handle.get_webview_window(shell::MAIN_LABEL) else { return };
+        let loaded = window.url().map(|url| restarted_url(url, &shell::render_mode())).and_then(|url| window.navigate(url));
+        if let Err(error) = loaded.or_else(|_| window.reload()) {
+            tracing::error!(%error, "Could not load the main window again");
+        }
+    })
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+mod mac {
+    use objc2::runtime::{AnyObject, MessageReceiver};
+    use objc2::{msg_send, sel};
+    use std::ffi::c_void;
+
+    /// `-[WKWebView _webProcessIdentifier]` (as WS's `ws_groups/process_memory.rs`), when the page has a process.
+    pub fn content_process(web_view: *mut c_void) -> Option<i32> {
+        // SAFETY: `with_webview` gives the live WKWebView of the page on the main thread.
+        let view = unsafe { web_view.cast::<AnyObject>().as_ref() }?;
+        let selector = sel!(_webProcessIdentifier);
+        // SAFETY: `respondsToSelector:` is an NSObject method; the private selector is sent only when it answers yes.
+        let responds: bool = unsafe { msg_send![view, respondsToSelector: selector] };
+        if !responds {
+            return None;
+        }
+        // SAFETY: `_webProcessIdentifier` takes no argument and returns a `pid_t`.
+        let pid: i32 = unsafe { view.send_message(selector, ()) };
+        (pid > 0).then_some(pid)
+    }
 }
 
 /// The main window was shown or got the focus (the `show` event).
@@ -348,6 +524,35 @@ mod tests {
             assert_eq!(state.gone(start + Duration::from_secs(second), false, Reason::Crashed), Step::Reload);
         }
         assert_eq!(state.gone(start + Duration::from_secs(61), false, Reason::Crashed), Step::Reload);
+    }
+
+    #[test]
+    fn the_hidden_reload_reads_the_page_state_and_its_own_stop_is_quiet() {
+        let mut state = State::default();
+        state.window_made();
+        assert!(!state.can_reload(), "first load pending");
+        state.load_started();
+        assert!(state.busy(), "loading");
+        state.load_finished();
+        assert!(state.can_reload() && !state.busy());
+        // The hidden reload ends the process itself: marked stopped, not counted, no question.
+        state.expected_exit = true;
+        let now = Instant::now();
+        assert_eq!(state.gone(now, false, Reason::Killed), Step::Ignore);
+        assert!(state.busy() && state.reloads.is_empty());
+        state.expected_exit = false;
+        state.load_started();
+        state.load_finished();
+        assert_eq!(state.gone(now, false, Reason::Crashed), Step::Reload, "a real stop still counts");
+        assert!(state.may_ask(true));
+        assert!(!state.can_reload(), "the stop dialog is open");
+        let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/main-window.ts")).unwrap();
+        assert!(source.contains("const RENDERER_EXIT_WAIT_MS = 5_000;"));
+        assert!(source.contains(
+            "canReload: () => !isQuitting() && !firstLoadPending && !rendererStoppedDialogOpen && !closeConfirmationOpen,"
+        ));
+        assert!(source.contains("if (isExpectedRendererExit(window.webContents)) return;"));
+        assert_eq!(EXIT_WAIT, Duration::from_millis(5_000));
     }
 
     #[test]

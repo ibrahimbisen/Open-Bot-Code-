@@ -521,10 +521,10 @@ fn download_url(data: &Path, version: Option<&str>) -> Option<String> {
 
 /// `installerDownloadUrl` without the read of `latest*.yml` (see the module notes). `os` and `arch` are Rust's names.
 pub fn installer_download_url(feed: &str, version: Option<&str>, os: &str, arch: &str) -> String {
-    let manifest = match (os, arch) {
-        ("windows", "x86_64") | ("macos", "x86_64" | "aarch64") | ("linux", "x86_64" | "aarch64") => true,
-        _ => false,
-    };
+    let manifest = matches!(
+        (os, arch),
+        ("windows", "x86_64") | ("macos", "x86_64" | "aarch64") | ("linux", "x86_64" | "aarch64")
+    );
     if !manifest {
         return feed.to_owned();
     }
@@ -640,11 +640,14 @@ fn os_release() -> Option<String> {
     None
 }
 
+/// One group of trace spans: kind, name, the durations and the count per outcome.
+type TraceGroup = (String, String, Vec<f64>, serde_json::Map<String, Value>);
+
 /// `TraceFile.summarize` of `<data>/logs/trace.ndjson` (and its `.1`): per kind and name, the count, the outcomes,
 /// the 95th percentile and the longest time.
 pub fn summarize_trace(logs: &Path) -> Value {
     let text: String = ["trace.ndjson.1", "trace.ndjson"].iter().map(|name| std::fs::read_to_string(logs.join(name)).unwrap_or_default()).collect();
-    let mut groups: Vec<(String, String, Vec<f64>, serde_json::Map<String, Value>)> = Vec::new();
+    let mut groups: Vec<TraceGroup> = Vec::new();
     for line in text.split('\n') {
         let Ok(Value::Object(span)) = serde_json::from_str::<Value>(line) else { continue };
         let (Some(kind), Some(name), Some(duration), Some(outcome)) = (
