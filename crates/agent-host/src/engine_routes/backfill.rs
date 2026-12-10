@@ -419,8 +419,9 @@ impl ImportPorts for HostImportPorts<'_> {
                 let (agent, id) = (self.agent_id.clone(), arg_text(0));
                 self.mailbox(|store| store.delivery_for_message(&id, &agent)).map(Option::unwrap_or_default)
             }
-            // `#hooks.quietRoutineDelivery(deliveryId)`: the routines' answer of the turn engine (REV-BD).
-            "quietRoutineDelivery" => self.port("turns", "hooks.quietRoutineDelivery", vec![arg(0)]),
+            // `#hooks.quietRoutineDelivery(deliveryId)` (REV-BD). Asked in the `boot` scope: `turns` is serial, and a
+            // call with no request there would drop the context of a running turn.
+            "quietRoutineDelivery" => self.port("boot", "hooks.quietRoutineDelivery", vec![arg(0)]),
             "continuesQuietRun" => {
                 let Some(request) = codebot_runtime::quiet_runs::answered_request_id(&arg(0)) else { return Ok(json!(false)) };
                 let agent = self.agent_id.clone();
@@ -638,6 +639,64 @@ fn number(value: &Value, key: &str) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The `catch` of `backfillProviderHistory`: which failures are unreadable (not read again), which are quiet
+    /// (`missingHistory`, `isCodexRolloutPending`), and a timeout (only logged).
+    #[test]
+    fn the_failure_classes_follow_the_typescript_catch() {
+        let read = |failure: ClientFailure| BackfillFailure::Read(failure);
+        let rpc = |code: i64, message: &str| read(ClientFailure::Rpc { code, message: message.into(), data: None });
+        // (failure, unreadable, quiet, timed out)
+        let cases = [
+            (read(ClientFailure::Other(format!("{UNREADABLE_HISTORY} Codex sent a message over 32 MB."))), true, false, false),
+            (read(ClientFailure::Other(format!("{UNREADABLE_HISTORY} thread not loaded: abc"))), true, true, false),
+            (
+                read(ClientFailure::Other(format!("{UNREADABLE_HISTORY} invalid paginated history lineage for t1: missing source rollout"))),
+                true,
+                true,
+                false,
+            ),
+            (rpc(-32600, "thread t1 is not materialized yet"), false, true, false),
+            (rpc(-32601, "list_turns is not supported yet"), false, true, false),
+            (rpc(-32603, "internal error"), false, false, false),
+            (read(ClientFailure::Timeout { provider_name: "Codex".into(), method: "thread/read".into() }), false, false, true),
+            (BackfillFailure::Step("SQLITE_FULL: database or disk is full".into()), false, false, false),
+        ];
+        for (index, (failure, unreadable, quiet, timed_out)) in cases.iter().enumerate() {
+            assert_eq!(failure.unreadable(), *unreadable, "case {index}: unreadable");
+            assert_eq!(failure.missing_history() || failure.rollout_pending(), *quiet, "case {index}: quiet");
+            assert_eq!(failure.timed_out(), *timed_out, "case {index}: timeout");
+        }
+    }
+
+    /// `retiredSessionNeedsHistoryRead(imported, retiredAt)`.
+    #[test]
+    fn a_retired_session_is_read_until_it_was_imported_after_it_retired() {
+        let at = "2026-01-02T00:00:00.000Z";
+        assert!(retired_session_needs_history_read(&Value::Null, at));
+        assert!(retired_session_needs_history_read(&json!({ "state": "pending", "updatedAt": "2026-01-03T00:00:00.000Z" }), at));
+        assert!(retired_session_needs_history_read(&json!({ "state": "complete", "updatedAt": "2026-01-01T00:00:00.000Z" }), at));
+        assert!(!retired_session_needs_history_read(&json!({ "state": "complete", "updatedAt": at }), at));
+    }
+
+    /// The input of `db:threads.providerHistory.importMessages` as `importProviderHistoryMessages` builds it.
+    #[test]
+    fn the_import_messages_input_has_one_upsert_per_message() {
+        let given = json!({
+            "sessionId": "s1", "turnId": "t1", "agentId": "a1", "threadId": "th1",
+            "messages": [{ "id": "m1" }, { "id": "m2" }], "complete": true, "detail": { "provider": "codex" },
+        });
+        let input = import_messages_input(&given, "2026-01-01T00:00:00.000Z");
+        assert_eq!(input["compact"], json!(false));
+        assert!(input.get("throughItemIndex").is_none());
+        let upserts = input["upserts"].as_array().unwrap();
+        assert_eq!(upserts.len(), 2);
+        assert_eq!(upserts[1]["message"], json!({ "id": "m2" }));
+        assert_eq!(upserts[0]["detail"], json!({ "provider": "codex" }));
+        assert_eq!(upserts[0]["eventType"], json!("provider-history.message-imported"));
+        assert!(upserts[0]["commandId"].as_str().unwrap().starts_with("conversation:provider-history.message-imported:"));
+        assert_ne!(upserts[0]["activityId"], upserts[1]["activityId"]);
+    }
 
     /// `compactThreadEvents(database)` of `thread-event-compaction-run.ts`: the sums of the batches until `done`.
     #[test]
