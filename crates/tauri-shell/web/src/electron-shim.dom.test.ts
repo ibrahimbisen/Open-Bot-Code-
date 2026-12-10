@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isDynamicRecord } from "../../../../packages/contracts/src/runtime-values";
 import { errorReference, normalizeMessage } from "../../../../packages/user-errors/src/reference";
+import { decodeBrowserLiveViewEvent } from "../../../../src/preload/browser-decoding";
+import { LIVE_VIEW_EVENT, type TauriChannel } from "./browser-live-view";
 import { ipcRenderer, remoteMethodError } from "./electron-shim";
 import { decodeBytes, encodeBytes } from "./ipc-bytes";
 
@@ -185,6 +187,39 @@ describe("the Electron shim of the Tauri shell", () => {
     expect(() => encodeBytes(cycle)).toThrow("Converting circular structure to JSON");
     const shared = { text: "twice" };
     expect(encodeBytes([shared, shared])).toEqual([shared, shared]);
+  });
+
+  it("hands a live view frame to its listeners with the image as a Uint8Array, as the preload decoder wants", async () => {
+    const channels: TauriChannel[] = [];
+    class Channel implements TauriChannel {
+      onmessage: (message: unknown) => void = () => undefined;
+      constructor() {
+        channels.push(this);
+      }
+    }
+    const invoke = vi.fn<Invoke>(() => Promise.resolve(null));
+    installTauri(invoke, "main", false);
+    const tauri = window.__TAURI__;
+    if (tauri) tauri.core.Channel = Channel;
+    const shim = await freshShim();
+    const seen: unknown[] = [];
+    shim.ipcRenderer.on(LIVE_VIEW_EVENT, (_event, value) => seen.push(value));
+    expect(channels).toHaveLength(1);
+    const header = new TextEncoder().encode(
+      JSON.stringify({ type: "frame", tabId: "t", sequence: 1, width: 2, height: 1 }),
+    );
+    const frame = new Uint8Array(8 + header.length + 3);
+    frame.set([0x43, 0x42, 0x46, 0x31]);
+    new DataView(frame.buffer).setUint32(4, header.length, true);
+    frame.set(header, 8);
+    frame.set([255, 216, 255], 8 + header.length);
+    channels[0]?.onmessage(frame.buffer);
+    const image = new Uint8Array([255, 216, 255]);
+    expect(seen).toEqual([{ type: "frame", tabId: "t", sequence: 1, width: 2, height: 1, image }]);
+    const [delivered] = seen;
+    if (!isDynamicRecord(delivered)) throw new Error("the frame must be a record");
+    expect(delivered.image).toBeInstanceOf(Uint8Array);
+    expect(decodeBrowserLiveViewEvent(delivered)).toEqual(delivered);
   });
 
   it("keeps a __proto__ key as a key both ways, never as the prototype", () => {

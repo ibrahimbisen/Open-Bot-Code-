@@ -105,13 +105,15 @@ export function encodeBytes(value: unknown): WireValue {
 }
 
 /**
- * An answer or an event with every `{"$bytes": base64}` (that key alone, valid base64) as a `Uint8Array`. A value that
- * JSON cannot carry is `null`.
+ * An answer or an event with every `{"$bytes": base64}` (that key alone, valid base64) as a `Uint8Array`. Bytes that
+ * are bytes already (a live view frame's `image`, browser-live-view.ts) stay as they are; another value that JSON cannot
+ * carry is `null`.
  */
 export function decodeBytes(value: unknown): IpcValue {
   if (value === null || typeof value === "boolean" || typeof value === "string" || typeof value === "number") {
     return value;
   }
+  if (value instanceof Uint8Array) return value;
   if (Array.isArray(value)) return value.map(decodeBytes);
   if (!isDynamicRecord(value)) return null;
   const encoded = value[BYTES_KEY];
