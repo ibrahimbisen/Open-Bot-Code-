@@ -565,14 +565,9 @@ impl<'a> Runs<'a> {
         Ok(())
     }
 
-    /// `page(workflowId, before, limit, shown)`.
-    pub fn page(
-        &self,
-        workflow_id: &str,
-        before: Option<&str>,
-        limit: i64,
-        shown: &mut dyn FnMut(&Step) -> Value,
-    ) -> Outcome<Value> {
+    /// `page(workflowId, before, limit, shown)`: the stored page; [`Page::render`] gives the answer with the shown
+    /// steps (the delivery reads of `shown` happen after the database work).
+    pub fn page(&self, workflow_id: &str, before: Option<&str>, limit: i64) -> Outcome<Page> {
         let rows = match before {
             None => self.all("pageFirst", json!([workflow_id, limit + 1]))?,
             Some(before) => {
@@ -581,24 +576,49 @@ impl<'a> Runs<'a> {
             }
         };
         let empty = json!({ "nodes": [], "edges": [], "strokes": [] });
-        let runs: Vec<Run> =
+        let mut runs: Vec<Run> =
             rows.iter().map(|row| to_run(row, run_graph(row).unwrap_or_else(|| empty.clone()))).collect::<Outcome<_>>()?;
-        let page: Vec<&Run> = runs.iter().take(usize::try_from(limit).unwrap_or(0)).collect();
+        let more = runs.len() as i64 > limit;
+        runs.truncate(usize::try_from(limit).unwrap_or(0));
+        let next_before = match runs.last() {
+            Some(last) if more => Some(format!("{}|{}", last.started_at, last.id)),
+            _ => None,
+        };
         let solo = match before {
             None => self.all("pageSolo", json!([workflow_id, limit]))?.iter().map(to_step).collect::<Outcome<Vec<_>>>()?,
             Some(_) => Vec::new(),
         };
         let mut details = Vec::new();
-        for run in &page {
-            let steps: Vec<Value> = self.steps(&run.id)?.iter().map(&mut *shown).collect();
-            details.push(json!({ "run": run.public(), "steps": steps }));
+        for run in runs {
+            let steps = self.steps(&run.id)?;
+            details.push((run, steps));
         }
-        let solo: Vec<Value> = solo.iter().map(&mut *shown).collect();
-        let next = match page.last() {
-            Some(last) if runs.len() as i64 > limit => Value::String(format!("{}|{}", last.started_at, last.id)),
-            _ => Value::Null,
-        };
-        Ok(json!({ "runs": details, "soloSteps": solo, "nextBefore": next }))
+        Ok(Page { runs: details, solo, next_before })
+    }
+}
+
+/// A stored page of runs (`WorkflowRunPage` before `shown`).
+pub struct Page {
+    pub runs: Vec<(Run, Vec<Step>)>,
+    pub solo: Vec<Step>,
+    pub next_before: Option<String>,
+}
+
+impl Page {
+    /// Every step of the page, in the order `shown` sees them.
+    pub fn steps(&self) -> impl Iterator<Item = &Step> {
+        self.runs.iter().flat_map(|(_, steps)| steps.iter()).chain(self.solo.iter())
+    }
+
+    /// `{ runs: [{ run, steps }], soloSteps, nextBefore }`.
+    pub fn render(&self, shown: &mut dyn FnMut(&Step) -> Value) -> Value {
+        let runs: Vec<Value> = self
+            .runs
+            .iter()
+            .map(|(run, steps)| json!({ "run": run.public(), "steps": steps.iter().map(&mut *shown).collect::<Vec<_>>() }))
+            .collect();
+        let solo: Vec<Value> = self.solo.iter().map(&mut *shown).collect();
+        json!({ "runs": runs, "soloSteps": solo, "nextBefore": self.next_before })
     }
 }
 

@@ -1,8 +1,9 @@
 //! The `projects` channels (src/main/ipc/project-handlers.ts, local server) and the project service behind them.
 //!
 //! Each scoped channel gets `{ serverId, payload }`; the Tauri shell answers other servers before the core is asked
-//! (`contract::require_local_server`), so only the local branch is here. `projects:choose-folder` needs the system
-//! folder dialog: the shell opens it and asks [`FOLDER_DIALOG`] and [`CHECK_FOLDER`] here.
+//! (`contract::require_local_server`), so only the local branch is here. `projects:choose-folder` ([`CHOOSE_FOLDER`])
+//! opens the system folder dialog of the shell (`codebot_app_services::ShellEffects`) between [`FOLDER_DIALOG`] and
+//! [`CHECK_FOLDER`].
 pub mod inputs;
 pub mod instructions;
 pub mod provider_use;
@@ -42,6 +43,11 @@ pub const METHODS: &[&str] = &[
     "projects:list-activity",
 ];
 
+/// `projects:choose-folder` (a `payloadHandler`, not scoped).
+pub const CHOOSE_FOLDER: &str = "projects:choose-folder";
+/// The project requests that use the shell: [`CHOOSE_FOLDER`].
+pub const SHELL_METHODS: &[&str] = &[CHOOSE_FOLDER];
+
 /// The project events (`forwardProjectEvent`).
 pub const EVENTS: &[&str] = &["projects:changed", "projects:chats-changed", "projects:activity-changed"];
 
@@ -50,6 +56,34 @@ pub const EVENTS: &[&str] = &["projects:changed", "projects:chats-changed", "pro
 pub const FOLDER_DIALOG: &str = "workflows:app.projectFolderDialog";
 /// Internal: `checkFolder(path)` of a picked folder (a `ProjectFolderChoice`).
 pub const CHECK_FOLDER: &str = "workflows:app.projectCheckFolder";
+
+/// `forwardRemoteProjectEvent(serverId, event)`: a projects event of another server (`projectsWireEvent`, as the
+/// remote servers publish it) as the app event that the renderer gets for a local server.
+pub fn remote_project_event(server_id: &str, event: &Value) -> Option<(&'static str, Value)> {
+    let mut payload = serde_json::Map::new();
+    payload.insert("serverId".to_owned(), json!(server_id));
+    let channel = match event["type"].as_str()? {
+        "projects-changed" => {
+            if let Some(project_id) = event.get("projectId") {
+                payload.insert("projectId".to_owned(), project_id.clone());
+            }
+            payload.insert("projects".to_owned(), event["projects"].clone());
+            "projects:changed"
+        }
+        "project-chats-changed" => {
+            payload.insert("projectId".to_owned(), event["projectId"].clone());
+            payload.insert("chats".to_owned(), event["chats"].clone());
+            payload.insert("removedTaskIds".to_owned(), event["removedTaskIds"].clone());
+            "projects:chats-changed"
+        }
+        "project-activity-changed" => {
+            payload.insert("activity".to_owned(), event["activity"].clone());
+            "projects:activity-changed"
+        }
+        _ => return None,
+    };
+    Some((channel, Value::Object(payload)))
+}
 
 /// `LOCAL_SERVER_ID`.
 pub const LOCAL_SERVER_ID: &str = "local";

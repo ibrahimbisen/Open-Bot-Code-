@@ -258,7 +258,11 @@ impl RoutineFeedServer {
         blocking(move || {
             let sealed = base64::engine::general_purpose::STANDARD.encode(cipher.encrypt(&token)?);
             if let Some(folder) = path.parent().filter(|folder| !folder.as_os_str().is_empty()) {
-                std::fs::create_dir_all(folder).map_err(|error| FileFailure::new(error, "mkdir", folder))?;
+                let mut builder = std::fs::DirBuilder::new();
+                builder.recursive(true);
+                #[cfg(unix)]
+                std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+                builder.create(folder).map_err(|error| FileFailure::new(error, "mkdir", folder))?;
             }
             write_json_atomic(&path, &json!({ "version": 1, "token": sealed, "port": port }))?;
             Ok(())

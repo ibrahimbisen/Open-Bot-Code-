@@ -15,7 +15,7 @@ use crate::js;
 use crate::text::text;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use store::{Outgoing, RoutineResultStore};
 
@@ -157,6 +157,17 @@ pub struct RoutineResults {
     sweep: Mutex<Sweep>,
     runtime: tokio::runtime::Handle,
     closed: AtomicBool,
+    /// Sweeps started and not yet ended (for [`RoutineResults::settled`]).
+    started: Arc<AtomicUsize>,
+}
+
+/// Counts a started sweep until it ends.
+struct Started(Arc<AtomicUsize>);
+
+impl Drop for Started {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl RoutineResults {
@@ -169,6 +180,7 @@ impl RoutineResults {
             sweep: Mutex::default(),
             runtime: tokio::runtime::Handle::current(),
             closed: AtomicBool::new(false),
+            started: Arc::new(AtomicUsize::new(0)),
         })
     }
 
@@ -272,8 +284,21 @@ impl RoutineResults {
         if self.closed.load(Ordering::SeqCst) {
             return;
         }
+        self.started.fetch_add(1, Ordering::SeqCst);
+        let started = Started(Arc::clone(&self.started));
         let results = Arc::clone(self);
-        self.runtime.spawn_blocking(move || results.sweep_now());
+        self.runtime.spawn_blocking(move || {
+            let _started = started;
+            results.sweep_now();
+        });
+    }
+
+    /// For tests: waits until the sweeps that started have ended (not the waits for later sweeps).
+    #[doc(hidden)]
+    pub async fn settled(&self) {
+        while self.started.load(Ordering::SeqCst) > 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(2)).await;
+        }
     }
 
     /// `sweep()`. Blocks: runs on a blocking thread.
@@ -382,7 +407,8 @@ impl RoutineResults {
             self.links.post(connection, place, &item.text)
         }));
         let Ok(posted) = posted else {
-            return self.store.end(&item.run_id, "uncertain", "send-failed", &Self::now());
+            self.store.end(&item.run_id, "uncertain", "send-failed", &Self::now())?;
+            return Err(Failure::text("A routine result post stopped."));
         };
         let at = js::now_ms();
         let now = js::iso(at);

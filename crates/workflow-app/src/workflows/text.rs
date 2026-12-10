@@ -32,6 +32,31 @@ const TEXTS: &[(&str, &str)] = &[
     ("error.workflow.conditionUnclear", "The model did not answer yes or no."),
     ("error.workflow.duplicateEdge", "These two steps already have this connection."),
     ("error.workflow.githubChoseNothing", "The model chose no label or person of this repository."),
+    ("error.workflow.githubActionMissing", "Choose what this output does on GitHub."),
+    ("error.workflow.githubChoiceMissing", "Choose the labels or the person for this output."),
+    (
+        "error.workflow.githubEventText",
+        "This output cannot send the raw event of the trigger. Put an agent between the trigger and this output.",
+    ),
+    (
+        "error.workflow.githubItemMissing",
+        "This output has no issue or pull request. Start the run from a GitHub event, or put the number in its input.",
+    ),
+    ("error.workflow.githubPullRequestOnly", "This action works only on pull requests."),
+    ("error.workflow.githubRepositoryMissing", "Choose a repository for this output."),
+    ("error.workflow.githubTextMissing", "This output has no text to send. Connect a step that writes it."),
+    (
+        "error.workflow.discordNoMessage",
+        "This output acts on the Discord message that started the run. Start the run from a Discord mention, or choose Post in channel.",
+    ),
+    (
+        "error.workflow.slackNoMessage",
+        "This output acts on the Slack message that started the run. Start the run from a Slack mention, or choose Post in channel.",
+    ),
+    (
+        "error.workflow.telegramNoMessage",
+        "This output acts on the Telegram message that started the run. Start the run from a Telegram mention, or choose Post in chat.",
+    ),
     ("error.workflow.githubNoEvent", "GitHub has no issue or pull request that this trigger starts on."),
     ("error.workflow.githubNotConnected", "Connect GitHub on the computer that runs this workflow."),
     (

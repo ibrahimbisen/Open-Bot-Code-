@@ -37,6 +37,8 @@ subtle = "2"
 url = "2"
 # The system time zone name (`serverTimezone.effective()` without a chosen zone; WF-B, workflows).
 jiff = "1.1"
+# The late-bound GitHub side of the workflows (`WorkflowGitHub`; WF-B, workflows).
+async-trait = "0.1"
 
 [dev-dependencies]
 async-trait = "0.1"

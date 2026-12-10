@@ -23,7 +23,7 @@ pub mod workflows;
 use agents::ServiceAgents;
 use codebot_app_services::AppServices;
 use codebot_bridge::protocol::RpcError;
-use codebot_bridge::server::{Call, Registry};
+use codebot_bridge::server::{Call, CallResult, EventSink, Registry};
 use codebot_db::endpoints::MainDb;
 use db::Database;
 use fail::{Failure, Outcome};
@@ -33,7 +33,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 
-const MODULES: &[&[&str]] = &[projects::METHODS, routine_results::METHODS, routine_feed::METHODS];
+const MODULES: &[&[&str]] =
+    &[projects::METHODS, projects::SHELL_METHODS, routine_results::METHODS, routine_feed::METHODS];
 const EVENT_MODULES: &[&[&str]] = &[projects::EVENTS, routine_results::EVENTS, routine_feed::EVENTS];
 const INTERNAL: &[&str] = &[projects::FOLDER_DIALOG, projects::CHECK_FOLDER];
 
@@ -75,6 +76,7 @@ pub type Emit = Arc<dyn Fn(&'static str, Value) + Send + Sync>;
 
 pub struct WorkflowApp {
     db: Database,
+    services: AppServices,
     agents: Arc<ServiceAgents>,
     shared: Arc<RwLock<SharedProjects>>,
     projects: Mutex<Option<ProjectService>>,
@@ -85,6 +87,17 @@ pub struct WorkflowApp {
     wake_pending: AtomicBool,
     manual_wakes: AtomicBool,
     stopped: AtomicBool,
+    /// A folder dialog is open (`picking` of folder-dialog.ts).
+    picking: Arc<AtomicBool>,
+}
+
+/// Ends a folder dialog when its call ends, also when the call stops before the answer.
+struct Picking(Arc<AtomicBool>);
+
+impl Drop for Picking {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
 }
 
 /// What other services read from the projects without waiting for a project call (`project-context.ts`).
@@ -138,7 +151,8 @@ impl WorkflowApp {
         let app = Arc::new(Self {
             shared: ProjectService::shared_state(&config.user_data),
             db,
-            agents: Arc::new(ServiceAgents::new(config.services)),
+            agents: Arc::new(ServiceAgents::new(config.services.clone())),
+            services: config.services,
             projects: Mutex::new(None),
             emit: config.emit,
             runtime: tokio::runtime::Handle::current(),
@@ -146,6 +160,7 @@ impl WorkflowApp {
             wake_pending: AtomicBool::new(false),
             manual_wakes: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
+            picking: Arc::new(AtomicBool::new(false)),
         });
         let weak = Arc::downgrade(&app);
         app.agents.set_wake(Arc::new(move || {
@@ -278,21 +293,56 @@ impl WorkflowApp {
 
 }
 
-/// Registers every app channel of [`renderer_methods`] and the internal methods of the shell.
+/// Registers the project channels and the internal methods of the shell (the routine results and the routine feed
+/// register with their own services: [`routine_results::register`], [`routine_feed::register`]).
 pub fn register(registry: &mut Registry, app: &Arc<WorkflowApp>) {
-    for method in projects::METHODS.iter().chain(INTERNAL) {
+    for method in projects::METHODS.iter().chain(projects::SHELL_METHODS).chain(INTERNAL) {
         let app = Arc::clone(app);
         registry.register(method, move |call: Call| {
             let app = Arc::clone(&app);
             async move {
-                let parsed = projects::check(&call.method, &call.params).map_err(RpcError::from)?;
-                let _turn = app.turn.lock().await;
-                let (result, events) = app.answer_in_turn(&call.method, parsed).await;
-                for (name, payload) in events {
-                    call.events.emit(name, payload).await;
+                if call.method == projects::CHOOSE_FOLDER {
+                    return app.choose_folder(&call).await;
                 }
-                result.map_err(RpcError::from)
+                app.project_call(&call.method, &call.params, &call.events).await
             }
         });
+    }
+}
+
+impl WorkflowApp {
+    /// One project request in its turn; its events go to the caller's sink.
+    async fn project_call(self: &Arc<Self>, channel: &str, params: &Value, events: &EventSink) -> CallResult {
+        let parsed = projects::check(channel, params).map_err(RpcError::from)?;
+        let _turn = self.turn.lock().await;
+        let (result, emitted) = self.answer_in_turn(channel, parsed).await;
+        for (name, payload) in emitted {
+            events.emit(name, payload).await;
+        }
+        result.map_err(RpcError::from)
+    }
+
+    /// `projects:choose-folder`: the dialog options of the project, the system folder dialog of the main window (one
+    /// at a time; `cancelled` while another is open), then `checkFolder` of the chosen folder.
+    async fn choose_folder(self: &Arc<Self>, call: &Call) -> CallResult {
+        let options = self.project_call(projects::FOLDER_DIALOG, &call.params, &call.events).await?;
+        if self.picking.swap(true, Ordering::SeqCst) {
+            return Ok(serde_json::json!({ "outcome": "cancelled" }));
+        }
+        let picking = Picking(Arc::clone(&self.picking));
+        let mut dialog = serde_json::json!({
+            "title": options["title"],
+            "properties": ["openDirectory", "createDirectory"],
+        });
+        if !options["defaultPath"].is_null() {
+            dialog["defaultPath"] = options["defaultPath"].clone();
+        }
+        let shell = self.services.shell();
+        let answer = shell.show_open_dialog(dialog).await;
+        drop(picking);
+        let answer = answer.map_err(|error| RpcError::from(Failure::from(error)))?;
+        let picked = if answer["canceled"] == true { None } else { answer["filePaths"].get(0).and_then(Value::as_str) };
+        let Some(path) = picked else { return Ok(serde_json::json!({ "outcome": "cancelled" })) };
+        self.project_call(projects::CHECK_FOLDER, &serde_json::json!({ "path": path }), &call.events).await
     }
 }
