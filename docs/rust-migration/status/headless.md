@@ -12,33 +12,34 @@ The desktop app starts its own executable as each server on this computer, as El
   shows no Dock icon. It has no window, menu, tray, deep links, single-instance plugin, updater, notifications,
   first-run migration, start recovery, run marker or start attempts. Electron's child has none of these either.
 
-## Handoff (2026-12-10, work paused)
+## Handoff (2026-12-10, new Mac)
 
-The crate is NOT in the tree yet. It is in `~/Developer/staging/local-server` (outside the workspace, so the tree
-stays green). `~/Developer/staging/local-server-move.sh` moves it to `crates/local-server` in one step.
+The crate is in the tree: `crates/local-server` (commit f41601c4b; the `staging/` copy and its move script are gone).
+Paths: `$OBC=/Users/ibrahimbisen/OBC-Finish`, repo `$OBC/repo`; every cargo or vitest run goes through
+`$OBC/tools/heavy.sh`.
 
-State:
-- The previous version passed `cargo clippy --all-targets -D warnings` and every test (19 unit, `tests/base64.rs`,
-  `tests/parent.rs` with the Rust child). These ran in a scratch copy with path dependencies on the repo crates.
-- The last edits are not compiled yet:
-  - `src/child.rs`: `impl ParentApp for Relays`;
-  - `src/headless.rs`: `Child::local_server()`, and `services.install_parent(..)` in `Child::serve_with`.
-- Not run yet: `tests/parent.rs` against the TS child (`CODEBOT_PARITY_NODE`) and `tools/parity.test.ts`.
-  `tsx` loads `local-server-child.ts` (checked).
+Verified (2026-12-10, macOS):
+- `cargo check -p codebot-local-server --offline --all-targets`: clean, no warnings.
+- `cargo clippy -p codebot-local-server --offline --all-targets --no-deps -- -D warnings`: clean. Without `--no-deps`
+  clippy stops in HOSTADMIN's `codebot-host-admin` (`picker.rs`, 3 lints; filed in integration-health.md).
+- `cargo test -p codebot-local-server --offline`: 19 unit, `tests/base64.rs` 1 (424 cases), `tests/parent.rs` 3, all pass.
+- `tools/smoke.sh <probe> $OBC/data/headless`: start, READY, members request answered, marketplace request answered,
+  publish ran, control end, exit 0.
+- `CODEBOT_PARITY_NODE=<node 24.22.2> cargo test --test parent`: 3 pass (Rust child and the Electron child's code under
+  tsx give the same transcript).
+- `tools/parity.test.ts` (TS `LocalServers` with real `spawn`, both children): 7 pass. Fixed: the transcript now hides
+  the owner secret, which `LocalServers` makes at random for each server (the start test still checks it).
+- `biome check crates/local-server/tools`: clean.
 
 Next steps, in order:
-1. Run `local-server-move.sh`. Then run `~/Developer/heavy-lock.sh cargo clippy -p codebot-local-server --offline
-   --all-targets -- -D warnings` and `cargo test -p codebot-local-server --offline`. Fix any errors at once.
-2. Run `CODEBOT_PARITY_NODE=~/Developer/tools/node-v24.24.0-darwin-arm64/bin/node cargo test -p codebot-local-server
-   --test parent` (Rust parent against the TS child, with the transcript comparison).
-3. Run `cargo build -p codebot-local-server --bin codebot-local-server-probe`, then the vitest command in
-   `tools/vitest.config.ts` (TS `LocalServers` against both children). Run biome on `crates/local-server/tools`.
-4. Send CORE3 the main.rs lines below. CORE3 asked for them once the crate is in the tree. CORE3 adds them after the
-   key-source choice and before `migration::choose_user_data()`. CORE3 removed `use_test_keys` from this function.
+1. CORE3 adds the entry to `main.rs` and `codebot-local-server = { path = "../local-server" }` to
+   `crates/tauri-shell/Cargo.toml` (asked in integration-health.md, 03:58 HEADLESS). The main.rs lines:
    ```rust
+   // In main(), after use_test_keys/use_system_keys, before migration::choose_user_data():
    if let Some(child) = codebot_local_server::take_child() {
        std::process::exit(run_local_server_child(child));
    }
+
    fn run_local_server_child(child: codebot_local_server::Child) -> i32 {
        init_logging();
        let Some(_lock) = child.hold_folder() else { return 0 };
@@ -47,10 +48,10 @@ Next steps, in order:
        let core = Core::start(
            ServicesConfig::from_env()
                .with_user_data(child.user_data().to_path_buf())
-               .with_app_version(<app version without AppHandle>)
+               .with_app_version(<the app version without an AppHandle>)
                .with_packaged(features::packaged())
                .with_system_key_store(!shell::test_mode())
-               .with_resources(<resource dir without AppHandle>)
+               .with_resources(<the resource folder without an AppHandle>)
                .with_local_server_child(Some(child.local_server())),
            Arc::new(|_, _| {}),
        );
@@ -59,14 +60,28 @@ Next steps, in order:
        code
    }
    ```
-   `take_child` must run while the process has one thread, because it calls `set_var`.
-5. `git add crates/local-server docs/rust-migration/status/headless.md` (own new files only). Do not commit.
-6. Tell SRV2 that `ParentApp::list_members` is wired (`AppServices::parent()`), so SRV2 can route
-   `list_remote_members` in the child.
+   `take_child` must run while the process has one thread (it calls `set_var`). Cargo.lock: the working tree has the
+   `codebot-local-server` entry; CORE3 commits it.
+2. SRV2 (or whoever the manager assigns): a `TeamApi` (`crates/host/src/ports.rs`) whose `start()` listens on a loopback
+   port. Until then `start_loopback_only` gives `apiUrl: null` and a real child logs "CodeBot failed to start:" and
+   quits before READY. My side needs no change for it.
+3. When 1 and 2 are in: build the shell (debug) and run `tools/smoke.sh <tauri-shell binary> $OBC/data/headless`
+   with `CODEBOT_SHELL_TEST=1` and test keys. The probe triggers in the script then do nothing (the real services have
+   no trigger folder): run only the READY and stop steps, or drive members/marketplace from a real agent call.
+4. Tell SRV2 `ParentApp::list_members` is wired (`AppServices::parent()`) so the child's `listRemoteMembers` can use it
+   (in the 03:58 entry's context; repeat if SRV2 asks).
+
+How to run the tests (from `$OBC/repo`, after `. $OBC/tools/env.sh`):
+- `$OBC/tools/heavy.sh cargo test -p codebot-local-server --offline`
+- `CODEBOT_PARITY_NODE=$(command -v node) $OBC/tools/heavy.sh cargo test -p codebot-local-server --offline --test parent`
+- probe: `$OBC/tools/heavy.sh cargo build -p codebot-local-server --bin codebot-local-server-probe --offline`, then
+  `bash crates/local-server/tools/smoke.sh <target>/debug/codebot-local-server-probe $OBC/data/headless` and
+  `CODEBOT_LOCAL_SERVER_PROBE_BIN=<probe> $OBC/tools/heavy.sh node_modules/.bin/vitest run --config
+  crates/local-server/tools/vitest.config.ts`
 
 ## Done
 
-- Crate `crates/local-server` (lib `codebot_local_server`; in staging, see above):
+- Crate `crates/local-server` (lib `codebot_local_server`):
   - `protocol`: the lines, byte for byte. READY, WORKING, the members request and the marketplace request are
     written like `JSON.stringify` (`codebot_team::js::stringify`). Commands are read like `JSON.parse`
     (`codebot_line_json`) and checked like `localServerCommandSchema`: other keys are ignored and a line that does not

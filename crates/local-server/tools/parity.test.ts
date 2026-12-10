@@ -305,7 +305,17 @@ describe.each(CHILDREN)("the $name child with the desktop app's LocalServers", (
       expect(run.spawned).toHaveLength(1);
       transcripts.set(name, {
         lines: (first?.lines ?? []).map((line) => line.replace(/"id":"[0-9a-f-]{36}"/u, '"id":"<id>"')),
-        log: run.log().map((entry) => (entry.event === "start" ? { ...entry, userData: "<user data>" } : entry)),
+        // The data folder and the owner secret differ per run (`LocalServers` makes a random secret for each server;
+        // the start test above checks that the child configures the team with it).
+        log: run
+          .log()
+          .map((entry) =>
+            entry.event === "start"
+              ? { ...entry, userData: "<user data>" }
+              : entry.call === "configure"
+                ? { ...entry, password: "<secret>" }
+                : entry,
+          ),
       });
       expect(calls(run.log())).toEqual([
         "configure",
