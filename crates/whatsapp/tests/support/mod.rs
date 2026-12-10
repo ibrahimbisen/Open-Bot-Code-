@@ -674,7 +674,8 @@ fn list_users(list: Option<&Node>) -> Vec<Node> {
 }
 
 /// Answers the queries a post makes (account check, LID, devices, keys) in whatever order they come, until the
-/// message stanza; returns it. The keys asked for are the phone's (own LID user) and the contact's.
+/// message stanza; returns it. The keys asked for are the phone's (the own number, by LID or by phone number) and
+/// the contact's.
 pub async fn serve_post(conn: &mut ServerConn, phone: &FakeDevice, contact: &FakeDevice) -> Node {
     loop {
         let node = conn.wait_for("a query or the post", |n| n.tag == "iq" || n.tag == "message").await;
@@ -708,7 +709,8 @@ pub async fn serve_post(conn: &mut ServerConn, phone: &FakeDevice, contact: &Fak
                     .iter()
                     .map(|user| {
                         let jid = user.get_attr("jid").unwrap();
-                        if jid == OWN_LID_USER { phone.bundle_node(jid) } else { contact.bundle_node(jid) }
+                        let device = if jid == OWN_LID_USER || jid == OWN_PN { phone } else { contact };
+                        device.bundle_node(jid)
                     })
                     .collect();
                 conn.reply(&node, vec![Node::new("list").children(bundles)]);
@@ -764,6 +766,14 @@ pub fn show_qr(conn: &ServerConn) {
 /// The phone scans the QR code: pair success, the restart, the login of the new device. Returns the new
 /// connection.
 pub async fn scan(server: &mut MockServer, conn: &mut ServerConn, qr: &str) -> ServerConn {
+    pair(conn, qr).await;
+    let (conn, upload) = log_in(server, 0).await;
+    assert!(upload.is_some(), "the new device uploads its prekeys");
+    conn
+}
+
+/// The pairing part of [`scan`]: `pair-success`, the client's signed answer, then the restart (515).
+pub async fn pair(conn: &mut ServerConn, qr: &str) {
     assert!(qr.starts_with("https://wa.me/settings/linked_devices#2@first,"), "{qr}");
     let fields: Vec<&str> = qr.split('#').nth(1).unwrap().split(',').collect();
     let identity: [u8; 32] = B64.decode(fields[2]).unwrap().try_into().unwrap();
@@ -771,7 +781,23 @@ pub async fn scan(server: &mut MockServer, conn: &mut ServerConn, qr: &str) -> S
     conn.send(pair_success(&adv_secret, &identity, &generate_key_pair()));
     conn.wait_for("pair-device-sign", |n| n.get_attr("id") == Some("pair-1")).await;
     conn.send(Node::new("stream:error").attr("code", "515"));
-    let (conn, upload) = log_in(server, 0).await;
-    assert!(upload.is_some(), "the new device uploads its prekeys");
-    conn
+}
+
+/// A login on the next connection that the client may leave at any point: `success`, then the answers of
+/// [`ServerConn::serve_login`] (no prekeys on the server) until the client hangs up or stays quiet.
+pub async fn log_in_until_closed(server: &mut MockServer) {
+    let mut conn = server.next_conn().await;
+    conn.send(Node::new("success").attr("t", "1700000000").attr("lid", ME_LID));
+    while let Some(node) = conn.recv().await {
+        if node.tag != "iq" {
+            continue;
+        }
+        let answer = match node.get_attr("xmlns") {
+            Some("encrypt") if node.child("count").is_some() => vec![Node::new("count").attr("value", "0")],
+            Some("encrypt") if node.child("digest").is_some() => vec![Node::new("digest")],
+            Some("abt") => vec![Node::new("props").attr("hash", "h1")],
+            _ => vec![],
+        };
+        conn.reply(&node, answer);
+    }
 }

@@ -24,7 +24,9 @@ use codebot_whatsapp::binary::Node;
 use codebot_whatsapp::session::Timings;
 use codebot_whatsapp::store::{new_store_key, system_clock};
 use codebot_whatsapp::ws::WsDialer;
-use support::{scan, serve_post, show_qr, text_for, FakeDevice, MockServer, OWN_LID_USER, WAIT};
+use support::{
+    log_in_until_closed, pair, scan, serve_post, show_qr, text_for, FakeDevice, MockServer, OWN_PN, WAIT,
+};
 
 const NUMBER: &str = "15550001111";
 
@@ -175,10 +177,12 @@ async fn links_a_number_with_a_qr_code_and_replaces_the_old_store() {
     assert!(dir.path().join(format!("{store_id}.db")).exists(), "the link's store is kept");
     assert!(runtime.get(&store_id).is_some(), "and stays open for the connection");
 
-    // The welcome goes to the own chat, through the linked session.
+    // The welcome goes to the own chat, through the linked session. The own chat keeps its phone number (as
+    // `#address` of the TypeScript session), so the phone's copy goes to device 0 of the number.
     let mut phone = FakeDevice::new("15550001111@s.whatsapp.net");
     let stanza = serve_post(&mut conn, &phone, &FakeDevice::new("unused@s.whatsapp.net")).await;
-    assert_eq!(text_for(&stanza, OWN_LID_USER, &mut phone), text(Text::WelcomeOwn));
+    assert_eq!(stanza.get_attr("to"), Some(OWN_PN));
+    assert_eq!(text_for(&stanza, OWN_PN, &mut phone), text(Text::WelcomeOwn));
     conn.send(Node::new("ack").attr("class", "message").attr("id", stanza.get_attr("id").unwrap()));
 
     // A new link replaces nothing while none runs; cancelling an idle link keeps the state.
@@ -250,8 +254,12 @@ async fn a_link_fails_as_unavailable_when_the_store_cannot_open_or_be_saved() {
     let mut conn = server.next_conn().await;
     show_qr(&conn);
     let shown = until(&connect, "the QR code", |state| state.qr.is_some()).await;
-    let _conn = scan(&mut server, &mut conn, shown.qr.as_deref().unwrap()).await;
-    let failed = until(&connect, "the failure", |state| state.status != LinkStatus::Waiting).await;
+    pair(&mut conn, shown.qr.as_deref().unwrap()).await;
+    // The link ends as soon as the session opens, so the client may leave its login at any point.
+    let (failed, ()) = tokio::join!(
+        until(&connect, "the failure", |state| state.status != LinkStatus::Waiting),
+        log_in_until_closed(&mut server),
+    );
     assert_eq!(failed.error, Some(LinkError::Unavailable));
     assert!(link_stores(dir.path()).is_empty(), "the new store is deleted");
     connect.shutdown().await;
