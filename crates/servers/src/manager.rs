@@ -118,6 +118,8 @@ pub(crate) struct Inner {
     mute_timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
     focus: Mutex<FocusUse>,
     app_focused: AtomicBool,
+    /// A directory refresh runs (`createRemoteDirectoryRefresh`'s `pending`): a second one joins it.
+    directory_sync: AtomicBool,
     stopping: AtomicBool,
     stopped: AtomicBool,
     pub(crate) stream: Mutex<crate::events::StreamState>,
@@ -183,6 +185,7 @@ impl RemoteServerManager {
             mute_timer: Mutex::new(None),
             focus: Mutex::new(FocusUse::default()),
             app_focused: AtomicBool::new(true),
+            directory_sync: AtomicBool::new(false),
             stopping: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
             stream: Mutex::new(crate::events::StreamState::default()),
@@ -888,8 +891,23 @@ impl RemoteServerManager {
     }
 
     /// `requestDirectoryRefresh()`.
+    ///
+    /// The event reaches the listeners, then the account's host list is synchronized in the background
+    /// (`refreshMemberships` of `index.ts`: `directoryRefresh.refresh(true)` runs `syncRemoteHosts()`); a refresh
+    /// that runs already takes the new request.
     pub fn request_directory_refresh(&self) {
         self.0.hub.publish("directoryInvalidated", &json!([]));
+        if self.0.directory_sync.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let manager = self.clone();
+        let started = self.0.background(async move {
+            let _ = manager.sync_remote_hosts().await;
+            manager.0.directory_sync.store(false, Ordering::SeqCst);
+        });
+        if !started {
+            self.0.directory_sync.store(false, Ordering::SeqCst);
+        }
     }
 
     /// `invalidateDirectory()`.
@@ -1068,13 +1086,14 @@ impl Inner {
     }
 
     /// `#background(#owned(operation))`: the operation runs in the background; its failure is dropped.
-    pub(crate) fn background(&self, operation: impl std::future::Future<Output = ()> + Send + 'static) {
-        let Ok(guard) = self.owned() else { return };
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+    pub(crate) fn background(&self, operation: impl std::future::Future<Output = ()> + Send + 'static) -> bool {
+        let Ok(guard) = self.owned() else { return false };
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else { return false };
         runtime.spawn(async move {
             operation.await;
             drop(guard);
         });
+        true
     }
 
     pub(crate) fn list(&self) -> Vec<Value> {
