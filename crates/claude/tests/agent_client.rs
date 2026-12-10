@@ -171,7 +171,7 @@ fn read_wire(file: &Path) -> Vec<Value> {
         }
         let Some(current) = processes.last_mut() else { continue };
         if let Some(env) = entry.get("env").and_then(Value::as_object) {
-            let mut keys: Vec<&String> = env.keys().filter(|key| !key.starts_with("CLAUDE_PROBE_")).collect();
+            let mut keys: Vec<&String> = env.keys().filter(|key| !key.starts_with("CLAUDE_PROBE_") && !key.starts_with("__CF_")).collect();
             keys.sort();
             let sorted: Map<String, Value> = keys.into_iter().map(|key| (key.clone(), env[key].clone())).collect();
             current["env"] = Value::Object(sorted);

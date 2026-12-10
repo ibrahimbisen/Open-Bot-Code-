@@ -101,9 +101,15 @@ fn the_file_calls_match_electron() {
         };
         let label = format!("{} {:?} {}", text(&case["call"]), text(&case["input"]), options);
         match (got, case.get("result"), case.get("error")) {
-            (Ok(value), Some(expected), None) => {
+            (Ok(mut value), Some(expected), None) => {
+                let mut expected = expected.clone();
+                // The size of a folder is the file system's own number (96 on APFS, 4096 on ext4): compare the rest.
+                if value["path"].as_str().is_some_and(|path| std::fs::metadata(path).is_ok_and(|meta| meta.is_dir())) {
+                    value["size"] = json!(0);
+                    expected["size"] = json!(0);
+                }
                 let shown = serde_json::to_string(&value).unwrap().replace(&root, "$ROOT");
-                assert_eq!(shown, serde_json::to_string(expected).unwrap(), "{label}");
+                assert_eq!(shown, serde_json::to_string(&expected).unwrap(), "{label}");
             }
             (Err(failure), None, Some(expected)) => {
                 assert_eq!(failure.message.replace(&root, "$ROOT"), text(&expected["message"]), "message of {label}");

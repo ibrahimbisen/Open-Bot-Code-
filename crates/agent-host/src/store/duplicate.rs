@@ -535,17 +535,19 @@ mod tests {
     #[test]
     fn internal_links_point_into_the_copy() {
         let folder = tempfile::tempdir().unwrap();
-        let source = folder.path().join("src");
+        // macOS puts the temp folder behind the /var -> /private/var link: start from the real path.
+        let base = std::fs::canonicalize(folder.path()).unwrap();
+        let source = base.join("src");
         std::fs::create_dir_all(source.join("d")).unwrap();
         std::fs::write(source.join("d").join("f"), "x").unwrap();
         std::os::unix::fs::symlink(source.join("d").join("f"), source.join("absolute")).unwrap();
         std::os::unix::fs::symlink("d/f", source.join("relative")).unwrap();
         std::os::unix::fs::symlink("/etc/hosts", source.join("outside")).unwrap();
-        let staged_root = folder.path().join("copy.codebot-stage");
+        let staged_root = base.join("copy.codebot-stage");
         fsx::copy_tree(&source, &staged_root).unwrap();
-        let final_root = folder.path().join("copy");
+        let final_root = base.join("copy");
         rewrite_internal_links(&source, &staged_root, &final_root).unwrap();
-        let canonical_final = std::fs::canonicalize(folder.path()).unwrap().join("copy").join("d").join("f");
+        let canonical_final = base.join("copy").join("d").join("f");
         assert_eq!(std::fs::read_link(staged_root.join("absolute")).unwrap(), canonical_final);
         assert_eq!(std::fs::read_link(staged_root.join("relative")).unwrap(), PathBuf::from("d/f"));
         assert_eq!(std::fs::read_link(staged_root.join("outside")).unwrap(), PathBuf::from("/etc/hosts"));

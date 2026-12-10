@@ -108,8 +108,15 @@ async fn the_probe_matches_electron() {
     let tools = McpToolRuntimes::none();
     let mut mismatches = Vec::new();
     let steps = fixture["steps"].as_array().expect("steps");
+    // The mock of the stateless protocol imports `@modelcontextprotocol/server` from the repository's node_modules; the
+    // Rust CI job installs no Node packages, so those steps cannot run there and are skipped (every other step runs).
+    let has_modern_server = crate_dir().join("../../node_modules/@modelcontextprotocol/server").exists();
     for step in steps {
         let name = step["name"].as_str().unwrap_or_default();
+        if !has_modern_server && step["config"]["url"].as_str().is_some_and(|url| url.contains("/modern")) {
+            eprintln!("probe_replay: {name} skipped, @modelcontextprotocol/server is not installed");
+            continue;
+        }
         let config = McpServerConfig::from_json(&places.live(&step["config"])).expect("config");
         let outcome = if step["op"] == "call" {
             let args = step.get("args").cloned().unwrap_or_else(|| json!({}));

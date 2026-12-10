@@ -16,8 +16,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 fn folder(name: &str) -> PathBuf {
-    let base = std::env::var("OBC").map_or_else(|_| PathBuf::from("/Users/ibrahimbisen/OBC-Finish"), PathBuf::from);
-    let path = base.join("data/agent-model").join(format!("{name}-{}", std::process::id()));
+    // The finish folder when `OBC` is set (a development Mac), else the temp folder (a CI runner).
+    let base = std::env::var("OBC").map_or_else(|_| std::env::temp_dir(), |obc| PathBuf::from(obc).join("data/agent-model"));
+    let path = base.join(format!("{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).expect("a test folder");
     path
