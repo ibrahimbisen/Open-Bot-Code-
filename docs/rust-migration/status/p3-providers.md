@@ -344,8 +344,8 @@ Not done / next:
    facade does not call them yet).
 2. `Cargo.lock` lines for `rusqlite` (codebot-claude, codebot-providers) and `codebot-runtime` (codebot-claude dev):
    CORE3-INT commits them (integration-health.md).
-3. Clippy `-D warnings --no-deps` on codebot-providers, codebot-claude, codebot-app-services: clean (before this
-   run's two modules; their test builds had no warnings). codebot-core was not linted: `codebot-agent-host` does
+3. Clippy `-D warnings --no-deps` on codebot-providers, codebot-claude, codebot-app-services: clean (the two new
+   modules and their tests too). codebot-core was not linted: `codebot-agent-host` does
    not compile (`lifecycle/duplicate.rs`, not mine).
 
 Tests: `cargo test -p codebot-claude --lib --test history_scan` 23 passed; `cargo test -p codebot-providers --test
