@@ -6,23 +6,23 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { visibleDynamicTools } from "../../backend/agent/tool-catalog";
-import { TurnContext } from "../../backend/agent/turn-context";
 import type { AcpProviderOptions } from "../../backend/acp-client";
 import { type AcpFlavor, customAgentFlavor, KIMI_ACP_FLAVOR } from "../../backend/acp-flavor";
+import { visibleDynamicTools } from "../../backend/agent/tool-catalog";
+import { TurnContext } from "../../backend/agent/turn-context";
 import { ProviderTurnActiveError } from "../../backend/agent-client";
 import type { AgentCliInfo } from "../../backend/cli";
+import { ProviderClientOperationError } from "../../backend/provider-client-effects";
 import {
   createRustAcpFacadeClient,
-  resolveProviderHostBinary,
   RustAcpFacadeClient,
-  rustAcpFacadeEnabled,
-  rustAcpAgent,
   RustCodexClient,
   RustProviderHost,
+  resolveProviderHostBinary,
+  rustAcpAgent,
+  rustAcpFacadeEnabled,
   rustProvidersEnabled,
 } from "./providers";
-import { ProviderClientOperationError } from "../../backend/provider-client-effects";
 
 // Polls until the condition stops holding. The budget stays under the 20 s test deadline but is far above what a
 // loaded machine needs; fixed short loops (1 s) failed when the whole suite ran next to other agents' builds.
@@ -41,24 +41,41 @@ describe("rust providers adapter", () => {
   const targetDir = process.env.CARGO_TARGET_DIR ?? "";
   const fake = join(targetDir, "debug", process.platform === "win32" ? "fake-codex.exe" : "fake-codex");
   const fakeAcp = join(targetDir, "debug", process.platform === "win32" ? "fake-acp.exe" : "fake-acp");
-  it.skipIf(!existsSync(binary) || !existsSync(fakeAcp))("ends the host at once at app exit while an ACP facade turn runs", async () => {
-    const host = new RustProviderHost(process.env, binary);
-    const call = (op: string, params: Record<string, unknown>) => host.call(op, params) as Promise<Record<string, any>>;
-    try {
-      await call("open", { client: "f1", kind: "acp-facade", executable: fakeAcp, args: [], env: {}, label: "fake", discoveryCwd: tmpdir(), allowNoModels: true });
-      await call("request", { client: "f1", method: "initialize", params: { clientInfo: { name: "t", version: "0" } } });
-      const thread = await call("request", { client: "f1", method: "thread/start", params: { cwd: tmpdir() } });
-      const input = [{ type: "text", text: "hang", text_elements: [] }];
-      await call("request", { client: "f1", method: "turn/start", params: { threadId: thread.thread.id, input } });
-    } catch (error) {
+  it.skipIf(!existsSync(binary) || !existsSync(fakeAcp))(
+    "ends the host at once at app exit while an ACP facade turn runs",
+    async () => {
+      const host = new RustProviderHost(process.env, binary);
+      const call = (op: string, params: Record<string, unknown>) =>
+        host.call(op, params) as Promise<Record<string, any>>;
+      try {
+        await call("open", {
+          client: "f1",
+          kind: "acp-facade",
+          executable: fakeAcp,
+          args: [],
+          env: {},
+          label: "fake",
+          discoveryCwd: tmpdir(),
+          allowNoModels: true,
+        });
+        await call("request", {
+          client: "f1",
+          method: "initialize",
+          params: { clientInfo: { name: "t", version: "0" } },
+        });
+        const thread = await call("request", { client: "f1", method: "thread/start", params: { cwd: tmpdir() } });
+        const input = [{ type: "text", text: "hang", text_elements: [] }];
+        await call("request", { client: "f1", method: "turn/start", params: { threadId: thread.thread.id, input } });
+      } catch (error) {
+        await host.shutdown();
+        throw error;
+      }
+      const started = performance.now();
       await host.shutdown();
-      throw error;
-    }
-    const started = performance.now();
-    await host.shutdown();
-    expect(performance.now() - started).toBeLessThan(500);
-    expect(host.running).toBe(false);
-  });
+      expect(performance.now() - started).toBeLessThan(500);
+      expect(host.running).toBe(false);
+    },
+  );
   it.skipIf(!existsSync(binary) || !existsSync(fake))("runs a turn with approval through provider-host", async () => {
     const host = new RustProviderHost(process.env, binary);
     const client = new RustCodexClient(host, { executable: fake, requestTimeoutMs: 5_000 });
@@ -166,7 +183,9 @@ describe("rust providers adapter", () => {
         { diagnostic: () => undefined, exit: () => undefined },
       );
       try {
-        await toAgent.writable.getWriter().write({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: 1 } });
+        await toAgent.writable
+          .getWriter()
+          .write({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: 1 } });
         const reply = await toClient.readable.getReader().read();
         expect((reply.value as { id: number }).id).toBe(1);
         expect(confined).toBe(1);
@@ -223,48 +242,57 @@ describe("rust providers adapter", () => {
   });
 
   const agentScript = join(process.cwd(), "crates", "providers", "tests", "ts", "session-acp-agent.cjs");
-  it.skipIf(!existsSync(binary) || !existsSync(agentScript))("serves a model list and a turn through the Rust ACP facade", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "rust-acp-facade-"));
-    const config = join(dir, "agent.json");
-    writeFileSync(
-      config,
-      JSON.stringify({
-        newResult: { models: { availableModels: [{ modelId: "m1", name: "M1" }], currentModelId: "m1" } },
-        prompts: { hello: { updates: [{ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "hi there" } }] } },
-      }),
-    );
-    const host = new RustProviderHost(process.env, binary);
-    const client = new RustAcpFacadeClient(host, {
-      executable: process.execPath,
-      args: [agentScript],
-      env: { AGENT_CONFIG: config },
-      label: "Fake",
-      provider: "acp",
-      flavor: "custom",
-      discoveryCwd: dir,
-      requestTimeoutMs: 10_000,
-    });
-    const events: string[] = [];
-    client.on("notification", (n) => events.push(n.method));
-    try {
-      client.start();
-      const decode = (value: unknown) => value as Record<string, any>;
-      await Effect.runPromise(client.request("initialize", { clientInfo: { name: "t", version: "0" } }, decode));
-      const listed = await Effect.runPromise(client.request("model/list", {}, decode));
-      expect(listed.data.map((m: { model: string }) => m.model)).toEqual(["m1"]);
-      const thread = await Effect.runPromise(client.request("thread/start", { cwd: dir }, decode));
-      await Effect.runPromise(
-        client.request("turn/start", { threadId: thread.thread.id, input: [{ type: "text", text: "hello" }] }, decode),
+  it.skipIf(!existsSync(binary) || !existsSync(agentScript))(
+    "serves a model list and a turn through the Rust ACP facade",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "rust-acp-facade-"));
+      const config = join(dir, "agent.json");
+      writeFileSync(
+        config,
+        JSON.stringify({
+          newResult: { models: { availableModels: [{ modelId: "m1", name: "M1" }], currentModelId: "m1" } },
+          prompts: {
+            hello: { updates: [{ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "hi there" } }] },
+          },
+        }),
       );
-      await until(() => !events.includes("turn/completed"));
-      expect(events).toContain("turn/completed");
-      expect(events).toContain("item/completed");
-      await Effect.runPromise(client.stop());
-    } finally {
-      await host.shutdown();
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+      const host = new RustProviderHost(process.env, binary);
+      const client = new RustAcpFacadeClient(host, {
+        executable: process.execPath,
+        args: [agentScript],
+        env: { AGENT_CONFIG: config },
+        label: "Fake",
+        provider: "acp",
+        flavor: "custom",
+        discoveryCwd: dir,
+        requestTimeoutMs: 10_000,
+      });
+      const events: string[] = [];
+      client.on("notification", (n) => events.push(n.method));
+      try {
+        client.start();
+        const decode = (value: unknown) => value as Record<string, any>;
+        await Effect.runPromise(client.request("initialize", { clientInfo: { name: "t", version: "0" } }, decode));
+        const listed = await Effect.runPromise(client.request("model/list", {}, decode));
+        expect(listed.data.map((m: { model: string }) => m.model)).toEqual(["m1"]);
+        const thread = await Effect.runPromise(client.request("thread/start", { cwd: dir }, decode));
+        await Effect.runPromise(
+          client.request(
+            "turn/start",
+            { threadId: thread.thread.id, input: [{ type: "text", text: "hello" }] },
+            decode,
+          ),
+        );
+        await until(() => !events.includes("turn/completed"));
+        expect(events).toContain("turn/completed");
+        expect(events).toContain("item/completed");
+        await Effect.runPromise(client.stop());
+      } finally {
+        await host.shutdown();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   const settingsAgent = join(process.cwd(), "crates", "providers", "tests", "ts", "settings-acp-agent.cjs");
   it.skipIf(!existsSync(binary) || !existsSync(settingsAgent))(
@@ -279,7 +307,10 @@ describe("rust providers adapter", () => {
         JSON.stringify({
           generic: true,
           logNew: log,
-          newResult: { models: { availableModels: [{ modelId: "m1", name: "M1" }], currentModelId: "m1" }, configOptions: [option] },
+          newResult: {
+            models: { availableModels: [{ modelId: "m1", name: "M1" }], currentModelId: "m1" },
+            configOptions: [option],
+          },
           prompts: { "*": { silent: true } },
         }),
       );
@@ -308,28 +339,50 @@ describe("rust providers adapter", () => {
         await call("initialize", {});
         expect((await call("account/read", {})).account.type).toBe("acp");
         expect(client.imageInput()).toBe(false);
-        const tools = [{ type: "namespace", name: "codebot", tools: [{ type: "function", name: "echo", inputSchema: { type: "object" } }] }];
+        const tools = [
+          {
+            type: "namespace",
+            name: "codebot",
+            tools: [{ type: "function", name: "echo", inputSchema: { type: "object" } }],
+          },
+        ];
         const started = await call("thread/start", { cwd: dir, dynamicTools: tools, model: "m1" });
         const id = started.thread.id as string;
         const settings = await call("codebot/sessionSettings/set", { threadId: id, configId: "verbose", value: true });
         expect(settings.options[0].currentValue).toBe(true);
-        const opened = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
-        const servers = opened.at(-1).mcpServers as Array<{ name: string; url: string; headers: Array<{ name: string; value: string }> }>;
+        const opened = readFileSync(log, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line));
+        const servers = opened.at(-1).mcpServers as Array<{
+          name: string;
+          url: string;
+          headers: Array<{ name: string; value: string }>;
+        }>;
         expect(servers.map((server) => server.name)).toEqual(["codebot"]);
         const mcp = new Client({ name: "test", version: "0" });
         await mcp.connect(
           new StreamableHTTPClientTransport(new URL(servers[0]!.url), {
-            requestInit: { headers: Object.fromEntries(servers[0]!.headers.map((header) => [header.name, header.value])) },
+            requestInit: {
+              headers: Object.fromEntries(servers[0]!.headers.map((header) => [header.name, header.value])),
+            },
           }),
         );
         const listed = await mcp.listTools();
         expect(listed.tools.map((tool) => tool.name)).toEqual(["echo"]);
         const turnStarted = await call("turn/start", { threadId: id, input: [{ type: "text", text: "go" }] });
-        const answer = (await mcp.callTool({ name: "echo", arguments: { text: "ping" } })) as { content: Array<{ text: string }> };
+        const answer = (await mcp.callTool({ name: "echo", arguments: { text: "ping" } })) as {
+          content: Array<{ text: string }>;
+        };
         expect(answer.content[0]?.text).toBe("pong");
         expect(toolCalls).toHaveLength(1);
         expect(toolCalls[0]?.method).toBe("item/tool/call");
-        expect(toolCalls[0]?.params).toMatchObject({ threadId: id, turnId: turnStarted.turn.id, namespace: "codebot", tool: "echo" });
+        expect(toolCalls[0]?.params).toMatchObject({
+          threadId: id,
+          turnId: turnStarted.turn.id,
+          namespace: "codebot",
+          tool: "echo",
+        });
         await call("turn/interrupt", { threadId: id });
         await mcp.close();
       } finally {
@@ -345,7 +398,11 @@ describe("rust providers adapter", () => {
       const dir = mkdtempSync(join(tmpdir(), "rust-acp-history-"));
       const config = join(dir, "agent.json");
       const log = join(dir, "load.jsonl");
-      const earlier = { sessionUpdate: "user_message_chunk", content: { type: "text", text: "earlier question" }, messageId: "u1" };
+      const earlier = {
+        sessionUpdate: "user_message_chunk",
+        content: { type: "text", text: "earlier question" },
+        messageId: "u1",
+      };
       writeFileSync(
         config,
         JSON.stringify({
@@ -372,21 +429,33 @@ describe("rust providers adapter", () => {
       client.on("notification", (note) => {
         if (note.method === "turn/completed") completed.push(String(anything(note.params).turn.id));
       });
-      const loads = () => readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+      const loads = () =>
+        readFileSync(log, "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line));
       try {
         client.start();
         const seen: string[] = [];
         await Effect.runPromise(
-          client.readHistory({ threadId: "old-1", cwd: dir, items: "full" }, (fragment) => Effect.sync(() => (seen.push(fragment.turnId), true))),
+          client.readHistory({ threadId: "old-1", cwd: dir, items: "full" }, (fragment) =>
+            Effect.sync(() => (seen.push(fragment.turnId), true)),
+          ),
         );
         expect(seen.length).toBeGreaterThan(0);
         expect(loads()).toHaveLength(1);
-        const servers = loads()[0].mcpServers as Array<{ name: string; url: string; headers: Array<{ name: string; value: string }> }>;
+        const servers = loads()[0].mcpServers as Array<{
+          name: string;
+          url: string;
+          headers: Array<{ name: string; value: string }>;
+        }>;
         expect(servers.map((server) => server.name)).toEqual(["codebot", "codebot_browser"]);
         const mcp = new Client({ name: "test", version: "0" });
         await mcp.connect(
           new StreamableHTTPClientTransport(new URL(servers[0]!.url), {
-            requestInit: { headers: Object.fromEntries(servers[0]!.headers.map((header) => [header.name, header.value])) },
+            requestInit: {
+              headers: Object.fromEntries(servers[0]!.headers.map((header) => [header.name, header.value])),
+            },
           }),
         );
         expect((await mcp.listTools()).tools.length).toBeGreaterThan(0);
@@ -419,17 +488,36 @@ describe("rust providers adapter", () => {
     } as unknown as RustProviderHost;
     return { host, calls, push: (event: Record<string, unknown>) => push(event) };
   }
-  const facadeOptions = { executable: "x", args: [], env: {}, label: "Fake", provider: "acp", flavor: "custom", discoveryCwd: ".", requestTimeoutMs: 1000 };
+  const facadeOptions = {
+    executable: "x",
+    args: [],
+    env: {},
+    label: "Fake",
+    provider: "acp",
+    flavor: "custom",
+    discoveryCwd: ".",
+    requestTimeoutMs: 1000,
+  };
   const anything = (value: unknown) => value as Record<string, any>;
 
   it("serves the app's turn context: flag, redacted instruction file, release of the thread", async () => {
-    const { host, calls } = fakeHost((op, params) => (op === "request" && params.method === "thread/start" ? { thread: { id: "th1" } } : {}));
+    const { host, calls } = fakeHost((op, params) =>
+      op === "request" && params.method === "thread/start" ? { thread: { id: "th1" } } : {},
+    );
     const client = new RustAcpFacadeClient(host, facadeOptions);
     expect(client.turnContext).toBe(true);
     client.start();
     const secret = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
     await Effect.runPromise(
-      client.request("thread/start", { cwd: ".", developerInstructions: "x", instructionsFile: { fileName: "AGENTS.md", text: `use ${secret}`, truncated: false } }, anything),
+      client.request(
+        "thread/start",
+        {
+          cwd: ".",
+          developerInstructions: "x",
+          instructionsFile: { fileName: "AGENTS.md", text: `use ${secret}`, truncated: false },
+        },
+        anything,
+      ),
     );
     const sent = calls.find((call) => call.params.method === "thread/start")!.params.params;
     expect(sent.developerInstructions).toBe("x");
@@ -437,17 +525,23 @@ describe("rust providers adapter", () => {
     expect(sent.instructionsFile.text).toContain("[redacted]");
     expect(client.canReleaseProcess()).toBe(false);
     await Effect.runPromise(client.releaseThread("th1"));
-    expect(calls.some((call) => call.params.method === "codebot/releaseThread" && call.params.params.threadId === "th1")).toBe(true);
+    expect(
+      calls.some((call) => call.params.method === "codebot/releaseThread" && call.params.params.threadId === "th1"),
+    ).toBe(true);
     expect(client.canReleaseProcess()).toBe(true);
     expect(client.runsBackgroundWork()).toBe(false);
   });
 
   it("refuses a turn of a model whose endpoint was removed, before the prompt", async () => {
-    const { host, calls } = fakeHost((_op, params) => (params.method === "codebot/currentModel" ? { model: "gone/m" } : {}));
+    const { host, calls } = fakeHost((_op, params) =>
+      params.method === "codebot/currentModel" ? { model: "gone/m" } : {},
+    );
     const client = new RustAcpFacadeClient(host, { ...facadeOptions, servesModel: (model) => model !== "gone/m" });
     client.start();
     await expect(
-      Effect.runPromise(client.request("turn/start", { threadId: "th1", input: [{ type: "text", text: "hi" }] }, anything)),
+      Effect.runPromise(
+        client.request("turn/start", { threadId: "th1", input: [{ type: "text", text: "hi" }] }, anything),
+      ),
     ).rejects.toBeTruthy();
     expect(calls.some((call) => call.params.method === "turn/start")).toBe(false);
   });
@@ -476,15 +570,31 @@ describe("rust providers adapter", () => {
     client.start();
     expect(calls.find((call) => call.op === "open")!.params.recordHistory).toBe(true);
     const turn = (id: string) => {
-      push({ event: "notification", method: "codebot/historyTurn", params: { threadId: "th1", turnId: id, status: "completed", startedAt: 1, items: [{ id: `${id}:a`, type: "agentMessage", text: "ok" }] } });
-      push({ event: "notification", method: "turn/completed", params: { threadId: "th1", turn: { id, status: "completed" } } });
+      push({
+        event: "notification",
+        method: "codebot/historyTurn",
+        params: {
+          threadId: "th1",
+          turnId: id,
+          status: "completed",
+          startedAt: 1,
+          items: [{ id: `${id}:a`, type: "agentMessage", text: "ok" }],
+        },
+      });
+      push({
+        event: "notification",
+        method: "turn/completed",
+        params: { threadId: "th1", turn: { id, status: "completed" } },
+      });
     };
     turn("t1");
     await until(() => statuses.length < 1);
     failNext = true;
     turn("t2");
     await until(() => statuses.length < 2);
-    expect(saved).toEqual([{ threadId: "th1", turnId: "t1", items: [{ id: "t1:a", type: "agentMessage", text: "ok" }] }]);
+    expect(saved).toEqual([
+      { threadId: "th1", turnId: "t1", items: [{ id: "t1:a", type: "agentMessage", text: "ok" }] },
+    ]);
     expect(events).toEqual(["turn/completed", "turn/completed"]);
     expect(statuses).toEqual(["completed", "failed"]);
     expect(diagnostics[0]).toContain("ACP history persistence failed");
@@ -501,23 +611,33 @@ describe("rust providers adapter", () => {
     const text = await Effect.runPromise(client.readUsageText("m", "/usage"));
     expect(text).toContain("used 5");
     expect(text).not.toContain(secret);
-    expect(calls.find((call) => call.params.method === "codebot/usageText")!.params.params).toEqual({ prompt: "/usage" });
+    expect(calls.find((call) => call.params.method === "codebot/usageText")!.params.params).toEqual({
+      prompt: "/usage",
+    });
     answer = "   ";
     expect(await Effect.runPromise(client.readUsageText("m", "/usage"))).toBeNull();
   });
 
-  it("serves custom Kimi background turns with its own flavor key and keeps other watching flavors on the TS client", () => {
+  it("serves Kimi background turns with its own flavor key and keeps other watching flavors on the TS client", () => {
     const { host, calls } = fakeHost(() => ({}));
     const create = (flavor: AcpFlavor) =>
-      createRustAcpFacadeClient(host, { executable: "kimi" } as AgentCliInfo, 1000, { provider: "acp", flavor, argv: ["acp"] } as unknown as AcpProviderOptions);
+      createRustAcpFacadeClient(host, { executable: "kimi" } as AgentCliInfo, 1000, {
+        provider: "acp",
+        flavor,
+        argv: ["acp"],
+      } as unknown as AcpProviderOptions);
     const kimi = create(customAgentFlavor("kimi"));
     expect(kimi).not.toBeNull();
     kimi!.start();
     expect(calls.find((call) => call.op === "open")!.params.flavor).toBe("custom:kimi");
     const hermes = create(customAgentFlavor("hermes"));
     hermes!.start();
-    expect(calls.filter((call) => call.op === "open").map((call) => call.params.flavor)).toEqual(["custom:kimi", "custom:hermes"]);
-    expect(create(KIMI_ACP_FLAVOR)).toBeNull();
+    expect(calls.filter((call) => call.op === "open").map((call) => call.params.flavor)).toEqual([
+      "custom:kimi",
+      "custom:hermes",
+    ]);
+    // Built-in Kimi runs on the facade too (its background turns are served there, as for custom Kimi).
+    expect(create(KIMI_ACP_FLAVOR)).not.toBeNull();
     expect(create({ ...customAgentFlavor("agent"), unsentBackgroundTurns: true })).toBeNull();
     expect(create({ ...customAgentFlavor("kimi"), wakesAfterPromptEnds: true })).toBeNull();
   });
@@ -525,21 +645,31 @@ describe("rust providers adapter", () => {
   it("hands the host the command that discards the turns a Hermes agent lost, with the session id left open", () => {
     const { host, calls } = fakeHost(() => ({}));
     const create = (flavor: AcpFlavor, executable: string) =>
-      createRustAcpFacadeClient(host, { executable } as AgentCliInfo, 1000, { provider: "acp", flavor, argv: ["acp"] } as unknown as AcpProviderOptions);
+      createRustAcpFacadeClient(host, { executable } as AgentCliInfo, 1000, {
+        provider: "acp",
+        flavor,
+        argv: ["acp"],
+      } as unknown as AcpProviderOptions);
     create(customAgentFlavor("hermes"), "/opt/bin/hermes")!.start();
     create(customAgentFlavor("agent"), "/opt/bin/agent")!.start();
     const opened = calls.filter((call) => call.op === "open").map((call) => call.params.lostTurnsCommand);
-    expect(opened).toEqual([{ executable: "/opt/bin/hermes", args: ["sessions", "discard", "{sessionId}", "--yes"], windowsVerbatim: false }, undefined]);
+    expect(opened).toEqual([
+      { executable: "/opt/bin/hermes", args: ["sessions", "discard", "{sessionId}", "--yes"], windowsVerbatim: false },
+      undefined,
+    ]);
   });
 
   it("refuses a turn while the agent runs one it started itself, with the error the drain scheduler retries", async () => {
     const { host } = fakeHost((_op, params) => {
-      if (params.method === "turn/start") throw { message: "Fake is in a turn that it started itself.", kind: "turnActive" };
+      if (params.method === "turn/start")
+        throw { message: "Fake is in a turn that it started itself.", kind: "turnActive" };
       return {};
     });
     const client = new RustAcpFacadeClient(host, facadeOptions);
     client.start();
-    const failure = await Effect.runPromise(Effect.flip(client.request("turn/start", { threadId: "th1", input: [{ type: "text", text: "hi" }] }, anything)));
+    const failure = await Effect.runPromise(
+      Effect.flip(client.request("turn/start", { threadId: "th1", input: [{ type: "text", text: "hi" }] }, anything)),
+    );
     expect(failure.cause).toBeInstanceOf(ProviderTurnActiveError);
     expect((failure.cause as Error).message).toBe("Fake is in a turn that it started itself.");
     expect(client.runsTurn("th1", "any")).toBe(false);
@@ -559,11 +689,19 @@ describe("rust providers adapter", () => {
     expect(diagnostics[0]).toContain("ACP background replay failed: RequestError:");
     expect(diagnostics[0]).not.toContain(secret);
     expect(diagnostics[0]).not.toContain("hunter22");
-    push({ event: "notification", method: "turn/started", params: { threadId: "th1", turn: { id: "u1", status: "inProgress" }, unprompted: true } });
+    push({
+      event: "notification",
+      method: "turn/started",
+      params: { threadId: "th1", turn: { id: "u1", status: "inProgress" }, unprompted: true },
+    });
     await until(() => started.length < 1);
     expect(started[0]).toEqual({ threadId: "th1", turn: { id: "u1", status: "inProgress" }, unprompted: true });
     expect(client.runsTurn("th1", "u1")).toBe(true);
-    push({ event: "notification", method: "turn/completed", params: { threadId: "th1", turn: { id: "u1", status: "completed" } } });
+    push({
+      event: "notification",
+      method: "turn/completed",
+      params: { threadId: "th1", turn: { id: "u1", status: "completed" } },
+    });
     await until(() => client.runsTurn("th1", "u1"));
     expect(client.runsTurn("th1", "u1")).toBe(false);
   });
@@ -581,20 +719,33 @@ describe("rust providers adapter", () => {
   it("reads history from the app's store first, then from the agent's replay", async () => {
     const { host, calls } = fakeHost((_op, params) =>
       params.method === "codebot/historyFragments"
-        ? { hasUpdates: true, fragments: [{ turnId: "r1", items: [], complete: true }, { turnId: "r2", items: [], complete: true }] }
+        ? {
+            hasUpdates: true,
+            fragments: [
+              { turnId: "r1", items: [], complete: true },
+              { turnId: "r2", items: [], complete: true },
+            ],
+          }
         : {},
     );
     const client = new RustAcpFacadeClient(host, {
       ...facadeOptions,
-      history: { read: (_request, consume) => consume({ turnId: "stored", items: [], complete: true } as never).pipe(Effect.asVoid) },
+      history: {
+        read: (_request, consume) =>
+          consume({ turnId: "stored", items: [], complete: true } as never).pipe(Effect.asVoid),
+      },
     });
     client.start();
     const seen: string[] = [];
     await Effect.runPromise(
-      client.readHistory({ threadId: "old", cwd: "/w", items: "full" }, (fragment) => Effect.sync(() => (seen.push(fragment.turnId), seen.length < 3))),
+      client.readHistory({ threadId: "old", cwd: "/w", items: "full" }, (fragment) =>
+        Effect.sync(() => (seen.push(fragment.turnId), seen.length < 3)),
+      ),
     );
     expect(seen).toEqual(["stored", "r1", "r2"]);
-    expect(calls.some((call) => call.params.method === "codebot/historyFragments" && call.params.params.items === "full")).toBe(true);
+    expect(
+      calls.some((call) => call.params.method === "codebot/historyFragments" && call.params.params.items === "full"),
+    ).toBe(true);
   });
 
   // End to end: the app's real instructions-once script (fake ACP agent behind the custom agent driver), run with
@@ -621,8 +772,18 @@ describe("rust providers adapter", () => {
         const env: NodeJS.ProcessEnv = { ...process.env };
         delete env.CODEBOT_RUST_PROVIDERS;
         delete env.CODEBOT_RUST_ACP_FACADE;
-        if (flags) Object.assign(env, { CODEBOT_RUST_PROVIDERS: "1", CODEBOT_RUST_ACP_FACADE: "1", CODEBOT_PROVIDER_HOST_BIN: binary });
-        const result = spawnSync(bun, [wrapper], { env, encoding: "utf8", timeout: 120_000, maxBuffer: 32 * 1024 * 1024 });
+        if (flags)
+          Object.assign(env, {
+            CODEBOT_RUST_PROVIDERS: "1",
+            CODEBOT_RUST_ACP_FACADE: "1",
+            CODEBOT_PROVIDER_HOST_BIN: binary,
+          });
+        const result = spawnSync(bun, [wrapper], {
+          env,
+          encoding: "utf8",
+          timeout: 120_000,
+          maxBuffer: 32 * 1024 * 1024,
+        });
         expect(result.status, result.stderr.slice(-2000)).toBe(0);
         // Only the TS client logs its own connection: with the flags on the Rust facade must have served the agent.
         expect((result.stdout + result.stderr).includes("[acp-connection]")).toBe(!flags);
