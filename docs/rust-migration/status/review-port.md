@@ -558,6 +558,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
   Recheck 04:51: (1) still open: `main.rs:258`, `:384` `with_system_key_store(!shell::test_mode())`, `:406`
   `use_system_keys()`, no debug-build guard; (2) `env.sh` and port-rules still set neither. HEADLESS's `smoke.sh`
   test-mode part is in its working tree (not committed). A by-hand shell run now also reaches npm (W-18).
+  05:01: the latent part is answered by RT-WIRE3 `173c49d49`: a run that is not packaged and whose `HOME` is the
+  account's own home keeps the agent folder in `<userData>/home` and starts no provider by itself
+  (`core/src/channels/agent.rs:140`-`:147`, `:171`; `agent-host/src/startup.rs:24` reads the passwd home). Not on
+  Windows (`is_account_home` is false there). The key store part (1) is still open.
   Update 03:56: the latent part is handled in RT-WIRE3's working tree (`core/src/channels/agent.rs` `agent_home`): a
   run that is not packaged and whose `HOME` is the account's own keeps the agent root in `<userData>/home` and starts
   no provider by itself. Gap: `startup::is_account_home` is always false on Windows (`agent-host/src/startup.rs:32`),
