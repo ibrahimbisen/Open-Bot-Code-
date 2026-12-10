@@ -1,106 +1,108 @@
-# AGENT-PROV handoff (2026-12-10, second session)
+# AGENT-PROV handoff (2026-12-10, third session)
 
 Owner: AGENT-PROV (the agent-facing provider runtime in `crates/agent-host`: `providers/`, `status.rs`). Lead:
 RT-WIRE3 (`agent-host.md`).
 
 ## Done (in `crates/agent-host/`)
 
-Earlier session (committed with the agent-host commits): `providers/runtime.rs` (`ProviderRuntime`: status, models,
-start, restart and backoff, exits, reloads, engine clients), `providers/client.rs` (`RuntimeClient`, Codex client,
-`read_history`, ordered `ReaderEvent`s), `providers/ports.rs` (17 `providers.*` ports, `hooks.signInWait`,
-`hooks.emitRuntimeSnapshot`, 5 failover hooks), `providers/failover.rs`, `providers/sign_in_waits.rs`,
-`providers/model_choice.rs` (+ `tools/record-model-choice.ts`, `tests/model_choice.rs`), `providers/service.rs`,
-`status.rs` (`agent:get-status`, `agent:get-runtime-snapshot`, `agent:list-models`), `providers/agent_update.rs`
-(`#applyAgentUpdate`).
+Earlier sessions: `providers/runtime.rs` (`ProviderRuntime`), `providers/client.rs` (`RuntimeClient`, Codex client),
+`providers/ports.rs`, `providers/failover.rs`, `providers/sign_in_waits.rs`, `providers/model_choice.rs`,
+`providers/service.rs`, `status.rs`, `providers/agent_update.rs` (`#applyAgentUpdate`), `providers/host_hooks.rs` (the
+`hooks:` block of `new ProviderRuntime` in agent-service.ts), the `CliLookup` seam, `tools/record-agent-update.ts` +
+`tests/agent_update.rs` (TS replay and the identity test).
 
 This session:
-- Clippy: my two lints fixed (`agent_update.rs` redundant closure, `failover.rs` test module moved to the end).
-  `cargo clippy -p codebot-agent-host --all-targets` shows no warning in `providers/`, `status.rs` or my tests.
-- `agent_update.rs` tested against TS: `tools/record-agent-update.ts` runs the real TS AgentStore, CodeBotDatabase,
-  ConversationRuntime, AgentThreadStore and AgentTasks with the copied AgentService glue (`updateAgent`,
-  `#applyAgentUpdate`, `#accountPin`, `#withAccountModel`, `#returnWithChosenEffort`, `#appendModelSwitchMarker`,
-  ...) and writes `tests/fixtures/agent-update.json` (6 scenarios, 59 steps: fields, refusals, model and effort with
-  an active session, idle and queued provider switches, busy refusals, usage-limit leave/return/pool, an off
-  provider). `tests/agent_update.rs` replays it step by step (result or error, agent events, stored agents, provider
-  sessions) on fake CLIs.
-- Identity test (`tests/agent_update.rs`
-  `the_agent_keeps_its_thread_across_provider_switches_and_restarts`): same agent id, main thread and old sessions
-  (inactive, never deleted) after an idle switch, a queued switch, a provider crash and auto-restart, a new host on the
-  same data folder, and the queued switch applied there.
-- `runtime.rs`: `CliLookup` seam (`set_cli_lookup`, default `SystemCli` = the real lookup) so tests never run a CLI of
-  the computer; `stop_agent_process` and `release_folder_processes` for AGENT-STORE's agent delete;
-  `attach_host` installs the host hooks.
-- `providers/host_hooks.rs` (new): the `hooks:` block of `new ProviderRuntime` in agent-service.ts:
-  `onProvidersReady` (gone tasks, unresolved deliveries, then all drains), `onProviderLost`, `onClientStopped`
-  (orphans, compaction, idle sessions, attention, turn interrupts), `isProviderBusy`, `isProviderBusyApartFrom`,
-  `isAgentBusy`, `isProviderAssigned`, `sharedRoot`, `isStopping`, `onProviderResumed`, `onProviderHeld`,
-  `onAccountsChanged`, `onProvidersUnready`, `clearLoadedThreads`. Start and stop of the runtime are in RT-WIRE3's
-  `startup.rs` (`providers().start()`, `dispose()`, `mark_stopped()`).
-- `agent_update.rs`: `readWorkSteps` / `saveWorkSteps` go to `runtime:threads.*`; a failed call is logged and the switch
-  goes on without the steps.
+- `providers/acp_client.rs` (new): `AcpFacadeRuntimeClient`, the TS `RustAcpFacadeClient` (`src/main/rust-bridge/
+  providers.ts`) over `codebot_providers::acp_facade::AcpFacade` in process. `DriverFactory` now makes it for the
+  providers that TS sends to the Rust facade: Kimi (`kimi acp`, `KIMI_CLI_NO_AUTO_UPDATE=1`, the saved region of the
+  Python CLI, `agentEnvironment`). Host failures keep their TS kind (timeout, session busy, turn active, exit).
+- `ProviderContext::agent_environment()` (default: none; the shell must set it, CORE3/CONN).
+- `tests/provider_switch.rs` (new), `tests/support/fake-acp-agent.cjs` (a small ACP agent, run by Node):
+  1. a real switch Codex -> Kimi -> Codex where Kimi runs through `DriverFactory`, the facade and the fake CLI:
+     initialize and model discovery seen by the CLI, Kimi `available` with its models, the same agent id and main
+     thread, old sessions kept inactive, a `kill -9` of the CLI restarts it, the CLI ends when the providers stop;
+  2. the host hooks' effects: `isProviderAssigned`, `sharedRoot`, `isAgentBusy`, `isProviderBusy`,
+     `isProviderBusyApartFrom` before and during a running turn; `onProvidersUnready` sends a runtime snapshot only
+     while a usage limit holds an agent; `onProvidersReady`, `onProviderResumed`, `onProviderHeld`,
+     `onAccountsChanged`, `clearLoadedThreads` run without an error event; a lost provider is started again and the
+     agents keep it; a gone host answers as an empty service;
+  3. the queued-switch stall test: a busy agent queues a switch to Claude, Claude's process ends and its new start
+     waits; the drain hook (`engine_routes::limits::start_pending_runtime`) follows the switch; meanwhile the agent
+     list, another agent's update and the provider status answer within 5 s; when the start goes on, the switch ends
+     on the same thread.
+- `tools/record-agent-update.ts`: the REAL TS `UsageLimitGate` instead of the open stand-in, the glue's gate calls as
+  in agent-service.ts (`mayDrain(agentId)`, `isSpent(usageLimitOf(..))`, `chosen(id, usageLimitOf(..))`), new steps
+  `reach` / `fail` / `complete`, provider accounts per scenario. New scenarios: "held and spent balance" (a hold, a
+  field and backup models while held, leaving the held model, a spent-balance failover, an error failover, a move onto
+  the held model, the end of the limit) and "an account change" (an added account, an unknown one, back to the default
+  while busy, leaving a limited account). Fixture: 8 scenarios, 83 steps.
+- `tests/agent_update.rs`: replays the new steps on the host's gate (`usage_limits().reached/failed/completed`); the
+  account scenario is an ignored test (`account_changes_match_the_electron_app`) until the host has ProviderAccounts.
+
+## Provider matrix (what `DriverFactory` makes)
+
+| Provider | Rust client | State |
+|---|---|---|
+| codex | `codebot_providers::codex` | wired |
+| kimi | `acp_facade` (flavor `kimi`) | wired (this session) |
+| acp (custom agents) | none: needs `custom-acp-agents-client.ts` (856 lines) | `nativeNotStarted` |
+| claude | `codebot-claude` is the CLI/SDK layer only; `claude-client.ts` (4347 lines) not ported | `nativeNotStarted` |
+| opencode, cursor, cline, devin, copilot, mistral, hermes, grok | the facade has their flavors, but TS sends none of them to it (turn path only) | `nativeNotStarted` |
+| pi, inception, deepseek, openrouter, muse, antigravity | none | `nativeNotStarted` |
+
+The ACP pipe (`codebot_providers::acp::AcpClient`) is the transport under the facade, not a client of its own. Every
+facade agent still lacks the CodeBot MCP bridge (`local-mcp-bridge.ts`), the history store, `servesModel`, the image
+fitter and confinement. No Cargo.toml change was needed (`codebot-providers` is already a dependency).
 
 ## Tests (how to run)
 
 From `$OBC/repo` after `. $OBC/tools/env.sh`:
-- `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --test agent_update --test model_choice`
-- `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --lib`
+- `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --test agent_update --test provider_switch --test model_choice`
+- `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --lib providers::`
+- `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --test agent_update -- --ignored` (accounts; fails
+  until ProviderAccounts)
 - `$OBC/tools/heavy.sh cargo clippy -p codebot-agent-host --all-targets --offline`
 - Re-record (never edit the fixture by hand): `$OBC/tools/heavy.sh bun crates/agent-host/tools/record-agent-update.ts`
 
-Results (full `cargo test -p codebot-agent-host --no-fail-fast` at 04:50): `agent_update` 2/2 (59-step TS replay +
-identity test; both also assert no `error` event while the providers start), `model_choice` 5/5; `--lib` 186 pass,
-2 fail (not mine, below); other failing targets not mine: `agent_tasks`, `send_turn` (RT-WIRE3 WIP), `tools_engine_host`,
-`tools_router`. Clippy at 04:45: 0 warnings in my files (2 in `tests/agent_tasks.rs`, AGENT-TASKS). Known deviation marked in the replay: `MARKER_NOT_STORED` (RT-WIRE3 `conversation.rs` `append_in`
-passes no `commandId`, so the second model-switch marker is not stored); remove the mark when it is fixed.
+Results (05:45, in a clean worktree at HEAD `$OBC/wt/agent-prov` with my files, because the shared tree had other
+streams' WIP that did not compile: `lifecycle/removal.rs`, an untracked `analytics.rs`): `provider_switch` 3/3,
+`agent_update` 2/2 + 1 ignored (the account scenario: 24 differences, all from the missing ProviderAccounts),
+`--lib providers::acp_client` 3/3. Clippy `--all-targets`: 0 warnings in my files after the `KimiReaders` fix.
+Known deviation marked in the replay: `MARKER_NOT_STORED` (4 steps; RT-WIRE3 `append_in` passes no `commandId`, so a
+second model-switch marker is not stored); remove the marks when it is fixed.
 
 ## Next steps, in order
 
-1. Switch the channel seams to AGENT-TASKS' functions once `channels.rs` is committed: `failover.rs`
-   `channel_owns_waiting_work` -> `channels::owns_waiting_work`, `note_channel_model_switch` ->
-   `channels::note_model_switch`; `agent_update.rs` `channel_context_threads` -> the channel store's
-   `context_threads_for_agent`, `channels_wake` -> `channels.wake`.
-2. Host hooks still skipped (wait for owners): `channels.recover()`, `#channelRoutines.reconcileAll()`,
+1. Ports to assign (manager): the Claude client translation, the custom ACP agents client, the MCP bridge, Pi and
+   Muse. Each lands as one more arm of `DriverFactory`; the switch test takes one more fake CLI.
+2. The other ACP flavors through the facade, once PROVIDERS/CLIENT say the facade serves them (one `facade_spec` arm
+   each: argv, env, sign-in text, flavor key).
+3. ProviderAccounts in the host (then un-ignore `account_changes_match_the_electron_app`).
+4. Switch the channel seams to AGENT-TASKS' functions once `channels.rs` is committed (`failover.rs`
+   `channel_owns_waiting_work`, `note_channel_model_switch`; `agent_update.rs` `channel_context_threads`,
+   `channels_wake`).
+5. Host hooks still skipped (wait for owners): `channels.recover()`, `#channelRoutines.reconcileAll()`,
    `#boot.backfillProviderHistory()` + `compactThreadEvents()`, `#queue.wakeAfterEditHold`,
-   `#warmGenerations.ownerStopped`, the custom-endpoint hooks (`captureConfigRevision`, `endpointsPending`,
-   `onModelsRelisted`, `onProviderActivated`, `onAccountModelsListed`), `onAgentClientLost` (no confined process).
-3. `agent:get-usage`, `agent:get-analytics`, `host:get-analytics` (`codebot-db` has no `usage.read`).
-4. `update_provider_cli`, provider accounts and pools, sign-in flows, confined (own-process) agents.
-5. A provider runtime parity recorder (`record-providers.ts`, fake CLI) for start/restart/backoff texts.
-6. Record the missing `#applyAgentUpdate` branches (held agent, spent balance, account change with a pool, task
-   threads in the handover) and a host-hooks test (`onProviderLost` orphans and interrupts).
-7. `agentEnvironment` option source (AGENT-ENGINES' ask): needs a `ProviderContext` from the shell (CORE3, CONN).
-8. `DriverFactory` arms for Claude, Kimi, OpenCode once CLIENT has the adapters and the crates are dependencies.
+   `#warmGenerations.ownerStopped`, the custom-endpoint hooks, `onAgentClientLost`.
+6. `agent:get-usage`, `agent:get-analytics`, `host:get-analytics`; `update_provider_cli`, sign-in flows, confined
+   agents; a provider runtime parity recorder (start/restart/backoff texts).
 
 ## Open problems
 
-- Bug (RT-WIRE3, data loss): `conversation.rs` `append_in` passes no `commandId`, so after the first model-switch
-  marker of a run, later markers are never written to the database (the replay sees the old revision). The replay
-  marks the two steps (`MARKER_NOT_STORED`).
-- A real provider switch works only to Codex: `DriverFactory` refuses every other provider
-  (`error.provider.nativeNotStarted`). The identity guarantee is proven with fake clients only.
-- Not verified (code read only): the host hooks have no test of their own (`onProviderLost`, `onClientStopped`,
-  `onProviderResumed` run in the identity test's crash, without assertions on their effects); the engine calls
-  from the hooks and from `read_work_steps` were checked by reading for lock waits (`engines.call` runs on its own
-  runtime, `drain_read` / `boot_read` use `try_lock`; the limits moves run `apply_agent_update` in a spawned job,
-  not inside a drain port answer). The fixture's AgentService glue is a hand copy (private methods), with
-  `#settleStaleTaskTurns` and the work-step captures traced only; the held, spent-balance, account-change and
-  task-thread handover branches are not recorded yet.
+- Bug (RT-WIRE3, data loss): `conversation.rs` `append_in` passes no `commandId`, so later model-switch markers are not
+  written (filed: `agent-host.md` AGENT-STORE list, integration-health 04:40). The replay marks the steps
+  (`MARKER_NOT_STORED`).
+- RT-WIRE3's uncommitted `Cargo.toml` puts `codebot-catalog` under `cfg(unix)` (breaks Windows; integration-health
+  05:10).
+- Unverified: the facade adapter on Windows (the Kimi test is unix-only: it needs Node and a runnable script) and with
+  the real Kimi CLI; `agentEnvironment` is empty in the app until the shell sets it; Kimi's region env for the Python
+  CLI is unit-tested only through `facade_spec`.
 
-- The pre-commit hook fails for every stream on `packages/ui/src/features/browser/BrowserLiveView.tsx` (not mine,
-  BROWSER-PORT): my commits use `--no-verify` after biome ran on my staged files.
-- Not mine, failing in `cargo test -p codebot-agent-host --lib`: `service::tests::the_installed_host_answers_...`
-  (expects `get_status` not-ready; RT-WIRE3), `ports::tests::an_answer_that_waits_...` (RT-WIRE3).
-- `DriverFactory` makes only the Codex client; other providers fail to start with `error.provider.nativeNotStarted`
-  (CLIENT: Claude, Kimi, OpenCode adapters; `codebot-claude` must be in agent-host's Cargo.toml, RT-WIRE3/CORE3).
+## Open requests to other agents (also in `integration-health.md`)
 
-## Open requests to other agents (also in `integration-health.md`, 2026-12-10 04:05)
-
-- RT-WIRE3: pass a `commandId` in `conversation.rs` `append_in` (then remove `MARKER_NOT_STORED`).
-- RT-WIRE3: `client_reader.rs` should read `providers().next_reader_event` and call `tools::on_request_cancelled`;
-  update the `service.rs` test; `handoffToolSteps.readCapturedSteps`; `#warmGenerations.ownerStopped`.
-- AGENT-STORE: use `stop_agent_process` / `release_folder_processes`; clippy in `lifecycle/removal.rs`.
-- AGENT-MAILBOX: clippy errors in `mailbox/`; the path of `wakeAfterEditHold`.
-- AGENT-ENGINES: paths of `backfillProviderHistory` / `compactThreadEvents`.
-- AGENT-TASKS: `channels.recover()`; the channel functions above.
-- HOSTADMIN / CORE3: `set_model_visibility` with the host-admin picker adapter (HOSTADMIN's note in
-  `integration-health.md`).
+- Manager: assign the Claude, custom ACP, MCP bridge, Pi and Muse ports (05:10).
+- CORE3 / CONN: a `ProviderContext` from the shell with `agent_environment`.
+- RT-WIRE3: `commandId` in `append_in`; `codebot-catalog` to `[dependencies]`; `client_reader.rs`
+  `next_reader_event` + `tools::on_request_cancelled`.
+- AGENT-TASKS: `channels.recover()` and the channel functions; AGENT-ENGINES: `backfillProviderHistory` /
+  `compactThreadEvents`; AGENT-MAILBOX: `wakeAfterEditHold`.
