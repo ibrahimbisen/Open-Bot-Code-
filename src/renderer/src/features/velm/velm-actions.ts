@@ -42,6 +42,10 @@ function velmShown(host: VelmHost | null, platform: VelmPlatformView): boolean {
   return host !== null && platformShowsVelm(platform) && hostShowsVelm(velmHostStatus());
 }
 
+export function velmAvailableOn(platform: VelmPlatformView): boolean {
+  return platformShowsVelm(platform) && hostShowsVelm(velmHostStatus());
+}
+
 function useFailureToast(): (failure: VelmActionFailure, error: unknown) => void {
   const { t, errorMessage } = useText();
   return (failure, error) => {

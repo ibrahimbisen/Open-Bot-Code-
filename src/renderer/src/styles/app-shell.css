@@ -2080,6 +2080,12 @@ html.panel-resizing:has(.panel-resizer-vertical.panel-resizer-active) {
   overflow-clip-margin: 8px;
 }
 
+@supports not (overflow-clip-margin: 1px) {
+  .sidebar-agent-item {
+    content-visibility: visible;
+  }
+}
+
 .sidebar-agent-item + .sidebar-agent-item {
   margin-top: 4px;
 }

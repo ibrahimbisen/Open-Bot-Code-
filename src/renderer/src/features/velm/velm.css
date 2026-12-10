@@ -46,6 +46,25 @@
   background: var(--codebot-bg-canvas);
 }
 
+.velm-surface:popover-open {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  -webkit-app-region: no-drag;
+}
+
+.velm-surface:popover-open::backdrop {
+  background: var(--codebot-bg-canvas);
+}
+
 .velm-surface > * {
   grid-area: 1 / 1;
   min-width: 0;

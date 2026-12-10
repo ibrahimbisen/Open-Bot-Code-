@@ -21,6 +21,7 @@ import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
 import { useSettings } from "../settings/settings-context";
 import { navItem, navItems, type SettingsTab, settingsRowShown, settingsTabShown } from "../settings/settings-tabs";
+import { velmAvailableOn } from "../velm/velm-actions";
 import {
   openFirstSettingsSection,
   PersonalSettingsLink,
@@ -132,6 +133,7 @@ export function SettingsPage(props: { kind: SettingsKind }) {
       platform: platform.appInfo()?.platform,
       chatWindow: platform.chatWindow !== null,
       advanced: advanced.settings(),
+      velm: velmAvailableOn(platform),
     });
   const searchRows = (): SearchRow[] => {
     const server = activeServer();

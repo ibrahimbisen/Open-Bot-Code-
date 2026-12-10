@@ -40,10 +40,13 @@ import { createSettingsProfileStore } from "@codebot/ui/features/settings/stores
 import { createSettingsUpdatesStore } from "@codebot/ui/features/settings/stores/updates-store";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
 import { useI18n } from "../../i18n-context";
+import { usePlatform } from "../../platform";
 import { useAdvancedFeatures } from "../advanced/advanced-features-context";
 import { ComputerUseSetup } from "../computer-use/ComputerUseSetup";
 import type { CodexLiveAccess } from "../speech/codex-live-access";
 import { UpdateServerSetting } from "../updates/UpdateServerSetting";
+import { SettingsVelmTab } from "../velm/SettingsVelmTab";
+import { useVelmActions, velmAvailableOn } from "../velm/velm-actions";
 import type { LiveVoiceAccountChoice } from "./LiveVoiceAccountRow";
 import { createNotificationLevelsStore } from "./notification-levels-store";
 import { createProfileActivityStore } from "./profile-activity-store";
@@ -129,6 +132,9 @@ export function SettingsModal(props: SettingsModalProps) {
     servers: () => props.servers ?? [],
   });
   const dynamicIslandShown = () => dynamicIslandSettingsShown(props.appInfo?.platform, props.chatWindow === true);
+  const platform = usePlatform();
+  const velmActions = useVelmActions();
+  const velmShown = () => props.chatWindow !== true && velmAvailableOn(platform);
   createEffect(
     () => (props.open ? props.openTab : undefined),
     (tab) => {
@@ -149,6 +155,7 @@ export function SettingsModal(props: SettingsModalProps) {
           platform: props.appInfo?.platform,
           chatWindow: props.chatWindow === true,
           advanced: advancedFeatures.settings(),
+          velm: velmShown(),
         }) &&
         (item.value !== "agent-dock" || props.agentDock !== undefined),
     );
@@ -172,6 +179,7 @@ export function SettingsModal(props: SettingsModalProps) {
         (value === "agent-dock" && agentDockShown()) ||
         (value === "computer-use" && advancedFeatures.enabled("computerUse")) ||
         value === "advanced-features" ||
+        (value === "velm" && velmShown()) ||
         value === "profile" ||
         value === "cloud-sync" ||
         value === "mobile-connect" ||
@@ -357,6 +365,12 @@ export function SettingsModal(props: SettingsModalProps) {
         <Show when={advancedFeatures.enabled("computerUse")}>
           <Tabs.Content value="computer-use" class="settings-modal-tab-panel" data-tab="computer-use">
             <ComputerUseSetup variant="settings" />
+          </Tabs.Content>
+        </Show>
+
+        <Show when={velmShown()}>
+          <Tabs.Content value="velm" class="settings-modal-tab-panel" data-tab="velm">
+            <SettingsVelmTab onOpenVelm={velmActions.open} />
           </Tabs.Content>
         </Show>
 

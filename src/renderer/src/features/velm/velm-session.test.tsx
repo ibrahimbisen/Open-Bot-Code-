@@ -6,7 +6,14 @@ import { VelmPageView } from "./VelmPageView";
 import type { VelmClock } from "./velm-embed-protocol";
 import type { VelmGpuSupport, VelmHost, VelmHostFile, VelmHostStatus, VelmLiveConnection, VelmPort } from "./velm-port";
 import { listenToVelmHost, requestVelmBoard, takeVelmBoardRequest } from "./velm-requests";
-import { createVelmSession } from "./velm-session";
+import { createVelmSession, type VelmSession } from "./velm-session";
+import {
+  changeVelmSetting,
+  velmSettingPending,
+  velmSettings,
+  velmSettingsPhase,
+  velmSettingValue,
+} from "./velm-settings";
 
 const API = "http://127.0.0.1:41234";
 
@@ -102,8 +109,20 @@ function fakeVelm(options: FakeVelmOptions = {}) {
   };
 }
 
-function Harness(props: { port: VelmPort; shown?: () => boolean; clock?: () => VelmClock | null }) {
-  const session = createVelmSession(props.port, props.shown ?? (() => true), props.clock);
+function Harness(props: {
+  port: VelmPort;
+  shown?: () => boolean;
+  clock?: () => VelmClock | null;
+  locale?: () => string | null;
+  openSettings?: () => void;
+  onSession?: (session: VelmSession) => void;
+}) {
+  const session = createVelmSession(props.port, props.shown ?? (() => true), {
+    ...(props.clock ? { clock: props.clock } : {}),
+    ...(props.locale ? { locale: props.locale } : {}),
+    ...(props.openSettings ? { openSettings: props.openSettings } : {}),
+  })
+  props.onSession?.(session);
   return (
     <VelmPageView
       view={session.view()}
@@ -113,6 +132,7 @@ function Harness(props: { port: VelmPort; shown?: () => boolean; clock?: () => V
       onReload={session.reload}
       onFrame={session.attachFrame}
       onFrameLoad={session.frameLoaded}
+      onEndPresentation={session.endPresentation}
     />
   );
 }
@@ -268,6 +288,31 @@ describe("the Velm page", () => {
     setClock(null);
     await vi.waitFor(() => expect(child.sent("velm:set-theme")).toHaveLength(3));
     expect(child.sent("velm:set-theme")[2]).not.toHaveProperty("clock");
+  });
+
+  it("tells Velm the app's own language, resends it on a change, and leaves it out to follow the system", async () => {
+    const [locale, setLocale] = createSignal<string | null>(null);
+    const velm = fakeVelm();
+    render(() => <Harness port={velm.port} locale={locale} />);
+    const child = await started();
+    expect(child.sent("velm:init")[0]).not.toHaveProperty("locale");
+
+    setLocale("ja-JP");
+    await vi.waitFor(() =>
+      expect(child.sent("velm:set-theme")).toEqual([expect.objectContaining({ locale: "ja-JP" })]),
+    );
+
+    document.documentElement.dataset.codebotColorScheme = "light";
+    await vi.waitFor(() => expect(child.sent("velm:set-theme")).toHaveLength(2));
+    expect(child.sent("velm:set-theme")[1]).toMatchObject({ theme: "light", locale: "ja-JP" });
+
+    velm.restartVelmd(2);
+    await vi.waitFor(() => expect(child.sent("velm:init")).toHaveLength(2));
+    expect(child.sent("velm:init")[1]).toMatchObject({ token: keyFor(2), locale: "ja-JP" });
+
+    setLocale(null);
+    await vi.waitFor(() => expect(child.sent("velm:set-theme")).toHaveLength(3));
+    expect(child.sent("velm:set-theme")[2]).not.toHaveProperty("locale");
   });
 
   it("removes its error cover when Velm reports that it recovered", async () => {
@@ -441,6 +486,44 @@ describe("the Velm page", () => {
 
     await vi.waitFor(() => expect(velm.openUrl).toHaveBeenCalledWith("https://example.com/source"));
   });
+
+  it("lets a presentation fill the window, and ends it on Escape and when the page is hidden", async () => {
+    const velm = fakeVelm();
+    const [shown, setShown] = createSignal(true);
+    render(() => <Harness port={velm.port} shown={shown} />);
+    const child = await started();
+    const page = screen.getByRole("region", { name: "Velm" });
+    const present = async () => {
+      child.say({ type: "velm:presentation", active: true, board: "b1" });
+      await vi.waitFor(() => expect(page).toHaveAttribute("data-presenting"));
+    };
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await present();
+    child.say({ type: "velm:presentation", active: false, board: "b1" });
+    await vi.waitFor(() => expect(page).not.toHaveAttribute("data-presenting"));
+    expect(child.sent("velm:end-presentation")).toEqual([]);
+
+    await present();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await vi.waitFor(() =>
+      expect(child.sent("velm:end-presentation")).toEqual([{ type: "velm:end-presentation", protocol: 1 }]),
+    );
+    expect(page).not.toHaveAttribute("data-presenting");
+
+    await present();
+    setShown(false);
+    await vi.waitFor(() => expect(child.sent("velm:visibility")).toHaveLength(1));
+    expect(page).not.toHaveAttribute("data-presenting");
+    const order = child.received.flatMap((message) =>
+      isDynamicRecord(message) && message.type !== "velm:init" ? [message.type] : [],
+    );
+    expect(order).toEqual(["velm:end-presentation", "velm:end-presentation", "velm:visibility"]);
+
+    child.say({ type: "velm:presentation", active: true, board: "b1" });
+    await vi.waitFor(() => expect(child.sent("velm:end-presentation")).toHaveLength(3));
+    expect(page).not.toHaveAttribute("data-presenting");
+  });
 });
 
 describe("Velm requests from the rest of the app", () => {
@@ -534,8 +617,23 @@ describe("Velm requests from the rest of the app", () => {
             "Error invoking remote method 'velm:save-file': Error: EACCES: permission denied, open '/Locked/.Plan.pdf.1a2b.part'",
           ),
         ),
+      () =>
+        Promise.reject(
+          new Error(
+            "Error invoking remote method 'velm:save-file': Error: EACCES: permission denied, open '/Locked/.velm-export-4242-0.part'",
+          ),
+        ),
+      () =>
+        Promise.reject(
+          new Error(
+            "Error invoking remote method 'velm:save-file': Error: Velm is off. Set CODEBOT_VELM=1 to turn it on.",
+          ),
+        ),
       () => Promise.reject("Permission denied (os error 13)"),
       () => Promise.reject(new Error("ENOSPC: no space left on device, write")),
+      () => Promise.reject(new Error("EROFS: read-only file system, open '/Volumes/Disk/.velm-export-1-0.part'")),
+      () => Promise.reject(new Error("ENOENT: no such file or directory, open '/Gone/.Plan.pdf.1a2b.part'")),
+      () => Promise.reject(new Error("EISDIR: illegal operation on a directory, rename '/a.part' -> '/Plan.pdf'")),
       () => Promise.reject(new TypeError("x is undefined")),
       async () => false,
     ];
@@ -543,30 +641,34 @@ describe("Velm requests from the rest of the app", () => {
     render(() => <Harness port={velm.port} />);
     const child = await started();
 
-    for (const id of ["electron", "tauri", "full", "bug", "cancel"]) {
+    for (const id of ["electron", "tauri", "shell", "raw", "full", "read-only", "gone", "folder", "bug", "cancel"]) {
       child.say({ type: "velm:save-file", id, name: "Plan.pdf", mime: "application/pdf", bytes: new ArrayBuffer(8) });
     }
     child.say({ type: "velm:save-file", id: "unreadable", name: "Plan.pdf", mime: "application/pdf", bytes: [1, 2] });
 
-    await vi.waitFor(() => expect(child.sent("velm:file-saved")).toHaveLength(6));
+    await vi.waitFor(() => expect(child.sent("velm:file-saved")).toHaveLength(11));
     const answer = (id: string) => child.sent("velm:file-saved").find((message) => message.id === id);
     expect(answer("electron")).toEqual({
       type: "velm:file-saved",
       protocol: 1,
       id: "electron",
       saved: false,
-      error:
-        "OpenBot Code does not have permission to complete this action. Check the file or folder permissions, then try again.",
+      error: "permission denied: OpenBot Code may not write to that folder",
     });
-    expect(answer("tauri")).toMatchObject({ saved: false, error: "Permission denied (os error 13)" });
-    expect(answer("full")).toMatchObject({ saved: false, error: expect.stringContaining("not enough storage space") });
-    expect(answer("bug")).toMatchObject({ saved: false, error: "The file could not be written." });
+    expect(answer("tauri")).toEqual({ ...answer("electron"), id: "tauri" });
+    expect(answer("shell")).toMatchObject({ saved: false, error: "Velm is off. Set CODEBOT_VELM=1 to turn it on." });
+    expect(answer("raw")).toMatchObject({ saved: false, error: "Permission denied (os error 13)" });
+    expect(answer("full")).toMatchObject({ saved: false, error: "the disk is full" });
+    expect(answer("read-only")).toMatchObject({ saved: false, error: "that folder is read-only" });
+    expect(answer("gone")).toMatchObject({ saved: false, error: "that folder no longer exists" });
+    expect(answer("folder")).toMatchObject({ saved: false, error: "the file could not be written" });
+    expect(answer("bug")).toMatchObject({ saved: false, error: "the file could not be written" });
     expect(answer("cancel")).toEqual({ type: "velm:file-saved", protocol: 1, id: "cancel", saved: false });
     expect(answer("unreadable")).toMatchObject({
       saved: false,
-      error: "OpenBot Code could not read the file to save.",
+      error: "OpenBot Code could not read the file",
     });
-    expect(velm.saveFile).toHaveBeenCalledTimes(5);
+    expect(velm.saveFile).toHaveBeenCalledTimes(10);
   });
 
   it("saves one file at a time", async () => {
@@ -597,6 +699,81 @@ describe("Velm requests from the rest of the app", () => {
     child.say({ type: "velm:save-file", id: "f", name: "x.png", mime: "image/png", bytes: new ArrayBuffer(1) });
     await vi.waitFor(() =>
       expect(child.sent("velm:file-saved")).toEqual([{ type: "velm:file-saved", protocol: 1, id: "f", saved: false }]),
+    );
+  });
+});
+
+describe("Velm's settings in the app's settings page", () => {
+  const offer = (values: DynamicRecord, extra: DynamicRecord = {}) => ({
+    type: "velm:settings",
+    schema: [
+      { key: "align_objects", type: "boolean", section: "Board", label: "Align objects", description: "Guides.", default: true },
+      { key: "snap_to_grid", type: "boolean", section: "Board", label: "Snap to grid", description: "Grid.", default: false },
+    ],
+    values,
+    revision: "r1",
+    ...extra,
+  });
+
+  it("says in init that the app shows the settings, and passes them on and back", async () => {
+    const openSettings = vi.fn();
+    const velm = fakeVelm();
+    render(() => <Harness port={velm.port} openSettings={openSettings} />);
+    const child = await started();
+    expect(child.sent("velm:init")[0]).toMatchObject({ settings: "host" });
+    await vi.waitFor(() => expect(velmSettingsPhase()).toBe("ready"));
+
+    child.say(offer({ align_objects: true, snap_to_grid: false }));
+    await vi.waitFor(() => expect(velmSettings()?.rows.map((row) => row.key)).toEqual(["align_objects", "snap_to_grid"]));
+    expect(velmSettingValue("snap_to_grid")).toBe(false);
+
+    expect(changeVelmSetting("snap_to_grid", true)).toBe(true);
+    await vi.waitFor(() =>
+      expect(child.sent("velm:set-setting")).toEqual([
+        { type: "velm:set-setting", protocol: 1, key: "snap_to_grid", value: true },
+      ]),
+    );
+    expect(velmSettingValue("snap_to_grid")).toBe(true);
+    expect(velmSettingPending("snap_to_grid")).toBe(true);
+
+    child.say(offer({ align_objects: true, snap_to_grid: false }, { error: "The server refused that (403)." }));
+    await vi.waitFor(() => expect(velmSettings()?.error).toBe("The server refused that (403)."));
+    expect(velmSettingPending("snap_to_grid")).toBe(false);
+    expect(velmSettingValue("snap_to_grid")).toBe(false);
+
+    child.say({ type: "velm:open-settings", section: "velm" });
+    await vi.waitFor(() => expect(openSettings).toHaveBeenCalledTimes(1));
+  });
+
+  it("leaves the settings to Velm when the app cannot open its settings page", async () => {
+    const velm = fakeVelm();
+    render(() => <Harness port={velm.port} />);
+    const child = await started();
+    expect(child.sent("velm:init")[0]).not.toHaveProperty("settings");
+    child.say(offer({ snap_to_grid: true }));
+    expect(changeVelmSetting("snap_to_grid", false)).toBe(false);
+    expect(child.sent("velm:set-setting")).toEqual([]);
+  });
+
+  it("runs a command from the app's menu only while the page is live", async () => {
+    let session: VelmSession | undefined;
+    const velm = fakeVelm();
+    render(() => (
+      <Harness
+        port={velm.port}
+        onSession={(value) => {
+          session = value;
+        }}
+      />
+    ));
+    session?.runCommand("CommandPalette");
+    const child = await started();
+
+    session?.runCommand("KeyboardShortcuts");
+    await vi.waitFor(() =>
+      expect(child.sent("velm:run-command")).toEqual([
+        { type: "velm:run-command", protocol: 1, id: "KeyboardShortcuts" },
+      ]),
     );
   });
 });

@@ -1,9 +1,29 @@
 import type { AppTextKey } from "@codebot/i18n";
-import { Button, CircleAlert, Cpu, Hourglass, IconButton, Power, RefreshCw, Spinner, TriangleAlert } from "@codebot/ui";
+import {
+  BookOpen,
+  Button,
+  buttonVariants,
+  CircleAlert,
+  Command,
+  Cpu,
+  DropdownMenu,
+  Ellipsis,
+  Hourglass,
+  IconButton,
+  Info,
+  Keyboard,
+  Monitor,
+  Power,
+  RefreshCw,
+  Settings,
+  Spinner,
+  TriangleAlert,
+} from "@codebot/ui";
 import { PageHeader, type PageHeaderFrame } from "@codebot/ui/features/window/PageHeader";
 import { useText } from "@codebot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { Match, Show, Switch } from "solid-js";
+import { createEffect, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
+import type { VelmHostCommand } from "./velm-embed-protocol";
 import type { VelmCover, VelmFailure, VelmSessionView } from "./velm-session";
 
 interface VelmPageViewProps {
@@ -15,7 +35,18 @@ interface VelmPageViewProps {
   onFrame: (frame: HTMLIFrameElement) => void;
   onFrameLoad: () => void;
   onHeading?: ((heading: HTMLHeadingElement) => void) | undefined;
+  onCommand?: ((id: VelmHostCommand) => void) | undefined;
+  onOpenSettings?: ((source: HTMLElement | null) => void) | undefined;
+  onEndPresentation?: (() => void) | undefined;
 }
+
+const COMMAND_ITEMS = [
+  { id: "CommandPalette", label: "velm.menu.commands", icon: Command },
+  { id: "PresentationMode", label: "velm.menu.presentation", icon: Monitor },
+  { id: "KeyboardShortcuts", label: "velm.menu.shortcuts", icon: Keyboard },
+  { id: "Documentation", label: "velm.menu.documentation", icon: BookOpen },
+  { id: "About", label: "velm.menu.about", icon: Info },
+] as const satisfies readonly { id: VelmHostCommand; label: AppTextKey; icon: typeof Command }[];
 
 const FAILURE_TEXT = {
   unauthorized: "velm.failed.unauthorized",
@@ -123,11 +154,129 @@ function VelmCoverView(props: {
   );
 }
 
+function fillWindow(surface: HTMLElement): boolean {
+  if (typeof surface.showPopover !== "function") return false;
+  surface.setAttribute("popover", "manual");
+  try {
+    surface.showPopover();
+    return true;
+  } catch {
+    surface.removeAttribute("popover");
+    return false;
+  }
+}
+
+function VelmCommandsMenu(props: {
+  onCommand: (id: VelmHostCommand) => void;
+  onOpenSettings?: ((source: HTMLElement | null) => void) | undefined;
+}): JSX.Element {
+  const { t } = useText();
+  let trigger: HTMLButtonElement | undefined;
+  return (
+    <DropdownMenu.Root placement="bottom-end" gutter={4} modal={false}>
+      <DropdownMenu.Trigger
+        ref={(element: HTMLButtonElement) => {
+          trigger = element;
+        }}
+        class={`${buttonVariants({ variant: "ghost", size: "icon-sm" })} ui-icon-button`}
+        aria-label={t("velm.menu.label")}
+      >
+        <Ellipsis aria-hidden="true" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content class="velm-commands-menu">
+          <For each={COMMAND_ITEMS}>
+            {(item) => {
+              const Icon = item.icon;
+              return (
+                <DropdownMenu.Item onSelectAfterClose={() => props.onCommand(item.id)}>
+                  <Icon aria-hidden="true" />
+                  {t(item.label)}
+                </DropdownMenu.Item>
+              );
+            }}
+          </For>
+          <Show when={props.onOpenSettings}>
+            {(open) => (
+              <DropdownMenu.Item onSelectAfterClose={() => open()(trigger ?? null)}>
+                <Settings aria-hidden="true" />
+                {t("velm.menu.settings")}
+              </DropdownMenu.Item>
+            )}
+          </Show>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
 export function VelmPageView(props: VelmPageViewProps): JSX.Element {
   const { t } = useText();
   const covered = () => !props.view.live || props.view.cover !== null;
+  let surface: HTMLDivElement | undefined;
+  let frameElement: HTMLIFrameElement | undefined;
+  let mode: "full-screen" | "fill" | null = null;
+
+  const focusBoard = () => {
+    if (frameElement && document.activeElement !== frameElement) frameElement.focus({ preventScroll: true });
+  };
+  const presenting = () => untrack(() => props.view.presenting);
+
+  const begin = (element: HTMLElement) => {
+    if (document.fullscreenEnabled && typeof element.requestFullscreen === "function") {
+      mode = "full-screen";
+      element.requestFullscreen({ navigationUI: "hide" }).then(
+        () => {
+          if (presenting() && mode === "full-screen") focusBoard();
+          else if (document.fullscreenElement === element) void document.exitFullscreen().catch(() => undefined);
+        },
+        () => {
+          if (!presenting() || mode !== "full-screen") return;
+          mode = fillWindow(element) ? "fill" : null;
+          focusBoard();
+        },
+      );
+      return;
+    }
+    mode = fillWindow(element) ? "fill" : null;
+    focusBoard();
+  };
+
+  const finish = (element: HTMLElement) => {
+    mode = null;
+    if (document.fullscreenElement === element) void document.exitFullscreen().catch(() => undefined);
+    element.removeAttribute("popover");
+  };
+
+  createEffect(
+    () => props.view.presenting,
+    (next, previous) => {
+      if (!surface) return;
+      if (next) begin(surface);
+      else if (previous === true) finish(surface);
+    },
+  );
+
+  onSettled(() => {
+    const left = () => {
+      if (mode !== "full-screen" || !surface || document.fullscreenElement === surface) return;
+      mode = null;
+      if (presenting()) props.onEndPresentation?.();
+    };
+    document.addEventListener("fullscreenchange", left);
+    return () => {
+      document.removeEventListener("fullscreenchange", left);
+      if (surface) finish(surface);
+    };
+  });
+
+  const runCommand = (id: VelmHostCommand) => {
+    focusBoard();
+    props.onCommand?.(id);
+  };
+
   return (
-    <section class="velm-page" aria-label={t("velm.title")}>
+    <section class="velm-page" aria-label={t("velm.title")} data-presenting={props.view.presenting ? "" : undefined}>
       <PageHeader title={t("velm.title")} onBack={props.onBack} frame={props.frame} headingRef={props.onHeading}>
         <div class="velm-tools">
           <Show when={props.view.reconnecting}>
@@ -135,6 +284,9 @@ export function VelmPageView(props: VelmPageViewProps): JSX.Element {
               <Spinner size="sm" />
               {t("velm.reconnecting")}
             </span>
+          </Show>
+          <Show when={props.onCommand && props.view.live && props.view.cover === null}>
+            <VelmCommandsMenu onCommand={runCommand} onOpenSettings={props.onOpenSettings} />
           </Show>
           <Show when={props.view.frame !== null && props.view.cover === null}>
             <IconButton
@@ -148,7 +300,12 @@ export function VelmPageView(props: VelmPageViewProps): JSX.Element {
           </Show>
         </div>
       </PageHeader>
-      <div class="velm-surface">
+      <div
+        ref={(element) => {
+          surface = element;
+        }}
+        class="velm-surface"
+      >
         <Show when={props.view.frame} keyed>
           {(frame) => (
             <iframe
@@ -159,7 +316,10 @@ export function VelmPageView(props: VelmPageViewProps): JSX.Element {
               data-covered={props.view.cover ? "" : undefined}
               inert={covered()}
               aria-hidden={covered() ? "true" : undefined}
-              ref={(element) => props.onFrame(element)}
+              ref={(element) => {
+                frameElement = element;
+                props.onFrame(element);
+              }}
               onLoad={() => props.onFrameLoad()}
             />
           )}

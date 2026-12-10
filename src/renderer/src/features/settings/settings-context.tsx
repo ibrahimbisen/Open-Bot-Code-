@@ -28,6 +28,7 @@ import { readRestoreLastWorkspace, writeRestoreLastWorkspace } from "../../resto
 import { readSendShortcutMode, setSendShortcutMode, useSendShortcutMode } from "../../send-shortcut-preference";
 import { createSimpleContext } from "../../simple-context";
 import { mcpSignInRecord } from "../servers/mcp-servers";
+import { velmHasFocus } from "../velm/velm-settings";
 import { desktopMarketplaceCalls } from "./marketplace-calls";
 import { settingsPort } from "./settings-port";
 import { isOpenSettingsShortcut } from "./settings-shortcut";
@@ -401,7 +402,9 @@ const Settings = createSimpleContext({
         openAppSettings(event.target instanceof HTMLElement ? event.target : null);
       };
       window.addEventListener("keydown", handleSettingsShortcut);
-      const unsubscribe = settingsPort().onOpenSettings(() => openAppSettings());
+      const unsubscribe = settingsPort().onOpenSettings(() =>
+        openAppSettings(undefined, velmHasFocus() ? "velm" : undefined),
+      );
       const unsubscribeUpdateSettings = settingsPort().onOpenUpdateSettings(() =>
         openAppSettings(undefined, "updates"),
       );

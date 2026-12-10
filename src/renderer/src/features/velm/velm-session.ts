@@ -1,10 +1,13 @@
+import type { AppTextKey } from "@codebot/i18n";
 import { useText } from "@codebot/ui/text";
+import { classifyUserError, type UserErrorKind } from "@codebot/user-errors";
 import { createEffect, createSignal, onSettled, untrack } from "solid-js";
 import {
   type VelmBoard,
   type VelmClock,
   type VelmFileToSave,
   type VelmFrameErrorCode,
+  type VelmHostCommand,
   type VelmSaveOutcome,
   type VelmTheme,
   velmEmbedOrigin,
@@ -13,6 +16,12 @@ import {
 import { connectVelmFrame, type VelmFrameBridge, type VelmFrameError, type VelmFrameListener } from "./velm-frame";
 import type { VelmGpuSupport, VelmHost, VelmHostStatus, VelmLiveConnection, VelmPort } from "./velm-port";
 import { provideVelmFlush, takeVelmBoardRequest, velmBoardRequest } from "./velm-requests";
+import {
+  provideVelmSettings,
+  publishVelmSettings,
+  publishVelmSettingsPhase,
+  type VelmSettingsPhase,
+} from "./velm-settings";
 import { VELM_STAGE_FOLDER } from "./velm-stage";
 import { readVelmTheme, watchVelmTheme } from "./velm-theme";
 
@@ -20,6 +29,13 @@ const HELLO_LIMIT_MS = 20_000;
 const READY_LIMIT_MS = 45_000;
 const RELOAD_FLUSH_MS = 3_000;
 const FOLDER_PATH = `/${VELM_STAGE_FOLDER}/`;
+
+const SAVE_REASONS: Partial<Record<UserErrorKind, AppTextKey>> = {
+  "file-permission": "velm.saveDenied",
+  storage: "velm.saveDiskFull",
+  "read-only": "velm.saveReadOnly",
+  "not-found": "velm.saveFolderMissing",
+};
 
 export type VelmFailure = Extract<VelmFrameErrorCode, "unauthorized" | "api-unreachable" | "init-timeout" | "internal">;
 
@@ -43,7 +59,14 @@ export interface VelmSessionView {
   readonly reconnecting: boolean;
   readonly retrying: boolean;
   readonly reloading: boolean;
+  readonly presenting: boolean;
   readonly board: VelmBoard | null;
+}
+
+export interface VelmSessionOptions {
+  readonly clock?: () => VelmClock | null;
+  readonly locale?: () => string | null;
+  readonly openSettings?: () => void;
 }
 
 export interface VelmSession {
@@ -52,6 +75,8 @@ export interface VelmSession {
   readonly frameLoaded: () => void;
   readonly retry: () => void;
   readonly reload: () => void;
+  readonly endPresentation: () => void;
+  readonly runCommand: (id: VelmHostCommand) => void;
 }
 
 interface VelmFault {
@@ -87,11 +112,10 @@ function failureOf(code: VelmFrameErrorCode): VelmFailure {
   return code === "unauthorized" || code === "api-unreachable" || code === "init-timeout" ? code : "internal";
 }
 
-export function createVelmSession(
-  port: VelmPort,
-  shown: () => boolean,
-  clock: () => VelmClock | null = () => null,
-): VelmSession {
+export function createVelmSession(port: VelmPort, shown: () => boolean, options: VelmSessionOptions = {}): VelmSession {
+  const clock = options.clock ?? (() => null);
+  const locale = options.locale ?? (() => null);
+  const openSettings = options.openSettings;
   const { t, errorMessage } = useText();
   const host = port.host;
   const origin = velmEmbedOrigin(window.location);
@@ -125,6 +149,8 @@ export function createVelmSession(
   let board: VelmBoard | null = null;
   let visible = untrack(shown);
   let sentClock: VelmClock | null = null;
+  let sentLocale: string | null = null;
+  let presenting = false;
 
   const waiting = () => connecting || retrying;
   const checked = () => stage === true && gpu !== null && gpu !== "no";
@@ -151,13 +177,32 @@ export function createVelmSession(
       reconnecting: live && current === null && (waiting() || status?.state === "starting"),
       retrying,
       reloading,
+      presenting: presenting && live && current === null,
       board,
     };
   };
 
+  let settingsPhase: VelmSettingsPhase = "idle";
+  const publishPhase = (current: VelmSessionView) => {
+    const next: VelmSettingsPhase =
+      current.cover === null
+        ? current.live
+          ? "ready"
+          : "starting"
+        : current.cover.kind === "starting"
+          ? "starting"
+          : "unavailable";
+    if (next === settingsPhase) return;
+    settingsPhase = next;
+    publishVelmSettingsPhase(next);
+  };
+
   const [view, setView] = createSignal<VelmSessionView>(snapshot());
   const render = () => {
-    if (!disposed) setView(snapshot());
+    if (disposed) return;
+    const current = snapshot();
+    setView(current);
+    if (openSettings) publishPhase(current);
   };
 
   const armLimit = (limitMs: number) => {
@@ -178,6 +223,7 @@ export function createVelmSession(
     frameSpec = null;
     initialized = false;
     live = false;
+    presenting = false;
     board = null;
   };
 
@@ -204,9 +250,17 @@ export function createVelmSession(
     if (id !== null) bridge.openBoard(id);
   };
 
+  const endPresentation = () => {
+    if (!presenting) return;
+    presenting = false;
+    bridge?.endPresentation();
+    render();
+  };
+
   const look = (theme: VelmTheme = readVelmTheme()): VelmTheme => {
     sentClock = untrack(clock);
-    return { ...theme, clock: sentClock };
+    sentLocale = untrack(locale);
+    return { ...theme, clock: sentClock, locale: sentLocale };
   };
 
   const initFrame = () => {
@@ -298,6 +352,11 @@ export function createVelmSession(
 
   let saving: Promise<unknown> = Promise.resolve();
 
+  const saveFailure = (error: unknown): string => {
+    const reason = SAVE_REASONS[classifyUserError(error)];
+    return reason ? t(reason) : errorMessage(error, t("velm.saveFailed"));
+  };
+
   const saveOnHost =
     (save: NonNullable<VelmHost["saveFile"]>) =>
     (file: VelmFileToSave | null): Promise<VelmSaveOutcome> => {
@@ -305,7 +364,7 @@ export function createVelmSession(
       const next = saving.then(() =>
         save({ name: file.name, mime: file.mime, bytes: new Uint8Array(file.bytes) }).then(
           (saved): VelmSaveOutcome => (saved ? { saved: true } : { saved: false }),
-          (error: unknown): VelmSaveOutcome => ({ saved: false, error: errorMessage(error, t("velm.saveFailed")) }),
+          (error: unknown): VelmSaveOutcome => ({ saved: false, error: saveFailure(error) }),
         ),
       );
       saving = next;
@@ -367,6 +426,19 @@ export function createVelmSession(
     openLink: (url) => {
       void port.openUrl(url).catch(() => undefined);
     },
+    presentation: (active) => {
+      if (active && !visible) {
+        bridge?.endPresentation();
+        return;
+      }
+      presenting = active;
+      render();
+    },
+    ...(openSettings ? { settings: publishVelmSettings, openSettings } : {}),
+  };
+
+  const runCommand = (id: VelmHostCommand) => {
+    if (live && bridge) bridge.runCommand(id);
   };
 
   const attachFrame = (element: HTMLIFrameElement) => {
@@ -457,11 +529,22 @@ export function createVelmSession(
     if (next !== sentClock && initialized) bridge?.setTheme(look());
   });
 
+  createEffect(locale, (next) => {
+    if (next !== sentLocale && initialized) bridge?.setTheme(look());
+  });
+
   createEffect(shown, (next) => {
     if (next === visible) return;
     visible = next;
+    if (!next) endPresentation();
     if (live) bridge?.setVisible(next);
   });
+
+  const endOnEscape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !presenting || event.defaultPrevented) return;
+    event.preventDefault();
+    endPresentation();
+  };
 
   onSettled(() => {
     const stops: (() => void)[] = [];
@@ -475,6 +558,17 @@ export function createVelmSession(
       }),
     );
     stops.push(provideVelmFlush(() => (live && bridge ? bridge.flush() : Promise.resolve(false))));
+    if (openSettings) {
+      stops.push(
+        provideVelmSettings({
+          set: (key, value) => (live && bridge ? bridge.setSetting(key, value) : false),
+          refresh: () => (live && bridge ? bridge.getSettings() : false),
+        }),
+      );
+      publishPhase(snapshot());
+    }
+    window.addEventListener("keydown", endOnEscape);
+    stops.push(() => window.removeEventListener("keydown", endOnEscape));
     check();
     return () => {
       disposed = true;
@@ -485,5 +579,5 @@ export function createVelmSession(
     };
   });
 
-  return { view, attachFrame, frameLoaded, retry, reload };
+  return { view, attachFrame, frameLoaded, retry, reload, endPresentation, runCommand };
 }

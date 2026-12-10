@@ -24,6 +24,7 @@ import { useServers } from "./features/servers/servers-context";
 import { useSettings } from "./features/settings/settings-context";
 import { navItems, settingsTabShown } from "./features/settings/settings-tabs";
 import { useUsage } from "./features/usage/usage-context";
+import { velmAvailableOn } from "./features/velm/velm-actions";
 import { useNavigation } from "./navigation";
 import { usePlatform } from "./platform";
 
@@ -118,6 +119,7 @@ export function useGlobalSearchSources(open: () => boolean) {
         platform: platform.appInfo()?.platform,
         chatWindow: platform.chatWindow !== null,
         advanced: advanced.settings(),
+        velm: velmAvailableOn(platform),
       };
       const list: GlobalSearchAction[] = [
         {

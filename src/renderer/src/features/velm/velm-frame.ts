@@ -5,13 +5,20 @@ import {
   type VelmConnection,
   type VelmFileToSave,
   type VelmFrameErrorCode,
+  type VelmHostCommand,
   type VelmHostMessage,
   type VelmSaveOutcome,
+  type VelmSettingKey,
+  type VelmSettings,
   type VelmTheme,
+  velmEndPresentationMessage,
   velmFileSavedMessage,
   velmFlushMessage,
+  velmGetSettingsMessage,
   velmInitMessage,
   velmOpenBoardMessage,
+  velmRunCommandMessage,
+  velmSetSettingMessage,
   velmThemeMessage,
   velmVisibilityMessage,
 } from "./velm-embed-protocol";
@@ -30,6 +37,9 @@ export interface VelmFrameListener {
   readonly state: (board: VelmBoard | null, unsaved: boolean) => void;
   readonly error: (error: VelmFrameError) => void;
   readonly openLink: (url: string) => void;
+  readonly presentation: (active: boolean) => void;
+  readonly settings?: (settings: VelmSettings) => void;
+  readonly openSettings?: () => void;
   readonly saveFile?: (file: VelmFileToSave | null) => Promise<VelmSaveOutcome>;
 }
 
@@ -38,6 +48,10 @@ export interface VelmFrameBridge {
   readonly setTheme: (theme: VelmTheme) => boolean;
   readonly openBoard: (id: string) => boolean;
   readonly setVisible: (visible: boolean) => boolean;
+  readonly endPresentation: () => boolean;
+  readonly getSettings: () => boolean;
+  readonly setSetting: (key: VelmSettingKey, value: boolean) => boolean;
+  readonly runCommand: (id: VelmHostCommand) => boolean;
   readonly flush: (limitMs?: number) => Promise<boolean>;
   readonly stop: () => void;
 }
@@ -109,16 +123,35 @@ export function connectVelmFrame(
       case "save-file":
         answerSave(message.id, message.file);
         return;
+      case "presentation":
+        listener.presentation(message.active);
+        return;
+      case "settings":
+        listener.settings?.(message.settings);
+        return;
+      case "open-settings":
+        listener.openSettings?.();
+        return;
     }
   };
 
   host.addEventListener("message", receive);
 
   return {
-    init: (connection, theme) => post(velmInitMessage(connection, theme, listener.saveFile !== undefined)),
+    init: (connection, theme) =>
+      post(
+        velmInitMessage(connection, theme, {
+          files: listener.saveFile !== undefined,
+          settings: listener.openSettings !== undefined,
+        }),
+      ),
     setTheme: (theme) => post(velmThemeMessage(theme)),
     openBoard: (id) => post(velmOpenBoardMessage(id)),
     setVisible: (visible) => post(velmVisibilityMessage(visible)),
+    endPresentation: () => post(velmEndPresentationMessage()),
+    getSettings: () => post(velmGetSettingsMessage()),
+    setSetting: (key, value) => post(velmSetSettingMessage(key, value)),
+    runCommand: (id) => post(velmRunCommandMessage(id)),
     flush: (limitMs = VELM_FLUSH_LIMIT_MS) =>
       new Promise<boolean>((resolve) => {
         const id = nextFlushId();

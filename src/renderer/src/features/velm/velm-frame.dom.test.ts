@@ -46,6 +46,7 @@ function listener() {
     state: vi.fn(),
     error: vi.fn(),
     openLink: vi.fn(),
+    presentation: vi.fn(),
   } satisfies VelmFrameListener;
 }
 
@@ -135,21 +136,27 @@ describe("the Velm frame handshake", () => {
     child.say({ type: "velm:error", protocol: 1, code: "no-webgpu", message: "none", fatal: false });
     child.say({ type: "velm:open-link", protocol: 1, url: "javascript:alert(1)" });
     child.say({ type: "velm:open-link", protocol: 1, url: "https://example.com/page" });
+    child.say({ type: "velm:presentation", protocol: 1, active: true, board: "b1" });
+    child.say({ type: "velm:presentation", protocol: 1, active: true, board: "b1" }, { source: window });
+    child.say({ type: "velm:presentation", protocol: 1, active: "no", board: "b1" });
+    child.say({ type: "velm:presentation", protocol: 1, active: false, board: "b1" });
 
     expect(events.state).toHaveBeenCalledWith({ id: "b1", title: "Plan" }, true);
     expect(events.error).toHaveBeenNthCalledWith(1, { code: "unauthorized", message: "401", fatal: true });
     expect(events.error).toHaveBeenNthCalledWith(2, { code: "no-webgpu", message: "none", fatal: false });
     expect(events.openLink).toHaveBeenCalledTimes(1);
     expect(events.openLink).toHaveBeenCalledWith("https://example.com/page");
+    expect(events.presentation.mock.calls).toEqual([[true], [false]]);
     bridge.stop();
   });
 
-  it("forwards theme and visibility changes", async () => {
+  it("forwards theme and visibility changes, and the end of a presentation", async () => {
     const child = fakeChild();
     const bridge = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, listener());
 
     bridge.setTheme({ mode: "light", colors: { accent: "#007cf7" }, font: "Inter, sans-serif" });
     bridge.setVisible(false);
+    bridge.endPresentation();
 
     await vi.waitFor(() =>
       expect(child.received).toEqual([
@@ -161,6 +168,7 @@ describe("the Velm frame handshake", () => {
           font: "Inter, sans-serif",
         },
         { type: "velm:visibility", protocol: 1, visible: false },
+        { type: "velm:end-presentation", protocol: 1 },
       ]),
     );
     bridge.stop();
@@ -324,6 +332,72 @@ describe("files the Velm page asks the app to save", () => {
     await vi.waitFor(() => expect(child.received).toHaveLength(1));
     expect(child.received).toEqual([{ type: "velm:file-saved", protocol: 1, id: "own", saved: true }]);
     expect(saveFile).toHaveBeenCalledTimes(1);
+    bridge.stop();
+  });
+});
+
+describe("Velm's settings and commands through the frame", () => {
+  it("says in init that the app shows Velm's settings only when it can open them", async () => {
+    const child = fakeChild();
+    const showing = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
+      ...listener(),
+      settings: vi.fn(),
+      openSettings: vi.fn(),
+    });
+    const plain = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, listener());
+    showing.init(connection, theme);
+    plain.init(connection, theme);
+    await vi.waitFor(() => expect(child.received).toHaveLength(2));
+    expect(child.received[0]).toMatchObject({ type: "velm:init", settings: "host" });
+    expect(child.received[1]).not.toHaveProperty("settings");
+    showing.stop();
+    plain.stop();
+  });
+
+  it("passes on the settings and the request for the settings page, only from the frame", () => {
+    const child = fakeChild();
+    const settings = vi.fn();
+    const openSettings = vi.fn();
+    const bridge = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
+      ...listener(),
+      settings,
+      openSettings,
+    });
+    const offer = {
+      type: "velm:settings",
+      protocol: 1,
+      schema: [{ key: "snap_to_grid", type: "boolean", section: "Board", label: "Snap to grid", default: false }],
+      values: { snap_to_grid: true },
+      revision: "r1",
+    };
+
+    child.say(offer);
+    child.say(offer, { source: window });
+    child.say(offer, { origin: "https://example.com" });
+    child.say({ type: "velm:open-settings", protocol: 1, section: "velm" });
+    child.say({ type: "velm:open-settings", protocol: 1, section: "velm" }, { source: null });
+
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(settings).toHaveBeenCalledWith(expect.objectContaining({ values: { snap_to_grid: true }, revision: "r1" }));
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    bridge.stop();
+  });
+
+  it("asks for the settings, changes one and runs a command", async () => {
+    const child = fakeChild();
+    const bridge = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, listener());
+
+    bridge.getSettings();
+    bridge.setSetting("link_previews", false);
+    bridge.runCommand("CommandPalette");
+
+    await vi.waitFor(() =>
+      expect(child.received).toEqual([
+        { type: "velm:get-settings", protocol: 1 },
+        { type: "velm:set-setting", protocol: 1, key: "link_previews", value: false },
+        { type: "velm:run-command", protocol: 1, id: "CommandPalette" },
+      ]),
+    );
     bridge.stop();
   });
 });

@@ -1,3 +1,4 @@
+import type { AppLanguage } from "@codebot/contracts/app-language";
 import {
   type DynamicRecord,
   isBoolean,
@@ -22,6 +23,13 @@ const SAVE_FALLBACK_NAME = "Velm export";
 const REFUSED_NAME_CHARACTERS = '/\\:*?"<>|';
 const DEVICE_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
 const MIME_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$/u;
+const MAX_LOCALE = 64;
+const MAX_SETTING_ROWS = 32;
+const MAX_SETTING_LABEL = 200;
+const MAX_SETTING_DESCRIPTION = 1_000;
+const MAX_SETTING_SECTION = 100;
+const MAX_REVISION = 256;
+const LOCALE_TAG = /^[A-Za-z]{2,8}(?:[-_.@][A-Za-z0-9]+)*$/u;
 
 export const VELM_SAVE_NAME_LIMIT = 200;
 export const VELM_SAVE_ERROR_LIMIT = 300;
@@ -53,6 +61,7 @@ export interface VelmTheme {
   readonly colors: VelmThemeColors;
   readonly font: string | null;
   readonly clock?: VelmClock | null;
+  readonly locale?: string | null;
 }
 
 export interface VelmConnection {
@@ -72,6 +81,40 @@ export interface VelmFileToSave {
 }
 
 export type VelmSaveOutcome = { readonly saved: true } | { readonly saved: false; readonly error?: string };
+
+export const VELM_SETTING_KEYS = ["align_objects", "snap_to_grid", "link_previews", "minimap"] as const;
+
+export type VelmSettingKey = (typeof VELM_SETTING_KEYS)[number];
+
+export interface VelmSettingRow {
+  readonly key: VelmSettingKey;
+  readonly section: string;
+  readonly label: string;
+  readonly description: string;
+  readonly fallback: boolean;
+}
+
+export interface VelmSettings {
+  readonly rows: readonly VelmSettingRow[];
+  readonly values: Readonly<Partial<Record<VelmSettingKey, boolean>>>;
+  readonly revision: string;
+  readonly error: string | null;
+}
+
+export const VELM_HOST_COMMANDS = [
+  "CommandPalette",
+  "PresentationMode",
+  "KeyboardShortcuts",
+  "Documentation",
+  "About",
+] as const;
+
+export type VelmHostCommand = (typeof VELM_HOST_COMMANDS)[number];
+
+export interface VelmHostOffers {
+  readonly files?: boolean;
+  readonly settings?: boolean;
+}
 
 const VELM_FRAME_ERROR_CODES = [
   "init-timeout",
@@ -100,13 +143,17 @@ type VelmFrameMessage =
     }
   | { readonly type: "flushed"; readonly id: string; readonly unsaved: boolean }
   | { readonly type: "open-link"; readonly url: string }
-  | { readonly type: "save-file"; readonly id: string; readonly file: VelmFileToSave | null };
+  | { readonly type: "save-file"; readonly id: string; readonly file: VelmFileToSave | null }
+  | { readonly type: "presentation"; readonly active: boolean }
+  | { readonly type: "settings"; readonly settings: VelmSettings }
+  | { readonly type: "open-settings" };
 
 interface VelmThemeFields {
   readonly theme: VelmThemeMode;
   readonly colors: VelmThemeColors;
   readonly font?: string;
   readonly clock?: VelmClock;
+  readonly locale?: string;
 }
 
 interface VelmEnvelope {
@@ -120,12 +167,17 @@ export type VelmHostMessage = VelmEnvelope &
         readonly token: string;
         readonly apiBase: string;
         readonly files?: "host";
+        readonly settings?: "host";
       } & VelmThemeFields)
     | ({ readonly type: "velm:set-theme" } & VelmThemeFields)
     | { readonly type: "velm:open-board"; readonly id: string }
     | { readonly type: "velm:visibility"; readonly visible: boolean }
     | { readonly type: "velm:flush"; readonly id: string }
     | { readonly type: "velm:file-saved"; readonly id: string; readonly saved: boolean; readonly error?: string }
+    | { readonly type: "velm:end-presentation" }
+    | { readonly type: "velm:get-settings" }
+    | { readonly type: "velm:set-setting"; readonly key: VelmSettingKey; readonly value: boolean }
+    | { readonly type: "velm:run-command"; readonly id: VelmHostCommand }
   );
 
 function boundedText(value: unknown, limit: number): string | null {
@@ -201,6 +253,36 @@ function fileOf(data: DynamicRecord): VelmFileToSave | null {
   return { name: velmSaveName(data.name), mime: velmSaveMime(data.mime), bytes };
 }
 
+function settingRowOf(value: unknown): VelmSettingRow | null {
+  if (!isDynamicRecord(value) || value.type !== "boolean" || !isOneOf(VELM_SETTING_KEYS, value.key)) return null;
+  const label = boundedText(value.label, MAX_SETTING_LABEL);
+  if (label === null) return null;
+  return {
+    key: value.key,
+    section: boundedText(value.section, MAX_SETTING_SECTION) ?? "",
+    label,
+    description: boundedText(value.description, MAX_SETTING_DESCRIPTION) ?? "",
+    fallback: value.default === true,
+  };
+}
+
+function settingsOf(data: DynamicRecord): VelmSettings | null {
+  if (!Array.isArray(data.schema) || !isDynamicRecord(data.values) || !isString(data.revision)) return null;
+  if (data.revision.length > MAX_REVISION) return null;
+  const rows: VelmSettingRow[] = [];
+  for (const value of data.schema.slice(0, MAX_SETTING_ROWS)) {
+    const row = settingRowOf(value);
+    if (row && !rows.some((known) => known.key === row.key)) rows.push(row);
+  }
+  const values: Partial<Record<VelmSettingKey, boolean>> = {};
+  for (const key of VELM_SETTING_KEYS) {
+    const value = data.values[key];
+    if (isBoolean(value)) values[key] = value;
+  }
+  const error = isString(data.error) ? oneLine(data.error, VELM_SAVE_ERROR_LIMIT) : "";
+  return { rows, values, revision: data.revision, error: error || null };
+}
+
 function errorOf(data: DynamicRecord): VelmFrameMessage {
   const code = isOneOf(VELM_FRAME_ERROR_CODES, data.code) ? data.code : "internal";
   return {
@@ -240,6 +322,14 @@ export function readVelmFrameMessage(data: unknown): VelmFrameMessage | null {
       const id = boundedText(data.id, MAX_FILE_ID);
       return id === null ? null : { type: "save-file", id, file: fileOf(data) };
     }
+    case "velm:presentation":
+      return isBoolean(data.active) ? { type: "presentation", active: data.active } : null;
+    case "velm:settings": {
+      const settings = settingsOf(data);
+      return settings === null ? null : { type: "settings", settings };
+    }
+    case "velm:open-settings":
+      return data.section === "velm" ? { type: "open-settings" } : null;
     default:
       return null;
   }
@@ -264,23 +354,48 @@ export function velmFrameUrl(base: string, board: string | null): string {
   return url.href;
 }
 
+function canonicalLocale(tag: string): string | null {
+  try {
+    return Intl.getCanonicalLocales(tag)[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function velmLocale(language: AppLanguage, systemLocale: string): string | null {
+  if (language === "system") return null;
+  const system = canonicalLocale(systemLocale);
+  return system !== null && system.split("-")[0]?.toLowerCase() === language ? system : language;
+}
+
+function localeOf(value: string | null | undefined): string | null {
+  return value && value.length <= MAX_LOCALE && LOCALE_TAG.test(value) ? value : null;
+}
+
 function themeFields(theme: VelmTheme): VelmThemeFields {
+  const locale = localeOf(theme.locale);
   return {
     theme: theme.mode,
     colors: theme.colors,
     ...(theme.font === null ? {} : { font: theme.font }),
     ...(theme.clock === "12" || theme.clock === "24" ? { clock: theme.clock } : {}),
+    ...(locale === null ? {} : { locale }),
   };
 }
 
-export function velmInitMessage(connection: VelmConnection, theme: VelmTheme, hostSavesFiles = false): VelmHostMessage {
+export function velmInitMessage(
+  connection: VelmConnection,
+  theme: VelmTheme,
+  offers: VelmHostOffers = {},
+): VelmHostMessage {
   return {
     type: "velm:init",
     protocol: VELM_EMBED_PROTOCOL,
     token: connection.token,
     apiBase: connection.apiBase,
     ...themeFields(theme),
-    ...(hostSavesFiles ? { files: "host" as const } : {}),
+    ...(offers.files ? { files: "host" as const } : {}),
+    ...(offers.settings ? { settings: "host" as const } : {}),
   };
 }
 
@@ -298,6 +413,22 @@ export function velmVisibilityMessage(visible: boolean): VelmHostMessage {
 
 export function velmFlushMessage(id: string): VelmHostMessage {
   return { type: "velm:flush", protocol: VELM_EMBED_PROTOCOL, id };
+}
+
+export function velmEndPresentationMessage(): VelmHostMessage {
+  return { type: "velm:end-presentation", protocol: VELM_EMBED_PROTOCOL };
+}
+
+export function velmGetSettingsMessage(): VelmHostMessage {
+  return { type: "velm:get-settings", protocol: VELM_EMBED_PROTOCOL };
+}
+
+export function velmSetSettingMessage(key: VelmSettingKey, value: boolean): VelmHostMessage {
+  return { type: "velm:set-setting", protocol: VELM_EMBED_PROTOCOL, key, value };
+}
+
+export function velmRunCommandMessage(id: VelmHostCommand): VelmHostMessage {
+  return { type: "velm:run-command", protocol: VELM_EMBED_PROTOCOL, id };
 }
 
 function oneLine(text: string, limit: number): string {

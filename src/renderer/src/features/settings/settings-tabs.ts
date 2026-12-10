@@ -13,6 +13,7 @@ import {
   PanelTop,
   Power,
   Settings,
+  Shapes,
   SlidersHorizontal,
   Smartphone,
   UserRound,
@@ -34,7 +35,8 @@ export type SettingsTab =
   | "cloud-sync"
   | "mobile-connect"
   | "updates"
-  | "advanced-features";
+  | "advanced-features"
+  | "velm";
 
 type SettingsRow = {
   titleKey: AppTextKey;
@@ -142,6 +144,13 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     descriptionKey: "settings.tab.keyboard.description",
     icon: Keyboard,
     rows: SHORTCUT_COMMANDS.map((command) => ({ titleKey: SHORTCUT_TITLES[command] })),
+  },
+  {
+    value: "velm",
+    titleKey: "velm.title",
+    descriptionKey: "velm.settings.description",
+    icon: Shapes,
+    rows: [],
   },
   {
     value: "profile",
@@ -283,8 +292,10 @@ export function settingsTabShown(
     platform: AppInfo["platform"] | undefined;
     chatWindow: boolean;
     advanced: AdvancedFeatureSettings | undefined;
+    velm?: boolean;
   },
 ): boolean {
+  if (tab === "velm") return window.velm === true;
   if (tab === "computer-use") return window.advanced?.computerUse === true;
   if (tab === "dynamic-island") return dynamicIslandSettingsShown(window.platform, window.chatWindow);
   if (tab === "agent-dock") return window.platform !== undefined && !window.chatWindow;

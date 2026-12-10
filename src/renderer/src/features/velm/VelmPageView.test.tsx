@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
-import { describe, expect, it, vi } from "vitest";
+import { createSignal } from "solid-js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { VelmPageView } from "./VelmPageView";
 import type { VelmSessionView } from "./velm-session";
 
@@ -13,6 +14,7 @@ function view(overrides: Partial<VelmSessionView>): VelmSessionView {
     reconnecting: false,
     retrying: false,
     reloading: false,
+    presenting: false,
     board: null,
     ...overrides,
   };
@@ -22,6 +24,21 @@ function renderView(value: VelmSessionView) {
   const handlers = { onBack: vi.fn(), onRetry: vi.fn(), onReload: vi.fn(), onFrame: vi.fn(), onFrameLoad: vi.fn() };
   render(() => <VelmPageView view={value} frame="window" {...handlers} />);
   return handlers;
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+});
+
+function recordPopovers(): string[] {
+  const calls: string[] = [];
+  Object.defineProperty(HTMLElement.prototype, "showPopover", {
+    configurable: true,
+    value(this: HTMLElement) {
+      calls.push(`${this.className} ${this.getAttribute("popover")}`);
+    },
+  });
+  return calls;
 }
 
 describe("the Velm page states", () => {
@@ -65,6 +82,28 @@ describe("the Velm page states", () => {
     expect(retry).toHaveAttribute("aria-busy", "true");
     expect(handlers.onRetry).not.toHaveBeenCalled();
     expect(screen.getByTitle("Velm boards")).toHaveAttribute("inert");
+  });
+
+  it("puts the board over the whole window while Velm presents, and gives the window back after", async () => {
+    const calls = recordPopovers();
+    const [presenting, setPresenting] = createSignal(false);
+    const handlers = { onBack: vi.fn(), onRetry: vi.fn(), onReload: vi.fn(), onFrame: vi.fn(), onFrameLoad: vi.fn() };
+    render(() => <VelmPageView view={view({ live: true, presenting: presenting() })} frame="window" {...handlers} />);
+    const board = screen.getByTitle("Velm boards");
+    const page = screen.getByRole("region", { name: "Velm" });
+
+    expect(page).not.toHaveAttribute("data-presenting");
+    expect(calls).toEqual([]);
+
+    setPresenting(true);
+    await vi.waitFor(() => expect(calls).toEqual(["velm-surface manual"]));
+    expect(page).toHaveAttribute("data-presenting");
+    expect(board).toHaveFocus();
+
+    setPresenting(false);
+    await vi.waitFor(() => expect(page).not.toHaveAttribute("data-presenting"));
+    expect(screen.getByTitle("Velm boards")).toBeVisible();
+    expect(calls).toEqual(["velm-surface manual"]);
   });
 
   it("shows the reload as busy while the page pushes its edits", () => {
