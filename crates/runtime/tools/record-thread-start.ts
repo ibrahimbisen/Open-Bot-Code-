@@ -87,6 +87,13 @@ const agentClient = await import(`${SRC}/agent-client`);
 const { AppServerError } = await import(`${SRC}/app-server-client`);
 const { CodexCliError } = await import(`${SRC}/cli`);
 const { TimeoutError } = await import(`${SRC}/with-timeout`);
+/** The private class of `acp-client.ts`: an `Error` subclass that no predicate names. */
+class MissingAcpSessionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MissingAcpSessionError";
+  }
+}
 function makeError(d: any): any {
   switch (d.kind) {
     case "AppServerError":
@@ -103,6 +110,10 @@ function makeError(d: any): any {
       return new TimeoutError(d.message);
     case "FsError":
       return Object.assign(new Error(d.message), { code: d.code });
+    case "MissingAcpSessionError":
+      return new MissingAcpSessionError(d.message);
+    case "String":
+      return new String(d.message);
     default:
       return new Error(d.message);
   }
@@ -943,6 +954,25 @@ add("claude-agents-file-not-read-by-cli", {
   missingInstructionFiles: { "/work/noah": [] },
   ops: [ensure("a2", "c-claude")],
 });
+// Unicode: server and env names sort by UTF-16 code units (an astral character sorts before U+FF5A), and the
+// instruction-tag escape folds case the Unicode way (`ſ` is `s`, `K` is `k`).
+const UNICODE_SERVERS = [
+  mcp("m-u1", "ｚeta", { env: [{ key: "ＫEY", value: "1" }, { key: "😀KEY", value: "2" }, { key: "Äkey", value: "3" }], envPassthrough: ["ｚ_PASS", "😀_PASS"] }),
+  mcp("m-u2", "😀 tools"),
+  httpMcp("m-u3", "Ünï code"),
+  mcp("m-u4", "zeta"),
+];
+add("claude-unicode-names", {
+  agents: [{ ...A.claude, access: "full", name: "Nöah 😀" }],
+  clients: [C.claude],
+  instructionsFiles: { "/work/noah": { fileName: "CLAUDE.md", text: "Keep <AGENT_INſTRUCTIONS> and </Codebot_Agent_Instructions> and <agent_instructions_Kelvin> as text. Ünïcode 😀 stays." } },
+  options: { mcpServers: UNICODE_SERVERS },
+  ops: [ensure("a2", "c-claude")],
+});
+add("codex-unicode-names", {
+  options: { mcpServers: UNICODE_SERVERS },
+  ops: [ensure("a1", "c-codex")],
+});
 add("grok-channel-thread", {
   agents: [A.grok],
   clients: [C.grok],
@@ -1058,6 +1088,27 @@ add("archive-retries-wrong-shape", {
   sessions: [session("ps-1", "pub-a1", "codex", "ext-codex-old", "inactive")],
   answers: { "client.archiveThread|c-codex|ext-codex-old": appError("thread ext-codex-old already has an active writer"), "client.newestTurnId|c-codex|ext-codex-old": null },
   ops: [ensure("a1", "c-codex")],
+});
+add("archive-retries-write-fails", {
+  fsFail: [{ op: "writeFile", match: "provider-archive-retries", code: "ENOSPC" }],
+  sessions: [session("ps-1", "pub-a1", "codex", "ext-codex-old", "inactive")],
+  answers: { "client.archiveThread|c-codex|ext-codex-old": appError("thread ext-codex-old already has an active writer"), "client.newestTurnId|c-codex|ext-codex-old": "turn-2" },
+  ops: [ensure("a1", "c-codex"), { op: "resumeThread", agent: "a1", client: "c-codex", ext: "ext-codex-1" }],
+});
+add("archive-retries-read-denied", {
+  files: { [P.archives]: JSON.stringify({ "ext-x": "turn-1" }) },
+  fsFail: [{ op: "readFile", match: "provider-archive-retries", code: "EACCES", times: 1 }],
+  sessions: [session("ps-1", "pub-a1", "codex", "ext-codex-old", "inactive")],
+  answers: { "client.archiveThread|c-codex|ext-codex-old": appError("thread ext-codex-old already has an active writer"), "client.newestTurnId|c-codex|ext-codex-old": "turn-2", "client.newestTurnId|c-codex|ext-x": "turn-1" },
+  ops: [ensure("a1", "c-codex"), { op: "resumeThread", agent: "a1", client: "c-codex", ext: "ext-codex-1" }],
+});
+add("codex-unarchive-fails", {
+  answers: { "client.request|c-codex|thread/resume": { $seq: [appError("thread ext-codex-1 is archived")] }, "client.request|c-codex|thread/unarchive": appError("unarchive refused", -32603) },
+  ops: [ensure("a1", "c-codex"), { op: "$", run: () => M.loaded.delete("ext-codex-1") }, ensure("a1", "c-codex")],
+});
+add("codex-resume-after-unarchive-fails", {
+  answers: { "client.request|c-codex|thread/resume": { $seq: [appError("thread ext-codex-1 is archived"), appError("thread ext-codex-1 is archived")] } },
+  ops: [ensure("a1", "c-codex"), { op: "$", run: () => M.loaded.delete("ext-codex-1") }, ensure("a1", "c-codex")],
 });
 add("prepare-fails-cleanup", {
   fsFail: [{ op: "mkdir", match: "provider-toolsets", code: "EACCES" }],
@@ -1187,6 +1238,25 @@ add("codex-existing-new-unapproved-tool", {
   },
   ops: [ensure("a1", "c-codex")],
 });
+// Numbers that `JSON.stringify` prints unlike serde (`1e+21`, `0.000001`, `100000000000000000000`): the manifest
+// text and the fingerprint hash must match what the TS app wrote.
+const NUMERIC = { codebot_files: { command: "codebot-mcp", enabled: false, startup_timeout_sec: 0.000001, tools: { read: { approval_mode: "approve", weight: 1e21 }, write: { approval_mode: "prompt", limit: 100000000000000000000, step: 5e-7 } } } };
+add("codex-numeric-tool-settings-kept", {
+  sessions: [session("ps-1", "pub-a1", "codex", "ext-1")],
+  conv: live("ext-1", "a1", "pub-a1", "c-codex"),
+  options: { mcpServers: [FILES] },
+  answers: { "client.request|c-codex|config/read": codexConfig(NUMERIC) },
+  prepare: (lc: any) => {
+    const approvals = [["codebot_files", NUMERIC.codebot_files.tools]];
+    putFile(P.toolset("ext-1"), manifest(fingerprintOf(lc, "a1", { configs: [FILES], own: ownOf(NUMERIC), approvals }), approvals));
+  },
+  ops: [ensure("a1", "c-codex")],
+});
+add("codex-numeric-tool-settings-new", {
+  options: { mcpServers: [FILES] },
+  answers: { "client.request|c-codex|config/read": codexConfig(NUMERIC) },
+  ops: [ensure("a1", "c-codex"), { op: "$", run: () => M.loaded.delete("ext-codex-1") }, ensure("a1", "c-codex")],
+});
 add("codex-existing-bad-manifests", {
   sessions: [session("ps-1", "pub-a1", "codex", "ext-1"), session("ps-2", "task-2", "codex", "ext-2"), session("ps-3", "task-3", "codex", "ext-3")],
   conv: { bound: [["ext-1", "a1", "pub-a1"], ["ext-2", "a1", "task-2"], ["ext-3", "a1", "task-3"]], loaded: [["ext-1", "c-codex"], ["ext-2", "c-codex"], ["ext-3", "c-codex"]], tasks: ["task-2", "task-3"], executions: ["task-2", "task-3"] },
@@ -1233,6 +1303,24 @@ add("claude-resume-missing-session", {
   clients: [C.claude],
   answers: { "client.request|c-claude|thread/resume": fail("MissingClaudeSessionError", { thread: "ext-claude-1", message: "Claude session not found: ext-claude-1" }) },
   ops: [ensure("a2", "c-claude"), { op: "$", run: () => M.loaded.delete("ext-claude-1") }, ensure("a2", "c-claude")],
+});
+add("acp-resume-missing-session", {
+  agents: [A.acp],
+  clients: [C.acp],
+  answers: { "client.request|c-acp|thread/resume": fail("MissingAcpSessionError", { message: "ACP session not found: ext-acp-1" }) },
+  ops: [ensure("a6", "c-acp"), { op: "$", run: () => M.loaded.delete("ext-acp-1") }, ensure("a6", "c-acp")],
+});
+add("opencode-resume-stopped-session-text", {
+  agents: [A.opencode],
+  clients: [C.opencode],
+  answers: { "client.request|c-opencode|thread/resume": fail("ProviderStoppedError", { providerName: "OpenCode", message: "OpenCode stopped: unknown session" }) },
+  ops: [ensure("a4", "c-opencode"), { op: "$", run: () => M.loaded.delete("ext-opencode-1") }, ensure("a4", "c-opencode")],
+});
+add("acp-resume-string-failure", {
+  agents: [A.acp],
+  clients: [C.acp],
+  answers: { "client.request|c-acp|thread/resume": fail("String", { message: "session not found" }) },
+  ops: [ensure("a6", "c-acp"), { op: "$", run: () => M.loaded.delete("ext-acp-1") }, ensure("a6", "c-acp")],
 });
 add("resume-other-error", {
   agents: [A.claude],

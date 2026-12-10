@@ -4,7 +4,7 @@
 //!
 //! The order of the port calls is the TS evaluation order (object literals and argument lists left to right).
 use super::ThreadLifecycle;
-use super::ctx::{Client, Res, arr, effect, error_of, failure, gs, is_defect, is_provider_timeout, join_text, js_order, js_sort, sha256_hex, spread_into, sync, text_of, truthy};
+use super::ctx::{Client, Res, arr, effect, error_of, failure, gs, is_defect, is_provider_timeout, join_text, js_json, js_order, js_sort, sha256_hex, spread_into, sync, text_of, truthy};
 use super::mcp::{self, COMPUTER_USE_ID, GITHUB_ID};
 use super::provider::{self, descriptor};
 use crate::prompts::turn_context::{memory_context, memory_context_update};
@@ -123,10 +123,10 @@ impl ThreadLifecycle {
 
     /// `#workspaceOnlyParam(agent, client)`.
     fn workspace_only_param(&self, ports: &mut dyn TurnPorts, agent: &Value, client: &Client, params: &mut Map<String, Value>) -> Res<()> {
-        if descriptor(&client.provider).workspace_enforcement != "tool-sandbox" || !truthy(Some(&sync(ports, "lockLevel.lockEnforced", &[agent.clone()])?)) {
+        if descriptor(&client.provider).workspace_enforcement != "tool-sandbox" || !truthy(Some(&sync(ports, "lockLevel.lockEnforced", std::slice::from_ref(agent))?)) {
             return Ok(());
         }
-        let excluded = sync(ports, "workspace.workspaceExcludedFolders", &[agent.clone()])?;
+        let excluded = sync(ports, "workspace.workspaceExcludedFolders", std::slice::from_ref(agent))?;
         params.insert("workspaceOnly".into(), json!(true));
         if !arr(&excluded).is_empty() {
             params.insert("excludedFolders".into(), excluded);
@@ -160,7 +160,7 @@ impl ThreadLifecycle {
 
     /// `#instructionsFile(agent, client)`: `{fileName, found, file, hiddenFromCli}`.
     pub(super) fn instructions_file(&self, ports: &mut dyn TurnPorts, agent: &Value, client: &Client) -> Res<Value> {
-        let enforced = truthy(Some(&sync(ports, "lockLevel.lockEnforced", &[agent.clone()])?));
+        let enforced = truthy(Some(&sync(ports, "lockLevel.lockEnforced", std::slice::from_ref(agent))?));
         let read: Vec<&str> = if client.provider == "claude" && enforced { Vec::new() } else { descriptor(&client.provider).workspace_instruction_files.to_vec() };
         let workspace = agent.get("workspacePath").cloned().unwrap_or(Value::Null);
         let file = effect(ports, "workspaceInstructions.promptInstructionsFile", &[workspace.clone(), json!(read)])?;
@@ -216,14 +216,14 @@ impl ThreadLifecycle {
             json!([file.get("fileName").cloned().unwrap_or(Value::Null), file.get("text").cloned().unwrap_or(Value::Null), file.get("truncated").cloned().unwrap_or(Value::Null)])
         };
         let lock = sync(ports, "folderLock.agentFolderLock", &[agent.clone(), json!(self.config.shared_root)])?;
-        Ok(json!([section, vault, file, lock]).to_string())
+        Ok(js_json(&json!([section, vault, file, lock])))
     }
 
     /// `#rulesKey(agent, client, publicThreadId)`.
     pub(super) fn rules_key(&self, ports: &mut dyn TurnPorts, redactor: &Redactor, agent: &Value, client: &Client, public: &str) -> Res<String> {
         let rule = sync(ports, "options.replyRule", &[agent["id"].clone()])?;
         let style = self.working_style_lines(ports, redactor, agent, client, public, false)?;
-        Ok(json!([rule, style]).to_string())
+        Ok(js_json(&json!([rule, style])))
     }
 
     /// `#workingStyleLines(agent, client, publicThreadId, routineSession)`.
@@ -267,6 +267,7 @@ impl ThreadLifecycle {
     }
 
     /// `codexConfigEffect(...)`: `{config: {...}}` for Codex, nothing for the other providers.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn codex_config(&self, ports: &mut dyn TurnPorts, agent: &Value, client: &Client, configs: &[Value], own: &Value, runtimes: &Value, environment: &Value) -> Res<Option<Value>> {
         if client.provider != "codex" {
             return Ok(None);
@@ -334,12 +335,12 @@ impl ThreadLifecycle {
     /// `toolFingerprint(...)`: what a Codex session got at its start, as a SHA-256 hex digest.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn tool_fingerprint(&self, ports: &mut dyn TurnPorts, agent: &Value, configs: &[Value], own: &Value, approvals: &Value, runtimes: &Value, environment: &Value, proxy: &Value, instructions_file: &Value, legacy_section: Option<&Value>) -> Res<String> {
-        let folders = sync(ports, "workspace.existingAgentFolders", &[agent.clone()])?;
-        let excluded = sync(ports, "workspace.workspaceExcludedFolders", &[agent.clone()])?;
+        let folders = sync(ports, "workspace.existingAgentFolders", std::slice::from_ref(agent))?;
+        let excluded = sync(ports, "workspace.workspaceExcludedFolders", std::slice::from_ref(agent))?;
         let mut catalog_commands: Vec<Value> = Vec::new();
         if truthy(runtimes.get("catalogCommand")) {
             for config in configs {
-                let command = sync(ports, "toolRuntimes.catalogCommand", &[config.clone()])?;
+                let command = sync(ports, "toolRuntimes.catalogCommand", std::slice::from_ref(config))?;
                 if !command.is_null() {
                     catalog_commands.push(json!([config.get("name").cloned().unwrap_or(Value::Null), command]));
                 }
@@ -350,8 +351,8 @@ impl ThreadLifecycle {
         js_sort(&mut disabled_keys);
         let field = |key: &str| agent.get(key).cloned().unwrap_or(Value::Null);
         let mut identity = vec![field("name"), field("title"), field("description")];
-        if truthy(Some(&sync(ports, "lockLevel.lockEnforced", &[agent.clone()])?)) {
-            let level = sync(ports, "lockLevel.agentLockLevel", &[agent.clone()])?;
+        if truthy(Some(&sync(ports, "lockLevel.lockEnforced", std::slice::from_ref(agent))?)) {
+            let level = sync(ports, "lockLevel.agentLockLevel", std::slice::from_ref(agent))?;
             identity.push(json!(format!("lock-{}", text_of(Some(&level)))));
         }
         if !arr(&folders).is_empty() {
@@ -416,7 +417,7 @@ impl ThreadLifecycle {
         if !provider::memory_enabled(agent) {
             list.push(json!("memory-off"));
         }
-        Ok(sha256_hex(&Value::Array(list).to_string()))
+        Ok(sha256_hex(&js_json(&Value::Array(list))))
     }
 
     /// `#mcpSetFingerprint(configs, toolRuntimes)`: the MCP servers of a session whose tools are fixed at its start.
@@ -428,7 +429,7 @@ impl ThreadLifecycle {
             proxied,
             [runtimes.get("binDirectories").cloned().unwrap_or(Value::Null), runtimes.get("commandAliases").cloned().unwrap_or(Value::Null)]
         ]);
-        Ok(sha256_hex(&list.to_string()))
+        Ok(sha256_hex(&js_json(&list)))
     }
 
     /// `#instructions(...)`: the developer instructions and, for a client with a turn context, what its turns carry.
@@ -436,26 +437,26 @@ impl ThreadLifecycle {
     fn instructions(&self, ports: &mut dyn TurnPorts, redactor: &Redactor, agent: &Value, client: &Client, section: &Value, computer_use_in_own_chat: bool, home_skills: &[Value], side_thread: bool, mcp_servers: &[Value], instructions_file: &Value, workspace_skills: &Value, working_style: &[String], params: &mut Map<String, Value>) -> Res<()> {
         let agent_id = agent.get("id").cloned().unwrap_or(Value::Null);
         let memory_on = provider::memory_enabled(agent);
-        let memories = if memory_on { sync(ports, "memories.essentialFor", &[agent_id.clone()])? } else { json!([]) };
+        let memories = if memory_on { sync(ports, "memories.essentialFor", std::slice::from_ref(&agent_id))? } else { json!([]) };
         let computer_use = provider::computer_use_enabled(agent);
         let mut options = Map::new();
         options.insert("computerUseInOwnChat".into(), json!(computer_use_in_own_chat));
         options.insert("computerUseNotReady".into(), json!(computer_use && !mcp_servers.iter().any(|c| gs(c, "id") == Some(COMPUTER_USE_ID))));
         options.insert("sideThread".into(), json!(side_thread));
         options.insert("passwordVault".into(), sync(ports, "options.passwordVaultConnected", &[])?);
-        options.insert("vaultItems".into(), sync(ports, "options.vaultItems", &[agent_id.clone()])?);
+        options.insert("vaultItems".into(), sync(ports, "options.vaultItems", std::slice::from_ref(&agent_id))?);
         options.insert("serverHost".into(), json!(self.config.server_host));
         options.insert("agentCursorDrawn".into(), json!(self.config.agent_cursor_drawn));
         options.insert("computerUseOnWayland".into(), json!(self.config.computer_use_on_wayland));
         options.insert("computerUseInputRefused".into(), sync(ports, "options.computerUseInputRefused", &[])?);
         options.insert("computerUseForegroundInput".into(), json!(self.config.computer_use_foreground_input));
         options.insert("responseStyle".into(), sync(ports, "options.responseStyle", &[])?);
-        options.insert("replyRule".into(), sync(ports, "options.replyRule", &[agent_id.clone()])?);
+        options.insert("replyRule".into(), sync(ports, "options.replyRule", std::slice::from_ref(&agent_id))?);
         options.insert("workingStyle".into(), json!(working_style));
         options.insert("memoryReview".into(), sync(ports, "options.memoryReview", &[])?);
         options.insert("skillRevision".into(), sync(ports, "options.skillRevision", &[])?);
         options.insert("memoryLimit".into(), sync(ports, "memories.limit", &[])?);
-        let stored = sync(ports, "memories.listFor", &[agent_id.clone()])?;
+        let stored = sync(ports, "memories.listFor", std::slice::from_ref(&agent_id))?;
         options.insert("storedMemoryCount".into(), json!(arr(&stored).len()));
         let memories_in_turns = memory_on && client.turn_context;
         options.insert("memoriesInTurns".into(), json!(memories_in_turns));
@@ -496,7 +497,7 @@ impl ThreadLifecycle {
         options.insert("instructionsFile".into(), instructions_file.get("file").cloned().unwrap_or(Value::Null));
 
         let defaults = sync(ports, "store.agentDefaults", &[])?;
-        let context = sync(ports, "developer.context", &[agent.clone()])?;
+        let context = sync(ports, "developer.context", std::slice::from_ref(agent))?;
         let context_of = |key: &str| context.get(key).cloned().unwrap_or(Value::Null);
         let memory = memory_context(arr(&memories), options["storedMemoryCount"].as_f64(), options["memoryLimit"].as_f64(), redactor);
         let memory_lines: Vec<String> = if memory_on && !memories_in_turns {
@@ -559,11 +560,11 @@ impl ThreadLifecycle {
     fn session_fields(&self, ports: &mut dyn TurnPorts, agent: &Value, client: &Client, public: &str, instructions_file: &Value, params: &mut Map<String, Value>) -> Res<()> {
         put(params, "model", agent.get("model"));
         put(params, "effort", agent.get("reasoningEffort"));
-        params.insert("cwd".into(), sync(ports, "workspace.agentWorkingDirectory", &[agent.clone()])?);
+        params.insert("cwd".into(), sync(ports, "workspace.agentWorkingDirectory", std::slice::from_ref(agent))?);
         params.insert("runtimeWorkspaceRoots".into(), sync(ports, "workspace.workspaceWritableRoots", &[agent.clone(), json!(self.config.shared_root)])?);
         params.insert("approvalPolicy".into(), self.approval_policy(ports, agent)?);
         params.insert("approvalsReviewer".into(), json!("user"));
-        params.insert("sandbox".into(), sync(ports, "workspace.codexSandboxMode", &[agent.clone()])?);
+        params.insert("sandbox".into(), sync(ports, "workspace.codexSandboxMode", std::slice::from_ref(agent))?);
         self.workspace_only_param(ports, agent, client, params)?;
         self.session_switches(ports, agent, client, public, instructions_file, params)
     }
@@ -571,7 +572,7 @@ impl ThreadLifecycle {
     /// `#startParams(owner, client, publicThreadId, routineSession)`.
     pub(super) fn start_params(&self, ports: &mut dyn TurnPorts, redactor: &Redactor, owner: &Value, client: &Client, public: &str, routine: bool) -> Res<StartParams> {
         let agent = self.session_agent(ports, owner, public)?;
-        effect(ports, "workspace.checkAgentFolders", &[agent.clone()])?;
+        effect(ports, "workspace.checkAgentFolders", std::slice::from_ref(&agent))?;
         let mcp_servers = self.agent_mcp_servers(ports, &agent)?;
         let tool_runtimes = self.tool_runtimes(ports)?;
         let own = self.codex_own_servers(ports, client, &mcp_servers, &tool_runtimes)?;
@@ -602,7 +603,7 @@ impl ThreadLifecycle {
         let public = public.as_str().unwrap_or("").to_string();
         let in_own_chat = self.computer_use_in_own_chat(ports, owner, &public)?;
         let agent = self.session_agent(ports, owner, &public)?;
-        effect(ports, "workspace.checkAgentFolders", &[agent.clone()])?;
+        effect(ports, "workspace.checkAgentFolders", std::slice::from_ref(&agent))?;
         let configs = self.agent_mcp_servers(ports, &agent)?;
         let tool_runtimes = self.tool_runtimes(ports)?;
         let instructions_file = self.instructions_file(ports, &agent, client)?;

@@ -217,6 +217,7 @@ pub fn text_of(v: Option<&Value>) -> String {
         None => "undefined".into(),
         Some(Value::String(s)) => s.clone(),
         Some(Value::Null) => "null".into(),
+        Some(Value::Number(n)) => codebot_contracts::ui_blocks::js::json_number_text(n),
         Some(other) => other.to_string(),
     }
 }
@@ -299,6 +300,45 @@ pub fn js_sort(list: &mut [String]) {
     list.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
 }
 
+/// `JSON.stringify(value)` of a JSON value: numbers as JS prints them (`1e+21`, `0.000001`, `100000000000000000000`,
+/// where `serde_json` writes `1e21`, `1e-6`, `1e20`), strings and keys as `serde_json` escapes them (the same escapes),
+/// objects in their map order. For the texts that are hashed or stored (tool fingerprints, tool manifests), so that a
+/// manifest that the TS app wrote still matches.
+pub fn js_json(value: &Value) -> String {
+    let mut out = String::new();
+    write_js_json(value, &mut out);
+    out
+}
+
+fn write_js_json(value: &Value, out: &mut String) {
+    match value {
+        Value::Number(n) => out.push_str(&codebot_contracts::ui_blocks::js::json_number_text(n)),
+        Value::Array(items) => {
+            out.push('[');
+            for (index, item) in items.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                write_js_json(item, out);
+            }
+            out.push(']');
+        }
+        Value::Object(entries) => {
+            out.push('{');
+            for (index, (key, item)) in entries.iter().enumerate() {
+                if index > 0 {
+                    out.push(',');
+                }
+                out.push_str(&Value::String(key.clone()).to_string());
+                out.push(':');
+                write_js_json(item, out);
+            }
+            out.push('}');
+        }
+        other => out.push_str(&other.to_string()),
+    }
+}
+
 pub fn sha256_hex(text: &str) -> String {
     let digest = Sha256::digest(text.as_bytes());
     digest.iter().map(|b| format!("{b:02x}")).collect()
@@ -349,68 +389,273 @@ pub fn normalize_posix(path: &str) -> String {
     if absolute { format!("/{text}") } else { text }
 }
 
-/// `path.win32.join` for the paths this module builds: a drive or UNC root, then plain segments. Best effort: the
-/// recordings are POSIX paths.
-fn join_win32(parts: &[&str]) -> String {
-    let joined = parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join("\\");
-    if joined.is_empty() {
-        return ".".into();
-    }
-    let unified = joined.replace('/', "\\");
-    let (root, rest) = if let Some(rest) = unified.strip_prefix("\\\\") {
-        ("\\\\".to_string(), rest)
-    } else if unified.len() >= 2 && unified.as_bytes()[1] == b':' {
-        let drive = &unified[..2];
-        match unified[2..].strip_prefix('\\') {
-            Some(rest) => (format!("{drive}\\"), rest),
-            None => (drive.to_string(), &unified[2..]),
+/// `normalizeString(path, allowAboveRoot, separator, isPathSeparator)` of Node's `path` module, over code points (the
+/// separators are ASCII, so the indexes agree with the UTF-16 ones of JS).
+fn normalize_string(path: &[char], allow_above_root: bool, separator: char, is_separator: fn(char) -> bool) -> String {
+    let mut res: Vec<char> = Vec::new();
+    let mut last_segment_length = 0usize;
+    let mut last_slash: isize = -1;
+    let mut dots: i32 = 0;
+    let mut code = '\0';
+    for i in 0..=path.len() {
+        if i < path.len() {
+            code = path[i];
+        } else if is_separator(code) {
+            break;
+        } else {
+            code = '/';
         }
-    } else if let Some(rest) = unified.strip_prefix('\\') {
-        ("\\".to_string(), rest)
-    } else {
-        (String::new(), unified.as_str())
-    };
-    let absolute = root.ends_with('\\');
-    let trailing = rest.ends_with('\\');
-    let mut out: Vec<&str> = Vec::new();
-    for segment in rest.split('\\') {
-        match segment {
-            "" | "." => {}
-            ".." => {
-                if out.last().is_some_and(|last| *last != "..") {
-                    out.pop();
-                } else if !absolute {
-                    out.push("..");
+        if is_separator(code) {
+            if last_slash == i as isize - 1 || dots == 1 {
+                // NOOP
+            } else if dots == 2 {
+                let ends_in_dots = res.len() >= 2 && last_segment_length == 2 && res[res.len() - 1] == '.' && res[res.len() - 2] == '.';
+                if !ends_in_dots {
+                    if res.len() > 2 {
+                        match res.iter().rposition(|c| *c == separator) {
+                            None => {
+                                res.clear();
+                                last_segment_length = 0;
+                            }
+                            Some(at) => {
+                                res.truncate(at);
+                                last_segment_length = (res.len() as isize - 1 - res.iter().rposition(|c| *c == separator).map_or(-1, |p| p as isize)) as usize;
+                            }
+                        }
+                        last_slash = i as isize;
+                        dots = 0;
+                        continue;
+                    } else if !res.is_empty() {
+                        res.clear();
+                        last_segment_length = 0;
+                        last_slash = i as isize;
+                        dots = 0;
+                        continue;
+                    }
+                }
+                if allow_above_root {
+                    if !res.is_empty() {
+                        res.push(separator);
+                    }
+                    res.extend(['.', '.']);
+                    last_segment_length = 2;
+                }
+            } else {
+                let segment = &path[(last_slash + 1) as usize..i];
+                if !res.is_empty() {
+                    res.push(separator);
+                }
+                res.extend_from_slice(segment);
+                last_segment_length = (i as isize - last_slash - 1) as usize;
+            }
+            last_slash = i as isize;
+            dots = 0;
+        } else if code == '.' && dots != -1 {
+            dots += 1;
+        } else {
+            dots = -1;
+        }
+    }
+    res.into_iter().collect()
+}
+
+fn win32_separator(c: char) -> bool {
+    c == '/' || c == '\\'
+}
+
+/// `isWindowsDeviceRoot(code)`: an ASCII letter.
+fn win32_device_root(c: char) -> bool {
+    c.is_ascii_alphabetic()
+}
+
+fn text(chars: &[char]) -> String {
+    chars.iter().collect()
+}
+
+/// `path.win32.join` of Node 24. Not ported: the reserved device names (`CON:`, `COM1:`, ...), which no path of this
+/// module can hold (Windows does not allow them as folder names).
+fn join_win32(parts: &[&str]) -> String {
+    let path: Vec<&str> = parts.iter().copied().filter(|p| !p.is_empty()).collect();
+    let Some(first) = path.first() else { return ".".into() };
+    let first: Vec<char> = first.chars().collect();
+    let mut joined: Vec<char> = path.join("\\").chars().collect();
+    let mut needs_replace = true;
+    let mut slash_count = 0;
+    if first.first().copied().is_some_and(win32_separator) {
+        slash_count += 1;
+        if first.len() > 1 && win32_separator(first[1]) {
+            slash_count += 1;
+            if first.len() > 2 {
+                if win32_separator(first[2]) {
+                    slash_count += 1;
+                } else {
+                    // a UNC path in the first part
+                    needs_replace = false;
                 }
             }
-            other => out.push(other),
         }
     }
-    let mut text = out.join("\\");
-    if trailing && !text.is_empty() {
-        text.push('\\');
+    if needs_replace {
+        while slash_count < joined.len() && win32_separator(joined[slash_count]) {
+            slash_count += 1;
+        }
+        if slash_count >= 2 {
+            joined = std::iter::once('\\').chain(joined[slash_count..].iter().copied()).collect();
+        }
     }
-    if text.is_empty() && root.is_empty() {
-        text = ".".into();
-    }
-    format!("{root}{text}")
+    normalize_win32(&joined)
 }
 
-fn is_separator(windows: bool, c: char) -> bool {
-    c == '/' || (windows && c == '\\')
-}
-
-/// `path.dirname`: the POSIX algorithm of Node; on Windows `\\` also separates (best effort for drive roots).
-pub fn dirname(windows: bool, path: &str) -> String {
-    let chars: Vec<char> = path.chars().collect();
-    if chars.is_empty() {
+/// `path.win32.normalize` of Node 24 (without the reserved device names, see [`join_win32`]).
+fn normalize_win32(path: &[char]) -> String {
+    let len = path.len();
+    if len == 0 {
         return ".".into();
     }
-    let has_root = is_separator(windows, chars[0]);
+    if len == 1 {
+        return if path[0] == '/' { "\\".into() } else { text(path) };
+    }
+    let mut root_end = 0;
+    let mut device: Option<String> = None;
+    let mut absolute = false;
+    if win32_separator(path[0]) {
+        absolute = true;
+        if win32_separator(path[1]) {
+            let mut j = 2;
+            let mut last = j;
+            while j < len && !win32_separator(path[j]) {
+                j += 1;
+            }
+            if j < len && j != last {
+                let first_part = text(&path[last..j]);
+                last = j;
+                while j < len && win32_separator(path[j]) {
+                    j += 1;
+                }
+                if j < len && j != last {
+                    last = j;
+                    while j < len && !win32_separator(path[j]) {
+                        j += 1;
+                    }
+                    if j == len || j != last {
+                        if first_part == "." || first_part == "?" {
+                            // a device root (`\\\\.\\PHYSICALDRIVE0`, `\\\\?\\C:\\...`)
+                            device = Some(format!("\\\\{first_part}"));
+                            root_end = 4;
+                        } else if j == len {
+                            // a UNC root only
+                            return format!("\\\\{first_part}\\{}\\", text(&path[last..]));
+                        } else {
+                            device = Some(format!("\\\\{first_part}\\{}", text(&path[last..j])));
+                            root_end = j;
+                        }
+                    }
+                }
+            }
+        } else {
+            root_end = 1;
+        }
+    } else if path.iter().position(|c| *c == ':') == Some(1) && win32_device_root(path[0]) {
+        device = Some(text(&path[..2]));
+        root_end = 2;
+        if len > 2 && win32_separator(path[2]) {
+            absolute = true;
+            root_end = 3;
+        }
+    }
+    let mut tail = if root_end < len { normalize_string(&path[root_end..], !absolute, '\\', win32_separator) } else { String::new() };
+    if tail.is_empty() && !absolute {
+        tail = ".".into();
+    }
+    if !tail.is_empty() && win32_separator(path[len - 1]) {
+        tail.push('\\');
+    }
+    if !absolute && device.is_none() && path.contains(&':') {
+        // CVE-2024-36139: a relative path must not turn into a drive path.
+        let t: Vec<char> = tail.chars().collect();
+        if t.len() >= 2 && win32_device_root(t[0]) && t[1] == ':' {
+            return format!(".\\{tail}");
+        }
+        if path.iter().enumerate().any(|(index, c)| *c == ':' && (index == len - 1 || win32_separator(path[index + 1]))) {
+            return format!(".\\{tail}");
+        }
+    }
+    match device {
+        None if absolute => format!("\\{tail}"),
+        None => tail,
+        Some(device) if absolute => format!("{device}\\{tail}"),
+        Some(device) => format!("{device}{tail}"),
+    }
+}
+
+/// `path.dirname` of Node 24 (`path.win32.dirname` when `windows`).
+pub fn dirname(windows: bool, path: &str) -> String {
+    let p: Vec<char> = path.chars().collect();
+    let len = p.len();
+    if len == 0 {
+        return ".".into();
+    }
+    if !windows {
+        let has_root = p[0] == '/';
+        let end = (1..len).rev().scan(true, |matched_slash, i| {
+            if p[i] == '/' {
+                Some((!*matched_slash).then_some(i))
+            } else {
+                *matched_slash = false;
+                Some(None)
+            }
+        });
+        return match end.flatten().next() {
+            None if has_root => "/".into(),
+            None => ".".into(),
+            Some(1) if has_root => "//".into(),
+            Some(end) => text(&p[..end]),
+        };
+    }
+    if len == 1 {
+        return if win32_separator(p[0]) { path.to_string() } else { ".".into() };
+    }
+    let mut root_end: Option<usize> = None;
+    let mut offset = 0;
+    if win32_separator(p[0]) {
+        root_end = Some(1);
+        offset = 1;
+        if win32_separator(p[1]) {
+            let mut j = 2;
+            let mut last = j;
+            while j < len && !win32_separator(p[j]) {
+                j += 1;
+            }
+            if j < len && j != last {
+                last = j;
+                while j < len && win32_separator(p[j]) {
+                    j += 1;
+                }
+                if j < len && j != last {
+                    last = j;
+                    while j < len && !win32_separator(p[j]) {
+                        j += 1;
+                    }
+                    if j == len {
+                        // a UNC root only
+                        return path.to_string();
+                    }
+                    if j != last {
+                        root_end = Some(j + 1);
+                        offset = j + 1;
+                    }
+                }
+            }
+        }
+    } else if win32_device_root(p[0]) && p[1] == ':' {
+        let end = if len > 2 && win32_separator(p[2]) { 3 } else { 2 };
+        root_end = Some(end);
+        offset = end;
+    }
     let mut end: Option<usize> = None;
     let mut matched_slash = true;
-    for i in (1..chars.len()).rev() {
-        if is_separator(windows, chars[i]) {
+    for i in (offset..len).rev() {
+        if win32_separator(p[i]) {
             if !matched_slash {
                 end = Some(i);
                 break;
@@ -419,25 +664,31 @@ pub fn dirname(windows: bool, path: &str) -> String {
             matched_slash = false;
         }
     }
-    match end {
-        None => {
-            if has_root { chars[0].to_string() } else { ".".into() }
-        }
-        Some(1) if has_root => chars[..2].iter().collect(),
-        Some(e) => chars[..e].iter().collect(),
+    match end.or(root_end) {
+        None => ".".into(),
+        Some(end) => text(&p[..end]),
     }
 }
 
-/// `path.basename`: the last segment without trailing separators.
+/// `path.basename(path)` of Node 24 (`path.win32.basename` when `windows`: a drive prefix is not a separator).
 pub fn basename(windows: bool, path: &str) -> String {
-    let trimmed = path.trim_end_matches(|c| is_separator(windows, c));
-    if trimmed.is_empty() {
-        return String::new();
+    let p: Vec<char> = path.chars().collect();
+    let is_separator = |c: char| if windows { win32_separator(c) } else { c == '/' };
+    let mut start = if windows && p.len() >= 2 && win32_device_root(p[0]) && p[1] == ':' { 2 } else { 0 };
+    let mut end: Option<usize> = None;
+    let mut matched_slash = true;
+    for i in (start..p.len()).rev() {
+        if is_separator(p[i]) {
+            if !matched_slash {
+                start = i + 1;
+                break;
+            }
+        } else if end.is_none() {
+            matched_slash = false;
+            end = Some(i + 1);
+        }
     }
-    match trimmed.rfind(|c| is_separator(windows, c)) {
-        Some(i) => trimmed[i + 1..].to_string(),
-        None => trimmed.to_string(),
-    }
+    end.map_or_else(String::new, |end| text(&p[start..end]))
 }
 
 #[cfg(test)]
@@ -457,6 +708,86 @@ mod tests {
         assert_eq!(dirname(false, "/x"), "/");
         assert_eq!(join(true, &["C:\\Users\\u", "provider-handoffs", "ab"]), "C:\\Users\\u\\provider-handoffs\\ab");
         assert_eq!(basename(true, &dirname(true, "C:\\u\\skills\\pets\\SKILL.md")), "pets");
+    }
+
+    /// Expected values from Node 24 `path.win32` / `path.posix` (REV-THREADS; a 4000-case random comparison with Node
+    /// also passed when this was written).
+    #[test]
+    fn node_path_flavours() {
+        let win = [
+            (&["C:\\Users\\Ünï\\AppData\\Roaming\\OpenBot Code", "provider-handoffs", "ab"][..], "C:\\Users\\Ünï\\AppData\\Roaming\\OpenBot Code\\provider-handoffs\\ab"),
+            (&["C:\\Users\\u\\", "provider-work-steps", "v2", "x"][..], "C:\\Users\\u\\provider-work-steps\\v2\\x"),
+            (&["C:/Users/u/proj", ".agents/skills"][..], "C:\\Users\\u\\proj\\.agents\\skills"),
+            (&["C:\\proj\\..\\other", ".claude/skills"][..], "C:\\other\\.claude\\skills"),
+            (&["\\\\server\\share\\proj", ".agents", "skills"][..], "\\\\server\\share\\proj\\.agents\\skills"),
+            (&["\\\\server\\share", "x"][..], "\\\\server\\share\\x"),
+            (&["//server/share/proj", "x"][..], "\\\\server\\share\\proj\\x"),
+            (&["\\\\server\\share\\..\\x", "y"][..], "\\\\server\\share\\x\\y"),
+            (&["C:", "x"][..], "C:\\x"),
+            (&["C:\\", "x"][..], "C:\\x"),
+            (&["", "x"][..], "x"),
+            (&["proj", "..", "..", "x"][..], "..\\x"),
+            (&["\\proj\\.\\a", "b"][..], "\\proj\\a\\b"),
+            (&["C:\\a\\b\\", ".."][..], "C:\\a"),
+            (&["C:\\a", "b\\"][..], "C:\\a\\b\\"),
+            (&["D:\\work\\😀 dir", ".gemini/skills"][..], "D:\\work\\😀 dir\\.gemini\\skills"),
+            (&["\\\\?\\C:\\long\\path", "x"][..], "\\\\?\\C:\\long\\path\\x"),
+            (&["C:\\a\\..\\..\\b", "c"][..], "C:\\b\\c"),
+        ];
+        for (parts, want) in win {
+            assert_eq!(join(true, parts), want, "win32.join {parts:?}");
+        }
+        let posix = [
+            (&["/obc-user", "provider-work-steps/v2"][..], "/obc-user/provider-work-steps/v2"),
+            (&["//a//b/", "./c/"][..], "/a/b/c/"),
+            (&["a", "..", "..", "b"][..], "../b"),
+            (&["/a/../..", "b"][..], "/b"),
+            (&["/wörk/😀", ".agents/skills"][..], "/wörk/😀/.agents/skills"),
+            (&["", ""][..], "."),
+            (&["/a", ""][..], "/a"),
+            (&["/a/", "/b"][..], "/a/b"),
+        ];
+        for (parts, want) in posix {
+            assert_eq!(join(false, parts), want, "posix.join {parts:?}");
+        }
+        // `basename(dirname(path))` of the Codex skill paths (`codexPromptSettings`).
+        let win_dirs = [
+            ("C:\\Users\\u\\.codex\\skills\\pets\\SKILL.md", "C:\\Users\\u\\.codex\\skills\\pets", "pets"),
+            ("C:\\SKILL.md", "C:\\", ""),
+            ("C:/a/b/SKILL.md", "C:/a/b", "b"),
+            ("\\\\server\\share\\x\\SKILL.md", "\\\\server\\share\\x", "x"),
+            ("SKILL.md", ".", "."),
+            ("C:", "C:", ""),
+            ("pets\\SKILL.md", "pets", "pets"),
+            ("/home/u/.codex/skills/pets/SKILL.md", "/home/u/.codex/skills/pets", "pets"),
+            ("a/b/", "a", "a"),
+        ];
+        for (path, dir, base) in win_dirs {
+            assert_eq!(dirname(true, path), dir, "win32.dirname {path}");
+            assert_eq!(basename(true, &dirname(true, path)), base, "win32.basename of dirname {path}");
+        }
+        let posix_dirs = [
+            ("/home/u/.codex/skills/pets/SKILL.md", "/home/u/.codex/skills/pets", "pets"),
+            ("SKILL.md", ".", "."),
+            ("/x", "/", ""),
+            ("/", "/", ""),
+            ("a/b/", "a", "a"),
+            ("//a", "//", ""),
+            ("/a//b//", "/a/", "a"),
+            ("", ".", "."),
+        ];
+        for (path, dir, base) in posix_dirs {
+            assert_eq!(dirname(false, path), dir, "posix.dirname {path}");
+            assert_eq!(basename(false, &dirname(false, path)), base, "posix.basename of dirname {path}");
+        }
+    }
+
+    /// `JSON.stringify` texts checked with Node 24.
+    #[test]
+    fn js_json_numbers() {
+        let value: Value = serde_json::from_str(r#"{"a":[1e21,0.000001,1e20,1.5e300,5e-7,-0.0,30,1.25],"é\n":"x \u0001"}"#).unwrap();
+        assert_eq!(js_json(&value), "{\"a\":[1e+21,0.000001,100000000000000000000,1.5e+300,5e-7,0,30,1.25],\"é\\n\":\"x\u{2028}\\u0001\"}");
+        assert_eq!(text_of(Some(&json!(1e21))), "1e+21");
     }
 
     #[test]

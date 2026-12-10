@@ -223,6 +223,16 @@ impl ThreadLifecycle {
         }
     }
 
+    /// `Effect.acquireUseRelease(hold, use, release)` (uninterruptible in TS): the hold is released when `run` returns,
+    /// and also when it panics, so that a panic of one request cannot leave the agent held until the app restarts
+    /// (the engine lock survives a panic, and so does this state).
+    pub(super) fn with_runtime_refresh_hold<T>(&mut self, agent_id: &str, side_thread: bool, run: impl FnOnce(&mut Self) -> T) -> T {
+        let mut hold = self.hold_runtime_refresh(agent_id, side_thread);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut *self)));
+        self.release_runtime_refresh(&mut hold);
+        outcome.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+    }
+
     /// A hold kept under a handle of the caller: the handle names the release function. A handle that is used again
     /// before its release drops the earlier release function, and that hold stays, like a TS caller that loses it.
     pub(super) fn hold_by_handle(&mut self, handle: String, agent_id: &str, side_thread: bool) {
@@ -273,10 +283,10 @@ impl ThreadLifecycle {
             return Ok("gone");
         }
         let id = text_of(Some(&agent_id));
-        let held = truthy(Some(&sync(ports, "caller.held", &[agent_id.clone()])?))
+        let held = truthy(Some(&sync(ports, "caller.held", std::slice::from_ref(&agent_id))?))
             || self.pending_starts.contains_key(&id)
-            || !truthy(Some(&sync(ports, "compaction.mayDrain", &[agent_id.clone()])?))
-            || !arr(&sync(ports, "mailbox.startingDeliveriesForAgent", &[agent_id.clone()])?).is_empty()
+            || !truthy(Some(&sync(ports, "compaction.mayDrain", std::slice::from_ref(&agent_id))?))
+            || !arr(&sync(ports, "mailbox.startingDeliveriesForAgent", std::slice::from_ref(&agent_id))?).is_empty()
             || !Self::active_turn_of(ports, &agent_id, &json!(public))?.is_null();
         Ok(if held { "held" } else { "idle" })
     }
@@ -344,19 +354,19 @@ impl ThreadLifecycle {
         if !self.pending_runtime_refreshes.contains(&id) {
             return Ok(());
         }
-        if !truthy(Some(&sync(ports, "compaction.mayDrain", &[agent_id.clone()])?)) {
+        if !truthy(Some(&sync(ports, "compaction.mayDrain", std::slice::from_ref(&agent_id))?)) {
             return Ok(());
         }
         if self.pending_starts.contains_key(&id) {
             return Ok(());
         }
-        let unconfirmed = sync(ports, "mailbox.startingDeliveriesForAgent", &[agent_id.clone()])?;
+        let unconfirmed = sync(ports, "mailbox.startingDeliveriesForAgent", std::slice::from_ref(&agent_id))?;
         let starting: HashSet<&str> = starting_delivery_ids.unwrap_or(&[]).iter().filter_map(Value::as_str).collect();
         if arr(&unconfirmed).iter().any(|one| !one.get("delivery").and_then(|d| gs(d, "id")).is_some_and(|delivery| starting.contains(delivery))) {
             return Ok(());
         }
         let mut deferred = false;
-        let threads = sync(ports, "store.database.activeProviderSessionThreads", &[agent_id.clone()])?;
+        let threads = sync(ports, "store.database.activeProviderSessionThreads", std::slice::from_ref(&agent_id))?;
         let provider = gs(agent, "provider").unwrap_or("");
         let reload = provider::runtime_reloaded_on_resume(provider).then_some(provider);
         let waits_for_background = reload.is_some() && !self.mcp_runtime_refreshes.contains(&id);
@@ -385,7 +395,7 @@ impl ThreadLifecycle {
 
     /// `#runsBackgroundWork(threadId, providers?)`.
     fn runs_background_work(ports: &mut dyn TurnPorts, thread_id: &Value, providers: Option<&[&str]>) -> Res<bool> {
-        let sessions = sync(ports, "store.database.listProviderSessions", &[thread_id.clone()])?;
+        let sessions = sync(ports, "store.database.listProviderSessions", std::slice::from_ref(thread_id))?;
         for session in arr(&sessions) {
             if gs(session, "state") != Some("active") || providers.is_some_and(|list| !list.contains(&gs(session, "provider").unwrap_or(""))) {
                 continue;
@@ -404,10 +414,10 @@ impl ThreadLifecycle {
     /// `providerContextBusy(agent)`.
     pub fn provider_context_busy(&self, ports: &mut dyn TurnPorts, agent: &Value) -> Res<bool> {
         let agent_id = agent.get("id").cloned().unwrap_or(Value::Null);
-        if !truthy(Some(&sync(ports, "compaction.mayDrain", &[agent_id.clone()])?)) || self.pending_starts.contains_key(&text_of(Some(&agent_id))) {
+        if !truthy(Some(&sync(ports, "compaction.mayDrain", std::slice::from_ref(&agent_id))?)) || self.pending_starts.contains_key(&text_of(Some(&agent_id))) {
             return Ok(true);
         }
-        if !arr(&sync(ports, "mailbox.startingDeliveriesForAgent", &[agent_id.clone()])?).is_empty() {
+        if !arr(&sync(ports, "mailbox.startingDeliveriesForAgent", std::slice::from_ref(&agent_id))?).is_empty() {
             return Ok(true);
         }
         Self::main_thread_busy(ports, agent, &agent_id)
@@ -427,7 +437,7 @@ impl ThreadLifecycle {
         if self.pending_main_starts.contains_key(&text_of(Some(&agent_id))) {
             return Ok(true);
         }
-        let held = sync(ports, "compaction.heldThreads", &[agent_id.clone()])?;
+        let held = sync(ports, "compaction.heldThreads", std::slice::from_ref(&agent_id))?;
         let mut main_compacts = false;
         for external in arr(&held) {
             let public = Self::public_thread_id(ports, &agent_id, &text_of(Some(external)))?;
@@ -449,7 +459,7 @@ impl ThreadLifecycle {
 
     /// `#refreshThreadRuntime(threadId, reloadProvider)`.
     fn refresh_thread_runtime(&mut self, ports: &mut dyn TurnPorts, thread_id: &Value, reload_provider: Option<&str>) -> Res<()> {
-        let sessions = sync(ports, "store.database.listProviderSessions", &[thread_id.clone()])?;
+        let sessions = sync(ports, "store.database.listProviderSessions", std::slice::from_ref(thread_id))?;
         let active: Vec<String> = arr(&sessions).iter().filter(|s| gs(s, "state") == Some("active")).map(|s| text_of(s.get("externalSessionId"))).collect();
         let providers: Vec<&str> = arr(&sessions).iter().filter(|s| gs(s, "state") == Some("active")).map(|s| gs(s, "provider").unwrap_or("")).collect();
         if let Some(reload) = reload_provider.filter(|p| !p.is_empty())
@@ -462,7 +472,7 @@ impl ThreadLifecycle {
             }
             return Ok(());
         }
-        sync(ports, "store.database.deactivateProviderSessions", &[thread_id.clone()])?;
+        sync(ports, "store.database.deactivateProviderSessions", std::slice::from_ref(thread_id))?;
         for external in &active {
             self.release_provider_session(ports, external, None, false)?;
             sync(ports, "conversation.unbindThread", &[json!(external)])?;
@@ -628,11 +638,11 @@ impl ThreadLifecycle {
     /// `buildProviderHandoff(agentId, threadId)`: the history packet for the first turn of a new provider session, or `None`.
     pub fn build_provider_handoff(&self, ports: &mut dyn TurnPorts, redactor: &Redactor, agent_id: &str, thread_id: &str) -> Res<Option<String>> {
         let thread = json!(thread_id);
-        if truthy(Some(&sync(ports, "conversation.isExecutionThread", &[thread.clone()])?)) && !truthy(Some(&sync(ports, "conversation.isTaskThread", &[thread.clone()])?)) {
+        if truthy(Some(&sync(ports, "conversation.isExecutionThread", std::slice::from_ref(&thread))?)) && !truthy(Some(&sync(ports, "conversation.isTaskThread", std::slice::from_ref(&thread))?)) {
             return Ok(None);
         }
-        let sessions = sync(ports, "store.database.listProviderSessions", &[thread.clone()])?;
-        let branch = truthy(Some(&sync(ports, "conversation.isTaskThread", &[thread.clone()])?)) && truthy(Some(&sync(ports, "options.branchThread", &[thread.clone()])?));
+        let sessions = sync(ports, "store.database.listProviderSessions", std::slice::from_ref(&thread))?;
+        let branch = truthy(Some(&sync(ports, "conversation.isTaskThread", std::slice::from_ref(&thread))?)) && truthy(Some(&sync(ports, "options.branchThread", std::slice::from_ref(&thread))?));
         if arr(&sessions).is_empty() && !branch && !truthy(Some(&sync(ports, "options.importedHistory", &[thread])?)) {
             return Ok(None);
         }
@@ -672,5 +682,84 @@ mod tests {
         assert_eq!(decode_captured_steps(r#"{"t2":"b","1":"a","x":3}"#), Ok(vec![("1".into(), "a".into()), ("t2".into(), "b".into())]));
         assert_eq!(decode_captured_steps("[1]"), Err("Invalid captured work steps.".into()));
         assert!(decode_captured_steps("{").unwrap_err().starts_with("JSON Parse error"));
+    }
+
+    fn counts(lifecycle: &ThreadLifecycle, agent_id: &str) -> (u32, u32) {
+        (lifecycle.pending_starts.get(agent_id).copied().unwrap_or(0), lifecycle.pending_main_starts.get(agent_id).copied().unwrap_or(0))
+    }
+
+    /// `holdRuntimeRefresh`: nested holds count, a side thread holds only the start count, a second call of a release
+    /// function does nothing, and a count that reaches 0 is removed (the TS maps delete the key).
+    #[test]
+    fn refresh_holds_count_like_ts() {
+        let mut lifecycle = ThreadLifecycle::default();
+        let mut main = lifecycle.hold_runtime_refresh("a1", false);
+        let mut side = lifecycle.hold_runtime_refresh("a1", true);
+        let mut other = lifecycle.hold_runtime_refresh("a2", false);
+        assert_eq!(counts(&lifecycle, "a1"), (2, 1));
+        lifecycle.release_runtime_refresh(&mut main);
+        lifecycle.release_runtime_refresh(&mut main);
+        assert_eq!(counts(&lifecycle, "a1"), (1, 0));
+        assert!(!lifecycle.pending_main_starts.contains_key("a1"));
+        lifecycle.release_runtime_refresh(&mut side);
+        assert!(!lifecycle.pending_starts.contains_key("a1"));
+        assert_eq!(counts(&lifecycle, "a2"), (1, 1));
+        lifecycle.release_runtime_refresh(&mut other);
+        assert!(lifecycle.pending_starts.is_empty() && lifecycle.pending_main_starts.is_empty());
+    }
+
+    /// Holds by handle: a release of an unknown handle does nothing; a handle used again before its release loses the
+    /// earlier hold, which stays (a TS caller that drops a release function).
+    #[test]
+    fn refresh_holds_by_handle() {
+        let mut lifecycle = ThreadLifecycle::default();
+        lifecycle.hold_by_handle("h1".into(), "a1", false);
+        lifecycle.release_by_handle("nope");
+        assert_eq!(counts(&lifecycle, "a1"), (1, 1));
+        lifecycle.hold_by_handle("h1".into(), "a1", true);
+        assert_eq!(counts(&lifecycle, "a1"), (2, 1));
+        lifecycle.release_by_handle("h1");
+        lifecycle.release_by_handle("h1");
+        assert_eq!(counts(&lifecycle, "a1"), (1, 1));
+        assert_ne!(lifecycle.new_hold_handle(), lifecycle.new_hold_handle());
+    }
+
+    /// Answers `conversation.isSideThread`; every other call fails (a defect) or panics.
+    struct FailingPorts {
+        panic: bool,
+        calls: Vec<String>,
+    }
+    impl TurnPorts for FailingPorts {
+        fn call(&mut self, name: &str, _args: &[Value]) -> crate::turn_lifecycle::PortResult {
+            self.calls.push(name.to_string());
+            if name == "conversation.isSideThread" {
+                return Ok(json!(false));
+            }
+            if self.panic {
+                panic!("port {name} panicked");
+            }
+            Err(crate::turn_lifecycle::PortError("{\"kind\":\"Error\",\"message\":\"host gone\"}".into()))
+        }
+        fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
+    }
+
+    /// `startProviderThread` releases its hold when the start fails and when it panics (`acquireUseRelease`), so the
+    /// agent is not left "held" for idle release and runtime refreshes.
+    #[test]
+    fn a_failed_or_panicking_start_releases_its_hold() {
+        let redactor = crate::redaction::Redactor::new();
+        let agent = json!({ "id": "a1", "provider": "codex", "threadId": "pub-a1" });
+        let client = Client::from_json(&json!({ "$client": "c1", "provider": "codex", "turnContext": true, "methods": [] })).unwrap();
+        let mut lifecycle = ThreadLifecycle::default();
+        let mut ports = FailingPorts { panic: false, calls: Vec::new() };
+        let failed = lifecycle.start_provider_thread(&mut ports, &redactor, &agent, &client, "pub-a1", None);
+        assert!(failed.is_err_and(|e| is_defect(&e)));
+        assert!(ports.calls.len() > 1, "{:?}", ports.calls);
+        assert!(lifecycle.pending_starts.is_empty() && lifecycle.pending_main_starts.is_empty());
+
+        let mut ports = FailingPorts { panic: true, calls: Vec::new() };
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| lifecycle.start_provider_thread(&mut ports, &redactor, &agent, &client, "pub-a1", None)));
+        assert!(panicked.is_err());
+        assert!(lifecycle.pending_starts.is_empty() && lifecycle.pending_main_starts.is_empty());
     }
 }

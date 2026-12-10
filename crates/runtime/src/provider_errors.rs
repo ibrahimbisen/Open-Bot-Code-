@@ -314,8 +314,11 @@ fn is_app_server(e: &Value) -> bool {
     kind(e) == "AppServerError"
 }
 
+/// `error instanceof Error`: every error class is one (`MissingAcpSessionError`, `ProviderStoppedError`, tagged
+/// errors, ...); only a thrown non-error is not (`string` and `null` in the provider-errors fixture, the constructor
+/// name of a primitive or plain object elsewhere, no kind at all).
 fn is_error(e: &Value) -> bool {
-    matches!(kind(e), "AppServerError" | "RequestError" | "MissingClaudeSessionError" | "MissingPiSessionError" | "RequestTimeoutError" | "Error")
+    !matches!(kind(e), "none" | "string" | "null" | "undefined" | "String" | "Number" | "Boolean" | "Object" | "Array")
 }
 
 pub fn is_archived_thread_error(e: &Value) -> bool {

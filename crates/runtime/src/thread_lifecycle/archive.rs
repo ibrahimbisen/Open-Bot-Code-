@@ -5,7 +5,7 @@
 //! The pending table is loaded once and cached, like the TS `#pending` map. It keeps the insertion order of a JS `Map`;
 //! the file is written in the property order of `Object.fromEntries`. The TS write semaphore has no Rust counterpart:
 //! the lifecycle runs one operation at a time.
-use super::ctx::{Client, Res, effect, error_of, hook_error, is_defect, js_order, sync};
+use super::ctx::{Client, Res, effect, error_of, hook_error, is_defect, js_json, js_order, sync};
 use crate::provider_errors::{is_codex_thread_in_use, is_missing_provider_session_error};
 use crate::turn_lifecycle::TurnPorts;
 use serde_json::{Map, Value, json};
@@ -118,7 +118,7 @@ impl ArchiveRetries {
         for (id, turn) in self.pending.iter().flatten() {
             record.insert(id.clone(), turn.clone());
         }
-        let text = Value::Object(js_order(record)).to_string();
+        let text = js_json(&Value::Object(js_order(record)));
         let staged = format!("{path}.tmp");
         if effect(ports, "fs.writeFile", &[json!(staged), json!(text), json!({ "mode": 0o600 })]).is_ok() {
             let _ = effect(ports, "fs.rename", &[json!(staged), json!(path)]);

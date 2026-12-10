@@ -220,6 +220,7 @@ fn js_string(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         Value::Null => "null".into(),
+        Value::Number(n) => codebot_contracts::ui_blocks::js::json_number_text(n),
         other => other.to_string(),
     }
 }

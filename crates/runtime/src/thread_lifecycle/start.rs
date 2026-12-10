@@ -2,7 +2,7 @@
 //! preparation of a new session and its cleanup), `startRoutineThread`, `closeRoutineThread`, `addRoutineDigest`,
 //! `resumeThread`, `requestWithArchivedThreadRecovery`, `loadSessionForCompaction` and the tool checks of an existing
 //! session (`#hasCurrentSessionTools`, `hasCurrentTools`, the tool manifests).
-use super::ctx::{Client, Res, arr, as_failure, effect, error_of, failure, get_record, get_string, gs, is_defect, missing_file, same_client, sync, text_of, truthy};
+use super::ctx::{Client, Res, arr, as_failure, effect, error_of, failure, get_record, get_string, gs, is_defect, js_json, missing_file, same_client, sync, text_of, truthy};
 use super::decode::{decode_record_response, decode_thread_response, decode_turn_response};
 use super::handoff_history::{append_routine_digest, read_handoff_history, render_routine_handoff};
 use super::params::{session_name, session_name_prefix};
@@ -65,7 +65,7 @@ fn approval_revoked(session: &[(String, Value)], current: &[(String, Value)]) ->
     let last = |list: &[(String, Value)], key: &str| list.iter().rev().find(|(k, _)| k == key).map(|(_, tools)| tools.clone());
     let changed = session.iter().any(|(key, tools)| {
         let now = last(current, key);
-        tools.as_object().is_some_and(|o| o.iter().any(|(tool, setting)| now.as_ref().and_then(|t| t.get(tool)).map(Value::to_string) != Some(setting.to_string())))
+        tools.as_object().is_some_and(|o| o.iter().any(|(tool, setting)| now.as_ref().and_then(|t| t.get(tool)).map(js_json) != Some(js_json(setting))))
     });
     changed
         || current.iter().any(|(key, tools)| {
@@ -105,7 +105,7 @@ impl ThreadLifecycle {
         let agent_id = agent.get("id").cloned().unwrap_or(Value::Null);
         let public = match execution_thread_id {
             Some(thread) => thread.to_string(),
-            None => text_of(Some(&effect(ports, "store.ensureThreadId", &[agent_id.clone()])?)),
+            None => text_of(Some(&effect(ports, "store.ensureThreadId", std::slice::from_ref(&agent_id))?)),
         };
         if let Some(thread) = execution_thread_id.filter(|t| !t.is_empty()) {
             sync(ports, "conversation.registerExecutionThread", &[agent_id.clone(), json!(thread)])?;
@@ -168,10 +168,7 @@ impl ThreadLifecycle {
     /// while it starts.
     pub fn start_provider_thread(&mut self, ports: &mut dyn TurnPorts, redactor: &Redactor, agent: &Value, client: &Client, public: &str, reason: Option<&str>) -> Res<String> {
         let side = truthy(Some(&sync(ports, "conversation.isSideThread", &[json!(public)])?));
-        let mut hold = self.hold_runtime_refresh(&text_of(agent.get("id")), side);
-        let started = self.prepare_provider_thread(ports, redactor, agent, client, public, reason);
-        self.release_runtime_refresh(&mut hold);
-        started
+        self.with_runtime_refresh_hold(&text_of(agent.get("id")), side, |lifecycle| lifecycle.prepare_provider_thread(ports, redactor, agent, client, public, reason))
     }
 
     /// `#startProviderThread(owner, client, publicThreadId, reason?)`.
@@ -272,7 +269,7 @@ impl ThreadLifecycle {
     /// `#writeToolManifest(sessionId, fingerprint, approvals)`.
     fn write_tool_manifest(&self, ports: &mut dyn TurnPorts, session_id: &str, fingerprint: &str, approvals: &Value) -> Res<()> {
         effect(ports, "fs.mkdir", &[json!(self.tool_manifest_directory()), json!({ "recursive": true, "mode": 0o700 })])?;
-        effect(ports, "fs.writeFile", &[json!(self.tool_manifest_path(session_id)), json!(format!("{fingerprint}\n{approvals}")), json!({ "mode": 0o600 })])?;
+        effect(ports, "fs.writeFile", &[json!(self.tool_manifest_path(session_id)), json!(format!("{fingerprint}\n{}", js_json(approvals))), json!({ "mode": 0o600 })])?;
         Ok(())
     }
 
@@ -282,7 +279,7 @@ impl ThreadLifecycle {
     /// earlier runs) as its handoff.
     pub fn start_routine_thread(&mut self, ports: &mut dyn TurnPorts, redactor: &Redactor, owner: &Value, client: &Client, routine_thread_id: Option<&str>) -> Res<String> {
         let owner_id = owner.get("id").cloned().unwrap_or(Value::Null);
-        let chat_thread = text_of(Some(&effect(ports, "store.ensureThreadId", &[owner_id.clone()])?));
+        let chat_thread = text_of(Some(&effect(ports, "store.ensureThreadId", std::slice::from_ref(&owner_id))?));
         let public = routine_thread_id.map_or_else(|| chat_thread.clone(), str::to_string);
         let id = text_of(Some(&owner_id));
         let handoff = (|| -> Res<Option<String>> {
@@ -442,9 +439,7 @@ impl ThreadLifecycle {
             return Ok(false);
         }
         let side = truthy(Some(&sync(ports, "conversation.isSideThread", &[json!(public)])?));
-        let mut hold = self.hold_runtime_refresh(agent_id, side);
-        let resumed = self.resume_thread(ports, redactor, &agent, client, external_thread_id);
-        self.release_runtime_refresh(&mut hold);
+        let resumed = self.with_runtime_refresh_hold(agent_id, side, |lifecycle| lifecycle.resume_thread(ports, redactor, &agent, client, external_thread_id));
         match resumed {
             Ok(()) => Ok(true),
             Err(e) if !is_defect(&e) && is_missing_provider_session_error(&error_of(&e), &client.provider) => Ok(false),
@@ -488,7 +483,7 @@ impl ThreadLifecycle {
             Err(e) if !is_defect(&e) && missing_file(&e) => return Ok(false),
             Err(e) => return Err(e),
         };
-        effect(ports, "workspace.checkAgentFolders", &[agent.clone()])?;
+        effect(ports, "workspace.checkAgentFolders", std::slice::from_ref(agent))?;
         let configs = self.agent_mcp_servers(ports, agent)?;
         let runtimes = self.tool_runtimes(ports)?;
         let own = self.codex_own_servers(ports, client, &configs, &runtimes)?;
