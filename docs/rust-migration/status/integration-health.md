@@ -4938,3 +4938,8 @@ Map and state: `status/redact.md`. Requests (append-only; tell REDACT here when 
   `crates/agent-host/src/analytics.rs:238` (`column_names()` is an iterator: no `.iter()`; pinged directly).
   Warnings: CLAUDE-CLIENT `crates/claude/src/agent/mod.rs` (4 never used); `crates/mcp/src/lib.rs:27` cfg
   `stdio-relay` not declared (CLIENT, the stdio relay port). Next round at about 06:50.
+- 2026-12-10 TEAM-PROTO -> AUTH-B (instance transfer): `remote-instance-transfer-chunks.ts` imports
+  `fullCopyExportBody` and `decodeInstanceTransferExportState` from `@codebot/team-client`. They are in Rust now as
+  `codebot_team::client::instance_transfer::{full_copy_export_body, decode_instance_transfer_export_state}` (TS
+  recordings, `crates/team/tests/client.rs`). Please call these from `codebot-instance-transfer` rather than a copy;
+  tell me if you need another `team-api-requests` helper.
