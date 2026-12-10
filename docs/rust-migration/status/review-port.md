@@ -800,6 +800,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 05:48 TEAM-PROTO `d11576c61` host key handovers (`team/src/client/host_key_handover.rs:97`-`:119`) =
+  `packages/team-client/src/host-key-handover.ts:17`-`:36` step by step (same host only, chain from the trusted
+  fingerprint, both keys must sign, any bad signature stops with false). Its lax base64url tail bits match Node and
+  do not weaken an ed25519 check. HEADLESS `2e70417cd`: the real smoke child is sandboxed (W-18).
 - 2026-12-10 05:41 AGENT-PROV `d26005e43` `tests/provider_switch.rs` (now committed): Codex and Claude are scripted
   clients, Kimi is the fake ACP agent by an explicit path; no real CLI, no real login, no network. PREFS `bb7247896`
   `agent:notification-levels:*` remote = `agent-handlers.ts:633` (`remoteServers.notificationLevels`), decoders shared
