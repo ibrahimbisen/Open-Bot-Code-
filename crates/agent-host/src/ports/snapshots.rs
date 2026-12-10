@@ -93,7 +93,8 @@ fn object(value: &Value) -> Map<String, Value> {
 pub fn merge_snapshot(live: &mut Map<String, Value>, base: &Map<String, Value>, copy: &Map<String, Value>) {
     let base_ids = message_ids(base.get("messages"));
     let copy_ids = message_ids(copy.get("messages"));
-    let live_ids = message_ids(live.get("messages"));
+    let live_ids: Option<Vec<String>> =
+        message_ids(live.get("messages")).map(|ids| ids.into_iter().map(str::to_string).collect());
     let (Some(base_ids), Some(copy_ids), Some(live_ids)) = (base_ids, copy_ids, live_ids) else {
         apply_changes(live, base, copy, None);
         return;
@@ -101,7 +102,7 @@ pub fn merge_snapshot(live: &mut Map<String, Value>, base: &Map<String, Value>, 
     let base_list = base.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
     let copy_list = copy.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
     let base_by_id: HashMap<&str, &Value> = base_ids.iter().copied().zip(base_list.iter()).collect();
-    let live_index: HashMap<String, usize> = live_ids.iter().enumerate().map(|(index, id)| ((*id).to_string(), index)).collect();
+    let live_index: HashMap<&str, usize> = live_ids.iter().enumerate().map(|(index, id)| (id.as_str(), index)).collect();
     let copy_id_set: HashSet<&str> = copy_ids.iter().copied().collect();
     let base_id_set: HashSet<&str> = base_ids.iter().copied().collect();
     apply_changes(live, base, copy, Some("messages"));
@@ -144,7 +145,7 @@ pub fn merge_snapshot(live: &mut Map<String, Value>, base: &Map<String, Value>, 
     for (index, id) in live_ids.iter().enumerate() {
         if placed.contains(&index) {
             previous = Some(index);
-        } else if !base_id_set.contains(id) && !copy_id_set.contains(id) {
+        } else if !base_id_set.contains(id.as_str()) && !copy_id_set.contains(id.as_str()) {
             after.entry(previous).or_default().push(live_messages[index].clone());
         }
     }

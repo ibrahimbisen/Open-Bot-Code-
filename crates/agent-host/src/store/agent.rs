@@ -350,6 +350,23 @@ pub enum StoredRead {
     Unreadable { field: &'static str, id: Option<String> },
 }
 
+/// `value === undefined || test(value) ? value : reset(key, fallback)` of `readStoredAgent`.
+fn kept(
+    stored: &Map<String, Value>,
+    repaired: &mut Vec<String>,
+    key: &str,
+    test: fn(Option<&Value>) -> bool,
+    fallback: Option<Value>,
+) -> Option<Value> {
+    let value = stored.get(key);
+    if value.is_none() || test(value) {
+        value.cloned()
+    } else {
+        repaired.push(key.to_string());
+        fallback
+    }
+}
+
 /// `readStoredAgent(value)`: a database profile, with each unreadable optional field reset (and named in
 /// `repaired`). The id, workspace path and thread id cannot be repaired. Unknown fields are left out.
 pub fn read_stored_agent(value: &Value, now: &str) -> StoredRead {
@@ -366,17 +383,7 @@ pub fn read_stored_agent(value: &Value, now: &str) -> StoredRead {
     }
     let mut repaired: Vec<String> = Vec::new();
     let field = |key: &str| stored.get(key);
-    // `value === undefined || test(value) ? value : reset(field, fallback)`
-    let mut keep = |key: &str, test: fn(Option<&Value>) -> bool, fallback: Option<Value>| -> Option<Value> {
-        let value = field(key);
-        if value.is_none() || test(value) {
-            value.cloned()
-        } else {
-            repaired.push(key.to_string());
-            fallback
-        }
-    };
-    let provider = keep("provider", c::is_agent_provider, None);
+    let provider = kept(stored, &mut repaired, "provider", c::is_agent_provider, None);
     let model = if c::is_agent_model(field("model")) {
         field("model").cloned()
     } else {
@@ -384,53 +391,35 @@ pub fn read_stored_agent(value: &Value, now: &str) -> StoredRead {
             None => DEFAULT_AGENT_MODEL.to_string(),
             Some(provider) => repaired_provider_model(provider).to_string(),
         };
-        keep_reset(&mut repaired, "model", json!(fallback))
+        Some(keep_reset(&mut repaired, "model", json!(fallback)))
     };
-    let access = keep("access", c::is_agent_access, Some(json!(c::DEFAULT_AGENT_ACCESS)));
+    let access = kept(stored, &mut repaired, "access", c::is_agent_access, Some(json!(c::DEFAULT_AGENT_ACCESS)));
     let additional_folders = folders(field("additionalFolders"), "additionalFolders", &mut repaired);
     let excluded_folders = folders(field("excludedFolders"), "excludedFolders", &mut repaired);
-    let mut keep = |key: &str, test: fn(Option<&Value>) -> bool, fallback: Option<Value>| -> Option<Value> {
-        let value = field(key);
-        if value.is_none() || test(value) {
-            value.cloned()
-        } else {
-            repaired.push(key.to_string());
-            fallback
-        }
-    };
-    let computer_use = keep("computerUse", c::is_boolean, Some(json!(true)));
-    let allow_automation = keep("allowAutomation", c::is_boolean, None);
-    let allow_new_chat = keep("allowNewChat", c::is_boolean, None);
-    let quick_acknowledgement = keep("quickAcknowledgement", c::is_boolean, None);
-    let memory = keep("memory", |memory| memory == Some(&Value::Bool(false)), None);
-    let own_browser_session = keep("ownBrowserSession", c::is_boolean, None);
-    let browser_profile_id = keep("browserProfileId", c::is_browser_profile_id, None);
-    let fast_mode = keep("fastMode", c::is_boolean, None);
-    let ultrafast = keep("ultrafast", c::is_boolean, None);
-    let busy_message_mode = keep("busyMessageMode", c::is_busy_message_mode, None);
-    let task_limit = keep("taskLimit", c::is_agent_task_limit, None);
-    let provider_account_id = keep("providerAccountId", c::is_provider_account_id, None);
-    let backup_models = keep("backupModels", c::is_agent_backup_models, None);
-    let usage_limit_return = keep("usageLimitReturn", c::is_agent_usage_limit_return, None);
-    let pending_runtime = keep("pendingRuntime", c::is_agent_pending_runtime, None);
-    let pinned_account_id = keep("pinnedAccountId", c::is_provider_account_id, None);
-    let hidden_at = keep("hiddenAt", c::is_hidden_at, Some(json!(now)));
+    let computer_use = kept(stored, &mut repaired, "computerUse", c::is_boolean, Some(json!(true)));
+    let allow_automation = kept(stored, &mut repaired, "allowAutomation", c::is_boolean, None);
+    let allow_new_chat = kept(stored, &mut repaired, "allowNewChat", c::is_boolean, None);
+    let quick_acknowledgement = kept(stored, &mut repaired, "quickAcknowledgement", c::is_boolean, None);
+    let memory = kept(stored, &mut repaired, "memory", |memory| memory == Some(&Value::Bool(false)), None);
+    let own_browser_session = kept(stored, &mut repaired, "ownBrowserSession", c::is_boolean, None);
+    let browser_profile_id = kept(stored, &mut repaired, "browserProfileId", c::is_browser_profile_id, None);
+    let fast_mode = kept(stored, &mut repaired, "fastMode", c::is_boolean, None);
+    let ultrafast = kept(stored, &mut repaired, "ultrafast", c::is_boolean, None);
+    let busy_message_mode = kept(stored, &mut repaired, "busyMessageMode", c::is_busy_message_mode, None);
+    let task_limit = kept(stored, &mut repaired, "taskLimit", c::is_agent_task_limit, None);
+    let provider_account_id = kept(stored, &mut repaired, "providerAccountId", c::is_provider_account_id, None);
+    let backup_models = kept(stored, &mut repaired, "backupModels", c::is_agent_backup_models, None);
+    let usage_limit_return = kept(stored, &mut repaired, "usageLimitReturn", c::is_agent_usage_limit_return, None);
+    let pending_runtime = kept(stored, &mut repaired, "pendingRuntime", c::is_agent_pending_runtime, None);
+    let pinned_account_id = kept(stored, &mut repaired, "pinnedAccountId", c::is_provider_account_id, None);
+    let hidden_at = kept(stored, &mut repaired, "hiddenAt", c::is_hidden_at, Some(json!(now)));
     let avatar_hue = if field("avatarHue") == Some(&Value::Null) || c::is_avatar_hue(field("avatarHue")) {
         field("avatarHue").cloned().unwrap_or(Value::Null)
     } else {
         keep_reset(&mut repaired, "avatarHue", Value::Null)
     };
-    let mut keep = |key: &str, test: fn(Option<&Value>) -> bool| -> Option<Value> {
-        let value = field(key);
-        if value.is_none() || test(value) {
-            value.cloned()
-        } else {
-            repaired.push(key.to_string());
-            None
-        }
-    };
-    let avatar_color = keep("avatarColor", c::is_avatar_color);
-    let chat_color = keep("chatColor", c::is_avatar_color);
+    let avatar_color = kept(stored, &mut repaired, "avatarColor", c::is_avatar_color, None);
+    let chat_color = kept(stored, &mut repaired, "chatColor", c::is_avatar_color, None);
     let marketplace_source = match field("marketplaceSource") {
         None => None,
         Some(source) if is_marketplace_source(Some(source)) => normalize_marketplace_source(source).ok(),
@@ -439,8 +428,8 @@ pub fn read_stored_agent(value: &Value, now: &str) -> StoredRead {
             None
         }
     };
-    let session_setting_resets = keep("sessionSettingResets", c::is_agent_session_setting_resets);
-    let session_setting_overrides = keep("sessionSettingOverrides", c::is_agent_session_setting_overrides);
+    let session_setting_resets = kept(stored, &mut repaired, "sessionSettingResets", c::is_agent_session_setting_resets, None);
+    let session_setting_overrides = kept(stored, &mut repaired, "sessionSettingOverrides", c::is_agent_session_setting_overrides, None);
 
     let mut agent = Agent::new();
     let mut put = |key: &str, value: Value| {

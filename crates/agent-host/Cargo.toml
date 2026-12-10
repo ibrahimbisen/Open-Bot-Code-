@@ -19,7 +19,7 @@ codebot-bridge = { path = "../bridge" }
 codebot-db = { path = "../db" }
 # The provider clients (Codex app-server), the model catalog and the CLI checks of ProviderRuntime (AGENT-PROV).
 codebot-providers = { path = "../providers" }
-# `memory-db`: the agent memories over the app database (AGENT-ATTN).
+# `memory-db`: the agent memories over the app database (REV-BD).
 codebot-runtime = { path = "../runtime", features = ["rpc", "memory-db"] }
 # Workspace folders and files of the agents (AGENT-ATTN: `workspace_files`).
 codebot-workspace = { path = "../workspace" }
@@ -31,8 +31,21 @@ regex = "1"
 # `#[async_trait] impl AgentService for AgentHost` (the trait of codebot-app-services).
 async-trait = "0.1"
 uuid = { version = "1", features = ["v4"] }
-# `kill` and `getuid` of the background processes (AGENT-ATTN).
 libc = "0.2"
+# `Date.parse` of the local start time that `ps` gives (AGENT-ATTN: background processes).
+jiff = "1.1"
+# JS `localeCompare` (ICU root collation) of the queue order and the routine runs (AGENT-MAILBOX).
+icu_collator = "2.4"
+# `sha256File` of the attachment files, streamed (AGENT-MAILBOX).
+sha2 = "0.10"
+# The `CancellationToken` of a running tool call (the net routers of codebot-runtime take it) (AGENT-TOOLS).
+tokio-util = "0.7"
+# Joins and selects of tool calls (AGENT-TOOLS); `futures` itself is not in the lock file.
+futures-util = "0.3"
+
+[target.'cfg(unix)'.dependencies]
+# `kill` and `getuid` of the background processes, without `unsafe` (AGENT-ATTN).
+nix = { version = "0.30", features = ["signal", "user", "fs"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

@@ -355,12 +355,8 @@ pub fn cli_path_environment(cli: &CliInfo) -> Vec<(String, String)> {
 /// `isExecutable(path)`: `access(path, X_OK)` (`F_OK` on Windows) and a regular file.
 pub fn is_executable(path: &str) -> bool {
     #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        let Ok(name) = std::ffi::CString::new(std::ffi::OsStr::new(path).as_bytes()) else { return false };
-        if unsafe { libc::access(name.as_ptr(), libc::X_OK) } != 0 {
-            return false;
-        }
+    if nix::unistd::access(path, nix::unistd::AccessFlags::X_OK).is_err() {
+        return false;
     }
     std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
 }

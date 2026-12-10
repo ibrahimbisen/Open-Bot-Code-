@@ -27,17 +27,24 @@ pub fn mkdir(path: &Path) -> IoResult<()> {
 /// The retry rule of `rm` with `maxRetries`: `EBUSY`, `EMFILE`, `ENFILE`, `ENOTEMPTY` and `EPERM`, after
 /// `retryDelay * attempt` ms.
 fn retryable(error: &io::Error) -> bool {
-    use io::ErrorKind as Kind;
-    matches!(error.kind(), Kind::ResourceBusy | Kind::DirectoryNotEmpty)
-        || matches!(error.raw_os_error(), Some(1 | 16 | 23 | 24 | 66))
-        || (cfg!(target_os = "linux") && error.raw_os_error() == Some(39))
+    if matches!(error.kind(), io::ErrorKind::ResourceBusy | io::ErrorKind::DirectoryNotEmpty) {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        // ERROR_TOO_MANY_OPEN_FILES, ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_BUSY,
+        // ERROR_DIR_NOT_EMPTY, ERROR_PRIVILEGE_NOT_HELD.
+        matches!(error.raw_os_error(), Some(4 | 5 | 32 | 33 | 145 | 170 | 1314))
+    }
+    #[cfg(not(windows))]
+    {
+        // EPERM, ENFILE, EMFILE (the same numbers on macOS and Linux).
+        matches!(error.raw_os_error(), Some(1 | 23 | 24))
+    }
 }
 
 fn remove_once(path: &Path, recursive: bool) -> io::Result<()> {
-    let metadata = match std::fs::symlink_metadata(path) {
-        Ok(metadata) => metadata,
-        Err(error) => return Err(error),
-    };
+    let metadata = std::fs::symlink_metadata(path)?;
     if metadata.is_dir() {
         if !recursive {
             return Err(io::Error::new(io::ErrorKind::IsADirectory, "is a directory"));
@@ -192,6 +199,14 @@ pub fn copy_file(from: &Path, to: &Path) -> IoResult<()> {
 /// `cp(from, to, { recursive: true, dereference: false, errorOnExist: true, force: false, verbatimSymlinks: true })`:
 /// folders (with their mode), files (with their mode) and symbolic links as they are. An existing target is an error.
 pub fn copy_tree(from: &Path, to: &Path) -> IoResult<()> {
+    copy_tree_with(from, to, &mut |_| Ok(true))
+}
+
+/// [`copy_tree`] with `cp`'s `filter`: a path for which `keep` is false is not copied (nor what is under it).
+pub fn copy_tree_with(from: &Path, to: &Path, keep: &mut dyn FnMut(&Path) -> IoResult<bool>) -> IoResult<()> {
+    if !keep(from)? {
+        return Ok(());
+    }
     let metadata = std::fs::symlink_metadata(from).map_err(|error| failure(error, "lstat", from))?;
     if metadata.file_type().is_symlink() {
         if std::fs::symlink_metadata(to).is_ok() {
@@ -210,7 +225,7 @@ pub fn copy_tree(from: &Path, to: &Path) -> IoResult<()> {
             }
         }
         for entry in read_dir(from)? {
-            copy_tree(&from.join(&entry.name), &to.join(&entry.name))?;
+            copy_tree_with(&from.join(&entry.name), &to.join(&entry.name), keep)?;
         }
         return Ok(());
     }
@@ -218,6 +233,47 @@ pub fn copy_tree(from: &Path, to: &Path) -> IoResult<()> {
         return Err(exists(to));
     }
     copy_file(from, to)
+}
+
+/// `symlink(target, path, "dir")`.
+#[cfg(windows)]
+pub fn symlink_dir(target: &Path, path: &Path) -> io::Result<()> {
+    std::os::windows::fs::symlink_dir(target, path)
+}
+
+/// `symlink(target, path, "dir")`.
+#[cfg(unix)]
+pub fn symlink_dir(target: &Path, path: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(target, path)
+}
+
+/// `symlink(target, path, "junction")`: a junction to the absolute `target` (`mklink /J`, with no window).
+#[cfg(windows)]
+pub fn junction(target: &Path, path: &Path) -> IoResult<()> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let made = std::process::Command::new("cmd")
+        .arg("/C")
+        .arg("mklink")
+        .arg("/J")
+        .arg(path)
+        .arg(target)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+    match made {
+        Ok(status) if status.success() => Ok(()),
+        Ok(_) => Err(io_failure(node_error(io::Error::from_raw_os_error(1314), "symlink", Some(target), Some(path)))),
+        Err(error) => Err(io_failure(node_error(error, "symlink", Some(target), Some(path)))),
+    }
+}
+
+/// `symlink(target, path, "junction")`: a symbolic link outside Windows, as Node makes.
+#[cfg(not(windows))]
+pub fn junction(target: &Path, path: &Path) -> IoResult<()> {
+    symlink(target, path)
 }
 
 /// `ERR_FS_CP_EEXIST`.

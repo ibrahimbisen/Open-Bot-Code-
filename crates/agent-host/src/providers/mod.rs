@@ -1,0 +1,225 @@
+//! The provider runtime of the agent service (`ProviderRuntime` of `src/backend/agent/provider-runtime.ts`): the
+//! provider CLIs (lookup, start, sign-in check, restart with backoff), the per-provider status (`AgentStatus`), the
+//! model list, the clients of the turn engine, and the reloads after a credential or custom provider change.
+//!
+//! - [`runtime`]: the state machine ([`ProviderRuntime`]).
+//! - [`status`]: the `AgentStatus` value and its provider rows.
+//! - [`cli`]: the CLI lookup of `src/backend/cli.ts`.
+//! - [`drivers`]: the built-in drivers as the runtime reads them.
+//! - [`client`]: the provider clients ([`client::RuntimeClient`]) and the engine's view of them.
+//! - [`catalog`]: the model catalog.
+//! - [`source_match`]: `matchingSourceKeys`.
+//! - [`diagnostics`]: the provider stderr classifiers and the crash patterns.
+//!
+//! The parts of the agent service that the runtime calls (`ProviderHooks` of TS) are [`ProviderHooks`]; the provider
+//! settings and credentials (`ProviderClientContext` of TS) are [`ProviderContext`]; both have idle defaults.
+//!
+//! Owner: AGENT-PROV.
+pub mod catalog;
+pub mod cli;
+pub mod client;
+pub mod diagnostics;
+pub mod drivers;
+pub mod runtime;
+pub mod source_match;
+pub mod status;
+
+pub use client::ClientWait;
+pub use runtime::{BindClient, ProviderError, ProviderFailed, ProviderRuntime, ProviderRuntimeOptions};
+
+use client::{ClientHandle, RuntimeClient};
+use serde_json::Value;
+use std::future::Future;
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::time::Duration;
+
+/// A future that the runtime can hand to its spawner.
+pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send + 'static>>;
+
+/// Runs a job of the runtime (a timer, a client event, background work) where the state of the service changes: the
+/// agent thread in the app, `tokio::spawn` in tests. Jobs start in the order they are given.
+pub type Spawner = Arc<dyn Fn(BoxFuture<()>) -> bool + Send + Sync>;
+
+fn done<T: Send + 'static>(value: T) -> BoxFuture<T> {
+    Box::pin(std::future::ready(value))
+}
+
+/// `ProviderHooks` of TS: what the runtime asks of the rest of the agent service. The defaults are the answers of a
+/// service with no agent, no turn and no queue.
+pub trait ProviderHooks: Send + Sync {
+    /// `bindClient(client)`: the engine side of a new client (its events reach [`ProviderHooks::client_event`]).
+    fn bind_client(&self, _client: &Arc<ClientHandle>) {}
+    /// One event of a client, after it is in the engine's stream and before the runtime handles it (the TS listeners
+    /// of `bindClient` come first).
+    fn client_event(&self, _client: &Arc<ClientHandle>, _event: &client::RuntimeEvent) {}
+    fn on_providers_ready(&self) -> BoxFuture<Result<(), String>> {
+        done(Ok(()))
+    }
+    fn on_provider_lost(&self, _client: &Arc<ClientHandle>) {}
+    fn on_client_stopped(&self, _client: &Arc<ClientHandle>) -> BoxFuture<()> {
+        done(())
+    }
+    fn is_stopping(&self) -> bool {
+        false
+    }
+    fn is_provider_busy(&self, _provider: &str) -> bool {
+        false
+    }
+    /// `isProviderBusyApartFrom?(provider, agentId)`: `None` when the service has no such hook.
+    fn is_provider_busy_apart_from(&self, _provider: &str, _agent_id: &str) -> Option<bool> {
+        None
+    }
+    fn is_agent_busy(&self, _agent_id: &str) -> bool {
+        false
+    }
+    fn is_provider_assigned(&self, _provider: &str) -> bool {
+        false
+    }
+    fn shared_root(&self) -> PathBuf {
+        PathBuf::new()
+    }
+    fn on_provider_resumed(&self, _provider: &str) {}
+    fn on_provider_held(&self, _provider: &str) {}
+    fn on_provider_activated(&self, _provider: &str, _config_revision: u64) -> BoxFuture<Result<(), String>> {
+        done(Ok(()))
+    }
+    fn on_models_relisted(&self, _provider: &str, _config_revision: u64) {}
+    fn on_accounts_changed(&self) {}
+    fn on_providers_unready(&self) {}
+    fn capture_config_revision(&self) -> u64 {
+        0
+    }
+    /// `endpointsPending?(harness)`: `None` when the service has no such hook.
+    fn endpoints_pending(&self, _harness: &str) -> Option<bool> {
+        None
+    }
+    /// `conversation.clearLoadedThreads()`.
+    fn clear_loaded_threads(&self) {}
+    /// `conversation.unloadClientThreads(client)`.
+    fn unload_client_threads(&self, _client: &Arc<ClientHandle>) {}
+    /// `conversation.clientThreads(client)`.
+    fn client_threads(&self, _client: &Arc<ClientHandle>) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+/// The hooks of a service with nothing in it.
+pub struct IdleHooks;
+
+impl ProviderHooks for IdleHooks {}
+
+/// `ProviderClientContext` and the settings of TS that the runtime reads. The defaults: no key, no variable, no custom
+/// provider or agent, no copy of a CLI in the app.
+pub trait ProviderContext: Send + Sync {
+    /// `credentials.apiKey(provider)`.
+    fn api_key(&self, _provider: &str) -> Option<String> {
+        None
+    }
+    /// `providerEnvironment(provider)`: the variables the user set for the provider.
+    fn provider_environment(&self, _provider: &str) -> Vec<(String, String)> {
+        Vec::new()
+    }
+    /// `customProvidersOn(customProviders, harness)().length`.
+    fn custom_providers_on(&self, _harness: &str) -> usize {
+        0
+    }
+    /// `savedCustomAgents(credentials).length`.
+    fn saved_custom_agents(&self) -> usize {
+        0
+    }
+    /// `redactMcp(text)`: hides the secrets of the MCP servers.
+    fn redact_mcp(&self, text: &str) -> String {
+        text.to_string()
+    }
+    /// `bundledExecutables[cliProvider]`: the copy of the CLI in the app.
+    fn bundled_executable(&self, _cli_provider: &str) -> Option<String> {
+        None
+    }
+    /// `saveProviderUse(provider, on)`.
+    fn save_provider_use(&self, _provider: &str, _on: bool) -> BoxFuture<Result<(), String>> {
+        done(Ok(()))
+    }
+    /// `#configuredMcpServerIn(message)`: the configured MCP server that a diagnostic names, as `(name, builtIn)`.
+    fn configured_mcp_server(&self, _message: &str) -> Option<(String, bool)> {
+        None
+    }
+    /// The configured MCP server of a failed `mcpServer/startupStatus/updated` (`key`: its `name`); the context also
+    /// records the failure (`recordMcpStartFailure`). `None`: no configured server has this key.
+    fn mcp_startup_failure(&self, _provider: &str, _key: &str, _message: &str) -> Option<McpStartupFailure> {
+        None
+    }
+    /// `reportMcpSignIn?(provider, server, text)`: true when the service shows the sign-in itself.
+    fn report_mcp_sign_in(&self, _provider: &str, _server: &str, _text: &str) -> bool {
+        false
+    }
+    /// `saveInstalledCliChoice(provider, installed)`.
+    fn save_installed_cli_choice(&self, _provider: &str, _installed: bool) -> BoxFuture<Result<(), String>> {
+        done(Ok(()))
+    }
+}
+
+/// A configured MCP server that did not start (`#reportMcpStartupStatus`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct McpStartupFailure {
+    /// `config.id`.
+    pub id: String,
+    /// `config.name`, or `None` for a built-in server.
+    pub server: Option<String>,
+    /// The GitHub connector failed (`config.id === GITHUB_CONNECTOR_MCP_SERVER_ID && key === githubKey`).
+    pub github_tools: bool,
+}
+
+/// The context of an app with no settings.
+pub struct EmptyContext;
+
+impl ProviderContext for EmptyContext {}
+
+/// `driver.createClient(cli, requestTimeoutMs, context)` (or the `clientFactory` of the tests).
+pub trait ClientFactory: Send + Sync {
+    fn create(
+        &self,
+        provider: &str,
+        cli: &cli::CliInfo,
+        request_timeout: Duration,
+        context: &dyn ProviderContext,
+    ) -> Result<Arc<dyn RuntimeClient>, String>;
+}
+
+/// The clients of the Rust provider crates. A provider with no Rust client yet fails to start with a text that says so.
+pub struct DriverFactory;
+
+impl ClientFactory for DriverFactory {
+    fn create(
+        &self,
+        provider: &str,
+        cli: &cli::CliInfo,
+        request_timeout: Duration,
+        context: &dyn ProviderContext,
+    ) -> Result<Arc<dyn RuntimeClient>, String> {
+        match provider {
+            "codex" => {
+                let variables = context.provider_environment("codex");
+                let overrides = drivers::codex_variable_overrides(&variables);
+                let mut config = codebot_providers::codex::CodexConfig::new(cli.executable.clone());
+                config.request_timeout = request_timeout;
+                config.extra_env = cli::cli_path_environment(cli);
+                config.extra_env.extend(variables);
+                config.config_overrides = overrides;
+                Ok(Arc::new(client::CodexRuntimeClient::new(config)))
+            }
+            other => Err(crate::texts::text_with(
+                "error.provider.nativeNotStarted",
+                &[("provider", crate::texts::Param::Text(drivers::provider_name(other)))],
+            )),
+        }
+    }
+}
+
+/// Where the runtime's events go: `this.#emit(event)` of the service (the `agent:event` to the renderer) and the
+/// service's `failure` records.
+pub trait ProviderSink: Send + Sync {
+    fn emit(&self, event: Value);
+    fn failure(&self, _record: Value) {}
+}

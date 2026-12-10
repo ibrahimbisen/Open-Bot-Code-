@@ -1,13 +1,14 @@
 //! The provider clients of the runtime: one async interface ([`RuntimeClient`]) over the clients of `codebot-providers`,
 //! the handle that the runtime keeps per client ([`ClientHandle`]: TS compares client objects, here the handle's id),
 //! and the sync `AgentClient` of the turn engine ([`SharedClient`]) on the same client and the same ordered events.
+use crate::ports::SharedClient;
 use async_trait::async_trait;
 use codebot_runtime::agent_client::{self as engine, Capabilities, ClientEvent, Notification, RequestId, ServerRequest};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::future::Future;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::sync::mpsc;
 
@@ -18,7 +19,8 @@ pub enum RuntimeEvent {
     Request { id: Value, method: String, params: Value },
     RequestCancelled { id: Value },
     Diagnostic { message: String, during_stop: bool, stderr: bool },
-    Exit { message: String, detail: Option<String> },
+    /// `exit`: the error text and, for `AgentProcessExitError`, the crash record (`detail`).
+    Exit { message: String, detail: Option<String>, process_exit: bool },
 }
 
 /// A failed client call, with what the TS error classes tell apart.
@@ -26,8 +28,14 @@ pub enum RuntimeEvent {
 pub enum ClientFailure {
     /// `RequestTimeoutError(providerName, method)`.
     Timeout { provider_name: String, method: String },
-    /// A JSON-RPC error answer.
+    /// A JSON-RPC error answer (`AppServerError`).
     Rpc { code: i64, message: String, data: Option<Value> },
+    /// `ProviderStoppedError`.
+    Stopped(String),
+    /// `ProviderTurnActiveError` / `ProviderSessionBusyError`.
+    TurnActive(String),
+    /// `AgentProcessExitError(message, detail)`.
+    ProcessExit { message: String, detail: Option<String> },
     /// Any other failure (`Error` with this message).
     Other(String),
 }
@@ -36,7 +44,11 @@ impl ClientFailure {
     pub fn message(&self) -> String {
         match self {
             ClientFailure::Timeout { provider_name, method } => format!("{provider_name} request timed out: {method}"),
-            ClientFailure::Rpc { message, .. } | ClientFailure::Other(message) => message.clone(),
+            ClientFailure::Rpc { message, .. }
+            | ClientFailure::Stopped(message)
+            | ClientFailure::TurnActive(message)
+            | ClientFailure::ProcessExit { message, .. }
+            | ClientFailure::Other(message) => message.clone(),
         }
     }
 
@@ -45,7 +57,7 @@ impl ClientFailure {
     }
 }
 
-/// A running provider client, as the provider runtime drives it.
+/// A running provider client, as the provider runtime and the turn engine drive it (`AgentClient` of TS).
 #[async_trait]
 pub trait RuntimeClient: Send + Sync {
     fn provider(&self) -> &str;
@@ -59,29 +71,66 @@ pub trait RuntimeClient: Send + Sync {
     async fn stop(&self);
     /// The event stream; the runtime takes it once, when it binds the client.
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<RuntimeEvent>>;
-    /// `canReleaseProcess?()`: `None` when the client has no such member.
+    /// `canReleaseProcess?.()`: `None` when the client has no such method.
     fn can_release_process(&self) -> Option<bool> {
         None
     }
     /// `runsBackgroundWork?()`.
-    fn runs_background_work(&self) -> Option<bool> {
-        None
+    fn runs_background_work(&self) -> bool {
+        false
     }
     /// `imageInput?(externalThreadId)`.
-    fn image_input(&self, _external_thread_id: &str) -> Option<bool> {
-        None
+    fn image_input(&self, _external_thread_id: &str) -> bool {
+        false
+    }
+    /// `releaseThread?(threadId, resumes)`.
+    async fn release_thread(&self, _thread_id: &str, _resumes: bool) -> Result<(), ClientFailure> {
+        Ok(())
+    }
+    /// `archiveThread?(threadId)`.
+    async fn archive_thread(&self, _thread_id: &str) -> Result<(), ClientFailure> {
+        Ok(())
+    }
+    /// `newestTurnId?(threadId)`.
+    async fn newest_turn_id(&self, _thread_id: &str) -> Result<Option<String>, ClientFailure> {
+        Ok(None)
+    }
+    /// `nameThread?(threadId, name)`.
+    async fn name_thread(&self, _thread_id: &str, _name: &str) -> Result<(), ClientFailure> {
+        Ok(())
+    }
+    /// `holdsBackgroundWork?(threadId)`.
+    async fn holds_background_work(&self, _thread_id: &str) -> Result<bool, ClientFailure> {
+        Ok(false)
+    }
+    /// `replaceForNextTurn?(threadIds)`: false when the client has no such member.
+    async fn replace_for_next_turn(&self, _thread_ids: &[String]) -> bool {
+        false
     }
 }
-
-/// The sync client of the turn engine (`crates/runtime/src/agent_client.rs`).
-pub type SharedClient = Arc<Mutex<Box<dyn engine::AgentClient + Send>>>;
 
 /// The runtime's handle of one client.
 pub struct ClientHandle {
     pub id: u64,
     pub client: Arc<dyn RuntimeClient>,
     queue: Arc<Mutex<VecDeque<ClientEvent>>>,
+    /// Wakes a reader of the engine's stream ([`ClientHandle::wait_event`]).
+    ready: Condvar,
+    /// The client's stream ended (no event comes after the ones in the queue).
+    closed: AtomicBool,
     shared: SharedClient,
+    io: Option<tokio::runtime::Handle>,
+}
+
+/// What [`ClientHandle::wait_event`] found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClientWait {
+    /// An event is in the engine's stream.
+    Ready,
+    /// Nothing came before the time ran out.
+    Idle,
+    /// The stream ended and its queue is empty.
+    Closed,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -89,20 +138,24 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl ClientHandle {
-    pub fn new(client: Arc<dyn RuntimeClient>) -> Arc<Self> {
+    /// `io`: the runtime that runs the client's process I/O and the engine's calls (not the agent thread).
+    pub fn new(client: Arc<dyn RuntimeClient>, io: Option<tokio::runtime::Handle>) -> Arc<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let queue: Arc<Mutex<VecDeque<ClientEvent>>> = Arc::default();
         let adapter = EngineClient {
             capabilities: client.capabilities(),
             client: Arc::clone(&client),
             queue: Arc::clone(&queue),
-            handle: tokio::runtime::Handle::try_current().ok(),
+            handle: io.clone(),
         };
         Arc::new(Self {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
             client,
             queue,
+            ready: Condvar::new(),
+            closed: AtomicBool::new(false),
             shared: Arc::new(Mutex::new(Box::new(adapter))),
+            io,
         })
     }
 
@@ -110,9 +163,27 @@ impl ClientHandle {
         self.client.provider()
     }
 
-    /// The engine's client: the same client, its events in provider order.
+    /// The engine's client: the same client, its events in provider order. The same `Arc` for the client's life (the
+    /// ports know a client by it).
     pub fn shared(&self) -> SharedClient {
         Arc::clone(&self.shared)
+    }
+
+    /// True when `shared` is this client's engine client.
+    pub fn is(&self, shared: &SharedClient) -> bool {
+        Arc::ptr_eq(&self.shared, shared)
+    }
+
+    /// `client.start()`, with the process I/O on the I/O runtime.
+    pub fn start(&self) -> Result<(), String> {
+        let _io = self.io.as_ref().map(tokio::runtime::Handle::enter);
+        self.client.start()
+    }
+
+    /// The client's event stream, read on the I/O runtime.
+    pub fn take_events(&self) -> Option<mpsc::UnboundedReceiver<RuntimeEvent>> {
+        let _io = self.io.as_ref().map(tokio::runtime::Handle::enter);
+        self.client.take_events()
     }
 
     /// Hands one event to the engine's stream (the `hooks.bindClient` listeners come first in TS).
@@ -137,6 +208,33 @@ impl ClientHandle {
             RuntimeEvent::Exit { message, .. } => ClientEvent::Exit { error: message.clone() },
         };
         lock(&self.queue).push_back(item);
+        self.ready.notify_all();
+    }
+
+    /// The client's stream ended: a reader that finds the queue empty stops.
+    pub fn close(&self) {
+        let _queue = lock(&self.queue);
+        self.closed.store(true, Ordering::SeqCst);
+        self.ready.notify_all();
+    }
+
+    /// Waits (on the caller's thread) until the engine's stream has an event, it ends, or `timeout` passes.
+    pub fn wait_event(&self, timeout: Duration) -> ClientWait {
+        let deadline = std::time::Instant::now() + timeout;
+        let mut queue = lock(&self.queue);
+        loop {
+            if !queue.is_empty() {
+                return ClientWait::Ready;
+            }
+            if self.closed.load(Ordering::SeqCst) {
+                return ClientWait::Closed;
+            }
+            let now = std::time::Instant::now();
+            if now >= deadline {
+                return ClientWait::Idle;
+            }
+            queue = self.ready.wait_timeout(queue, deadline - now).unwrap_or_else(PoisonError::into_inner).0;
+        }
     }
 }
 
@@ -155,12 +253,22 @@ fn request_id_value(id: &RequestId) -> Value {
     }
 }
 
-fn block_on<F: Future>(handle: Option<&tokio::runtime::Handle>, work: F) -> F::Output {
-    let current = tokio::runtime::Handle::try_current().ok();
-    match (handle, current) {
-        (_, Some(current)) => tokio::task::block_in_place(|| current.block_on(work)),
-        (Some(handle), None) => handle.block_on(work),
-        (None, None) => tokio::runtime::Builder::new_current_thread()
+/// Runs `work` to its end from sync code (the engines call from blocking threads), on the client's I/O runtime.
+fn wait_for<F>(handle: Option<&tokio::runtime::Handle>, work: F) -> F::Output
+where
+    F: Future + Send + 'static,
+    F::Output: Send + 'static,
+{
+    let handle = handle.cloned().or_else(|| tokio::runtime::Handle::try_current().ok());
+    match handle {
+        Some(handle) => {
+            let (sender, receiver) = std::sync::mpsc::channel();
+            handle.spawn(async move {
+                let _ = sender.send(work.await);
+            });
+            receiver.recv().expect("the client call ended")
+        }
+        None => tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .expect("a runtime for a client call")
@@ -179,7 +287,21 @@ fn engine_error(provider: &str, failure: ClientFailure) -> engine::ClientError {
     match failure {
         ClientFailure::Timeout { method, .. } => engine::ClientError::Timeout { provider: provider.to_string(), method },
         ClientFailure::Rpc { code, message, .. } => engine::ClientError::Rpc(code, message),
-        ClientFailure::Other(message) => engine::ClientError::Other(message),
+        ClientFailure::Stopped(message) => engine::ClientError::Stopped { provider: provider.to_string(), message },
+        ClientFailure::TurnActive(_) => engine::ClientError::TurnActive { provider: provider.to_string() },
+        ClientFailure::ProcessExit { message, .. } | ClientFailure::Other(message) => engine::ClientError::Other(message),
+    }
+}
+
+impl EngineClient {
+    fn call<T, F, Fut>(&self, work: F) -> Result<T, engine::ClientError>
+    where
+        T: Send + 'static,
+        F: FnOnce(Arc<dyn RuntimeClient>) -> Fut,
+        Fut: Future<Output = Result<T, ClientFailure>> + Send + 'static,
+    {
+        let future = work(Arc::clone(&self.client));
+        wait_for(self.handle.as_ref(), future).map_err(|failure| engine_error(self.client.provider(), failure))
     }
 }
 
@@ -193,22 +315,20 @@ impl engine::AgentClient for EngineClient {
     }
 
     fn start(&mut self) {
+        let _io = self.handle.as_ref().map(tokio::runtime::Handle::enter);
         let _ = self.client.start();
     }
 
     fn stop(&mut self) -> Result<(), engine::ClientError> {
-        let client = Arc::clone(&self.client);
-        block_on(self.handle.as_ref(), async move { client.stop().await });
-        Ok(())
+        self.call(|client| async move {
+            client.stop().await;
+            Ok(())
+        })
     }
 
     fn request(&mut self, method: &str, params: Value, timeout_ms: Option<u64>) -> Result<Value, engine::ClientError> {
-        let client = Arc::clone(&self.client);
-        let method_name = method.to_string();
-        let result = block_on(self.handle.as_ref(), async move {
-            client.request(&method_name, params, timeout_ms.map(Duration::from_millis)).await
-        });
-        result.map_err(|failure| engine_error(self.client.provider(), failure))
+        let method = method.to_string();
+        self.call(move |client| async move { client.request(&method, params, timeout_ms.map(Duration::from_millis)).await })
     }
 
     fn notify(&mut self, method: &str, params: Option<Value>) {
@@ -227,24 +347,49 @@ impl engine::AgentClient for EngineClient {
         lock(&self.queue).pop_front()
     }
 
+    fn image_input(&self, external_thread_id: &str) -> bool {
+        self.client.image_input(external_thread_id)
+    }
+
     fn can_release_process(&self) -> bool {
         self.client.can_release_process().unwrap_or(false)
     }
 
     fn runs_background_work(&self) -> bool {
-        self.client.runs_background_work().unwrap_or(false)
+        self.client.runs_background_work()
     }
 
-    fn image_input(&self, external_thread_id: &str) -> bool {
-        self.client.image_input(external_thread_id).unwrap_or(false)
+    fn release_thread(&mut self, external_thread_id: &str, resumes: bool) -> Result<(), engine::ClientError> {
+        let thread = external_thread_id.to_string();
+        self.call(move |client| async move { client.release_thread(&thread, resumes).await })
+    }
+
+    fn archive_thread(&mut self, external_thread_id: &str) -> Result<(), engine::ClientError> {
+        let thread = external_thread_id.to_string();
+        self.call(move |client| async move { client.archive_thread(&thread).await })
+    }
+
+    fn newest_turn_id(&mut self, external_thread_id: &str) -> Result<Option<String>, engine::ClientError> {
+        let thread = external_thread_id.to_string();
+        self.call(move |client| async move { client.newest_turn_id(&thread).await })
+    }
+
+    fn name_thread(&mut self, external_thread_id: &str, name: &str) -> Result<(), engine::ClientError> {
+        let (thread, name) = (external_thread_id.to_string(), name.to_string());
+        self.call(move |client| async move { client.name_thread(&thread, &name).await })
+    }
+
+    fn holds_background_work(&mut self, external_thread_id: &str) -> Result<bool, engine::ClientError> {
+        let thread = external_thread_id.to_string();
+        self.call(move |client| async move { client.holds_background_work(&thread).await })
     }
 }
 
-/// [`RuntimeClient`] on the Rust Codex client (`codebot_providers::codex::CodexClient`).
+/// [`RuntimeClient`] on the Rust Codex client (`codebot_providers::codex::CodexClient`; TS `CodexAppServerClient`).
 pub struct CodexRuntimeClient {
     client: codebot_providers::codex::CodexClient,
     events: Mutex<Option<mpsc::UnboundedReceiver<codebot_providers::codex::Event>>>,
-    stopping: Arc<std::sync::atomic::AtomicBool>,
+    stopping: Arc<AtomicBool>,
 }
 
 impl CodexRuntimeClient {
@@ -260,8 +405,16 @@ fn codex_failure(error: codebot_providers::codex::ClientError) -> ClientFailure 
     match error {
         Codex::Rpc(RpcError::Timeout { method, .. }) => ClientFailure::Timeout { provider_name: "Codex".into(), method },
         Codex::Rpc(RpcError::Remote { code, message, data }) => ClientFailure::Rpc { code, message, data },
+        Codex::Rpc(RpcError::ProcessExit { message, detail }) => ClientFailure::ProcessExit { message, detail },
+        Codex::NotRunning(message) => ClientFailure::Stopped(message),
+        Codex::SessionBusy => ClientFailure::TurnActive(Codex::SessionBusy.to_string()),
+        Codex::TurnActive(name) => ClientFailure::TurnActive(Codex::TurnActive(name).to_string()),
         other => ClientFailure::Other(other.to_string()),
     }
+}
+
+fn record_ok(value: Value) -> Result<(), ClientFailure> {
+    if value.is_object() { Ok(()) } else { Err(ClientFailure::Other("Invalid response.".into())) }
 }
 
 #[async_trait]
@@ -284,6 +437,9 @@ impl RuntimeClient for CodexRuntimeClient {
     }
 
     fn start(&self) -> Result<(), String> {
+        if self.client.running() {
+            return Ok(());
+        }
         self.stopping.store(false, Ordering::SeqCst);
         self.client.start().map_err(|error| error.to_string())
     }
@@ -297,7 +453,7 @@ impl RuntimeClient for CodexRuntimeClient {
     }
 
     fn notify(&self, method: &str, params: Option<Value>) {
-        let _ = self.client.notify(method, params.unwrap_or(Value::Null));
+        let _ = self.client.notify(method, params.unwrap_or_else(|| json!({})));
     }
 
     fn respond(&self, id: &Value, result: Value) {
@@ -313,8 +469,8 @@ impl RuntimeClient for CodexRuntimeClient {
         self.client.stop().await;
     }
 
-    fn image_input(&self, _external_thread_id: &str) -> Option<bool> {
-        Some(true)
+    fn image_input(&self, _external_thread_id: &str) -> bool {
+        true
     }
 
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<RuntimeEvent>> {
@@ -326,11 +482,13 @@ impl RuntimeClient for CodexRuntimeClient {
             while let Some(event) = source.recv().await {
                 let mapped = match event {
                     Event::Notification { method, params } => RuntimeEvent::Notification { method, params },
-                    Event::Request { id, method, params, .. } => RuntimeEvent::Request { id: Value::from(id), method, params },
+                    Event::Request { id, method, params, .. } => {
+                        RuntimeEvent::Request { id: Value::from(id), method, params }
+                    }
                     Event::Diagnostic(message) => {
                         RuntimeEvent::Diagnostic { message, during_stop: stopping.load(Ordering::SeqCst), stderr: true }
                     }
-                    Event::Exit { message, detail } => RuntimeEvent::Exit { message, detail },
+                    Event::Exit { message, detail } => RuntimeEvent::Exit { message, detail, process_exit: true },
                 };
                 if sender.send(mapped).is_err() {
                     break;
@@ -338,6 +496,44 @@ impl RuntimeClient for CodexRuntimeClient {
             }
         });
         Some(receiver)
+    }
+
+    async fn release_thread(&self, thread_id: &str, _resumes: bool) -> Result<(), ClientFailure> {
+        self.client.release_thread(thread_id).await.map_err(codex_failure)
+    }
+
+    async fn archive_thread(&self, thread_id: &str) -> Result<(), ClientFailure> {
+        self.client.archive_thread(thread_id).await.map_err(codex_failure)
+    }
+
+    async fn newest_turn_id(&self, thread_id: &str) -> Result<Option<String>, ClientFailure> {
+        let page = self
+            .request(
+                "thread/turns/list",
+                json!({ "threadId": thread_id, "limit": 1, "sortDirection": "desc", "itemsView": "notLoaded" }),
+                None,
+            )
+            .await?;
+        let data = page
+            .get("data")
+            .and_then(Value::as_array)
+            .ok_or_else(|| ClientFailure::Other("Invalid Codex turn history page.".into()))?;
+        Ok(data.first().and_then(|turn| turn.get("id")).and_then(Value::as_str).map(String::from))
+    }
+
+    async fn name_thread(&self, thread_id: &str, name: &str) -> Result<(), ClientFailure> {
+        if !self.client.running() {
+            return Ok(());
+        }
+        record_ok(self.request("thread/name/set", json!({ "threadId": thread_id, "name": name }), None).await?)
+    }
+
+    async fn holds_background_work(&self, thread_id: &str) -> Result<bool, ClientFailure> {
+        self.client.holds_background_work(thread_id).await.map_err(codex_failure)
+    }
+
+    async fn replace_for_next_turn(&self, thread_ids: &[String]) -> bool {
+        self.client.replace_for_next_turn(thread_ids).await
     }
 }
 
@@ -348,9 +544,8 @@ fn id_text(id: &Value) -> String {
     }
 }
 
-#[cfg(test)]
+/// A scripted client for tests (no process): it answers requests from a script, and the test sends its events.
 pub mod fake {
-    //! A scripted client for the runtime's tests: it answers requests from a script and lets the test send events.
     use super::*;
 
     pub type Answer = Box<dyn Fn(&str, &Value) -> Option<Result<Value, ClientFailure>> + Send + Sync>;
@@ -360,7 +555,7 @@ pub mod fake {
         pub answer: Answer,
         pub calls: Mutex<Vec<(String, Value, Option<u64>)>>,
         pub notes: Mutex<Vec<String>>,
-        running: std::sync::atomic::AtomicBool,
+        running: AtomicBool,
         sender: mpsc::UnboundedSender<RuntimeEvent>,
         receiver: Mutex<Option<mpsc::UnboundedReceiver<RuntimeEvent>>>,
     }
@@ -373,7 +568,7 @@ pub mod fake {
                 answer,
                 calls: Mutex::default(),
                 notes: Mutex::default(),
-                running: Default::default(),
+                running: AtomicBool::default(),
                 sender,
                 receiver: Mutex::new(Some(receiver)),
             })
@@ -384,6 +579,14 @@ pub mod fake {
                 self.running.store(false, Ordering::SeqCst);
             }
             let _ = self.sender.send(event);
+        }
+
+        pub fn methods(&self) -> Vec<String> {
+            lock(&self.calls).iter().map(|(method, _, _)| method.clone()).collect()
+        }
+
+        pub fn notes(&self) -> Vec<String> {
+            lock(&self.notes).clone()
         }
     }
 
@@ -408,7 +611,7 @@ pub mod fake {
             match (self.answer)(method, &params) {
                 Some(answer) => answer,
                 None => {
-                    tokio::time::sleep(timeout.unwrap_or(Duration::from_secs(3600))).await;
+                    tokio::time::sleep(timeout.unwrap_or(Duration::from_secs(30))).await;
                     Err(ClientFailure::Timeout { provider_name: self.provider.clone(), method: method.to_string() })
                 }
             }

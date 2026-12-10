@@ -8,23 +8,38 @@
 //! names, arguments, results and error texts, so the engines run unchanged.
 //!
 //! - Each part of the host registers its answers: [`AgentPorts::answer`] with the scope and the port name. A port that
-//!   nobody answers fails with the TypeScript text "The app has no port <name>.".
+//!   nobody answers fails with the TypeScript text "The app has no port <name>.". A port whose TypeScript answer waits
+//!   (an Effect, a provider request, a file copy) uses [`AgentPorts::answer_async`]: its future runs on the agent thread
+//!   ([`AgentPorts::handle_async`]), and other jobs run while it waits, as other handlers do while a TypeScript port
+//!   awaits. The engine's thread waits for the answer.
 //! - Request contexts: the caller of an engine request opens its context ([`AgentPorts::open`]) with the provider client
 //!   that sent the event. `client.<method>` ports go to that client. A late call of an ended request is refused. With
 //!   serial requests (the `turns` scope), a call of a request that nobody opened gets a context that lasts until a call
 //!   of another request comes.
 //! - Clients cross as `{ "$client": id, provider, readsHistory }` ([`AgentPorts::encode_client`],
-//!   [`PortRequest::client_arg`]); errors as `{ "$error": text }`.
-//! - Snapshots: [`snapshots`] (the merge of the engine's changes into the live snapshot).
+//!   [`PortRequest::client_arg`]); errors as `{ "$error": text }`. A client in an answer becomes the client of the
+//!   request (the last one, in the order of the answer), as `encode` does.
+//! - Snapshots (the scopes with [`AgentPorts::set_live_snapshots`]: `turns`): an argument that is a conversation
+//!   snapshot (`isSnapshotJson`, also in a list) is written into the live snapshot of the request ([`LiveSnapshots`]:
+//!   the conversation runtime) before the port runs, as only the engine's changes against the copy it got
+//!   ([`snapshots::merge_snapshot`]); each snapshot in an answer is kept as the base of the next merge. The ports that
+//!   take a copy ([`AgentPorts::take_copies`]) get the argument as sent.
+//! - One difference from the TypeScript server: a live snapshot is a place in the runtime cache ([`Target`]), not an
+//!   object. When the app replaces its cached snapshot during an engine request, TypeScript keeps writing into the old,
+//!   detached object; here the writes go to the snapshot that the cache has now.
 //!
 //! Owner: RT-WIRE3. The `threads` scope is REV-THREADS's ([`threads`]).
+pub mod database;
 pub mod snapshots;
 pub mod threads;
 
 use codebot_runtime::agent_client::AgentClient;
+use codebot_runtime::conversation_runtime::Target;
 use codebot_runtime::host_ports::{HostCall, NativeHost};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 
 /// A provider client as the engines and the host share it (`AgentClient` of `src/backend/agent-client.ts`).
@@ -33,14 +48,88 @@ pub type SharedClient = Arc<Mutex<Box<dyn AgentClient + Send>>>;
 /// The answer of one port: the result, or the text of the error (what the TypeScript port throws or fails with).
 pub type PortResult = Result<Value, String>;
 
+/// The answer of a port that waits. It runs on the agent thread (not `Send`).
+pub type PortFuture = Pin<Box<dyn Future<Output = PortResult>>>;
+
+/// What a port handler gives: the answer now, or a future of it.
+pub enum Answer {
+    Now(PortResult),
+    Later(PortFuture),
+}
+
+impl From<PortResult> for Answer {
+    fn from(result: PortResult) -> Self {
+        Self::Now(result)
+    }
+}
+
 /// One answer of a port.
-pub type PortHandler = Arc<dyn Fn(&mut PortRequest<'_>) -> PortResult + Send + Sync>;
+pub type PortHandler = Arc<dyn Fn(&mut PortRequest<'_>) -> Answer + Send + Sync>;
 
 /// One engine event that needs no answer.
 pub type EventHandler = Arc<dyn Fn(&Value) + Send + Sync>;
 
 /// `ENDED_CONTEXT_LIMIT`.
 const ENDED_CONTEXT_LIMIT: usize = 4096;
+
+/// `SNAPSHOT_BASE_LIMIT`.
+const SNAPSHOT_BASE_LIMIT: usize = 512;
+
+/// The live conversation snapshots, as `HostPortServer` reaches them (`liveSnapshot` = `conversation.ensureSnapshot`).
+/// The conversation part gives it ([`AgentPorts::set_live_snapshots`]).
+pub trait LiveSnapshots: Send + Sync {
+    /// `conversation.ensureSnapshot(agentId, threadId)`: where the live snapshot is, and its value (the error text of
+    /// `ensureSnapshot` when it fails).
+    fn resolve(&self, agent_id: &str, thread_id: Option<&str>) -> Result<(Target, Value), String>;
+    /// The value of the live snapshot at `target` now (`None` when it is no longer kept).
+    fn current(&self, target: &Target) -> Option<Value>;
+    /// Changes the live snapshot at `target` and gives its new value.
+    fn edit(&self, target: &Target, edit: &mut dyn FnMut(&mut Map<String, Value>)) -> Option<Value>;
+}
+
+/// `isSnapshotJson`: an object with a `messages` list, an `agentId` text and a `revision` member.
+pub fn is_snapshot_json(value: &Value) -> bool {
+    value.as_object().is_some_and(|record| {
+        record.get("messages").is_some_and(Value::is_array)
+            && record.get("agentId").is_some_and(Value::is_string)
+            && record.contains_key("revision")
+    })
+}
+
+/// `snapshotKey`: the agent and the thread (`""` when it has none).
+fn snapshot_key(agent_id: &str, thread_id: Option<&str>) -> String {
+    format!("{agent_id}\u{0}{}", thread_id.unwrap_or(""))
+}
+
+fn snapshot_key_of(snapshot: &Value) -> String {
+    snapshot_key(
+        snapshot.get("agentId").and_then(Value::as_str).unwrap_or(""),
+        snapshot.get("threadId").and_then(Value::as_str),
+    )
+}
+
+/// The snapshots that the engines got last, by `snapshotKey` (the base of the next merge), oldest first.
+#[derive(Default)]
+struct Bases {
+    values: HashMap<String, Value>,
+    order: VecDeque<String>,
+}
+
+impl Bases {
+    /// `#keepBase`: the newest is last; past the limit the oldest goes.
+    fn keep(&mut self, snapshot: &Value) {
+        let key = snapshot_key_of(snapshot);
+        if self.values.insert(key.clone(), snapshot.clone()).is_some() {
+            self.order.retain(|known| known != &key);
+        }
+        self.order.push_back(key);
+        if self.values.len() > SNAPSHOT_BASE_LIMIT
+            && let Some(oldest) = self.order.pop_front()
+        {
+            self.values.remove(&oldest);
+        }
+    }
+}
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -87,8 +176,8 @@ impl ClientIds {
 #[derive(Default, Clone)]
 pub struct RequestContext {
     pub client: Option<SharedClient>,
-    /// `snapshotKey` of a requested snapshot to the key of the live snapshot that answered it.
-    pub pinned: HashMap<String, String>,
+    /// `snapshotKey` of a requested snapshot (and of the snapshot found for it) to where that live snapshot is.
+    pub pinned: HashMap<String, Target>,
 }
 
 #[derive(Default)]
@@ -105,6 +194,10 @@ struct Contexts {
 struct Scope {
     handlers: HashMap<String, PortHandler>,
     serial: bool,
+    /// `snapshotCopies`: the ports that get a snapshot argument as sent.
+    copies: HashSet<String>,
+    /// `liveSnapshot`: the live snapshots that this scope writes the engine's snapshots into.
+    live: Option<Arc<dyn LiveSnapshots>>,
 }
 
 /// The native port host of the engines. One per [`crate::AgentHost`].
@@ -114,6 +207,25 @@ pub struct AgentPorts {
     events: RwLock<HashMap<String, EventHandler>>,
     contexts: Mutex<HashMap<&'static str, Contexts>>,
     clients: Mutex<ClientIds>,
+    bases: Mutex<HashMap<&'static str, Bases>>,
+    /// `servingHostCalls`: the port calls being answered now (an answer that waits counts until it ends).
+    serving: std::sync::atomic::AtomicUsize,
+}
+
+/// Counts one port call as served until it is dropped.
+struct Serving<'a>(&'a std::sync::atomic::AtomicUsize);
+
+impl<'a> Serving<'a> {
+    fn start(count: &'a std::sync::atomic::AtomicUsize) -> Self {
+        count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Self(count)
+    }
+}
+
+impl Drop for Serving<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
 }
 
 /// One port call being answered.
@@ -124,6 +236,9 @@ pub struct PortRequest<'a> {
     pub args: &'a [Value],
     /// The context of the request. A handler that changes `client` changes it for the rest of the request.
     pub context: RequestContext,
+    /// Where the live snapshot of each snapshot argument is (`None`: no snapshot, or a port that takes copies).
+    pub live: Vec<Option<Target>>,
+    snapshots: Option<Arc<dyn LiveSnapshots>>,
     ports: &'a AgentPorts,
 }
 
@@ -163,6 +278,18 @@ impl PortRequest<'_> {
 
     pub fn ports(&self) -> &AgentPorts {
         self.ports
+    }
+
+    /// Where the live snapshot of argument `index` is.
+    pub fn live_target(&self, index: usize) -> Option<&Target> {
+        self.live.get(index).and_then(Option::as_ref)
+    }
+
+    /// `context.live({agentId, threadId})`: the live snapshot of the request for that agent and thread (`None` in a
+    /// scope with no live snapshots).
+    pub fn live_snapshot(&mut self, agent_id: &str, thread_id: Option<&str>) -> Result<Option<(Target, Value)>, String> {
+        let Some(snapshots) = self.snapshots.clone() else { return Ok(None) };
+        live_for(snapshots.as_ref(), &mut self.context, agent_id, thread_id).map(Some)
     }
 }
 
@@ -205,13 +332,109 @@ impl AgentPorts {
         name: &str,
         handler: impl Fn(&mut PortRequest<'_>) -> PortResult + Send + Sync + 'static,
     ) {
+        self.insert(scope, name, Arc::new(move |request: &mut PortRequest<'_>| Answer::Now(handler(request))));
+    }
+
+    /// Answer port `name` of `scope` with `handler`, whose answer may wait: it reads what it needs from the request
+    /// and gives a future, which runs on the agent thread ([`AgentPorts::handle_async`]).
+    pub fn answer_async(
+        &self,
+        scope: &'static str,
+        name: &str,
+        handler: impl Fn(&mut PortRequest<'_>) -> Answer + Send + Sync + 'static,
+    ) {
+        self.insert(scope, name, Arc::new(handler));
+    }
+
+    fn insert(&self, scope: &'static str, name: &str, handler: PortHandler) {
         self.scopes
             .write()
             .unwrap_or_else(PoisonError::into_inner)
             .entry(scope)
             .or_default()
             .handlers
-            .insert(name.to_string(), Arc::new(handler));
+            .insert(name.to_string(), handler);
+    }
+
+    /// `servingHostCalls`: how many port calls are being answered now. A caller that would wait for an engine request
+    /// must not wait while one is (the request may be the one whose port it answers).
+    pub fn serving(&self) -> usize {
+        self.serving.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// `snapshotCopies` of `scope`: these ports get a snapshot argument as the engine sent it.
+    pub fn take_copies(&self, scope: &'static str, names: &[&str]) {
+        let mut scopes = self.scopes.write().unwrap_or_else(PoisonError::into_inner);
+        let known = scopes.entry(scope).or_default();
+        known.copies.extend(names.iter().map(|name| (*name).to_string()));
+    }
+
+    /// `liveSnapshot` of `scope` (at the host setup): the engine's snapshots are written into these.
+    pub fn set_live_snapshots(&self, scope: &'static str, live: Arc<dyn LiveSnapshots>) {
+        self.scopes.write().unwrap_or_else(PoisonError::into_inner).entry(scope).or_default().live = Some(live);
+    }
+
+    /// `#writeSnapshot(live, copy)`: only the engine's changes against its base go into the live snapshot (all of the
+    /// copy when there is no base), and the copy becomes the base.
+    fn write_snapshot(&self, scope: &'static str, live: &dyn LiveSnapshots, target: &Target, copy: &Value) -> Option<Value> {
+        let copy_fields = copy.as_object()?;
+        let base = lock(&self.bases).entry(scope).or_default().values.get(&snapshot_key_of(copy)).cloned();
+        let written = live.edit(target, &mut |current| match base.as_ref().and_then(Value::as_object) {
+            Some(base) => snapshots::merge_snapshot(current, base, copy_fields),
+            None => snapshots::replace_in_place(current, copy_fields),
+        });
+        lock(&self.bases).entry(scope).or_default().keep(copy);
+        written
+    }
+
+    /// The snapshots of an answer become the bases of the next merge (`encode`): inner ones first.
+    fn keep_bases(&self, scope: &'static str, value: &Value) {
+        match value {
+            Value::Array(items) => items.iter().for_each(|item| self.keep_bases(scope, item)),
+            Value::Object(record) => {
+                record.values().for_each(|item| self.keep_bases(scope, item));
+                if is_snapshot_json(value) {
+                    lock(&self.bases).entry(scope).or_default().keep(value);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `#decode(arg)`: a client value must name a live client; a snapshot (not for a port that takes copies) becomes
+    /// the live snapshot with the copy written in. Lists are decoded item by item. Gives where the live snapshot of a
+    /// snapshot argument is.
+    fn decode(
+        &self,
+        scope: &'static str,
+        live: Option<&dyn LiveSnapshots>,
+        context: &mut RequestContext,
+        copies: bool,
+        arg: &mut Value,
+    ) -> Result<Option<Target>, String> {
+        if let Value::Array(items) = arg {
+            for item in items {
+                self.decode(scope, live, context, copies, item)?;
+            }
+            return Ok(None);
+        }
+        if !arg.is_object() || error_text(arg).is_some() {
+            return Ok(None);
+        }
+        if let Some(id) = client_id(arg) {
+            return match lock(&self.clients).get(id) {
+                Some(_) => Ok(None),
+                None => Err(format!("The client {id} is gone.")),
+            };
+        }
+        let Some(live) = live.filter(|_| !copies && is_snapshot_json(arg)) else { return Ok(None) };
+        let agent_id = arg.get("agentId").and_then(Value::as_str).unwrap_or_default().to_string();
+        let thread_id = arg.get("threadId").and_then(Value::as_str).map(str::to_string);
+        let (target, _) = live_for(live, context, &agent_id, thread_id.as_deref())?;
+        Ok(self.write_snapshot(scope, live, &target, arg).map(|written| {
+            *arg = written;
+            target
+        }))
     }
 
     /// Run `handler` for engine event `event` (see [`NativeHost::notify`]).
@@ -312,24 +535,145 @@ impl AgentPorts {
         }
     }
 
-    /// `handle(call)`.
+    /// `handle(call)` for an answer that does not wait: a port whose answer waits fails, because only
+    /// [`AgentPorts::handle_async`] may wait for it.
     pub fn handle(&self, call: &HostCall) -> PortResult {
-        let (handler, serial) = {
+        let _serving = Serving::start(&self.serving);
+        match self.begin(call) {
+            Begun::Done(result) => result,
+            Begun::Waiting(_) => Err(format!("The port {} waits for its answer, so it cannot be answered at once.", call.name)),
+        }
+    }
+
+    /// `handle(call)`: the answer, also of a port that waits (on the agent thread).
+    pub async fn handle_async(&self, call: &HostCall) -> PortResult {
+        let _serving = Serving::start(&self.serving);
+        match self.begin(call) {
+            Begun::Done(result) => result,
+            Begun::Waiting(waiting) => {
+                let result = waiting.future.await;
+                self.finish(call.scope, call.ctx.as_deref(), waiting.snapshots, result)
+            }
+        }
+    }
+
+    /// The end of an answer: a client in it becomes the client of the request, and its snapshots the bases of the next
+    /// merge (`encode`).
+    fn finish(&self, scope: &'static str, ctx: Option<&str>, snapshots: bool, result: PortResult) -> PortResult {
+        let Ok(value) = &result else { return result };
+        if let Some(client) = self.last_client(value)
+            && let Some(ctx) = ctx
+            && let Some(known) = lock(&self.contexts).entry(scope).or_default().open.get_mut(ctx)
+        {
+            known.client = Some(client);
+        }
+        if snapshots {
+            self.keep_bases(scope, value);
+        }
+        result
+    }
+
+    /// The last client of an answer, in the order `encode` meets them.
+    fn last_client(&self, value: &Value) -> Option<SharedClient> {
+        match value {
+            Value::Array(items) => items.iter().filter_map(|item| self.last_client(item)).last(),
+            Value::Object(record) => match client_id(value) {
+                Some(id) => lock(&self.clients).get(id),
+                None => record.values().filter_map(|item| self.last_client(item)).last(),
+            },
+            _ => None,
+        }
+    }
+
+    /// The first part of `handle`: the checks, the decoded arguments, and the handler's answer or its future.
+    fn begin(&self, call: &HostCall) -> Begun {
+        let (handler, serial, copies, snapshots) = {
             let scopes = self.scopes.read().unwrap_or_else(PoisonError::into_inner);
             let scope = scopes.get(call.scope);
-            (scope.and_then(|known| known.handlers.get(&call.name).cloned()), scope.is_some_and(|known| known.serial))
+            (
+                scope.and_then(|known| known.handlers.get(&call.name).cloned()),
+                scope.is_some_and(|known| known.serial),
+                scope.is_some_and(|known| known.copies.contains(&call.name)),
+                scope.and_then(|known| known.live.clone()),
+            )
         };
-        let context = self.take_context(call.scope, call.ctx.as_deref(), serial, &call.name)?;
+        let mut context = match self.take_context(call.scope, call.ctx.as_deref(), serial, &call.name) {
+            Ok(context) => context,
+            Err(message) => return Begun::Done(Err(message)),
+        };
+        let mut args = call.args.clone();
+        let mut live = Vec::with_capacity(args.len());
+        for arg in &mut args {
+            match self.decode(call.scope, snapshots.as_deref(), &mut context, copies, arg) {
+                Ok(target) => live.push(target),
+                Err(message) => {
+                    self.store_context(call.scope, call.ctx.as_deref(), context);
+                    return Begun::Done(Err(message));
+                }
+            }
+        }
         let Some(handler) = handler else {
-            return Err(no_port(&call.name));
+            self.store_context(call.scope, call.ctx.as_deref(), context);
+            return Begun::Done(Err(no_port(&call.name)));
         };
-        let mut request =
-            PortRequest { scope: call.scope, ctx: call.ctx.as_deref(), name: &call.name, args: &call.args, context, ports: self };
+        let mut request = PortRequest {
+            scope: call.scope,
+            ctx: call.ctx.as_deref(),
+            name: &call.name,
+            args: &args,
+            context,
+            live,
+            snapshots: snapshots.clone(),
+            ports: self,
+        };
         let answer = handler(&mut request);
         let context = request.context;
         self.store_context(call.scope, call.ctx.as_deref(), context);
-        answer
+        match answer {
+            Answer::Now(result) => Begun::Done(self.finish(call.scope, call.ctx.as_deref(), snapshots.is_some(), result)),
+            Answer::Later(future) => Begun::Waiting(Waiting { future, snapshots: snapshots.is_some() }),
+        }
     }
+}
+
+/// The first part of a port call.
+enum Begun {
+    Done(PortResult),
+    Waiting(Waiting),
+}
+
+/// A handler's future, and whether its scope keeps snapshot bases.
+struct Waiting {
+    future: PortFuture,
+    snapshots: bool,
+}
+
+/// `context.live(snapshot)`: the live snapshot that the request already resolved for that key (or for the key of the
+/// snapshot found), else the one that `liveSnapshot` finds; both keys stay pinned for the rest of the request.
+fn live_for(
+    live: &dyn LiveSnapshots,
+    context: &mut RequestContext,
+    agent_id: &str,
+    thread_id: Option<&str>,
+) -> Result<(Target, Value), String> {
+    let key = snapshot_key(agent_id, thread_id);
+    if let Some(target) = context.pinned.get(&key).cloned()
+        && let Some(value) = live.current(&target)
+    {
+        return Ok((target, value));
+    }
+    let (found_target, found) = live.resolve(agent_id, thread_id)?;
+    let found_key = is_snapshot_json(&found).then(|| snapshot_key_of(&found));
+    let pinned = found_key.as_ref().and_then(|found_key| context.pinned.get(found_key).cloned());
+    let (target, value) = match pinned.and_then(|target| live.current(&target).map(|value| (target, value))) {
+        Some(kept) => kept,
+        None => (found_target, found),
+    };
+    context.pinned.insert(key, target.clone());
+    if let Some(found_key) = found_key {
+        context.pinned.insert(found_key, target.clone());
+    }
+    Ok((target, value))
 }
 
 /// The text of a port that the app does not have (`Bad port name` for a name with no path).
@@ -340,14 +684,19 @@ fn no_port(name: &str) -> String {
     }
 }
 
+/// Logs an engine port that the app does not answer (a gap of the port to Rust).
+pub fn log_missing_port(call: &HostCall, answer: &PortResult) {
+    if let Err(message) = answer
+        && message.starts_with("The app has no port ")
+    {
+        tracing::error!(scope = call.scope, name = %call.name, "The Tauri app has no answer for an engine port.");
+    }
+}
+
 impl NativeHost for AgentPorts {
     fn call(&self, call: &HostCall) -> Result<Value, String> {
         let answer = self.handle(call);
-        if let Err(message) = &answer
-            && message.starts_with("The app has no port ")
-        {
-            tracing::error!(scope = call.scope, name = %call.name, "The Tauri app has no answer for an engine port.");
-        }
+        log_missing_port(call, &answer);
         answer
     }
 
@@ -454,7 +803,7 @@ mod tests {
         let kept = client();
         let answer = kept.clone();
         ports.answer("turns", "providers.clientForAgent", move |request| Ok(request.encode_client(&answer, "codex", true)));
-        ports.answer("turns", "client.running", |request| Ok(json!(lock(&request.client()?).running())));
+        ports.answer("turns", "client.running", |request| Ok(json!(lock(&*request.client()?).running())));
         ports.open("turns", "r1", None);
         assert_eq!(
             ports.handle(&call("turns", Some("r1"), "providers.clientForAgent", vec![json!({ "id": "a" })])),
@@ -486,7 +835,7 @@ mod tests {
         let kept = client();
         let answer = kept.clone();
         ports.answer("turns", "providers.clientForAgent", move |request| Ok(request.encode_client(&answer, "codex", false)));
-        ports.answer("turns", "client.running", |request| Ok(json!(lock(&request.client()?).running())));
+        ports.answer("turns", "client.running", |request| Ok(json!(lock(&*request.client()?).running())));
         ports.handle(&call("turns", Some("t1"), "providers.clientForAgent", vec![])).unwrap();
         assert_eq!(ports.handle(&call("turns", Some("t1"), "client.running", vec![])), Ok(json!(true)));
         assert_eq!(
@@ -505,6 +854,158 @@ mod tests {
     fn errors_cross_as_error_values() {
         assert_eq!(error_text(&encode_error("boom")), Some("boom"));
         assert_eq!(error_text(&json!({ "$error": "boom", "x": 1 })), None);
+    }
+
+    /// Live snapshots in a list: one per target.
+    #[derive(Default)]
+    struct FakeLive(Mutex<Vec<(Target, Value)>>);
+
+    impl FakeLive {
+        fn put(&self, target: Target, value: Value) {
+            let mut known = lock(&self.0);
+            known.retain(|(at, _)| at != &target);
+            known.push((target, value));
+        }
+    }
+
+    impl LiveSnapshots for FakeLive {
+        fn resolve(&self, agent_id: &str, thread_id: Option<&str>) -> Result<(Target, Value), String> {
+            if agent_id == "bad" {
+                return Err("Execution thread belongs to another agent.".into());
+            }
+            let target = match thread_id {
+                Some(thread) if thread.starts_with("x") => Target::Execution(thread.to_string()),
+                _ => Target::Agent(agent_id.to_string()),
+            };
+            self.current(&target).map(|value| (target, value)).ok_or_else(|| "none".to_string())
+        }
+        fn current(&self, target: &Target) -> Option<Value> {
+            lock(&self.0).iter().find(|(at, _)| at == target).map(|(_, value)| value.clone())
+        }
+        fn edit(&self, target: &Target, edit: &mut dyn FnMut(&mut Map<String, Value>)) -> Option<Value> {
+            let mut known = lock(&self.0);
+            let (_, value) = known.iter_mut().find(|(at, _)| at == target)?;
+            edit(value.as_object_mut()?);
+            Some(value.clone())
+        }
+    }
+
+    fn snapshot(messages: Value) -> Value {
+        json!({ "agentId": "a", "threadId": "t", "activeTurnId": "u1", "revision": 1, "messages": messages })
+    }
+
+    #[test]
+    fn snapshot_arguments_carry_only_the_engines_changes_into_the_live_snapshot() {
+        let ports = AgentPorts::new();
+        let live = Arc::new(FakeLive::default());
+        live.put(Target::Agent("a".into()), snapshot(json!([{ "id": "m1", "text": "x" }])));
+        ports.set_live_snapshots("turns", live.clone());
+        ports.take_copies("turns", &["conversation.emitConversation"]);
+        ports.answer("turns", "conversation.ensureSnapshot", |request| {
+            let agent = request.str_arg(0)?.to_string();
+            Ok(request.live_snapshot(&agent, Some("t"))?.map(|(_, value)| value).unwrap_or(Value::Null))
+        });
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let sink = seen.clone();
+        ports.answer("turns", "conversation.setSnapshot", move |request| {
+            lock(&sink).push((request.arg(1).clone(), request.live_target(1).cloned()));
+            Ok(Value::Null)
+        });
+        let sink = seen.clone();
+        ports.answer("turns", "conversation.emitConversation", move |request| {
+            lock(&sink).push((request.arg(0).clone(), request.live_target(0).cloned()));
+            Ok(Value::Null)
+        });
+        ports.open("turns", "r1", None);
+        let base = ports.handle(&call("turns", Some("r1"), "conversation.ensureSnapshot", vec![json!("a")])).unwrap();
+        assert_eq!(base, snapshot(json!([{ "id": "m1", "text": "x" }])));
+        live.put(Target::Agent("a".into()), snapshot(json!([{ "id": "m1", "text": "x" }, { "id": "m2", "text": "app" }])));
+        let copy = snapshot(json!([{ "id": "m1", "text": "engine" }]));
+        ports.handle(&call("turns", Some("r1"), "conversation.setSnapshot", vec![json!("a"), copy.clone()])).unwrap();
+        let after = snapshot(json!([{ "id": "m1", "text": "engine" }, { "id": "m2", "text": "app" }]));
+        assert_eq!(live.current(&Target::Agent("a".into())), Some(after.clone()), "the app's message stays");
+        assert_eq!(lock(&seen)[0], (after.clone(), Some(Target::Agent("a".into()))), "the port gets the live snapshot");
+        let sent = snapshot(json!([]));
+        ports.handle(&call("turns", Some("r1"), "conversation.emitConversation", vec![sent.clone()])).unwrap();
+        assert_eq!(lock(&seen)[1], (sent, None), "a port that takes copies gets the argument as sent");
+        assert_eq!(live.current(&Target::Agent("a".into())), Some(after));
+        let listed = json!([snapshot(json!([{ "id": "m1", "text": "list" }])), 1]);
+        ports.answer("turns", "x.list", |request| Ok(request.arg(0).clone()));
+        let answer = ports.handle(&call("turns", Some("r1"), "x.list", vec![listed])).unwrap();
+        assert_eq!(answer[0]["messages"], json!([{ "id": "m1", "text": "list" }, { "id": "m2", "text": "app" }]));
+        assert_eq!(
+            ports.handle(&call("turns", Some("r1"), "x.list", vec![json!({ "agentId": "bad", "revision": 1, "messages": [] })])),
+            Err("Execution thread belongs to another agent.".into())
+        );
+        assert_eq!(
+            ports.handle(&call("turns", Some("r1"), "x.list", vec![json!([{ "$client": "c9" }])])),
+            Err("The client c9 is gone.".into())
+        );
+        ports.answer("tools", "x.same", |request| Ok(request.arg(0).clone()));
+        let other = snapshot(json!([]));
+        assert_eq!(ports.handle(&call("tools", None, "x.same", vec![other.clone()])), Ok(other), "no live snapshots in tools");
+    }
+
+    #[test]
+    fn a_request_keeps_its_pinned_snapshot_and_a_copy_with_no_base_replaces_the_live_one() {
+        let ports = AgentPorts::new();
+        let live = Arc::new(FakeLive::default());
+        live.put(Target::Agent("a".into()), snapshot(json!([{ "id": "m1" }])));
+        live.put(Target::Execution("x1".into()), json!({ "agentId": "a", "threadId": "x1", "revision": 1, "messages": [] }));
+        ports.set_live_snapshots("turns", live.clone());
+        ports.answer("turns", "conversation.$currentSnapshot", |request| {
+            let agent = request.str_arg(0)?.to_string();
+            let thread = request.arg(1).as_str().map(str::to_string);
+            let found = request.live_snapshot(&agent, thread.as_deref())?;
+            Ok(found.map(|(target, _)| json!(format!("{target:?}"))).unwrap_or(Value::Null))
+        });
+        ports.open("turns", "r1", None);
+        assert_eq!(
+            ports.handle(&call("turns", Some("r1"), "conversation.$currentSnapshot", vec![json!("a"), json!("t")])),
+            Ok(json!("Agent(\"a\")"))
+        );
+        assert_eq!(
+            ports.handle(&call("turns", Some("r1"), "conversation.$currentSnapshot", vec![json!("a"), json!("x1")])),
+            Ok(json!("Execution(\"x1\")"))
+        );
+        ports.answer("turns", "x.put", |_| Ok(Value::Null));
+        let copy = json!({ "agentId": "a", "threadId": "x1", "revision": 2, "messages": [{ "id": "n" }] });
+        ports.handle(&call("turns", Some("r1"), "x.put", vec![copy.clone()])).unwrap();
+        assert_eq!(live.current(&Target::Execution("x1".into())), Some(copy));
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_waits_runs_as_a_future_and_its_client_becomes_the_requests_client() {
+        let ports = AgentPorts::new();
+        let kept = client();
+        let answer = kept.clone();
+        let (open, gate) = tokio::sync::oneshot::channel::<()>();
+        let gate = Mutex::new(Some(gate));
+        ports.answer_async("turns", "providers.ensureProvider", move |request| {
+            let encoded = request.ports().encode_client(&answer, "codex", true);
+            let provider = request.str_arg(0).map(str::to_string);
+            let gate = lock(&gate).take();
+            Answer::Later(Box::pin(async move {
+                if let Some(gate) = gate {
+                    let _ = gate.await;
+                }
+                Ok(json!({ "provider": provider?, "client": [1, encoded] }))
+            }))
+        });
+        ports.answer("turns", "client.running", |request| Ok(json!(lock(&*request.client()?).running())));
+        ports.open("turns", "r1", None);
+        let call = call("turns", Some("r1"), "providers.ensureProvider", vec![json!("codex")]);
+        assert_eq!(
+            ports.handle(&call),
+            Err("The port providers.ensureProvider waits for its answer, so it cannot be answered at once.".into())
+        );
+        open.send(()).unwrap();
+        let ports_for_call = Arc::clone(&ports);
+        let answer = ports_for_call.handle_async(&call).await.unwrap();
+        assert_eq!(answer["provider"], "codex");
+        assert_eq!(answer["client"][1]["$client"], "c1");
+        assert_eq!(ports.handle(&HostCall::new("turns", Some("r1"), "client.running", vec![])), Ok(json!(true)));
+        drop(kept);
     }
 
     #[test]

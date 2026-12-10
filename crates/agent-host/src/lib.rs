@@ -16,11 +16,14 @@
 //! [`status`]); REV-THREADS, with AGENT-STORE while it is away ([`threads`], [`channels`], [`reads`], [`admin`],
 //! [`identity`], [`files`], `ports::threads`).
 pub mod admin;
+pub mod agent_thread;
 pub mod attention;
 pub mod background_processes;
 pub mod channels;
+pub mod contracts;
 pub mod conversation;
 pub mod delivery;
+pub mod engines;
 pub mod error;
 pub mod files;
 pub mod host;
@@ -31,7 +34,9 @@ pub mod profile;
 pub mod reads;
 pub mod request;
 pub mod service;
+pub mod service_parts;
 pub mod status;
+pub mod store;
 pub mod texts;
 pub mod threads;
 
@@ -73,6 +78,23 @@ pub fn renderer_may_receive(event: &str) -> bool {
 }
 
 /// Registers every channel of [`renderer_methods`].
+/// The setup of a new host, in the order of the `AgentService` constructor: each part connects to the others (the agent
+/// store gives its thread identity to the conversation runtime, ...), registers its answers to the engines' ports
+/// (`host.ports().answer(..)`), and adds its stages of `#emit` in the TypeScript order (`#emit` of agent-service.ts:
+/// before: restart activity, usage pools, live voice, the steer after a turn start, the browser's running turns;
+/// intercept: channels, messaging, tasks; after: provider status, slash commands). A part adds its line here.
+pub(crate) fn install_parts(host: &Arc<AgentHost>) {
+    host.conversation().set_identity(Arc::clone(host.unstarted_store()) as Arc<dyn conversation::ThreadIdentity>);
+    let ports = host.ports();
+    ports.set_serial("turns");
+    // The engines that send snapshot copies: the turn loop (as in Electron) and, with no TypeScript side, the drain
+    // scheduler, boot recovery and the thread lifecycle, whose TypeScript code changed the live snapshots itself.
+    for scope in ["turns", "drain", "boot", "threads"] {
+        ports.set_live_snapshots(scope, Arc::new(conversation::HostLiveSnapshots::new(host)));
+        ports.take_copies(scope, &["conversation.emitConversation"]);
+    }
+}
+
 pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
     status::register(registry, host);
     lifecycle::register(registry, host);

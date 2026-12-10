@@ -1,0 +1,577 @@
+//! The production [`AttentionPorts`] of the host: what `AgentService` gives its `AttentionRegistry`
+//! (`src/backend/agent-service.ts`, `new AttentionRegistry({...})`).
+//!
+//! Events are kept in order and sent after the registry step ([`Effects`]): an event listener or the runtime snapshot
+//! may read the registry again, and the registry is borrowed while the step runs. The step and its events run in one
+//! job of the agent thread, so nothing else runs between them, and the renderer gets the same events in the same order.
+//! The chat changes of a step (`emitConversation`) go out in the same order: in the step, the registry reads its own
+//! changed chats back (`ensureSnapshot`), and after the step each change is written into the live snapshot and
+//! emitted. The differences from the TypeScript:
+//! - A runtime snapshot that the TypeScript emits in the middle of a step shows the attention state at the end of
+//!   the step.
+//! - A chat change that fails to persist (a database failure) is logged after the step; the TypeScript step would
+//!   fail at that point instead.
+//!
+//! The parts that other owners have not given yet are stand-ins, each in one function of [`stand_in`], with the answer
+//! of the TypeScript app when that part has nothing (listed in `docs/rust-migration/status/agent-host.md`).
+use crate::host::AgentHost;
+use crate::ports::snapshots::merge_snapshot;
+use codebot_runtime::agent_client::RequestId;
+use codebot_runtime::attention_approvals::registry::{AttentionPorts, PortError, PreparedSecret};
+use codebot_runtime::attention_approvals::{ApprovalPorts, Decision};
+use codebot_runtime::conversation_runtime::{ConversationRuntime, Target};
+use codebot_runtime::tools::net::browser::attention::CardFills;
+use codebot_runtime::tools::net::browser::schema::{parse_browser_tool_call_json, repair_browser_tool_input_json};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+/// One event of a step, sent after the step.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Effect {
+    /// `emit(event)`.
+    Emit(Value),
+    /// `emitError(code, error, agentId)`.
+    Error { code: String, message: String, agent_id: Option<String> },
+    /// `emitRuntimeSnapshot()`.
+    RuntimeSnapshot,
+    /// `sendLateAnswer(agentId, target, text, sender)`: the TypeScript forks the send, so it runs after the step.
+    LateAnswer { agent_id: String, target: Value, text: String, sender: Option<Value> },
+    /// `conversation.emitConversation(snapshot, reason, details)` of the chat that the registry changed from `base`
+    /// to `snapshot`.
+    Conversation {
+        agent_id: String,
+        thread_id: String,
+        base: Value,
+        snapshot: Value,
+        reason: Option<String>,
+        details: Option<Value>,
+    },
+}
+
+/// The events of one step, in order.
+#[derive(Debug, Default)]
+pub struct Effects(pub Vec<Effect>);
+
+/// The ports of one registry step.
+pub struct HostPorts<'a> {
+    host: &'a Arc<AgentHost>,
+    fills: &'a CardFills,
+    effects: &'a mut Effects,
+    /// The chats that the registry read or changed in this step, by agent and thread.
+    chats: HashMap<(String, String), Value>,
+}
+
+impl<'a> HostPorts<'a> {
+    pub fn new(host: &'a Arc<AgentHost>, fills: &'a CardFills, effects: &'a mut Effects) -> Self {
+        Self { host, fills, effects, chats: HashMap::new() }
+    }
+}
+
+/// `RequestId` of a JSON request id (`string | number`).
+pub fn request_id(value: &Value) -> RequestId {
+    match value {
+        Value::String(text) => RequestId::Str(text.clone()),
+        Value::Number(number) => match number.as_i64() {
+            Some(integer) => RequestId::Num(integer),
+            None => RequestId::Str(number.to_string()),
+        },
+        other => RequestId::Str(other.to_string()),
+    }
+}
+
+impl ApprovalPorts for HostPorts<'_> {
+    fn agent_for_thread(&mut self, thread_id: &str) -> Option<String> {
+        stand_in::agent_for_thread(self.host, thread_id)
+    }
+
+    fn public_thread_id(&mut self, agent_id: &str, thread_id: &str) -> String {
+        stand_in::public_thread_id(self.host, agent_id, thread_id)
+    }
+
+    fn approval_chat_thread(&mut self, agent_id: &str, thread_id: &str) -> String {
+        stand_in::approval_chat_thread(self.host, agent_id, thread_id)
+    }
+
+    fn workspace_sandboxed(&mut self, agent_id: &str) -> bool {
+        stand_in::workspace_sandboxed(self.host, agent_id)
+    }
+
+    fn confined_writes_allowed(&mut self, agent_id: &str, paths: &[String]) -> bool {
+        stand_in::confined_writes_allowed(self.host, agent_id, paths)
+    }
+
+    fn auto_approves(&mut self, agent_id: &str) -> bool {
+        stand_in::auto_approves(self.host, agent_id)
+    }
+
+    fn mark_needs_attention(&mut self, turn_id: &str) {
+        stand_in::mark_needs_attention(self.host, turn_id);
+    }
+
+    fn mark_running_for_turn(&mut self, turn_id: Option<&str>) {
+        stand_in::mark_running_for_turn(self.host, turn_id);
+    }
+
+    fn emit(&mut self, event: &Value) {
+        // A newly held approval with the request id of a held card fill replaces it (`#approvals.set`).
+        self.fills.emitted(event);
+        self.effects.0.push(Effect::Emit(event.clone()));
+    }
+
+    fn emit_error(&mut self, code: &str, error: &str, agent_id: Option<&str>) {
+        self.effects.0.push(Effect::Error {
+            code: code.to_string(),
+            message: error.to_string(),
+            agent_id: agent_id.map(str::to_string),
+        });
+    }
+
+    fn emit_runtime_snapshot(&mut self) {
+        self.effects.0.push(Effect::RuntimeSnapshot);
+    }
+
+    fn client_respond(&mut self, client: &str, request_id_value: &Value, reply: &Value) -> Result<(), String> {
+        if let Some(client) = self.host.ports().client_of_id(client) {
+            let mut client = client.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            client.respond(&request_id(request_id_value), reply.clone());
+        }
+        Ok(())
+    }
+
+    fn client_running(&mut self, client: &str) -> bool {
+        self.host
+            .ports()
+            .client_of_id(client)
+            .is_some_and(|client| client.lock().unwrap_or_else(std::sync::PoisonError::into_inner).running())
+    }
+
+    fn new_handle(&mut self) -> String {
+        uuid::Uuid::new_v4().to_string()
+    }
+
+    fn tool_decided(&mut self, decision: &Decision) {
+        self.fills.decided(decision);
+    }
+}
+
+impl AttentionPorts for HostPorts<'_> {
+    fn ensure_snapshot(&mut self, agent_id: &str, thread_id: &str) -> Value {
+        let key = (agent_id.to_string(), thread_id.to_string());
+        if let Some(snapshot) = self.chats.get(&key) {
+            return snapshot.clone();
+        }
+        let snapshot = ensure_snapshot(self.host, agent_id, thread_id);
+        self.chats.insert(key, snapshot.clone());
+        snapshot
+    }
+
+    fn emit_conversation(
+        &mut self,
+        agent_id: &str,
+        thread_id: &str,
+        snapshot: &Value,
+        reason: Option<&str>,
+        details: Option<&Value>,
+    ) -> Result<(), String> {
+        let key = (agent_id.to_string(), thread_id.to_string());
+        let base = match self.chats.insert(key, snapshot.clone()) {
+            Some(base) => base,
+            None => ensure_snapshot(self.host, agent_id, thread_id),
+        };
+        self.effects.0.push(Effect::Conversation {
+            agent_id: agent_id.to_string(),
+            thread_id: thread_id.to_string(),
+            base,
+            snapshot: snapshot.clone(),
+            reason: reason.map(str::to_string),
+            details: details.cloned(),
+        });
+        Ok(())
+    }
+
+    fn messaging_thread(&mut self, thread_id: &str) -> bool {
+        stand_in::messaging_thread(self.host, thread_id)
+    }
+
+    fn messaging_request_turn(&mut self, agent_id: &str, turn_id: &str) -> bool {
+        stand_in::messaging_request_turn(self.host, agent_id, turn_id)
+    }
+
+    fn runs_turn(&mut self, turn_id: &str) -> bool {
+        stand_in::routine_runs_turn(self.host, turn_id)
+    }
+
+    fn codex_subagent_parent(&mut self, child_thread_id: &str) -> Option<Value> {
+        stand_in::codex_subagent_parent(self.host, child_thread_id)
+    }
+
+    fn late_answer_target(&mut self, agent_id: &str, public_thread_id: &str) -> Option<Value> {
+        stand_in::late_answer_target(self.host, agent_id, public_thread_id)
+    }
+
+    fn send_late_answer(&mut self, agent_id: &str, target: &Value, text: &str, sender: Option<&Value>) {
+        self.effects.0.push(Effect::LateAnswer {
+            agent_id: agent_id.to_string(),
+            target: target.clone(),
+            text: text.to_string(),
+            sender: sender.cloned(),
+        });
+    }
+
+    fn agent_name(&mut self, agent_id: &str) -> Option<String> {
+        stand_in::agent_name(self.host, agent_id)
+    }
+
+    fn note_vault_change(&mut self, agent_id: &str, thread_id: &str, turn_id: &str, text: &str) {
+        stand_in::note_vault_change(self.host, agent_id, thread_id, turn_id, text);
+    }
+
+    fn client_user_input_note(&mut self, client: &str) -> bool {
+        self.host.ports().client_of_id(client).is_some_and(|client| {
+            client.lock().unwrap_or_else(std::sync::PoisonError::into_inner).capabilities().user_input_note
+        })
+    }
+
+    fn client_provider(&mut self, client: &str) -> String {
+        self.host
+            .ports()
+            .client_of_id(client)
+            .map(|client| client.lock().unwrap_or_else(std::sync::PoisonError::into_inner).capabilities().provider.clone())
+            .unwrap_or_default()
+    }
+
+    fn redact_text(&mut self, text: &str) -> String {
+        self.host.parts().redact_text(text)
+    }
+
+    fn register_secret_value(&mut self, value: &str) {
+        self.host.parts().register_secret_value(value);
+    }
+
+    fn two_step_key_valid(&mut self, text: &str) -> bool {
+        stand_in::two_step_key_secret(text).is_some()
+    }
+
+    fn two_step_key_secret(&mut self, text: &str) -> Option<String> {
+        stand_in::two_step_key_secret(text)
+    }
+
+    fn api_keys_save(&mut self, _agent: &Value, _name: &str, _value: &str) -> Result<Value, PortError> {
+        Err(stand_in::unavailable("agentApiKeys"))
+    }
+
+    fn api_keys_remove(&mut self, _agent_id: &str, _name: &str) -> Result<(), PortError> {
+        Err(stand_in::unavailable("agentApiKeys"))
+    }
+
+    fn api_keys_list(&mut self, _agent_id: &str) -> Result<Vec<Value>, PortError> {
+        Err(stand_in::unavailable("agentApiKeys"))
+    }
+
+    fn vault_ready(&mut self) -> bool {
+        false
+    }
+
+    fn vault_status(&mut self) -> String {
+        "unavailable".to_string()
+    }
+
+    fn vault_save_api_key(&mut self, _api_key: &Value, _agent: &Value, _only: bool) -> Result<Value, PortError> {
+        Err(stand_in::unavailable("vaultItems"))
+    }
+
+    fn vault_add_entered(&mut self, _item: &Value, _agent: &Value) -> Result<Value, PortError> {
+        Err(stand_in::unavailable("vaultItems"))
+    }
+
+    fn vault_list_for_agent(&mut self, _agent_id: &str) -> Result<Value, String> {
+        Err(stand_in::unavailable("vaultItems").message)
+    }
+
+    fn vault_save(&mut self, _change: &Value, _agent: &Value) -> Result<Value, PortError> {
+        Err(stand_in::unavailable("vaultItems"))
+    }
+
+    fn vault_save_login(&mut self, _login: &Value, _agent: &Value) -> Result<Value, PortError> {
+        Err(stand_in::unavailable("vaultItems"))
+    }
+
+    fn vault_delete(&mut self, _id: &str, _agent_id: &str) -> Result<Option<Value>, PortError> {
+        Err(stand_in::unavailable("vaultItems"))
+    }
+
+    fn vault_approve_card_fill(&mut self, _card_id: &str, _page: &str, _frames: &[String]) -> Result<(), PortError> {
+        Err(stand_in::unavailable("vaultItems"))
+    }
+
+    fn password_vault_connected(&mut self) -> bool {
+        false
+    }
+
+    fn logins_for(&mut self, _origin: &str, _agent_id: Option<&str>) -> Result<Option<Vec<Value>>, PortError> {
+        Ok(None)
+    }
+
+    fn secret_for(
+        &mut self,
+        _login_id: &str,
+        _origin: &str,
+        _kind: &str,
+        _agent_id: Option<&str>,
+    ) -> Result<Option<String>, PortError> {
+        Ok(None)
+    }
+
+    fn list_tabs(&mut self) -> Vec<Value> {
+        stand_in::list_tabs(self.host)
+    }
+
+    fn tool_can_use_tab(&mut self, params: &Value, tab_id: &str) -> bool {
+        stand_in::tool_can_use_tab(self.host, params, tab_id)
+    }
+
+    fn begin_takeover(&mut self, tab_id: &str) -> Result<(), Option<String>> {
+        stand_in::begin_takeover(self.host, tab_id)
+    }
+
+    fn end_takeover(&mut self, tab_id: &str, completed: bool) {
+        stand_in::end_takeover(self.host, tab_id, completed);
+    }
+
+    fn takeover_sign_in_arrived(&mut self, _tab_id: &str) -> Option<bool> {
+        None
+    }
+
+    fn prepare_secret(&mut self, _params: &Value) -> Result<PreparedSecret, Option<String>> {
+        Err(None)
+    }
+
+    fn secret_cancel(&mut self, _handle: &str) {}
+
+    fn secret_submit(&mut self, _handle: &str, _secret: &str, _vault: bool, _code: Option<&str>) -> Result<String, String> {
+        Ok("takeover".to_string())
+    }
+
+    fn parse_browser_tool_call(&mut self, tool: &str, args: &Value) -> Result<Value, String> {
+        parse_browser_tool_call_json(tool, args)
+    }
+
+    fn repair_browser_tool_input(&mut self, tool: &str, args: &Value) -> Value {
+        repair_browser_tool_input_json(tool, args)
+    }
+}
+
+/// Sends the events of a step, in order (after the registry is free again).
+pub fn flush(host: &Arc<AgentHost>, effects: Effects) {
+    for effect in effects.0 {
+        match effect {
+            Effect::Emit(event) => {
+                host.emit(event);
+            }
+            Effect::Error { code, message, agent_id } => stand_in::emit_error(host, &code, &message, agent_id.as_deref()),
+            Effect::RuntimeSnapshot => stand_in::emit_runtime_snapshot(host),
+            Effect::LateAnswer { agent_id, target, text, sender } => {
+                stand_in::send_late_answer(host, &agent_id, &target, &text, sender.as_ref());
+            }
+            Effect::Conversation { agent_id, thread_id, base, snapshot, reason, details } => {
+                if let Err(error) = write_conversation(host, &agent_id, &thread_id, &base, &snapshot, reason.as_deref(), details) {
+                    tracing::warn!(%error, agent_id, "The attention registry could not write a chat change.");
+                }
+            }
+        }
+    }
+}
+
+/// Where `ensureSnapshot(agentId, threadId)` finds its snapshot: the execution snapshot of the public thread, else the
+/// agent's own.
+fn live_target(
+    runtime: &ConversationRuntime<crate::conversation::HostConversationStore>,
+    agent_id: &str,
+    thread_id: &str,
+) -> Target {
+    let public = runtime.registry.public_thread_for(thread_id).unwrap_or(thread_id);
+    if runtime.cache().has_execution(public) {
+        Target::Execution(public.to_string())
+    } else {
+        Target::Agent(agent_id.to_string())
+    }
+}
+
+/// `conversation.ensureSnapshot(agentId, threadId)` (a chat that cannot be read is an empty one, logged).
+fn ensure_snapshot(host: &Arc<AgentHost>, agent_id: &str, thread_id: &str) -> Value {
+    match host.conversation().with(host, |runtime| runtime.ensure_snapshot(agent_id, Some(thread_id))) {
+        Ok(Ok(snapshot)) => snapshot,
+        Ok(Err(error)) | Err(error) => {
+            tracing::warn!(%error, agent_id, "The attention registry could not read a chat.");
+            stand_in::empty_snapshot(agent_id, thread_id)
+        }
+    }
+}
+
+/// Writes the registry's change of a chat (`base` to `snapshot`) into the live snapshot, then emits it
+/// (`emitConversation(snapshot, reason, details)`).
+fn write_conversation(
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    thread_id: &str,
+    base: &Value,
+    snapshot: &Value,
+    reason: Option<&str>,
+    details: Option<Value>,
+) -> Result<(), String> {
+    host.conversation().with(host, |runtime| {
+        runtime.ensure_snapshot(agent_id, Some(thread_id))?;
+        let target = live_target(runtime, agent_id, thread_id);
+        let (Some(base), Some(copy)) = (base.as_object(), snapshot.as_object()) else { return Ok(()) };
+        runtime.edit_snapshot(&target, |live| {
+            if let Some(live) = live.as_object_mut() {
+                merge_snapshot(live, base, copy);
+            }
+        });
+        runtime.emit_conversation(&target, reason, details)
+    })?
+}
+
+/// The parts of `AgentService` that the registry reaches, one function each. The ones whose owner has not given the
+/// part yet are stand-ins: they give the answer of the TypeScript app when that part has nothing, and become a
+/// direct call when the owner lands it (the list is in `docs/rust-migration/status/agent-host.md`, "Attention").
+pub mod stand_in {
+    use super::*;
+
+    /// A port of an optional dependency that the app does not have (never called: the registry options say so).
+    pub fn unavailable(part: &str) -> PortError {
+        PortError::plain(format!("The app has no {part}."))
+    }
+
+    /// `conversation.agentForThread(threadId)`.
+    pub fn agent_for_thread(host: &Arc<AgentHost>, thread_id: &str) -> Option<String> {
+        host.conversation()
+            .with(host, |runtime| runtime.registry.agent_for_thread(thread_id).map(str::to_string))
+            .ok()
+            .flatten()
+    }
+
+    /// `conversation.publicThreadId(agentId, threadId)`.
+    pub fn public_thread_id(host: &Arc<AgentHost>, agent_id: &str, thread_id: &str) -> String {
+        host.conversation()
+            .with(host, |runtime| runtime.public_thread_id(agent_id, thread_id))
+            .unwrap_or_else(|_| thread_id.to_string())
+    }
+
+    /// `approvalChatThread(agentId, threadId)`: with no messaging link, the thread itself.
+    pub fn approval_chat_thread(_host: &Arc<AgentHost>, _agent_id: &str, thread_id: &str) -> String {
+        thread_id.to_string()
+    }
+
+    /// `lockEnforced(store.get(agentId))`: an unknown agent is not sandboxed.
+    pub fn workspace_sandboxed(host: &Arc<AgentHost>, agent_id: &str) -> bool {
+        // `lockEnforced`: the level of the agent's project when it has one (RT-WIRE3's project context, not in the host
+        // yet: no project), else `access === "workspace"`.
+        stored_agent(host, agent_id).is_some_and(|agent| agent.get("access").and_then(Value::as_str) == Some("workspace"))
+    }
+
+    /// `store.get(agentId)` (none while the store is not ready).
+    fn stored_agent(host: &Arc<AgentHost>, agent_id: &str) -> Option<crate::store::Agent> {
+        host.store().ok()?.get(agent_id)
+    }
+
+    /// `confinedWritesAllowed(agent, sharedRoot, paths)`: false (the writable roots of a locked workspace are not in the
+    /// host yet, so the owner is asked).
+    pub fn confined_writes_allowed(_host: &Arc<AgentHost>, _agent_id: &str, _paths: &[String]) -> bool {
+        false
+    }
+
+    /// `approvalAutomation.autoApproves(agentId)`: `NO_APPROVAL_AUTOMATION` approves nothing.
+    pub fn auto_approves(_host: &Arc<AgentHost>, _agent_id: &str) -> bool {
+        false
+    }
+
+    /// `routines.markNeedsAttention(turnId)`: no routine run has this turn.
+    pub fn mark_needs_attention(_host: &Arc<AgentHost>, _turn_id: &str) {}
+
+    /// `routines.markRunningForTurn(turnId)`: no routine run has this turn.
+    pub fn mark_running_for_turn(_host: &Arc<AgentHost>, _turn_id: Option<&str>) {}
+
+    /// `routines.runsTurn(turnId)`.
+    pub fn routine_runs_turn(_host: &Arc<AgentHost>, _turn_id: &str) -> bool {
+        false
+    }
+
+    /// The chat of an agent with no stored messages (`ensureSnapshot` of an empty page).
+    pub fn empty_snapshot(agent_id: &str, thread_id: &str) -> Value {
+        json!({ "agentId": agent_id, "threadId": thread_id, "activeTurnId": null, "revision": null, "messages": [] })
+    }
+
+    /// `messaging.store.linkForThread(threadId) !== null`: no messaging links.
+    pub fn messaging_thread(_host: &Arc<AgentHost>, _thread_id: &str) -> bool {
+        false
+    }
+
+    /// `mailbox.answersMessagingRequest(agentId, turnId)`.
+    pub fn messaging_request_turn(_host: &Arc<AgentHost>, _agent_id: &str, _turn_id: &str) -> bool {
+        false
+    }
+
+    /// `turn.codexSubagentParent(childThreadId)`: no running Codex subagent.
+    pub fn codex_subagent_parent(_host: &Arc<AgentHost>, _child_thread_id: &str) -> Option<Value> {
+        None
+    }
+
+    /// `lateAnswerTarget(agentId, publicThreadId)`: `{}` for the agent's own chat, `{ taskId }` for a task thread.
+    pub fn late_answer_target(_host: &Arc<AgentHost>, _agent_id: &str, _public_thread_id: &str) -> Option<Value> {
+        None
+    }
+
+    /// `#sendUserMessage(...)` of a late answer (RT-WIRE3's delivery).
+    pub fn send_late_answer(
+        _host: &Arc<AgentHost>,
+        _agent_id: &str,
+        _target: &Value,
+        _text: &str,
+        _sender: Option<&Value>,
+    ) {
+    }
+
+    /// `store.get(agentId)?.name`.
+    pub fn agent_name(host: &Arc<AgentHost>, agent_id: &str) -> Option<String> {
+        stored_agent(host, agent_id)?.get("name").and_then(Value::as_str).map(str::to_string)
+    }
+
+    /// `tools.postVaultNote(agentId, threadId, turnId, text)`.
+    pub fn note_vault_change(_host: &Arc<AgentHost>, _agent_id: &str, _thread_id: &str, _turn_id: &str, _text: &str) {}
+
+    /// `twoStepKeySecret(text)` (`@codebot/contracts/two-step-code`).
+    pub fn two_step_key_secret(_text: &str) -> Option<String> {
+        None
+    }
+
+    /// `browser.listTabs()`: no tabs.
+    pub fn list_tabs(_host: &Arc<AgentHost>) -> Vec<Value> {
+        Vec::new()
+    }
+
+    /// `browser.toolCanUseTab(params, tabId)`.
+    pub fn tool_can_use_tab(_host: &Arc<AgentHost>, _params: &Value, _tab_id: &str) -> bool {
+        false
+    }
+
+    /// `browser.beginTakeover(tabId)`: the tab is not there.
+    pub fn begin_takeover(_host: &Arc<AgentHost>, _tab_id: &str) -> Result<(), Option<String>> {
+        Err(Some("The browser tab is not available.".to_string()))
+    }
+
+    /// `browser.endTakeover(tabId, completed)`.
+    pub fn end_takeover(_host: &Arc<AgentHost>, _tab_id: &str, _completed: bool) {}
+
+    /// `browser.endControl(threadId, turnId)` (the turn engine's port): no browser host, so no control to end.
+    pub fn end_control(_host: &Arc<AgentHost>, _thread_id: &str, _turn_id: &str) {}
+
+    /// `#emitError(code, error, agentId)`: the registry passes the `Error` it caught.
+    pub fn emit_error(host: &Arc<AgentHost>, code: &str, message: &str, agent_id: Option<&str>) {
+        host.emit_error(code, &crate::host::ReportedError::error(message, None), agent_id, None, None);
+    }
+
+    /// `#emitRuntimeSnapshot()`: the runtime snapshot is AGENT-PROV's; until it lands, no snapshot event is sent.
+    pub fn emit_runtime_snapshot(_host: &Arc<AgentHost>) {}
+}
