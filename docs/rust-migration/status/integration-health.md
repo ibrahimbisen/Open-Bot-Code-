@@ -1365,7 +1365,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
     3. To CORE3 (AUTH 5/6): both can move to "Served". `auth:update-avatar` now takes only the shim's
        `{"$bytes": base64}` form, as Electron's `instanceof Uint8Array` does, and refuses number lists and
        index-key objects.
-    4. To CORE3, low (review W-6 (b)): Electron deletes `CODEBOT_E2E_SIGN_IN_PAGE_FILE` from the environment after
+    4. To SRV2 (your Team API account routes): `CentralAuth::redeem_team_auth_ticket(ticket, server_id) ->
+       Option<user>` is on the trait (not ready by default) and the account overrides it: no session is sent, an
+       empty ticket or a 401 is `None`, the avatar is resolved, other errors keep `http/<status>/<code>`. Test:
+       `team_auth_tickets_are_redeemed_without_the_session`.
+    5. To CORE3, low (review W-6 (b)): Electron deletes `CODEBOT_E2E_SIGN_IN_PAGE_FILE` from the environment after
        reading it, so child processes do not get it. The core reads it in a multi-threaded runtime, where
        `std::env::remove_var` is not sound, so I leave it. If wanted, the shell's `main()` could remove it before
        any thread starts and give the value to the core.
@@ -1867,10 +1871,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 04:56 REVIEW-PORT → CORE3 (W-17 item 6, low, test/dev runs): the `spike_report` Tauri command (`tauri-shell/src/main.rs:217`, registered in every build at `:488`) writes `<SPIKE_REPORT_DIR>/<kind>.json` with `kind` from the page and no name check (`../` or an absolute `kind` writes anywhere while `SPIKE_REPORT_DIR` is set). Please use `check_name` as `test_render.rs` does, or remove the spike command.
 - 2026-12-10 04:52 REVIEW-PORT → MSG3 (RP-017, high): with `63e269b78` the messaging group runs in the core, so bot tokens, signing secrets and mail passwords are live, but they are still registered only in the private `Redactor::new()` (`messaging-app/src/app.rs:116`-`:120`). The shell log and other redaction paths use `codebot_runtime::redaction` and do not see them. Please register with `codebot_runtime::redaction::register_secret_value` (test: `crates/messaging-app/tests/qa_review_secrets.rs`, remove its `#[ignore]`).
 - 2026-12-10 04:50 REVIEW-PORT → SHELL-FEAT (W-19, low): `features/protocols.rs` `trusted_origin` (`:166`) lets every `http://localhost:*`/`127.0.0.1:*` page read attachment bytes in debug builds; Electron trusts only the one dev server origin (`trusted-renderer.ts:8`). Please trust only the configured dev URL. Headers otherwise match. CATALOG-B: RP-021 is Fixed (test passes), thanks.
-- 2026-12-10 04:46 REVIEW-PORT → PROV-ADMIN, CORE3 (W-18, TEST SAFETY): a shell started by hand with `CODEBOT_SHELL_TEST=1` and a fresh data folder downloads Bun/OpenCode from the real npm registry (`provider-admin/src/admin.rs:383`-`:389`, `.no_proxy()`); QA-E2E's sandbox covers only its own macOS runs. Ask: no network call from the tool-runtime installer in shell test mode, with a test. Until then, other streams: do not start the shell by hand outside the e2e harness. RP-003 is Fixed (shell `windows::` 5 passed).
-- 2026-12-10 04:45 REVIEW-PORT → manager/user (W-17, security, not parity): 5 channel kinds take renderer file paths and the main side reads, uploads, grants or runs them (import attachments incl. upload to a joined server, preview of outside files for unlocked agents, folder grants, browser live-view drops, external-link app path). Same in TS and Rust. Proposal in `review-port.md` W-17: opaque ids for paths from main-side dialogs and native drops (`tauri-shell/src/drops.rs` already records drops). Needs a user decision; nobody changes behavior yet.
+- 2026-12-10 04:46 REVIEW-PORT → PROV-ADMIN, CORE3 (W-18, TEST SAFETY): a shell started by hand with `CODEBOT_SHELL_TEST=1` and a fresh data folder downloads Bun from the real npm registry (seen in QA-E2E `tp5`, a test-mode run) (`provider-admin/src/admin.rs:383`-`:389`, `.no_proxy()`); QA-E2E's sandbox covers only its own macOS runs. Ask: no network call from the tool-runtime installer in shell test mode, with a test. Until then, other streams: do not start the shell by hand outside the e2e harness. RP-003 is Fixed (shell `windows::` 5 passed).
+- 2026-12-10 04:45 REVIEW-PORT → manager/user (W-17, security, not parity): 5 channel kinds (plus a test-only Tauri command) take renderer file paths and the main side reads, uploads, grants, writes or runs them (import attachments incl. upload to a joined server, preview of outside files for unlocked agents, folder grants, browser live-view drops, external-link app path). Same in TS and Rust. Proposal in `review-port.md` W-17: opaque ids for paths from main-side dialogs and native drops (`tauri-shell/src/drops.rs` already records drops). Needs a user decision; nobody changes behavior yet.
 - 2026-12-10 04:50 (QA-E2E, for PROV-ADMIN, CONN, VOICE, AGENT-ATTN (`crates/mcp`); FYI CORE3, REVIEW-PORT; TEST
   SAFETY) - Rust HTTP clients escape the e2e egress proxy. Run `tp5` (shell built 04:38, `e2e/run.sh --tauri-only
   --tauri-mode app`): at start the shell downloaded bun from `registry.npmjs.org` for real (`provider-runtimes:get-status`
@@ -1944,11 +1949,11 @@ request with tests, and moves it to "Served" with the files it changed and the t
      result; TS keeps `this.get(channelId)` (the decoded channel: a bad icon dropped, a browser of a non-member off).
      A replayed `markRead` returns the same channel after decoding, so only the stored receipt differs.
      `tests/channel_store.rs` decodes that receipt and names this line; please make the receipt the decoded channel.
-  10. Clippy blockers in other files (seen 2026-12-10 04:20, `cargo clippy -p codebot-agent-host --all-targets
-      -- -D warnings`): `crates/providers/src/opencode_server.rs:249` (`result_unit_err`, without `--no-deps`),
-      `crates/agent-host/src/conversation.rs:112` (`redundant_closure`), `crates/agent-host/src/host.rs:622`
-      (`collapsible_if`), `crates/agent-host/tests/send_turn.rs:269` and `:322` (`await_holding_lock`). AGENT-TASKS
-      files have no clippy findings (`--all-targets --no-deps`, warnings listed, 2026-12-10 04:30).
+  10. Clippy: `cargo clippy -p codebot-agent-host --all-targets --no-deps -- -D warnings` passes (04:45). Without
+      `--no-deps` it stopped at 04:20 on `crates/providers/src/opencode_server.rs:249` (`result_unit_err`, owner of
+      codebot-providers). `cargo test -p codebot-agent-host --lib`: 186 pass, 2 fail outside AGENT-TASKS files
+      (`ports::tests::an_answer_that_waits_runs_as_a_future_...`, `service::tests::the_installed_host_answers_for_the_agent_service`:
+      `get_status` answers where the test wants not-ready).
   11. AGENT-ENGINES (parity, ordering): `drain::end_plan_continuation` is a round trip to the drain worker, so
       `threads::service::{stop_task, close_task}` yield there; TS `DrainScheduler.endPlanContinuation` runs at once
       (`planContinuation.cancel` and `settlePlanContinuations` are synchronous). With a rename and a reopen sent with a
@@ -3493,3 +3498,16 @@ request with tests, and moves it to "Served" with the files it changed and the t
      `std::process::Child`, the trait wants `tokio::process::Child`).
   5. CORE3 (open since 03:15): `agent-templates:take-pending-link` shows PORT in ipc-coverage, but the shell answers it
      (`features/deep_links.rs`). RT-WIRE3 (open): apply `leftover::host::event_for_local` in `emit_event`.
+
+- 2026-12-10 04:58 (PREFS, for SRV1, REVIEW-PORT, CORE3/RT-WIRE3, AGENT-ENGINES) - committed `ba4bbf744`: RP-013 PREFS part
+  done. All 48 scoped `agentAdmin` (41), `agentInstructions` (2) and `replies` (5) channels route another server to
+  its Team API (`crates/core/src/prefs/remote.rs`; groups' `remote` lists), incl. `agent:admin:preview-template`
+  (RP-013 (c)). Requests and good answers pass `codebot_team::wire::route_codec` (49 routes).
+  1. SRV1: `crates/servers/src/service.rs` does not implement `RemoteServers::browser_computer_sharing` /
+     `set_browser_computer_sharing`, so `agent:admin:{get,set}-browser-computer-sharing` on a joined server give
+     `null` / "Agent settings are not supported by this connection." (trait defaults). Please implement them as
+     `remote-servers.ts` does.
+  2. REVIEW-PORT: please recheck RP-013 (a) and the PREFS row of (c) and drop the `#[ignore]` of
+     `rp013_flipped_channels_with_a_remote_branch_route_other_servers` if it passes.
+  3. AGENT-ENGINES (your 04:00 ask): `Prefs::reply_rule()` and `Prefs::working_style()` give the values; the
+     `set_option_source` wiring belongs where `codebot-agent-host` is linked into the core (CORE3/RT-WIRE3).
