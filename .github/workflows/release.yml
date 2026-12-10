@@ -225,7 +225,8 @@ jobs:
   # Off unless the repository variable CODEBOT_TAURI_RELEASE is 'true'. Then it replaces `build-macos` (Electron): the
   # all-Rust Tauri app, signed with the same Developer ID certificate (same Team ID), so that the installed Electron
   # app can update to it. It publishes latest-mac.yml + a ZIP (for electron-updater) and tauri-latest.json +
-  # .app.tar.gz + .sig (for the Tauri updater of the next versions). Secrets: the existing CSC_* and APPLE_*, and
+  # .app.tar.gz + .sig (for the Tauri updater of the next versions). Secrets: the existing CSC_*, APPLE_* (optional: without
+  # them the app is signed but not notarized; Velm is staged unless CODEBOT_VELM_RELEASE is 0), and
   # TAURI_SIGNING_PRIVATE_KEY (+ TAURI_SIGNING_PRIVATE_KEY_PASSWORD). The updater public key is the repository
   # variable CODEBOT_UPDATER_PUBKEY (a public key, not a secret).
   build-macos-tauri:
@@ -245,6 +246,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the secrets and the updater key
+        id: secrets
         env:
           CSC_LINK_BASE64: ${{ secrets.CSC_LINK_BASE64 }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -255,12 +257,18 @@ jobs:
           UPDATER_PUBKEY: ${{ vars.CODEBOT_UPDATER_PUBKEY }}
         run: |
           missing=""
-          for name in CSC_LINK_BASE64 CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID TAURI_SIGNING_PRIVATE_KEY UPDATER_PUBKEY; do
+          for name in CSC_LINK_BASE64 CSC_KEY_PASSWORD TAURI_SIGNING_PRIVATE_KEY UPDATER_PUBKEY; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
             echo "::error::The Tauri release needs these secrets or variables, and they are empty:$missing (UPDATER_PUBKEY is the variable CODEBOT_UPDATER_PUBKEY)."
             exit 1
+          fi
+          if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "notarize=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The Apple notarization secrets are not set. The macOS app is signed but not notarized."
+            echo "notarize=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Install the Rust toolchain
@@ -311,23 +319,17 @@ jobs:
           bun crates/tauri-shell/tools/stage-voice-runtime.ts
           bun crates/tauri-shell/tools/verify-voice-runtime.ts .codebot-build/tauri-resources/voice/runtime
 
-      - name: Check the Velm commit
-        if: ${{ vars.CODEBOT_VELM_RELEASE == '1' && vars.VELM_REF == '' }}
-        run: |
-          echo "::error::CODEBOT_VELM_RELEASE is 1 and VELM_REF is empty. Set VELM_REF to a Velm commit that has web/embed.js."
-          exit 1
-
       - name: Check out Velm
-        if: ${{ vars.CODEBOT_VELM_RELEASE == '1' }}
+        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ibrahimbisen/Velm
-          ref: ${{ vars.VELM_REF }}
+          ref: ${{ vars.VELM_REF || 'main' }}
           path: velm
           persist-credentials: false
 
       - name: Build and stage Velm
-        if: ${{ vars.CODEBOT_VELM_RELEASE == '1' }}
+        if: ${{ vars.CODEBOT_VELM_RELEASE != '0' }}
         run: |
           (
             cd velm
@@ -343,9 +345,10 @@ jobs:
       - name: Build, sign and notarize the app
         working-directory: crates/tauri-shell
         env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Tauri notarizes only when all three are set, so they stay empty to ship signed-only.
+          APPLE_ID: ${{ steps.secrets.outputs.notarize == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_PASSWORD: ${{ steps.secrets.outputs.notarize == 'true' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ steps.secrets.outputs.notarize == 'true' && secrets.APPLE_TEAM_ID || '' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           CODEBOT_UPDATER_PUBKEY: ${{ vars.CODEBOT_UPDATER_PUBKEY }}
@@ -353,20 +356,25 @@ jobs:
         run: |
           jq -n --arg key "$CODEBOT_UPDATER_PUBKEY" '{plugins: {updater: {pubkey: $key}}}' > "$RUNNER_TEMP/updater-key.json"
           configs=(--config tauri.release.conf.json --config tauri.updater.conf.json --config "$RUNNER_TEMP/updater-key.json")
-          if [ "$VELM_RELEASE" = "1" ]; then configs+=(--config tauri.velm.conf.json); fi
+          if [ "$VELM_RELEASE" != "0" ]; then configs+=(--config tauri.velm.conf.json); fi
           cargo tauri build "${configs[@]}" --target aarch64-apple-darwin --bundles app
 
       - name: Check the signature, the notarization and the identity
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NOTARIZED: ${{ steps.secrets.outputs.notarize }}
         run: |
           app="target/aarch64-apple-darwin/release/bundle/macos/OpenBot Code.app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          spctl --assess --type execute --verbose=4 "$app"
-          xcrun stapler validate "$app"
+          if [ "$NOTARIZED" = "true" ]; then
+            spctl --assess --type execute --verbose=4 "$app"
+            xcrun stapler validate "$app"
+          else
+            echo "::warning::Skipping the Gatekeeper and staple checks: the app is signed but not notarized."
+          fi
           details="$(codesign -dvv "$app" 2>&1)"
           echo "$details"
-          echo "$details" | grep -q "TeamIdentifier=$APPLE_TEAM_ID"
+          if [ -n "$APPLE_TEAM_ID" ]; then echo "$details" | grep -q "TeamIdentifier=$APPLE_TEAM_ID"; fi
           echo "$details" | grep -q "Identifier=app.codebot.desktop"
 
       - name: Package the update files
