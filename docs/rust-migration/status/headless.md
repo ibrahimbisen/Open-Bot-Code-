@@ -62,14 +62,12 @@ Next steps, in order:
    ```
    `take_child` must run while the process has one thread (it calls `set_var`). Cargo.lock: the working tree has the
    `codebot-local-server` entry; CORE3 commits it.
-2. SRV2 (or whoever the manager assigns): a `TeamApi` (`crates/host/src/ports.rs`) whose `start()` listens on a loopback
-   port. Until then `start_loopback_only` gives `apiUrl: null` and a real child logs "CodeBot failed to start:" and
-   quits before READY. My side needs no change for it.
+2. Done by SRV2 (3b8aeb82b): `LoopbackTeamApi` (`crates/host/src/api_server.rs`) binds 127.0.0.1, so
+   `start_loopback_only` gives `apiUrl` and the child can reach READY. SRV2 also routes `listRemoteMembers` through
+   `AppServices::parent()` in the child. Not run yet with the real services (needs step 1).
 3. When 1 and 2 are in: build the shell (debug) and run `tools/smoke.sh <tauri-shell binary> $OBC/data/headless`
    with `CODEBOT_SHELL_TEST=1` and test keys. The probe triggers in the script then do nothing (the real services have
    no trigger folder): run only the READY and stop steps, or drive members/marketplace from a real agent call.
-4. Tell SRV2 `ParentApp::list_members` is wired (`AppServices::parent()`) so the child's `listRemoteMembers` can use it
-   (in the 03:58 entry's context; repeat if SRV2 asks).
 
 How to run the tests (from `$OBC/repo`, after `. $OBC/tools/env.sh`):
 - `$OBC/tools/heavy.sh cargo test -p codebot-local-server --offline`
@@ -146,11 +144,10 @@ How to run the tests (from `$OBC/repo`, after `. $OBC/tools/env.sh`):
 
 ## Open items (owners)
 
-- Team API server with a loopback port (p4-team): there is no owner yet. Until it exists, `start_loopback_only` gives
-  `apiUrl` null, so a real Rust child logs "CodeBot failed to start:" and quits before READY. Manager: assign it.
+- Team API server with a loopback port: served by SRV2 (`LoopbackTeamApi`, 3b8aeb82b); `/v1/events` sockets and the
+  route groups after the team front are SRV2's open gaps (`srv2.md`).
 - Publish fails with `error.host.webRtcNotConfigured` until the WebRTC gateway (S10) exists (SRV2).
 - `refresh_webhook_principal` and `reconnect_signal_ingress` do nothing until the `events` group makes them (SRV2).
-- SRV2: route `list_remote_members` through `AppServices::parent()` in the child.
 - CATALOG/MSG3: use `AppServices::marketplace_account()` in the skill and agent marketplace, the template catalog and
   the Slack/Discord connect starts.
 - RT-WIRE3: `AgentService::working_agents`. Agent events must be published as `("event", [AgentEvent])`.
