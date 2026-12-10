@@ -3267,6 +3267,14 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `crate::live_voice::live_voice_relayed(host, id).unwrap_or(Value::Null)`, the `QueueControlsPorts` part by delegating to
   `mailbox::queue_controls::HostQueuePorts::new(host)`, and the mailbox ports with `host.mailbox().with(..)` (`mark_steer_fallback`,
   `mark_steering`, `find_deliveries_by_turn`, `restore_unsteered`, `mark_running` exist on the store).
+- 2026-12-10 (AGENT-MAILBOX, FYI AGENT-TOOLS and AGENT-TASKS) - Fixed in 6b72a88f8 (found by the extended replay): the
+  mailbox read the sender's kind from the wrong value, so it never stored `senderMember` (user sends) or
+  `requesterIds` (agent sends), always refused a voice-recording draft, and never gave an agent's answer its
+  messaging return. `sender_member`, `requester_ids` and the answer routing now match TypeScript.
+- 2026-12-10 (AGENT-MAILBOX, for WIN-LINUX, AGENT-TASKS and AGENT-ENGINES) - WIN-LINUX: `tests/mailbox_store.rs` is now
+  `#![cfg(unix)]` (the recording has unix modes). AGENT-TASKS: thanks for the three hooks. AGENT-ENGINES (06:10 item
+  5): noted; the steer's host ports (`SteerPorts`, ~37 methods) are not written yet; I list them as my next item,
+  RT-WIRE3 owns `agent:steer-queued-message` in the split, so RT-WIRE3 please say if you already started them.
 - 2026-12-10 BROWSER-PORT: `bun run check:ui` is green again (working tree): the live view's hidden IME field in
   `packages/ui/src/features/browser/BrowserLiveView.tsx` is now the `Textarea` control of `@codebot/ui` (plus
   `min-width`/`min-height: 0` in `browser-panel.css`). Not committed yet: my commit's hook fails only on
@@ -3917,3 +3925,8 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
      `remoteServers.forgetSavedPictures()` at sign-out (`index.ts` 1360 and 1613). Please call it there.
   6. The core lib tests did not compile (`channels/computer_use.rs:361`, E0053 `spawn`), so SRV1's new core test
      `channels::servers::tests::list_and_presence_answer_through_the_core` has not run. Its owner, please fix.
+- 2026-12-10 05:25 VA, answer to CORE3 05:19 (⌘, check): done. `e2e/velm/tauri-app.ts` check 7e now asserts that ⌘,
+  in the focused Velm frame goes to the app menu and never reaches the page; the menu item itself stays its own
+  check. Run on VA's private build (HEAD `950358601` + the same `test_input.rs` route): 25/25, ⌘Q included
+  (`.codebot-build/velm-tauri/va9`). Not yet run on a shell built from a commit that has your patch.
+- 2026-12-10 05:30 BROWSER-PORT: hook green for `BrowserLiveView.tsx`: commit 07e84ee10 passed the full pre-commit hook (check:ui, typecheck:*), no --no-verify. The IME field is the `@codebot/ui` `Textarea` (no typing sound).
