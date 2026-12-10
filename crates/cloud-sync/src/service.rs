@@ -15,6 +15,8 @@ const POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 pub type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
 pub type SignOutHook = Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>;
+/// Electron's `registerSecretValue` of `@codebot/logging`: the app password of a saved account is hidden in logs.
+pub type SecretHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 #[derive(Clone)]
 struct Pending {
@@ -37,6 +39,7 @@ pub struct CloudSync {
     state: Mutex<State>,
     listeners: Mutex<Vec<(u64, Listener)>>,
     before_sign_out: Mutex<Vec<(u64, SignOutHook)>>,
+    secrets: Mutex<Option<SecretHook>>,
     ids: AtomicU64,
     scope: CancellationToken,
 }
@@ -62,6 +65,7 @@ impl CloudSync {
             state: Mutex::new(State::default()),
             listeners: Mutex::new(Vec::new()),
             before_sign_out: Mutex::new(Vec::new()),
+            secrets: Mutex::new(None),
             ids: AtomicU64::new(1),
             scope: CancellationToken::new(),
         })
@@ -83,9 +87,8 @@ impl CloudSync {
             tracing::warn!(cause, "The Cloud Sync file could not be read.");
             return;
         }
-        if self.store.read().is_none() {
-            return;
-        }
+        let Some(record) = self.store.read() else { return };
+        self.secret(&record.app_password);
         let this = Arc::clone(self);
         self.spawn(async move { this.check_access().await });
     }
@@ -133,6 +136,19 @@ impl CloudSync {
 
     pub fn off_changed(&self, id: u64) {
         lock(&self.listeners).retain(|(known, _)| *known != id);
+    }
+
+    /// Where the secrets go that Electron registers with `registerSecretValue`: the login poll token and the new app
+    /// password (`cloud-sync-login.ts`), the saved app password at `load` (`cloud-sync-service.ts`).
+    pub fn on_secret(&self, hook: SecretHook) {
+        *lock(&self.secrets) = Some(hook);
+    }
+
+    fn secret(&self, value: &str) {
+        let hook = lock(&self.secrets).clone();
+        if let Some(register) = hook {
+            register(value);
+        }
     }
 
     pub fn on_before_sign_out(&self, hook: SignOutHook) -> u64 {
@@ -187,7 +203,10 @@ impl CloudSync {
         self.emit();
         let started = login::start_login(self.fetch.as_ref(), &server_url, &pending.cancel).await;
         let login = match started {
-            Ok(login) => login,
+            Ok(login) => {
+                self.secret(&login.token);
+                login
+            }
             Err(failure) => {
                 self.fail(&pending, failure);
                 return Ok(self.status());
@@ -263,6 +282,7 @@ impl CloudSync {
             let Some(credentials) = login::poll_login(self.fetch.as_ref(), login, &pending.cancel).await? else {
                 continue;
             };
+            self.secret(&credentials.app_password);
             match self.save_sign_in(pending, &credentials).await {
                 Ok(true) => self.emit(),
                 Ok(false) => {

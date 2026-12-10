@@ -269,12 +269,6 @@ pub fn live_doc_excerpt(text: &str) -> Vec<Line> {
         }
     }
     end_line(&mut line, kind, &mut lines);
-                kind = if matches!(token_kind(&tag, true), Some(true)) { "heading" } else { "text" };
-            }
-            _ => {}
-        }
-    }
-    end_line(&mut line, kind, &mut lines);
     lines.truncate(LINE_LIMIT);
     lines
 }
@@ -290,6 +284,17 @@ mod tests {
 
     fn texts(lines: &[Line]) -> Vec<(&str, &str)> {
         lines.iter().map(|line| (line.kind, line.text.as_str())).collect()
+    }
+
+    #[test]
+    fn excerpts_match_the_typescript_ones() {
+        let fixture: Vec<(String, Vec<serde_json::Value>)> =
+            serde_json::from_str(include_str!("../../tests/fixtures/live-doc-excerpts.json")).unwrap();
+        assert!(fixture.len() > 30);
+        for (input, expected) in fixture {
+            let lines: Vec<serde_json::Value> = live_doc_excerpt(&input).iter().map(Line::json).collect();
+            assert_eq!(lines, expected, "{}", input.chars().take(200).collect::<String>());
+        }
     }
 
     #[test]

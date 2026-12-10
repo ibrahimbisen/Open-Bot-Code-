@@ -99,3 +99,79 @@ pub fn share_remove_input(value: &Value) -> Result<(String, String), String> {
     let path = share_path(&input)?;
     Ok((path, share_id(&input)?))
 }
+
+const MAX_PATH_LENGTH: usize = 4096;
+const MAX_FILE_ID_LENGTH: usize = 200;
+const MAX_VERSION_LENGTH: usize = 1024;
+const MAX_COORDINATE: f64 = 100_000.0;
+
+/// `decodeOpenInput` of `live-pages-handlers.ts`.
+pub fn live_page_open_input(value: &Value) -> Result<String, String> {
+    let input = object(value, "Invalid live page input.")?;
+    require_string(input.get("path"), "path", MAX_PATH_LENGTH)
+}
+
+/// `decodePreviewInput`.
+pub fn live_page_preview_input(value: &Value) -> Result<crate::live::previews::PreviewInput, String> {
+    let file_id = value
+        .as_object()
+        .and_then(|input| input.get("fileId"))
+        .and_then(Value::as_str)
+        .filter(|file_id| js::length(file_id) <= MAX_FILE_ID_LENGTH)
+        .ok_or_else(|| "Invalid live page preview input.".to_owned())?;
+    let input = object(value, "Invalid live page preview input.")?;
+    Ok(crate::live::previews::PreviewInput {
+        path: require_string(input.get("path"), "path", MAX_PATH_LENGTH)?,
+        file_id: file_id.to_owned(),
+        version: require_string(input.get("version"), "version", MAX_VERSION_LENGTH)?,
+    })
+}
+
+fn coordinate(value: Option<&Value>) -> Result<f64, String> {
+    value
+        .and_then(Value::as_f64)
+        .filter(|number| number.is_finite() && number.abs() <= MAX_COORDINATE)
+        .ok_or_else(|| "Invalid live page bounds.".to_owned())
+}
+
+/// `decodePlacement`: the bounds of the page, `None` to hide it.
+pub fn live_page_placement(value: &Value) -> Result<Option<crate::live::host::Bounds>, String> {
+    let input = object(value, "Invalid live page placement.")?;
+    match input.get("bounds") {
+        Some(Value::Null) => Ok(None),
+        Some(Value::Object(bounds)) => Ok(Some(crate::live::host::Bounds {
+            x: coordinate(bounds.get("x"))?,
+            y: coordinate(bounds.get("y"))?,
+            width: coordinate(bounds.get("width"))?,
+            height: coordinate(bounds.get("height"))?,
+        })),
+        _ => Err("Invalid live page bounds.".to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod live_page_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_live_page_inputs_are_decoded_like_the_handlers() {
+        assert_eq!(live_page_open_input(&json!({ "path": "/a.live" })), Ok("/a.live".to_owned()));
+        assert_eq!(live_page_open_input(&json!([])), Err("Invalid live page input.".to_owned()));
+        assert_eq!(live_page_open_input(&json!({ "path": "  " })), Err("path is required.".to_owned()));
+        assert_eq!(live_page_open_input(&json!({ "path": "x".repeat(4097) })), Err("path is too long.".to_owned()));
+        let preview = live_page_preview_input(&json!({ "path": "/a.live", "fileId": "", "version": "v" })).unwrap();
+        assert_eq!((preview.path.as_str(), preview.file_id.as_str(), preview.version.as_str()), ("/a.live", "", "v"));
+        for bad in [json!({ "path": "/a", "version": "v" }), json!({ "path": "/a", "fileId": "x".repeat(201), "version": "v" }), json!(null)] {
+            assert_eq!(live_page_preview_input(&bad).err(), Some("Invalid live page preview input.".to_owned()));
+        }
+        assert_eq!(live_page_preview_input(&json!({ "fileId": "1", "version": "v" })).err(), Some("path is required.".to_owned()));
+        assert_eq!(live_page_placement(&json!({ "bounds": null })), Ok(None));
+        let placed = live_page_placement(&json!({ "bounds": { "x": 1, "y": -2.5, "width": 100000, "height": 3 } })).unwrap().unwrap();
+        assert_eq!((placed.x, placed.y, placed.width, placed.height), (1.0, -2.5, 100_000.0, 3.0));
+        for bad in [json!({}), json!({ "bounds": [] }), json!({ "bounds": { "x": 1, "y": 1, "width": 100001, "height": 1 } }), json!({ "bounds": { "x": "1", "y": 1, "width": 1, "height": 1 } })] {
+            assert_eq!(live_page_placement(&bad), Err("Invalid live page bounds.".to_owned()));
+        }
+        assert_eq!(live_page_placement(&json!("x")), Err("Invalid live page placement.".to_owned()));
+    }
+}

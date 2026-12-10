@@ -126,7 +126,7 @@ pub fn parse_message(value: &Value) -> Option<Message> {
     Some(Message { kind, text: text.to_owned() })
 }
 
-fn random_hex(bytes: usize) -> String {
+pub(crate) fn random_hex(bytes: usize) -> String {
     let mut out = String::new();
     while out.len() < bytes * 2 {
         out.push_str(&uuid::Uuid::new_v4().simple().to_string());

@@ -1,3 +1,4 @@
+use super::drawing::{Picture, PreviewPage};
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use serde_json::Value;
@@ -83,7 +84,17 @@ pub trait NativeViews: Send + Sync {
     fn create_view(&self, origin: &str, kind: PageKind, events: Arc<dyn ViewEvents>) -> Option<Arc<dyn NativeView>>;
     fn focus_main(&self);
     fn watch_main_window(&self, listener: WindowListener);
-    async fn draw_preview(&self, html: String) -> Result<Option<String>, String>;
+    /// Draws a preview (Electron's `LivePagePreviewRenderer`): a hidden 1024x640 white view in its own ephemeral
+    /// session, no proxy, permissions and downloads refused, audio muted. It loads [`PreviewPage::url`], answering
+    /// the `codebot-live` scheme with [`PreviewPage::respond`] and filtering requests with
+    /// [`PreviewPage::allows_request`] and navigations with [`PreviewPage::allows_navigation`]; then it runs
+    /// [`SETTLE_SCRIPT`](super::previews::SETTLE_SCRIPT) and captures the page. `Ok(None)`: an empty capture. `Err`:
+    /// the view did not open, stopped, used more than
+    /// [`MEMORY_LIMIT_KB`](super::previews::MEMORY_LIMIT_KB) or was not drawn. The caller stops it after 8 s with
+    /// [`cancel_preview`](Self::cancel_preview).
+    async fn draw_preview(&self, page: Arc<PreviewPage>) -> Result<Option<Picture>, String>;
+    /// Electron's `NativeImage.toJPEG(quality)`.
+    fn encode_jpeg(&self, picture: &Picture, quality: u8) -> Option<Vec<u8>>;
     fn cancel_preview(&self);
     fn downloads_folder(&self) -> Option<PathBuf>;
 }
@@ -104,8 +115,12 @@ impl NativeViews for NoViews {
 
     fn watch_main_window(&self, _listener: WindowListener) {}
 
-    async fn draw_preview(&self, _html: String) -> Result<Option<String>, String> {
+    async fn draw_preview(&self, _page: Arc<PreviewPage>) -> Result<Option<Picture>, String> {
         Err("The preview window did not open.".into())
+    }
+
+    fn encode_jpeg(&self, _picture: &Picture, _quality: u8) -> Option<Vec<u8>> {
+        None
     }
 
     fn cancel_preview(&self) {}

@@ -1,10 +1,14 @@
 pub mod app_session;
 pub mod charsets;
 pub mod doc_session;
+pub mod drawing;
+pub mod excerpt;
 pub mod file;
 pub mod host;
 pub mod json;
 pub mod network;
+pub mod preview_cache;
+pub mod previews;
 pub mod scope;
 pub mod service;
 pub mod text;

@@ -5,8 +5,10 @@ use super::{Context, Group, SECRET_STORAGE_UNAVAILABLE};
 use codebot_bridge::protocol::{RpcError, code};
 use codebot_bridge::server::Registry;
 use codebot_cloud_sync::effects::AppShell;
+use codebot_cloud_sync::live::service::PageState;
 use codebot_cloud_sync::{App, AppConfig};
 use serde_json::{Value, json};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub const GROUP: Group = Group {
@@ -19,21 +21,44 @@ pub const GROUP: Group = Group {
 
 /// `TEARDOWN_ORDER.cloudSync` of `src/main/application-services.ts`.
 const TEARDOWN_CLOUD_SYNC: f64 = 106.9;
+/// `TEARDOWN_ORDER.livePages`: the live pages, then their previews.
+const TEARDOWN_LIVE_PAGES: f64 = 8.0;
 
-/// The Cloud Sync sign-in, the live pages and their shares of the app: one for the groups `cloudSync`, `livePages`
-/// and `livePageShares`.
+/// Electron's `editorPath`: packaged, `<resources>/live-editor`; a development run, `vendor/live-editor` of the
+/// repository (the resources folder is `<repository>/.codebot-build`).
+fn editor_folder(context: &Context) -> PathBuf {
+    match &context.resources {
+        Some(resources) if context.packaged => resources.join("live-editor"),
+        Some(resources) => resources.parent().unwrap_or(resources).join("vendor").join("live-editor"),
+        None => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../vendor/live-editor"),
+    }
+}
+
+/// The Cloud Sync sign-in, the live pages (with their keys and previews) and their shares of the app: one for the groups
+/// `cloudSync`, `livePages` and `livePageShares`.
 pub(crate) struct LiveApp(pub(crate) Arc<App>);
 
 /// The app's [`LiveApp`]: made at the first call, with the app's secret cipher and the shell's link opener.
 pub(crate) fn app(context: &Context) -> Arc<App> {
     let shared = context.shared(|context| {
-        let config = AppConfig::new(context.user_data.clone(), Arc::new(context.cipher(SECRET_STORAGE_UNAVAILABLE)));
+        let mut config =
+            AppConfig::new(context.user_data.clone(), Arc::new(context.cipher(SECRET_STORAGE_UNAVAILABLE)));
+        config.editor = editor_folder(context);
         config.effects.set(Arc::new(AppShell(context.services.clone())));
         let app = App::new(config);
+        app.cloud_sync.on_secret(Arc::new(|password: &str| {
+            codebot_runtime::redaction::register_secret_value(password, false);
+        }));
         let events = context.clone();
         app.cloud_sync.on_changed(Arc::new(move |status: &Value| events.emit("cloud-sync:changed", status.clone())));
+        let main_window = context.clone();
+        app.live_pages.on_changed(Arc::new(move |state: &PageState| {
+            main_window.emit_to_main_window("live-pages:changed", state.json());
+        }));
         let stopping = Arc::clone(&app);
         context.on_shutdown(TEARDOWN_CLOUD_SYNC, "Cloud Sync", move || async move { stopping.stop() });
+        let stopping = Arc::clone(&app);
+        context.on_shutdown(TEARDOWN_LIVE_PAGES, "the live pages", move || async move { stopping.stop_live_pages().await });
         if let Ok(runtime) = tokio::runtime::Handle::try_current() {
             let loading = Arc::clone(&app);
             runtime.spawn(async move { loading.ready().await });

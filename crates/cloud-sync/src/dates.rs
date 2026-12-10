@@ -13,7 +13,7 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let month_index = (month + 9) % 12;
     let day_of_year = (153 * month_index + 2) / 5;
     let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    era * 146_097 + day_of_era - 719_468 + day
+    era * 146_097 + day_of_era - 719_468 + day - 1
 }
 
 fn make_time(year: i64, month: i64, day: i64, clock: Clock) -> i64 {
@@ -405,6 +405,15 @@ mod tests {
             }
             assert_eq!(parse_in(&input, &UTC), expected, "{input}");
         }
+    }
+
+    #[test]
+    fn day_numbers_start_at_the_epoch() {
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(days_from_civil(2000, 3, 1), 11_017);
+        assert_eq!(days_from_civil(1969, 12, 31), -1);
+        assert_eq!(days_in_month(2024, 2), 29);
+        assert_eq!(days_in_month(1900, 2), 28);
     }
 
     #[test]
