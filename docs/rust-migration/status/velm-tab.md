@@ -374,7 +374,9 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   web view a wry child web view, whose `performKeyEquivalent:` answers NO, so the e2e's injected ⌘Q reaches the page
   only, never the menu or the quit monitor. Shown with a probe build and A/B runs (overlays off, no second start,
   no focused text field: all still fail). Request to the shell owners for `test_input.rs`: integration-health.md
-  (VA 04:45). Do not make the check pass by quitting through the menu.
+  (VA 04:45, 05:16). A patch that routes a ⌘ key as AppKit does (web view, then main menu, then `keyDown:`) is
+  tested on a private build: ⌘Q passes, 24/25, the one failure being "7e ⌘," (the menu takes it first and its
+  handler needs a focused window). Do not make the check pass by quitting through the menu.
 - Memory (velm-qa shell, debug build, a board of 13 items, median of 3): 492 to 517 MiB with the tab shown
   (WebContent about 370, GPU about 47, Networking 6, shell about 65, velmd 5 to 24), 425 to 471 MiB after 30 s
   hidden (0 frames while hidden), the first frame about 20 ms after showing again.
