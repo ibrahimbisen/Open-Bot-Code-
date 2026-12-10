@@ -26,6 +26,7 @@ pub mod background_processes;
 pub mod channels;
 pub mod channel_compact;
 pub mod queue_steer;
+pub mod reply_notifications;
 pub mod client_ports;
 pub mod client_reader;
 pub mod compaction;

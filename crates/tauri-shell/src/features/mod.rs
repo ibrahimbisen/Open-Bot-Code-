@@ -19,6 +19,7 @@ pub mod linux_desktop;
 pub mod logs;
 pub mod navigation;
 pub mod login_item;
+pub mod agent_replies;
 pub mod notifications;
 pub mod permissions;
 pub mod power;
@@ -303,6 +304,8 @@ pub fn start(app: &AppHandle, user_data: &Path) {
     }
     // `workflows.on("notice", forwardWorkflowNotice)`.
     workflow_notices::start(app);
+    // `forwardAgentEvent` -> `notifyAgentEvent`: a reply notifies when the app is not focused.
+    agent_replies::start(app);
     #[cfg(target_os = "macos")]
     keys::install(app);
     power::start(app);
