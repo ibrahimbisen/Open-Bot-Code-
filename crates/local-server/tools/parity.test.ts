@@ -2,7 +2,7 @@
 // The desktop app's real `LocalServers` (src/main/local-servers/local-servers.ts, real `spawn`) with two children: the
 // Rust probe (crates/local-server/src/bin/probe.rs, the child of the Tauri app with fake services) and the Electron
 // child's code as a probe (tools/ts-child.ts). Both run the same scenarios and must give the same transcript.
-//   ~/Developer/heavy-lock.sh cargo build -p codebot-local-server --bin codebot-local-server-probe
+//   $OBC/tools/heavy.sh cargo build -p codebot-local-server --bin codebot-local-server-probe
 //   CODEBOT_LOCAL_SERVER_PROBE_BIN=<target>/debug/codebot-local-server-probe PATH=<node 24>/bin:$PATH \
 //     node_modules/.bin/vitest run --config crates/local-server/tools/vitest.config.ts
 // Covered: the start (secret, data folder, READY, attach), publish, the members relay (answer, a failed read, a list
@@ -10,7 +10,7 @@
 // download, an account error, a refused method, the time limit), the WORKING delay, the stop, a crash and its restart,
 // a start that fails.
 import { type ChildProcess, type SpawnOptions, spawn as spawnProcess } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -203,7 +203,8 @@ function setUp(command: { executable: string; args: readonly string[] }, config:
   };
 }
 
-const calls = (log: Record<string, unknown>[]) => log.flatMap((entry) => (typeof entry.call === "string" ? [entry.call] : []));
+const calls = (log: Record<string, unknown>[]) =>
+  log.flatMap((entry) => (typeof entry.call === "string" ? [entry.call] : []));
 
 describe.each(CHILDREN)("the $name child with the desktop app's LocalServers", ({ name, command }) => {
   it("starts, publishes, relays the members and the marketplace, reports working agents and stops", async () => {

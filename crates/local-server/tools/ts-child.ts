@@ -8,15 +8,16 @@
 //   node --import tsx crates/local-server/tools/ts-child.ts --user-data-dir=<folder>   (CODEBOT_LOCAL_SERVER_PROBE=<dir>)
 // The 30 s and 60 s time limits of the relays are read by Effect through `setTimeout`; `membersTimeoutMs` and
 // `marketplaceTimeoutMs` of the config shorten exactly those two delays.
-import { appendFileSync, readdirSync, readFileSync, rmSync } from "node:fs";
+
 import { EventEmitter } from "node:events";
+import { appendFileSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Effect } from "effect";
 import {
+  formatLocalServerMembersRequest,
+  LOCAL_SERVER_ENVIRONMENT,
   LocalServerMarketplace,
   LocalServerMembers,
-  LOCAL_SERVER_ENVIRONMENT,
-  formatLocalServerMembersRequest,
   openLocalServerControl,
   reportLocalServerWorkingAgents,
   startLocalServerChild,

@@ -7,8 +7,26 @@
 // tests/base64.rs replays it against `codebot_local_server::marketplace::node_base64_decode`.
 const pieces = [
   ..."ABCXYZabcxyz0189+/-_",
-  "=", "==", " ", "\n", "\r\n", "\t", "!", ".", "*", "\u0000",
-  "é", "ÿ", "Ā", "Ł", "š", "Ľ", "İ", " ", "中", "😀",
+  "=",
+  "==",
+  " ",
+  "\n",
+  "\r\n",
+  "\t",
+  "!",
+  ".",
+  "*",
+  "\u0000",
+  "é",
+  "ÿ",
+  "Ā",
+  "Ł",
+  "š",
+  "Ľ",
+  "İ",
+  " ",
+  "中",
+  "😀",
 ];
 let seed = 7;
 const next = (limit) => {
@@ -16,8 +34,28 @@ const next = (limit) => {
   return seed % limit;
 };
 const cases = [
-  "", "a", "aGk=", "aGk", "aGVsbG8gd29ybGQ=", "aGVs bG8\n", "-_-_", "+/+/", "YQ==YQ==", "YQ=", "YQ", "Y", "aG=k",
-  "=aGk", "a=Gk", "YWJjZA===", "!!!!", "QUJDREVG\r\n", "aŁGk", "aĀbšc", "aGkĽk", "YWJjZ",
+  "",
+  "a",
+  "aGk=",
+  "aGk",
+  "aGVsbG8gd29ybGQ=",
+  "aGVs bG8\n",
+  "-_-_",
+  "+/+/",
+  "YQ==YQ==",
+  "YQ=",
+  "YQ",
+  "Y",
+  "aG=k",
+  "=aGk",
+  "a=Gk",
+  "YWJjZA===",
+  "!!!!",
+  "QUJDREVG\r\n",
+  "aŁGk",
+  "aĀbšc",
+  "aGkĽk",
+  "YWJjZ",
   Buffer.from("The quick brown fox jumps over the lazy dog").toString("base64"),
   Buffer.from([0, 255, 128, 64, 1, 2, 3]).toString("base64"),
 ];
