@@ -165,7 +165,7 @@ pub fn decode_scim_token(value: &Value) -> Decoded {
 pub fn decode_authorization_url(value: &Value) -> Result<String, AuthError> {
     let page = record(value, "company sign-in page")?;
     let text = required_string(page, "authorizationUrl")?;
-    let url = url::Url::parse(&text).map_err(|_| AuthError::Fetch(None).invalid_url())?;
+    let url = url::Url::parse(&text).map_err(|_| AuthError::message("Invalid URL"))?;
     if url.scheme() != "https" && url.scheme() != "http" {
         return Err(AuthError::message("Invalid company sign-in page."));
     }
@@ -245,7 +245,7 @@ fn zod_type(value: Option<&Value>) -> &'static str {
     }
 }
 
-fn zod_invalid_type(expected: &str, input: Option<&Value>, path: &[Value]) -> Value {
+pub(crate) fn zod_invalid_type(expected: &str, input: Option<&Value>, path: &[Value]) -> Value {
     json!({
         "expected": expected,
         "code": "invalid_type",
@@ -336,15 +336,8 @@ pub fn decode_account_sessions(value: &Value) -> Decoded {
     if issues.is_empty() { Ok(json!({ "sessions": out })) } else { Err(zod_error(&issues)) }
 }
 
-fn zod_error(issues: &[Value]) -> AuthError {
+pub(crate) fn zod_error(issues: &[Value]) -> AuthError {
     AuthError::Zod(serde_json::to_string_pretty(issues).unwrap_or_default())
-}
-
-impl AuthError {
-    /// `new URL(text)` threw: a `TypeError` "Invalid URL".
-    fn invalid_url(self) -> AuthError {
-        AuthError::message("Invalid URL")
-    }
 }
 
 #[cfg(test)]

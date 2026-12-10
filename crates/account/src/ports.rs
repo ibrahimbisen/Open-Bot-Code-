@@ -20,11 +20,11 @@ pub struct HostStartStatus {
 #[async_trait]
 pub trait AccountHost: Send + Sync {
     /// `host.getStatus().serverId`.
-    fn server_id(&self) -> Option<String>;
+    async fn server_id(&self) -> Option<String>;
     /// `host.getStatus().configured`.
-    fn configured(&self) -> bool;
+    async fn configured(&self) -> bool;
     /// `host.getMobileConnectHost()`.
-    fn mobile_connect_host(&self) -> Option<HostBinding>;
+    async fn mobile_connect_host(&self) -> Option<HostBinding>;
     /// `host.configure({ serverName })`.
     async fn configure(&self, server_name: &str) -> Result<(), AuthError>;
     /// `host.start()`.
@@ -45,13 +45,13 @@ pub struct NoHost;
 
 #[async_trait]
 impl AccountHost for NoHost {
-    fn server_id(&self) -> Option<String> {
+    async fn server_id(&self) -> Option<String> {
         None
     }
-    fn configured(&self) -> bool {
+    async fn configured(&self) -> bool {
         false
     }
-    fn mobile_connect_host(&self) -> Option<HostBinding> {
+    async fn mobile_connect_host(&self) -> Option<HostBinding> {
         None
     }
     async fn configure(&self, _server_name: &str) -> Result<(), AuthError> {
@@ -62,5 +62,55 @@ impl AccountHost for NoHost {
     }
     async fn refresh_registration(&self) -> Result<(), AuthError> {
         Err(AuthError::message(crate::texts::APP_NOT_READY))
+    }
+}
+
+/// The host of the shared services (`AppServices::host`, SRV2's `HostService`), read at each call.
+pub struct ServicesHost(pub codebot_app_services::AppServices);
+
+fn reported(error: codebot_app_services::ServiceError) -> AuthError {
+    AuthError::Reported { message: error.message, reference: error.reference }
+}
+
+#[async_trait]
+impl AccountHost for ServicesHost {
+    async fn server_id(&self) -> Option<String> {
+        let status = self.0.host().get_status().await.ok()?;
+        status.get("serverId").and_then(serde_json::Value::as_str).map(str::to_owned)
+    }
+    async fn configured(&self) -> bool {
+        let status = self.0.host().get_status().await;
+        status.is_ok_and(|status| status.get("configured") == Some(&serde_json::Value::Bool(true)))
+    }
+    async fn mobile_connect_host(&self) -> Option<HostBinding> {
+        HostBinding::from_value(&self.0.host().get_mobile_connect_host().await?)
+    }
+    async fn configure(&self, server_name: &str) -> Result<(), AuthError> {
+        let input = serde_json::json!({ "serverName": server_name });
+        self.0.host().configure(input, false).await.map(|_| ()).map_err(reported)
+    }
+    async fn start(&self) -> Result<HostStartStatus, AuthError> {
+        let status = self.0.host().start(false).await.map_err(reported)?;
+        let text = |name: &str| status.get(name).and_then(serde_json::Value::as_str).map(str::to_owned);
+        Ok(HostStartStatus {
+            server_id: text("serverId"),
+            phase: text("phase").unwrap_or_default(),
+            api_online: status.get("apiOnline") == Some(&serde_json::Value::Bool(true)),
+            api_url: text("apiUrl"),
+            message: text("message"),
+        })
+    }
+    async fn refresh_registration(&self) -> Result<(), AuthError> {
+        self.0.host().refresh_registration().await.map_err(reported)
+    }
+}
+
+/// The browser of the shared services: `shell.openExternal(url)` (`AppServices::shell`, read at each call).
+pub struct ServicesBrowser(pub codebot_app_services::AppServices);
+
+#[async_trait]
+impl SignInBrowser for ServicesBrowser {
+    async fn open(&self, url: &str) -> Result<(), String> {
+        self.0.shell().open_external(url).await.map_err(|error| error.message)
     }
 }

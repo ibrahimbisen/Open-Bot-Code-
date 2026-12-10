@@ -24,6 +24,10 @@ use crate::records::{self, Decoded};
 use crate::sign_in::{self, COMPANY_SIGN_IN_WAIT, Params, SignInFailure};
 use crate::texts;
 
+mod remote;
+
+pub use remote::RelayCaller;
+
 pub const CENTRAL_AUTH_FILE: &str = "codebot-central-auth-v1.bin";
 pub const UNCONFIGURED_API_URL: &str = "http://account-service.invalid";
 const HOST_ID_HEADER: &str = "X-CodeBot-Host";
@@ -189,6 +193,7 @@ struct Shared {
     mobile_connect_api_url: Option<String>,
     configured: bool,
     browser: Option<Arc<dyn SignInBrowser>>,
+    remote_ticket_jwks: Option<Value>,
 }
 
 impl Shared {
@@ -314,7 +319,7 @@ fn error_name(error: &AuthError) -> &'static str {
         AuthError::Timeout => "TimeoutError",
         AuthError::Zod(_) => "ZodError",
         AuthError::Api(_) => "AuthApiError",
-        AuthError::NetworkBlocked(_) | AuthError::Message(_) => "Error",
+        AuthError::NetworkBlocked(_) | AuthError::Message(_) | AuthError::Reported { .. } => "Error",
     }
 }
 
@@ -349,6 +354,7 @@ impl CentralAuth {
             mobile_connect_api_url: options.mobile_connect_api_url.clone(),
             configured,
             browser: None,
+            remote_ticket_jwks: None,
         };
         Self {
             inner: Arc::new(Inner {
@@ -470,12 +476,15 @@ impl CentralAuth {
             shared.state_version += 1;
             write
         };
-        if write && self.inner.cipher.can_persist() {
+        if write {
             let auth = self.clone();
             let owned = self.owned();
             tokio::spawn(async move {
                 let _owned = owned;
-                let _ = auth.write_stored_session(false).await;
+                let cipher = Arc::clone(&auth.inner.cipher);
+                if blocking(move || cipher.can_persist()).await {
+                    let _ = auth.write_stored_session(false).await;
+                }
             });
         }
         let listeners: Vec<Listener> =
@@ -501,8 +510,6 @@ impl CentralAuth {
         user
     }
 
-    // ---- Requests ----------------------------------------------------------------------------------------------
-
     /// `#requestEffect(path, init, decoder, timeoutMs)` through the transport of the manager (`notConfiguredGuard`,
     /// `detectBlockingNetwork`, `accountServiceFetch`).
     pub async fn request<T>(
@@ -522,6 +529,10 @@ impl CentralAuth {
 
     /// The transport call of a request: the response, or the error `fetch` throws.
     async fn fetch(&self, path: &str, init: Init, timeout: Duration) -> Result<Response, AuthError> {
+        self.fetch_with(path, init, timeout, false).await
+    }
+
+    async fn fetch_with(&self, path: &str, init: Init, timeout: Duration, redirect_error: bool) -> Result<Response, AuthError> {
         let (base, configured) = {
             let shared = self.shared();
             (shared.api_url.clone(), shared.configured)
@@ -533,6 +544,7 @@ impl CentralAuth {
         let mut request = Request::new(init.method, url, timeout);
         request.headers = init.headers;
         request.body = init.body;
+        request.redirect_error = redirect_error;
         let blocked = || {
             let base = self.shared().api_url.clone();
             let host = url::Url::parse(&base)
@@ -568,15 +580,17 @@ impl CentralAuth {
         timeout: Option<Duration>,
         decode: impl FnOnce(Value, &Response) -> Result<T, AuthError>,
     ) -> Result<T, AuthError> {
-        let Some(token) = self.shared().session_token.clone() else {
+        let token = self.shared().session_token.clone();
+        let Some(token) = token else {
             return Err(ApiError::sign_in_required().into());
         };
         let init = init.with_header("Authorization", &format!("Bearer {token}"));
         let result = self.request(path, init, timeout.unwrap_or(DEFAULT_TIMEOUT), decode).await;
-        if let Err(error) = &result {
-            if error.is_api_status(401) && path != "/v1/auth/logout" {
-                self.end_revoked_session(&token, path == "/v1/me").await;
-            }
+        if let Err(error) = &result
+            && error.is_api_status(401)
+            && path != "/v1/auth/logout"
+        {
+            self.end_revoked_session(&token, path == "/v1/me").await;
         }
         result
     }
@@ -594,7 +608,8 @@ impl CentralAuth {
     /// `downloadAuthorized(path, timeoutMs = 30_000)`.
     pub async fn download_authorized(&self, path: &str, timeout: Option<Duration>) -> Result<Vec<u8>, AuthError> {
         let _owned = self.owned();
-        let Some(token) = self.shared().session_token.clone() else {
+        let token = self.shared().session_token.clone();
+        let Some(token) = token else {
             return Err(ApiError::sign_in_required().into());
         };
         let init = Init::method("GET").with_header("Authorization", &format!("Bearer {token}"));
@@ -676,23 +691,25 @@ impl CentralAuth {
         }
     }
 
-    // ---- Start and retry ---------------------------------------------------------------------------------------
-
     /// `initialize()`: one run at a time; callers during a run get its result.
     pub async fn initialize(&self) -> Value {
-        let pending = {
+        let (pending, running) = {
             let mut shared = self.shared();
-            if let Some(running) = shared.initialization.clone() {
-                drop(shared);
-                return running.wait().await;
+            match shared.initialization.clone() {
+                Some(running) => (running, true),
+                None => {
+                    let pending = Deferred::new();
+                    shared.initialization = Some(pending.clone());
+                    if let Some((_, timer)) = shared.unavailable_retry_timer.take() {
+                        timer.abort();
+                    }
+                    (pending, false)
+                }
             }
-            let pending = Deferred::new();
-            shared.initialization = Some(pending.clone());
-            if let Some((_, timer)) = shared.unavailable_retry_timer.take() {
-                timer.abort();
-            }
-            pending
         };
+        if running {
+            return pending.wait().await;
+        }
         let auth = self.clone();
         let owned = self.owned();
         let run = pending.clone();
@@ -728,18 +745,19 @@ impl CentralAuth {
         let cipher = Arc::clone(&self.inner.cipher);
         if blocking(move || cipher.can_persist()).await {
             let mut stage = Stage::Read;
-            if let Err(failure) = self.restore_from_file(&mut stage).await {
-                if !failure.missing {
-                    self.shared().forget_session();
-                    failure.log("The stored account session could not be restored.", stage);
-                    let cipher = Arc::clone(&self.inner.cipher);
-                    keyring_changed = stage == Stage::Decrypt && blocking(move || cipher.keyring_changed()).await;
-                }
+            if let Err(failure) = self.restore_from_file(&mut stage).await
+                && !failure.missing
+            {
+                self.shared().forget_session();
+                failure.log("The stored account session could not be restored.", stage);
+                let cipher = Arc::clone(&self.inner.cipher);
+                keyring_changed = stage == Stage::Decrypt && blocking(move || cipher.keyring_changed()).await;
             }
         } else {
             tracing::warn!(target: "central-auth", "The stored account session was not read: secure storage is unavailable.");
         }
-        let Some(token) = self.shared().session_token.clone() else {
+        let token = self.shared().session_token.clone();
+        let Some(token) = token else {
             self.startup_request("/health/live", None, records::decode_health).await?;
             let state = if keyring_changed {
                 json!({ "status": "signed_out", "reason": "keyring_changed" })
@@ -821,10 +839,10 @@ impl CentralAuth {
             self.schedule_unavailable_retry(None);
             return self.set_state(json!({ "status": "error", "issue": { "code": "auth_api_unavailable", "message": text } }));
         }
-        if let AuthError::Api(api) = &error {
-            if api.status < 500 {
-                return self.set_state(json!({ "status": "error", "issue": auth_api_issue(api) }));
-            }
+        if let AuthError::Api(api) = &error
+            && api.status < 500
+        {
+            return self.set_state(json!({ "status": "error", "issue": auth_api_issue(api) }));
         }
         let (message, reference) = service_unavailable_text(&error);
         self.schedule_unavailable_retry(Some(&error));
@@ -866,16 +884,18 @@ impl CentralAuth {
         let auth = self.clone();
         let task = tokio::spawn(async move {
             tokio::time::sleep(wait).await;
-            {
-                let mut shared = auth.shared();
-                if shared.unavailable_retry_timer.as_ref().is_some_and(|(current, _)| *current == id) {
-                    shared.unavailable_retry_timer = None;
-                }
-            }
+            auth.clear_retry_timer(id);
             let _owned = auth.owned();
             auth.unavailable_retry().await;
         });
         shared.unavailable_retry_timer = Some((id, task.abort_handle()));
+    }
+
+    fn clear_retry_timer(&self, id: u64) {
+        let mut shared = self.shared();
+        if shared.unavailable_retry_timer.as_ref().is_some_and(|(current, _)| *current == id) {
+            shared.unavailable_retry_timer = None;
+        }
     }
 
     async fn unavailable_retry(&self) {
@@ -898,16 +918,14 @@ impl CentralAuth {
         if blocked(self) {
             return;
         }
-        if let Err(error) = probe {
-            if matches!(error, AuthError::NetworkBlocked(_)) || is_transient_startup_error(&error) {
-                self.schedule_unavailable_retry(Some(&error));
-                return;
-            }
+        if let Err(error) = probe
+            && (matches!(error, AuthError::NetworkBlocked(_)) || is_transient_startup_error(&error))
+        {
+            self.schedule_unavailable_retry(Some(&error));
+            return;
         }
         self.initialize().await;
     }
-
-    // ---- Profile -----------------------------------------------------------------------------------------------
 
     /// `stopProfileRefresh()`.
     pub fn stop_profile_refresh(&self) {
@@ -917,18 +935,26 @@ impl CentralAuth {
     /// `refreshProfile()`: the account's profile again from `/v1/me`; failures keep the state.
     pub async fn refresh_profile(&self) -> Value {
         let _owned = self.owned();
-        let (pending, version, token, generation, user) = {
+        let start = {
             let mut shared = self.shared();
             if let Some(running) = shared.profile_refresh.clone() {
-                drop(shared);
-                return running.wait().await;
+                Err(Some(running))
+            } else {
+                match (shared.session_token.clone(), shared.status() == "signed_in") {
+                    (Some(token), true) => {
+                        let pending = Deferred::new();
+                        shared.profile_refresh = Some(pending.clone());
+                        let user = shared.state.get("user").cloned().unwrap_or(Value::Null);
+                        Ok((pending, shared.state_version, token, shared.profile_refresh_generation, user))
+                    }
+                    _ => Err(None),
+                }
             }
-            let token = shared.session_token.clone();
-            let (Some(token), "signed_in") = (token, shared.status()) else { return shared.state.clone() };
-            let pending = Deferred::new();
-            shared.profile_refresh = Some(pending.clone());
-            let user = shared.state.get("user").cloned().unwrap_or(Value::Null);
-            (pending, shared.state_version, token, shared.profile_refresh_generation, user)
+        };
+        let (pending, version, token, generation, user) = match start {
+            Ok(start) => start,
+            Err(Some(running)) => return running.wait().await,
+            Err(None) => return self.get_state(),
         };
         let state = self.refresh_profile_work(version, &token, generation, &user).await;
         self.shared().profile_refresh = None;
@@ -960,8 +986,6 @@ impl CentralAuth {
         self.set_state(json!({ "status": "signed_in", "user": resolved }))
     }
 
-    // ---- Settings ----------------------------------------------------------------------------------------------
-
     /// `setApiUrl(apiUrl)`: a new account service signs this device out.
     pub async fn set_api_url(&self, api_url: Option<&str>) -> Result<Value, AuthError> {
         let _owned = self.owned();
@@ -987,8 +1011,6 @@ impl CentralAuth {
         }
         Ok(self.set_state(json!({ "status": "signed_out" })))
     }
-
-    // ---- Browser sign-in ---------------------------------------------------------------------------------------
 
     fn end_company_sign_in(&self) {
         if let Some(cancel) = self.shared().company_sign_in_cancel.take() {
@@ -1120,8 +1142,6 @@ impl CentralAuth {
         Ok(user)
     }
 
-    // ---- Stored session ----------------------------------------------------------------------------------------
-
     /// `#writeStoredSession({ required })`: one write at a time; a write always runs to its end.
     async fn write_stored_session(&self, required: bool) -> Result<(), AuthError> {
         let auth = self.clone();
@@ -1134,7 +1154,8 @@ impl CentralAuth {
     }
 
     async fn write_stored_session_now(&self, required: bool) -> Result<(), AuthError> {
-        let Some(token) = self.shared().session_token.clone() else { return Ok(()) };
+        let token = self.shared().session_token.clone();
+        let Some(token) = token else { return Ok(()) };
         let path = self.inner.storage_path.clone();
         let cipher = Arc::clone(&self.inner.cipher);
         if !blocking(move || cipher.can_persist()).await {
@@ -1223,8 +1244,6 @@ impl CentralAuth {
         Ok(())
     }
 
-    // ---- Account -----------------------------------------------------------------------------------------------
-
     /// `logout()`.
     pub async fn logout(&self) -> Result<Value, AuthError> {
         let _owned = self.owned();
@@ -1294,8 +1313,6 @@ impl CentralAuth {
             })?;
         Ok(self.update_user_field(&token, "chatColor", user.get("chatColor").cloned().unwrap_or(Value::Null)))
     }
-
-    // ---- Mobile Connect ----------------------------------------------------------------------------------------
 
     /// `createMobileConnect(host)`: a ticket for the QR code, with its end in this computer's clock.
     pub async fn create_mobile_connect(&self, host: &HostBinding) -> Result<Value, AuthError> {
@@ -1419,8 +1436,6 @@ impl CentralAuth {
         self.authorized_request(&path, Init::method("DELETE"), None, |_, _| Ok(())).await
     }
 
-    // ---- Company sign-in ---------------------------------------------------------------------------------------
-
     /// `companySignInSettings(hostId)`.
     pub async fn company_sign_in_settings(&self, host_id: &str) -> Result<Value, AuthError> {
         let _owned = self.owned();
@@ -1430,7 +1445,8 @@ impl CentralAuth {
     /// `testCompanySignIn(hostId, input)`: the provider's page in the browser; the answer is the tested email.
     pub async fn test_company_sign_in(&self, host_id: &str, input: &Value) -> Result<Value, AuthError> {
         let _owned = self.owned();
-        let Some(browser) = self.shared().browser.clone() else {
+        let browser = self.shared().browser.clone();
+        let Some(browser) = browser else {
             return Err(company_sign_in_error("company_sign_in_unavailable").into());
         };
         self.end_company_sign_in_test();
@@ -1500,8 +1516,6 @@ impl CentralAuth {
         self.authorized(&path, Init::method("GET"), records::decode_company_sign_in_settings).await
     }
 
-    // ---- Ownership transfers -----------------------------------------------------------------------------------
-
     /// `incomingOwnerTransfers()`.
     pub async fn incoming_owner_transfers(&self) -> Result<Value, AuthError> {
         let _owned = self.owned();
@@ -1543,8 +1557,6 @@ impl CentralAuth {
         self.authorized(&path, Init::method("DELETE"), records::decode_void).await.map(|_| ())
     }
 
-    // ---- Host credentials --------------------------------------------------------------------------------------
-
     /// `#hostMachineToken(hostId)`.
     pub fn host_machine_token(&self, host_id: &str) -> Result<String, AuthError> {
         self.shared().host_token(host_id).ok_or_else(|| AuthError::message(texts::HOST_CREDENTIAL_UNAVAILABLE))
@@ -1585,8 +1597,6 @@ impl CentralAuth {
         }
     }
 
-    // ---- End ---------------------------------------------------------------------------------------------------
-
     /// `dispose()`: timers and sign-ins end; the running operations and the last session write finish.
     pub async fn dispose(&self) {
         self.shared().disposed = true;
@@ -1618,8 +1628,9 @@ fn restore_stored_session(shared: &mut Shared, value: &str) -> Result<(), AuthEr
         return Ok(());
     }
     let stored = serde_json::from_str::<Value>(value).map_err(|_| AuthError::Syntax(crate::json_errors::v8_json_error(value)))?;
-    let token = match (&stored, stored.get("version").and_then(Value::as_f64), stored.get("sessionToken").and_then(Value::as_str)) {
-        (Value::Object(_), Some(version), Some(token)) if version == 2.0 => token.to_owned(),
+    let version_two = stored.get("version").and_then(Value::as_f64) == Some(2.0);
+    let token = match stored.get("sessionToken").and_then(Value::as_str) {
+        Some(token) if stored.is_object() && version_two => token.to_owned(),
         _ => return Err(AuthError::message("Invalid protected account session.")),
     };
     shared.session_token = Some(token.clone());

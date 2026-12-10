@@ -8,6 +8,7 @@ enum Failure {
     End,
     Token(usize),
     Number(usize),
+    Trailing(usize),
     At(&'static str, usize),
 }
 
@@ -190,7 +191,7 @@ pub fn v8_json_error(text: &str) -> String {
         Ok(()) => {
             scanner.skip_space();
             match scanner.peek() {
-                Some(_) => Failure::At("Unexpected non-whitespace character after JSON", scanner.pos),
+                Some(_) => Failure::Trailing(scanner.pos),
                 None => return "Unexpected end of JSON input".to_owned(),
             }
         }
@@ -199,12 +200,13 @@ pub fn v8_json_error(text: &str) -> String {
     let chars = &scanner.chars;
     let at = |pos: usize| {
         let (line, column) = line_column(chars, pos);
-        format!("in JSON at position {} (line {line} column {column})", utf16_offset(chars, pos))
+        format!("at position {} (line {line} column {column})", utf16_offset(chars, pos))
     };
     match failure {
         Failure::End => "Unexpected end of JSON input".to_owned(),
-        Failure::Number(pos) => format!("Unexpected number {}", at(pos)),
-        Failure::At(what, pos) => format!("{what} {}", at(pos)),
+        Failure::Number(pos) => format!("Unexpected number in JSON {}", at(pos)),
+        Failure::Trailing(pos) => format!("Unexpected non-whitespace character after JSON {}", at(pos)),
+        Failure::At(what, pos) => format!("{what} in JSON {}", at(pos)),
         Failure::Token(_) if SPECIAL.contains(&text) => format!("\"{text}\" is not valid JSON"),
         Failure::Token(pos) => unexpected_token(chars, pos),
     }

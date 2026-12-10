@@ -156,10 +156,10 @@ pub fn normalize_message(text: &str) -> String {
 
 /// The part of `errorReference(error)` that reads an `Error`'s message (an `Error` named `Error` without a code).
 pub fn message_reference(text: &str) -> Option<String> {
-    if let Some(carried) = REFERENCE_CARRIER.captures(text).and_then(|c| c.get(1)) {
-        if safe_reference(carried.as_str()) {
-            return Some(carried.as_str().to_owned());
-        }
+    if let Some(carried) = REFERENCE_CARRIER.captures(text).and_then(|c| c.get(1))
+        && safe_reference(carried.as_str())
+    {
+        return Some(carried.as_str().to_owned());
     }
     let message = normalize_message(text);
     let token = ERRNO

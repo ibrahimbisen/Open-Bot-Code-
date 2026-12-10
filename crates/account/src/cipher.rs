@@ -41,7 +41,12 @@ impl AppSessionCipher {
             host: HostState { ready: true, available: None },
             unavailable_message: texts::MAC_SECURE_STORAGE_UNAVAILABLE.to_owned(),
         };
-        Self { cipher: AppCipher::open(&params), made_key_file: AtomicBool::new(false), calls: Mutex::new(()) }
+        Self::from_cipher(AppCipher::open(&params))
+    }
+
+    /// The app's cipher as the core makes it (`channels::Context::cipher(MAC_SECURE_STORAGE_UNAVAILABLE)`).
+    pub fn from_cipher(cipher: AppCipher) -> Self {
+        Self { cipher, made_key_file: AtomicBool::new(false), calls: Mutex::new(()) }
     }
 
     /// Electron's flag stays set for the life of the process; the Rust storage gives it once.

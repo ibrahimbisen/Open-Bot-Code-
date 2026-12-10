@@ -41,7 +41,7 @@ impl HostBinding {
 }
 
 /// `isMobileConnectDevelopmentHost(hostname)`.
-fn is_development_host(hostname: &str) -> bool {
+pub(crate) fn is_development_host(hostname: &str) -> bool {
     if hostname == "127.0.0.1" || hostname == "localhost" {
         return true;
     }
@@ -115,14 +115,14 @@ fn is_published(status: &HostStartStatus) -> bool {
 
 /// `publishMobileConnectHost(host)`.
 async fn publish(host: &dyn AccountHost) -> Result<HostBinding, AuthError> {
-    if !host.configured() {
+    if !host.configured().await {
         host.configure("OpenBot Code").await?;
     }
     let status = host.start().await?;
     if !is_published(&status) {
         return Err(AuthError::Message(status.message.unwrap_or_else(|| texts::HOST_MOBILE_CONNECT_PUBLISH_FAILED.to_owned())));
     }
-    match host.mobile_connect_host() {
+    match host.mobile_connect_host().await {
         Some(binding) if Some(&binding.host_id) == status.server_id.as_ref() => Ok(binding),
         _ => Err(AuthError::message(texts::HOST_MOBILE_CONNECT_HOST_CHANGED)),
     }

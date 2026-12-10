@@ -58,6 +58,8 @@ pub enum AuthError {
     Message(String),
     /// A `ZodError` with its message.
     Zod(String),
+    /// The error of another service of the app (the host), with the reference the renderer gets.
+    Reported { message: String, reference: Option<String> },
 }
 
 pub const TIMEOUT_MESSAGE: &str = "The operation was aborted due to timeout";
@@ -85,6 +87,7 @@ impl AuthError {
             Self::NetworkBlocked(text) | Self::Syntax(text) | Self::Message(text) | Self::Zod(text) => text.clone(),
             Self::Fetch(_) => "fetch failed".to_owned(),
             Self::Timeout => TIMEOUT_MESSAGE.to_owned(),
+            Self::Reported { message, .. } => message.clone(),
         }
     }
 
@@ -105,6 +108,7 @@ impl AuthError {
             Self::Zod(text) => js::message_reference(text).or_else(|| Some("error/ZodError".to_owned())),
             Self::NetworkBlocked(text) | Self::Message(text) => js::message_reference(text),
             Self::Fetch(_) | Self::Syntax(_) => None,
+            Self::Reported { reference, .. } => reference.clone(),
         }
     }
 
@@ -167,7 +171,11 @@ pub fn service_unavailable_text(error: &AuthError) -> (String, Option<String>) {
             let errno = code.as_deref().filter(|code| is_errno_like(code));
             (texts::SERVICE_UNREACHABLE.to_owned(), js::reference_from(&["auth", "network", errno.unwrap_or("")]))
         }
-        AuthError::Syntax(_) | AuthError::Message(_) | AuthError::Zod(_) | AuthError::NetworkBlocked(_) => {
+        AuthError::Syntax(_)
+        | AuthError::Message(_)
+        | AuthError::Zod(_)
+        | AuthError::NetworkBlocked(_)
+        | AuthError::Reported { .. } => {
             (texts::SERVICE_UNAVAILABLE.to_owned(), Some("auth/unavailable".to_owned()))
         }
     }
