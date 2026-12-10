@@ -243,9 +243,12 @@ export function appIpcHandlers({
       openUrl: payloadHandler(stringPayload("URL", INPUT_LIMITS.browserUrl), (url) => openHttpLink(url, openLink)),
       openHtmlInBrowser: payloadHandler(stringPayload("HTML", INPUT_LIMITS.htmlBrowserCopy), openHtmlInBrowser),
       getExternalLinkPreference: handler(() => externalLinkPreference.get()),
-      setExternalLinkPreference: payloadHandler(parseExternalLinkPreference, (parsed) =>
-        runCauseEffect(externalLinkPreference.set(parsed)),
-      ),
+      setExternalLinkPreference: payloadHandler(parseExternalLinkPreference, async (parsed) => {
+        const { target } = parsed;
+        if (target.kind === "app" && !(await runCauseEffect(externalLinks.isKnownApp(target.path))))
+          throw new Error("That app was not chosen here. Choose it again.");
+        return runCauseEffect(externalLinkPreference.set(parsed));
+      }),
       listExternalLinkBrowsers: handler(() => runCauseEffect(externalLinks.listBrowsers())),
       chooseExternalLinkApp: handler(async (): Promise<ExternalLinkBrowser | null> => {
         const mainWindow = getMainWindow();
@@ -263,6 +266,7 @@ export function appIpcHandlers({
           ? await dialog.showOpenDialog(mainWindow, options)
           : await dialog.showOpenDialog(options);
         const path = result.canceled ? undefined : result.filePaths[0];
+        if (path) externalLinks.remember(path);
         return path ? { name: externalLinkAppName(path), path } : null;
       }),
       openChatWindow: payloadHandler(parseChatWindowTarget, openChatWindow),

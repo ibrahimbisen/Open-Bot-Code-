@@ -490,6 +490,17 @@ function invokeAgentForServer<Input, Result>(
   return ipcRenderer.invoke(endpoint.channel, request).then(decode);
 }
 
+/**
+ * W-17: a real dropped `File` gives a path only here (a page cannot forge one); main answers with an opaque id that
+ * only this window can use. The page and the rest of the renderer see the id where a path used to be.
+ */
+async function grantedPathForFile(file: File): Promise<string> {
+  const path = webUtils.getPathForFile(file);
+  if (!path) return "";
+  const id = await ipcRenderer.invoke(IPC_ENDPOINTS.fileGrants.grantFile.channel, path);
+  return typeof id === "string" ? id : "";
+}
+
 function listen(endpoint: EventEndpoint, onValue: (value: unknown) => void): () => void {
   const handler = (_event: Electron.IpcRendererEvent, value: unknown) => onValue(value);
   ipcRenderer.on(endpoint.channel, handler);
@@ -620,7 +631,7 @@ async function runAttachmentImport(
   try {
     const input: ImportAttachmentsInput = { paths: [], data: [], requestId };
     for (const { file, name } of named) {
-      const path = webUtils.getPathForFile(file);
+      const path = await grantedPathForFile(file);
       if (path) input.paths.push(path);
       else {
         input.data.push({
@@ -1648,7 +1659,7 @@ const codebotApi: CodeBotDesktopApi = {
       revealAgentInstructions: decodeVoid,
     }),
     addDroppedAgentFolder: async (agentId, folder) => {
-      const path = webUtils.getPathForFile(folder);
+      const path = await grantedPathForFile(folder);
       if (!path)
         return {
           outcome: "refused",
@@ -1717,7 +1728,7 @@ const codebotApi: CodeBotDesktopApi = {
     sendLiveViewInput: (input) =>
       ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.sendLiveViewInput.channel, input).then(decodeVoid),
     dropLiveViewFiles: async (files, at) => {
-      const paths = files.map((file) => webUtils.getPathForFile(file)).filter((path) => path !== "");
+      const paths = (await Promise.all(files.map((file) => grantedPathForFile(file)))).filter((path) => path !== "");
       return decodeVoid(
         await ipcRenderer.invoke(IPC_ENDPOINTS.browserInput.dropLiveViewFiles.channel, { paths, ...at }),
       );

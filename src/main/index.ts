@@ -63,6 +63,7 @@ import {
 } from "./development-profile";
 import { tintDevelopmentIcon } from "./development-worktree-icon";
 import { stopStuckExitAfterLimit } from "./exit-watchdog";
+import { fileGrantIpcHandlers } from "./file-grants";
 import { filePreviewPages } from "./file-preview-pages";
 import { hostAllowsTenantLaunch } from "./host-update-coordinator";
 import { accountIpcHandlers } from "./ipc/account-handlers";
@@ -951,6 +952,7 @@ function registerIpcHandlers({
       }),
       ...accountIpcHandlers({ centralAuth, host, refreshServers: () => remoteServers.requestDirectoryRefresh() }),
       ...skillIpcHandlers({ skills, getMainWindow: getDialogParent, translate: language.translate }),
+      ...fileGrantIpcHandlers(),
       ...agentFolderIpcHandlers({
         folders: agentFolders,
         remoteServers,

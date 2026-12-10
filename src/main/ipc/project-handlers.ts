@@ -24,11 +24,12 @@ import type { Effect } from "effect";
 import type { BrowserWindow } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { ProjectOperations } from "../../backend/projects/project-operations";
+import { rememberChosenPath, resolveFileGrantOrChosen } from "../file-grants";
 import { pickFolder } from "../folder-dialog";
 import type { ResponseDecoder } from "../remote-host-decoding";
 import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
-import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
+import { eventPayloadHandler, type IpcGroupHandlers } from "./define-ipc-group";
 import {
   parseChooseProjectFolder,
   parseCreateProject,
@@ -48,7 +49,7 @@ import {
   parseUpdateProject,
   parseUpdateProjectAgent,
 } from "./project-inputs";
-import { scopedHandler, scopedQueryHandler } from "./scoped-handler";
+import { scopedEventHandler, scopedHandler, scopedQueryHandler } from "./scoped-handler";
 
 interface ProjectRemoteServers {
   supportsCapability(
@@ -145,21 +146,28 @@ export function projectIpcHandlers({
         local: (projectId) => runCauseEffect(projects.delete(projectId)),
         remote: (input, serverId) => remote(serverId, "delete", decodeNothing, input),
       }),
-      chooseFolder: payloadHandler(parseChooseProjectFolder, async ({ projectId }): Promise<ProjectFolderChoice> => {
-        const project = projectId === undefined ? null : projects.find(projectId);
-        if (projectId !== undefined && !project) throw new Error(sourceText("error.project.notFound"));
-        const picked = await pickFolder(getMainWindow(), {
-          title: project
-            ? translate("project.dialog.addFolder", { project: project.name })
-            : translate("project.dialog.chooseMainFolder"),
-          properties: ["openDirectory", "createDirectory"],
-          ...(project ? { defaultPath: project.mainFolder } : {}),
-        });
-        if (picked === undefined) return { outcome: "cancelled" };
-        return runCauseEffect(projects.checkFolder(picked));
-      }),
-      addFolder: scopedHandler(parseProjectFolder, {
-        local: (input) => runCauseEffect(projects.addFolder(input)),
+      chooseFolder: eventPayloadHandler(
+        parseChooseProjectFolder,
+        async (event, { projectId }): Promise<ProjectFolderChoice> => {
+          const project = projectId === undefined ? null : projects.find(projectId);
+          if (projectId !== undefined && !project) throw new Error(sourceText("error.project.notFound"));
+          const picked = await pickFolder(getMainWindow(), {
+            title: project
+              ? translate("project.dialog.addFolder", { project: project.name })
+              : translate("project.dialog.chooseMainFolder"),
+            properties: ["openDirectory", "createDirectory"],
+            ...(project ? { defaultPath: project.mainFolder } : {}),
+          });
+          if (picked === undefined) return { outcome: "cancelled" };
+          rememberChosenPath(event.sender, picked);
+          const choice = await runCauseEffect(projects.checkFolder(picked));
+          if (choice.outcome !== "cancelled") rememberChosenPath(event.sender, choice.path);
+          return choice;
+        },
+      ),
+      addFolder: scopedEventHandler(parseProjectFolder, {
+        local: (input, event) =>
+          runCauseEffect(projects.addFolder({ ...input, path: resolveFileGrantOrChosen(event.sender.id, input.path) })),
         remote: (input, serverId) => remote(serverId, "addFolder", decodeFolderChange, input),
       }),
       removeFolder: scopedHandler(parseProjectFolder, {

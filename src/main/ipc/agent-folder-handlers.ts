@@ -14,6 +14,7 @@ import type { Effect } from "effect";
 import type { BrowserWindow } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { AgentFolders } from "../agent-folders";
+import { FILE_NOT_GRANTED, isFileId, resolveFileGrant } from "../file-grants";
 import { pickFolder } from "../folder-dialog";
 import {
   decodeRemoteAgentExclusionChange,
@@ -26,7 +27,7 @@ import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import { parseAgentId } from "./agent-inputs";
 import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
-import { scopedHandler } from "./scoped-handler";
+import { scopedEventHandler, scopedHandler } from "./scoped-handler";
 
 interface AgentFolderRemoteServers {
   supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean;
@@ -57,6 +58,13 @@ export function agentFolderIpcHandlers({
     return runCauseEffect(remoteServers.request(serverId, path, decoder, { method: "POST", body }));
   }
 
+  /** An id of this window, or a raw path inside what the agent already reaches (W-17); anything else is refused. */
+  async function grantedFolder(windowId: number, agentId: string, path: string): Promise<string> {
+    if (isFileId(path)) return resolveFileGrant(windowId, path);
+    if (await folders.reaches(agentId, path)) return path;
+    throw new Error(FILE_NOT_GRANTED);
+  }
+
   return {
     agentFolders: {
       listAgentFolders: scopedHandler(parseAgentId, {
@@ -74,8 +82,9 @@ export function agentFolderIpcHandlers({
         if (picked === undefined) return { outcome: "cancelled", list: await folders.list(agentId) };
         return folders.add(agentId, picked, replace);
       }),
-      addAgentFolder: scopedHandler(parseAddAgentFolderInput, {
-        local: ({ agentId, path, replace }) => folders.add(agentId, path, replace),
+      addAgentFolder: scopedEventHandler(parseAddAgentFolderInput, {
+        local: async ({ agentId, path, replace }, event) =>
+          folders.add(agentId, await grantedFolder(event.sender.id, agentId, path), replace),
         remote: (input, serverId) => remote(serverId, AGENT_FOLDERS_ROUTES.add, decodeRemoteAgentFolderChange, input),
       }),
       chooseAgentExclusion: payloadHandler(parseAgentId, async (agentId): Promise<AgentExclusionChange> => {
@@ -88,8 +97,9 @@ export function agentFolderIpcHandlers({
         if (picked === undefined) return { outcome: "cancelled", list: await folders.list(agentId) };
         return folders.exclude(agentId, picked);
       }),
-      addAgentExclusion: scopedHandler(parseAgentFolderInput, {
-        local: ({ agentId, path }) => folders.exclude(agentId, path),
+      addAgentExclusion: scopedEventHandler(parseAgentFolderInput, {
+        local: async ({ agentId, path }, event) =>
+          folders.exclude(agentId, await grantedFolder(event.sender.id, agentId, path)),
         remote: (input, serverId) =>
           remote(serverId, AGENT_FOLDERS_ROUTES.exclude, decodeRemoteAgentExclusionChange, input),
       }),

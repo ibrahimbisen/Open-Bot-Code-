@@ -10,6 +10,7 @@ import type { Effect } from "effect";
 import type { BrowserWindow } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { ChannelFolders } from "../channel-folders";
+import { resolveFileGrant } from "../file-grants";
 import { pickFolder } from "../folder-dialog";
 import {
   decodeRemoteAgentFolderBrowse,
@@ -21,7 +22,7 @@ import type { RemoteRequestInit } from "../remote-server-client";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import { parseChannelId } from "./agent-inputs";
 import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
-import { scopedHandler } from "./scoped-handler";
+import { scopedEventHandler, scopedHandler } from "./scoped-handler";
 
 interface ChannelFolderRemoteServers {
   supportsCapability(serverId: string, capability: TeamCurrentCapability): boolean;
@@ -68,8 +69,8 @@ export function channelFolderIpcHandlers({
         if (picked === undefined) return { outcome: "cancelled", list: await folders.list(channelId) };
         return folders.add(channelId, picked);
       }),
-      addChannelFolder: scopedHandler(parseChannelFolderInput, {
-        local: ({ channelId, path }) => folders.add(channelId, path),
+      addChannelFolder: scopedEventHandler(parseChannelFolderInput, {
+        local: ({ channelId, path }, event) => folders.add(channelId, resolveFileGrant(event.sender.id, path)),
         remote: (input, serverId) =>
           remote(serverId, CHANNEL_FOLDERS_ROUTES.add, decodeRemoteChannelFolderChange, input),
       }),

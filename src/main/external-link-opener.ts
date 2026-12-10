@@ -43,6 +43,9 @@ export interface ExternalLinkOpenerDependencies {
 
 export class ExternalLinkOpener {
   readonly #dependencies: ExternalLinkOpenerDependencies;
+  /** W-17: app paths main handed out itself (dialog result, browser list) or saved before this run. */
+  readonly #known = new Set<string>();
+  #seeded = false;
 
   constructor(dependencies: ExternalLinkOpenerDependencies) {
     this.#dependencies = dependencies;
@@ -52,8 +55,10 @@ export class ExternalLinkOpener {
     const { preference, platform, onFallback } = this.#dependencies;
     const target = preference.get().target;
     const page = webPage(url);
+    const trusted = target.kind !== "app" || (yield* this.isKnownApp(target.path));
+    if (!trusted) logger.warn("The saved browser was not chosen from this app, so the default browser opens the page.");
     const openDefault = () => (platform === "linux" && page ? openWithXdg(page) : this.#dependencies.openDefault(url));
-    if (target.kind === "app" && page) {
+    if (target.kind === "app" && trusted && page) {
       const launched = yield* Effect.result(launchApp(platform, target.path, page));
       if (Result.isSuccess(launched)) return;
       logger.warn(
@@ -67,10 +72,30 @@ export class ExternalLinkOpener {
     yield* Effect.tryPromise({ try: openDefault, catch: (cause) => new ExternalLinkFailure({ cause }) });
   });
 
+  /** The app was chosen in the dialog, is in the browser list, or (not on macOS) was already saved at start. */
+  remember(path: string): void {
+    this.#known.add(path);
+  }
+
+  readonly isKnownApp = Effect.fn("ExternalLinkOpener.isKnownApp")(function* (this: ExternalLinkOpener, path: string) {
+    if (!this.#seeded) {
+      this.#seeded = true;
+      const saved = this.#dependencies.preference.get().target;
+      if (this.#dependencies.platform !== "darwin" && saved.kind === "app") this.#known.add(saved.path);
+    }
+    if (this.#known.has(path)) return true;
+    if (this.#dependencies.platform === "darwin") yield* this.listBrowsers();
+    return this.#known.has(path);
+  });
+
   readonly listBrowsers = Effect.fn("ExternalLinkOpener.listBrowsers")(function* (this: ExternalLinkOpener) {
     if (this.#dependencies.platform !== "darwin") return { defaultBrowser: null, browsers: [] };
     const listed = yield* Effect.result(listMacBrowsers());
-    if (Result.isSuccess(listed)) return listed.success;
+    if (Result.isSuccess(listed)) {
+      for (const browser of listed.success.browsers) this.#known.add(browser.path);
+      if (listed.success.defaultBrowser) this.#known.add(listed.success.defaultBrowser.path);
+      return listed.success;
+    }
     logger.warn("The list of browsers did not load.", toLogValue(listed.failure.cause));
     return { defaultBrowser: null, browsers: [] };
   });

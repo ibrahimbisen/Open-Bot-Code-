@@ -47,6 +47,7 @@ import type { AgentService } from "../../backend/agent-service";
 import { causeHelpers, runCauseEffect } from "../../backend/effect-boundary";
 import type { MailboxStore } from "../../backend/mailbox-store";
 import { openWithXdg } from "../external-link-opener";
+import { resolveFileGrants } from "../file-grants";
 import { filePreviewFromBytes, localFilePreview, mimeTypeForName } from "../file-preview";
 import { filePreviewPages } from "../file-preview-pages";
 import { AttachmentDownloadStopped } from "../remote-attachment-cache";
@@ -70,7 +71,7 @@ import {
 } from "./agent-inputs";
 import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { routeToServer } from "./route-to-server";
-import { scopedHandler } from "./scoped-handler";
+import { scopedEventHandler, scopedHandler } from "./scoped-handler";
 
 const logger = createCodeBotLogger("attachments");
 
@@ -142,9 +143,18 @@ export function attachmentIpcHandlers({
 
   return {
     attachmentImports: {
-      importAttachments: scopedHandler(parseImportAttachments, {
-        local: (parsed) => runCauseEffect(service.prepareImportedAttachments(parsed.paths, parsed.data)),
-        remote: (parsed, serverId) => runCauseEffect(uploadRemoteImports(remoteServers, serverId, parsed)),
+      importAttachments: scopedEventHandler(parseImportAttachments, {
+        local: (parsed, event) =>
+          runCauseEffect(
+            service.prepareImportedAttachments(resolveFileGrants(event.sender.id, parsed.paths), parsed.data),
+          ),
+        remote: (parsed, serverId, event) =>
+          runCauseEffect(
+            uploadRemoteImports(remoteServers, serverId, {
+              ...parsed,
+              paths: resolveFileGrants(event.sender.id, parsed.paths),
+            }),
+          ),
       }),
     },
     agentAttachments: {

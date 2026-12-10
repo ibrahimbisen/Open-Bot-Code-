@@ -55,6 +55,7 @@ import type { BrowserPictureInPicture } from "../browser-picture-in-picture";
 import { isBrowserSignedInPage } from "../browser-sign-in-page";
 import type { BrowserViewClient } from "../browser-view-client";
 import type { DetachedBrowserWindow } from "../detached-browser-window";
+import { resolveFileGrants } from "../file-grants";
 import type { LocalSignInWindows } from "../local-sign-in-window";
 import {
   decodeBrowserControlState,
@@ -540,7 +541,9 @@ export function browserIpcHandlers({
     },
     browserInput: {
       sendLiveViewInput: payloadHandler(decodeBrowserViewInputValue, async (input) => browserView.sendInput(input)),
-      dropLiveViewFiles: payloadHandler(decodeLiveViewDrop, async (drop) => browserView.dropFiles?.(drop)),
+      dropLiveViewFiles: eventPayloadHandler(decodeLiveViewDrop, async (event, drop) =>
+        browserView.dropFiles?.({ ...drop, paths: resolveFileGrants(event.sender.id, drop.paths) }),
+      ),
     },
   };
 }

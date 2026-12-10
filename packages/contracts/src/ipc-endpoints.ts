@@ -1987,6 +1987,10 @@ export const IPC_ENDPOINTS = {
     sendLiveViewInput: untypedRequest("browser:send-live-view-input"),
     dropLiveViewFiles: untypedRequest("browser:drop-live-view-files"),
   },
+  /** W-17: the preload turns a real dropped `File` into an id here. The preload never exposes this group to the page. */
+  fileGrants: {
+    grantFile: request<string, string>()("app:grant-file"),
+  },
   servers: {
     list: request<undefined, ServerSummary[]>()("servers:list"),
     select: request<string, ServerSummary[]>()("servers:select"),
@@ -2336,6 +2340,7 @@ export const IPC_GROUP_PATHS = {
   agentFolders: "agent",
   agentInstructions: "agent",
   attachmentImports: null,
+  fileGrants: null,
   browser: "browser",
   browserInput: "browser",
   servers: "servers",

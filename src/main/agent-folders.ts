@@ -198,8 +198,19 @@ export function createAgentFolders({ service, userDataPath }: AgentFoldersDepend
     };
   }
 
+  /** True when a raw path lies inside the agent's workspace, its folders, its project's folders or its channel folders. */
+  async function reaches(agentId: string, path: string): Promise<boolean> {
+    const agent = requireAgent(agentId);
+    const project = agentProjectContext(agent.id);
+    const roots = [agent.workspacePath, ...(project ? [project.workspace] : []), ...effectiveAgentFolders(agent)];
+    const real = await realFolder(path);
+    for (const root of roots) if (folderInside(await realFolder(root), real)) return true;
+    return false;
+  }
+
   return {
     requireAgent,
+    reaches,
     listAgents: () => service.listAgents(),
     list: (agentId: string) => list(requireAgent(agentId)),
     add: (agentId: string, picked: string, replace?: string) =>
