@@ -201,7 +201,8 @@ Windows and Linux targets (see "Cross checks").
   `codebot-main-window-state-v1.json`; Cargo.lock gains `codebot-migrate` (no new external crates).
 - **BR**: import the cookies of each `Partitions/codebot-browser*` folder into `codebot-rust-browser` once
   (`codebot_migrate::browser_profiles::import_cookies`, CDP `Network.setCookies`; a host-only cookie needs `url` and
-  no `domain`), and record that it ran.
+  no `domain`), and record that it ran. Done by REV-BD (2026-12-09): `crates/browser/src/cookie_import.rs`, see
+  `p4-browser.md` "From MIGRATE".
 - **Updater / last Electron release**: the last Electron release must not start while the Tauri app runs on the same
   folder (Tauri single-instance lock), and its update feed must install the Tauri build (same bundle id and team on
   macOS, so Squirrel.Mac accepts it).

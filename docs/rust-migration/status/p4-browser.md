@@ -35,6 +35,16 @@ Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off)
   reloads it on next use (Electron crash parity: not for tabs with a card, a secret, a take-over or user control; not
   after 3 browser ends in a minute). `RustTabSignals.detachAll/forgetPushed`. A `BUSY` reply is sent again (20 ms
   doubling to 500 ms, about 60 s): the host runs 16 requests at once and the TS engine has no limit.
+- **Memory (PERF `perf-ram.md`, 225 MiB Chromium at idle):** the host process is parked after the start-up check
+  (`RustBrowserHost.park`, called by `startRustBrowserSignals` after a lazy `launch`): it ends at once and the first call
+  that needs it starts it again, sends the last `launch` and the kept settings (`tabsControl`, `tabsMemory`,
+  `consentEnable`, also after a host restart now); calls that need no host while parked (`tabs`, `downloads`, the tab
+  pushes, `tabsApplyLimit`, `tabsRelease`, sweeps, `close`) are answered by the adapter as the host would. So nothing
+  of the agents' browser runs until it is used. Tests and e2e: `CODEBOT_CHROME_ROOT` set = only that browser
+  (`systemChrome: false`), `CODEBOT_BROWSER_SYSTEM=0` forbids installed browsers (app parameter and host environment,
+  `download::system_browsers_allowed`); the e2e harness sets it. Tests: `browser.test.ts` (park, answers while parked,
+  restart with launch + settings), `browser-signals.test.ts` (parked after the start check, the switch),
+  `download.rs` unit test, `tests/lifecycle.rs` (lazy start, idle close, restart).
 - **Reply framing:** `RustBrowserHost` ended reply lines with `node:readline`, which also ends a line at U+2028 and
   U+2029 (serde_json writes them raw, e.g. in a page title): `onJsonLines` (bytes, "\n" only) now; test in
   `browser.test.ts`. The "Not now" check counted a missing file as declined at time 0 (`declinedAt` = minus infinity
@@ -53,6 +63,11 @@ Flags unchanged (`CODEBOT_RUST_BROWSER`, `CODEBOT_RUST_BROWSER_PAGES`, both off)
   browser; `detachAll`), `browser.test.ts` (`BUSY` retry), the un-ignored QA tests. Test defaults: the stale
   `/Users/ibrahimbisen/CodeBot/browser-spike` root in `tests/common.rs` and the `*-chrome.test.ts` files is now
   `CB_BROWSER_ROOT`, else `~/Developer/browser-test-root`.
+- **Last runs (REV-BD, 2026-12-09):** `cargo test -p codebot-browser -p codebot-db --no-fail-fast` all green after the
+  fixes (the earlier run's 3 failures: two `line_json` test expectations, the engine golden scrollbar width; lib 114,
+  `lifecycle` 4, `cookie_import` 3, `engine` 2); clippy `--all-targets` clean for both crates; vitest (browser, db,
+  QA-BD, QA framing files): 50 files, 280 pass; tsc of my files clean (`tsconfig.rust-bridge.json` errors left are in
+  `codebot-tool-router.ts`, `rust-tool-route.ts`, `services-bitwarden.test.ts`, not mine).
 - **Left / for the user:** confirm the browser order and the download prompt; record Headless Shell SHA-256 pins;
   `--remote-debugging-port=0` lets any local process reach the agents' browser on 127.0.0.1 (a pipe transport would
   close that; not changed); host error texts are not card-scrubbed before they reach TS (TS adds `redactText`).
@@ -304,3 +319,24 @@ cookie; keys from `codebot_os::safe_storage::SystemKeys { create: false }`; test
 Please call it once per partition when the Rust browser first starts for that profile, `Network.setCookies` into the
 matching profile, record that it ran (for example in the profile's own folder), and never log the values. Site
 localStorage and IndexedDB of the partitions are not carried over (listed only in the migration report).
+**DONE (REV-BD, 2026-12-09):** `crates/browser/src/cookie_import.rs`, launch parameter `importElectronCookies:
+<Electron userData>` (TS `rustBrowserLaunchParams` sends `dirname(profile)`; `CODEBOT_BROWSER_COOKIE_IMPORT=0` turns it
+off). When the browser first starts for a profile (`restore_cookies` in `host.rs`, before the first tab), the host reads
+the matching partition (`profile` -> `codebot-browser`; `session` -> the session's own `codebot-browser-profile-<id>` /
+`codebot-browser-agent-<key>`) with `codebot_migrate::chromium::cookies::read`: plain cookies without a key, the
+Electron app's key (`SystemKeys { app_name: "OpenBot Code", create: false }`) only when an encrypted cookie needs it.
+Expired cookies are not sent; a host-only cookie gets `url`, a domain cookie its `domain`, a partitioned cookie its
+`partitionKey` (cross-site bit derived from the hosts: the Electron table's bit is not read). `Storage.setCookies` in
+chunks of 100 (one by one after a refused chunk); a cookie the profile already has (name, domain, path, partition) is
+kept, so a newer sign-in made in this browser is never replaced. The marker `<profile>/codebot-electron-cookies.json`
+(written atomically; counts only: found, set, kept, skipped, refused, notOpened) makes it once; an error leaves no
+marker (next start tries again). The start waits at most 5 s for it (a key store prompt), then it finishes in the
+background. Values are never logged (stderr gets counts). Tests: `tests/cookie_import.rs` (real test Chrome: plain,
+HttpOnly, session, expired, domain cookie, an existing newer cookie kept, the agent partition not taken, once only,
+counts-only marker; encrypted cookie with test keys opened, no key store for plain cookies, the profile itself never
+read), unit tests in `cookie_import.rs`, `browser-signals.test.ts`. New edges: `codebot-browser` -> `codebot-migrate`,
+`codebot-os` (and `rusqlite` for tests). For the user: on macOS the first import of encrypted cookies may show one
+Keychain question for "OpenBot Code Safe Storage" (asked by the browser host).
+Also new: an idle close keeps the session cookies (read before the close, set again in the next browser, memory only;
+`close` ends them), else agents would be signed out of sites that use session cookies after a few idle minutes
+(`session_cookies_survive_an_idle_close`).

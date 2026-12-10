@@ -186,9 +186,10 @@ was deleted and the `it.fails` / `#[ignore]` dropped.
 | 11 | `codebot_lowercase` and the query lowercasing follow the ICU special casing rules of the caller's locale (Turkish/Azeri dotted and dotless i, Lithuanian dot above, final sigma); TS probes its default locale and sends `caseLocale` with each request | `crates/db/src/case.rs`, `store.rs`, `conversation_queries.rs`, `main_db.rs`, `db-sync.ts` |
 
 Test change (bug 2): the test sent both calls with a 3 s delay and a 2 s timeout, so the second call could never get
-its own reply in time. The second call now answers after 1.5 s (inside its budget); it asserts that the first call
-times out and the second gets `{ echo: "fast" }`. Since the worker fix the timed-out helper is stopped, so the second
-call goes to a new helper and the late reply never comes (ids still guard against it).
+its own reply in time. The second call now answers after 0.5 s (inside its budget, with room for the start of a new
+helper); it asserts that the first call times out and the second gets `{ echo: "fast" }`. Since the worker fix the
+timed-out helper is stopped, so the second call goes to a new helper and the late reply never comes (ids still guard
+against it).
 
 ## Checked and judged solid
 

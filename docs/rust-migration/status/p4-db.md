@@ -38,7 +38,7 @@ No TS path is deleted until the release AFTER all areas are on. Every ported are
 ## Done
 Switches (all off by default): `CODEBOT_RUST_DB_MEMORY`, `_ROSTER`, `_USAGE`, `_THREADS`, `_ROUTINES`, `_MCP`, `_WORKFLOWS`, `_CHANNELS`. A method of an area that is off is refused; core registers `db:*` only if any area is on.
 
-- Bridge: `src/main/rust-bridge/db-sync.ts` (worker thread owns helper `codebot-main-db`, main thread blocks with `Atomics.wait`; one request in flight, 60 s limit), `db-startup.ts`, `db-main.ts`, `db.ts`.
+- Bridge: `src/main/rust-bridge/db-sync.ts` (worker thread owns helper `codebot-main-db`, main thread blocks with `Atomics.wait`; request ids, replies over a `MessageChannel`, 60 s limit; see "REV-BD polish round" for restarts and time-outs), `db-startup.ts`, `db-main.ts`, `db.ts`.
 - Memory (0d5c49ee9e, b15fd09159, 75e66edc0f), roster (428e6df45f), usage and thread summaries (473f33a2e6): in Rust and routed from TS. The usage REPORT stays TS by decision.
 - Catalog (47adaf7ec3): `codebot-catalog` depends on `codebot-db`; `memory_reads_and_search` runs on `AgentMemoryStore`.
 - Threads, Rust side, every piece checked against fixtures recorded from the TS code (`db-slices-parity.test.ts` -> `crates/db/tests/slices/fixtures.json`, replayed through `MainDb::call` with table dumps). `serde_json` has `preserve_order` + `float_roundtrip` so stored JSON keeps `JSON.stringify` key order:

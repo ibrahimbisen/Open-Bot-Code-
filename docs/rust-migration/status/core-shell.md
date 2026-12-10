@@ -139,6 +139,29 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   `before_start`, `shutdown`), the target dependencies in `Cargo.toml`, `web/src/main.tsx`, `capabilities/overlays.json`.
   Off unless `CODEBOT_TAURI_OVERLAYS=1`. Open: the island's critical actions and the dock's messages
   (`Overlays::agent_action`) wait for the agent service in the shell (`agent:*` is still the preview mock).
+- Rendering test mode (TAURI-COMPAT): with `CODEBOT_SHELL_TEST=1` and `CODEBOT_SHELL_TEST_RENDER=1` the windows render
+  while nobody sees them (`test_render.rs`): no background throttling; on macOS, after `build`, alpha 0, no mouse
+  events, ordered in behind every window, WebKit's occlusion detection off. The command `shell_test_snapshot {name}`
+  writes a PNG of the calling web view to `<SPIKE_REPORT_DIR>/<name>.png` (macOS only). The windows are still built
+  hidden: tao orders a visible window to the front during `build`, at full alpha. Tests: `test_render::tests`, and
+  `test_render::macos::tests` against the real WebKit and AppKit.
+- In-page drag and drop (TAURI-COMPAT): the workspace patches tauri-runtime-wry 2.13.0 (`[patch.crates-io]`,
+  `vendor/tauri-runtime-wry`, one change: `takes_drag`). Tauri's drag-drop handler takes only drags with file paths;
+  every other drag goes to WebKit (macOS). Re-apply the patch, or drop it, at each Tauri update (test
+  `drops::tests::the_wry_runtime_is_the_patched_copy`).
+- Folder drops (TAURI-COMPAT): `shell_drop_path_kinds {paths}` -> `[bool]`, only for the paths of the last native drop
+  on the calling window (`drops.rs`).
+- Eyedropper (TAURI-COMPAT, optional): `shell_pick_color` -> `"#rrggbb"` or null, `NSColorSampler` on macOS
+  (`color_pick.rs`). Not in the test mode.
+- Data folder and first-run migration (MIGRATE, D6 not confirmed yet): `migration.rs`. The folder is chosen first in
+  `main`: `CODEBOT_USER_DATA` > `--user-data-dir` > (with `CODEBOT_TAURI_MIGRATE=1`) the Electron folder >
+  `app_data_dir()`; a folder from the argument or the Electron folder goes into `CODEBOT_USER_DATA`, so the core and
+  every service use the same folder. With the switch, `codebot_migrate::run` runs before the core starts (an
+  "Updating your data" window after 1 s; `Blocked`: a message and quit), and the main window gets the renderer seed
+  script and its two commands. The start after the migration is `start` in `main.rs`. Tests: `migration::tests` (8).
+- A binary built with `--features tauri/custom-protocol` (e2e/perf `build.sh`) is not a dev build: tauri-codegen does
+  not embed `Info.plist`, so without `NSMicrophoneUsageDescription` WKWebView hides `navigator.mediaDevices`
+  (TAURI-COMPAT checked it). Tests that need the microphone use a dev build or a bundled `.app`.
 
 ### Electron app (Velm)
 - IPC group `velm` (contracts `packages/contracts/src/ipc-velm.ts`, preload decoders `src/preload/velm-decoding.ts`,

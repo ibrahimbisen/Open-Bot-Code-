@@ -66,8 +66,12 @@ fails with the flags off too, so it says nothing about the flags; `fails` = at l
   the bot token in memory, never the OS secret store), and an egress proxy. All app traffic
   is pointed at the proxy (`--proxy-server`, `HTTP(S)_PROXY`, `ALL_PROXY`, `NODE_USE_ENV_PROXY`); loopback is allowed,
   every other host is refused and recorded (`egressBlocked` in `result.json`). Rust sidecars inherit the proxy
-  variables; Chrome for Testing (Rust browser host) runs with `--disable-background-networking` and opens only the
-  local page.
+  variables. The agents' browser of the Rust browser host is only the test Chrome under `CODEBOT_CHROME_ROOT`
+  (`~/Developer/browser-test-root/chrome`; `CODEBOT_BROWSER_SYSTEM=0`, set by REV-BD at 21:35), headless, with the
+  app's profile folder in the temp profile, `--disable-background-networking`, and it opens only the local page; the
+  `browser` scenario records the browser it found running (`browsers`). Before 21:35 the app preferred an installed
+  browser to `CODEBOT_CHROME_ROOT`, so the `browser` and `all` flag sets of runs `full-3` to `full-6` most likely ran
+  the installed Brave (headless, with the app's own temp profile folder, never the person's profile).
 - Rust binaries: `cargo build --offline` of the app sidecars (debug) through heavy-lock, then a copy of each binary
   into the run folder; the app gets them through the `*_BIN` overrides (`CODEBOT_RUST_CORE_BIN`,
   `CODEBOT_DB_HOST_BIN`, `CODEBOT_MAIN_DB_BIN`, `CODEBOT_CLAUDE_HOST_BIN`, `CODEBOT_PROVIDER_HOST_BIN`,
@@ -135,7 +139,71 @@ tested. `CODEBOT_RUST_ACP_FACADE` only changes custom ACP agents; it is on in `a
 
 ## Results
 
-Filled in from the last full run below.
+Last full run: `full-6` (2026-12-09 21:23 to 21:41, `e2e/run.sh --run-id full-6`, exit code 1, one heavy-lock
+call, 15 min of sessions). Git `00e0c2735` + 19 changed files; main and preload built 21:23. Rust: every crate
+built at 21:23 except `codebot-core` (did not compile at that moment: `relay::ingress` and `HelloRoutes` mid-edit),
+so the run used the `codebot-core` binary built at 21:16 (after RT-WIRE3's 21:00 changes and the bridge's
+shutdown fix of 20:32); `codebot-remote-host` and `codebot-os-host` were up to date from 19:06. macOS, Electron
+45.3.0, fake Codex, mocks only (no request left the computer; the proxy refused the same six hosts in every flag
+set as with the flags off: `api.github.com`, `api.meta.ai`, `raw.githubusercontent.com`, `registry.npmjs.org`,
+`static.devin.ai`, `x.ai`).
+
+| flag set | verdict | boot | startup | agent | explorer | skills | turn | tools | routines | workflows | browser | messaging | team | shutdown | restart | crash-orphans | crash | shutdown-after-crash | rust-live |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| off | baseline | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| core | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| db | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| db-areas | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| db-areas-inspect | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| providers | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| claude | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime-turns | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime-data | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| runtime-tools | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| workflows | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| browser | fails | ok | ok | ok | ok | ok | ok | ok | ok | ok | **FAIL** | ok | ok | ok | ok | ok | ok | ok | ok |
+| messaging | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| team | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| services | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| catalog | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| catalog-inspect | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| workspace | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| whatsapp | safe | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| all | fails | ok | ok | ok | ok | ok | ok | **DIFF** | ok | ok | **FAIL** | ok | ok | ok | ok | ok | ok | ok | ok |
+
+Safe to switch on today (every scenario as with the flags off): `CORE` (+ `GROUPS=explorer`), `DB`, `CORE` + all 14
+`DB_<AREA>` (also with workers that keep `--inspect-brk`), `PROVIDERS`, `CLAUDE` (only shows that nothing else
+changes: no scenario uses a Claude agent), `WORKFLOWS`, `MESSAGING` (direct mode against the Telegram mock: probe,
+connect, a mention gets the orchestrator's answer in 1.7 s), `TEAM`, `SERVICES`, `CATALOG` (also with
+`--inspect-brk` workers), `WORKSPACE`, `WHATSAPP` (the connector itself is not tested).
+
+Fails:
+
+| flag sets | scenario | what differs | owner |
+|---|---|---|---|
+| `runtime`, `runtime-turns`, `runtime-data`, `runtime-tools`, `all` (any `CODEBOT_RUST_RUNTIME`, already `1` alone with turns on TypeScript) | tools | The memory notice of a turn that saved a memory ("Memory: 1 saved, 0 updated, 0 forgotten.", system message with the turn's id) is never added to the conversation; the memory itself is saved. After the restart the conversation has 13 messages, flags off 14. Same in runs `full-4` and `full-5`. | RT (p4-runtime) / RT-WIRE3 |
+| `browser`, `all` | browser | A hosted tab keeps Chrome's placeholder title `127.0.0.1:<port>/page.html` (`hosted: true`, `loading: false`) for 60 s; flags off show the page title at once. The host turns only `Target.targetInfoChanged` into `tab.updated`, and no event with the document title reaches the app (details in `integration-health.md`, Open problems, 20:50). Runs `full-3` to `full-6`. | p4-core (S3 browser) |
+
+Fixed during these runs (checked again in `full-6`):
+- The 60 s waits of `db-areas` and the 180 s `skills` scenario of `catalog` in `full-3` were a harness bug (workers
+  inherited `--inspect-brk`); fixed in the harness. CAT's `catalog-sync.ts` and REV-BD's `db-sync.ts` fixes are
+  proven by `catalog-inspect` and `db-areas-inspect` (`safe` in `full-4`, `full-5` and `full-6`; the `skills`
+  scenario takes 35 to 190 ms; their starts, 1.4 to 5.8 s in `full-6`, are within those of the other flag sets,
+  1.1 to 11 s on this busy machine).
+- `turn` with Rust turns: 1 user message instead of 2 (`full-3`, `full-4`), fixed by RT-WIRE3 (`full-5`, `full-6`:
+  2 user messages, each with its turn id and a completed answer). The failed port calls of `full-3`
+  (`orchestration_events.event_type`) are gone since `full-4`.
+- `codebot-core` did not end on `shutdown` while a service kept its event sink (runtime, messaging, WhatsApp): every
+  quit took 3.1 s and needed SIGTERM (`full-4`, `full-5`; request QA-E2E (4)). With the `codebot-core` of 21:16 no
+  sidecar needs a signal at any quit, and the quits of `runtime*`, `messaging` and `whatsapp` take 0.1 to 0.4 s.
+
+Observations (no check fails): with `PROVIDERS` on (`providers`, `all`), the first quit takes 2.1 to 2.4 s (flags
+off: 0.15 to 0.25 s; runs `full-4` to `full-6`), without a stop warning in the log; owner p3-providers (S2a). The
+turn route logs `WARN [rust-turn-route] The Rust runtime is gone; turns run on the TypeScript loop for the rest of
+the session.` at every normal quit (owner RT-WIRE3). In every flag set, including flags off, IPC handlers that still
+run during the quit log "CodeBot database is not initialized" (`agent:list-routines`, `agent:list-waits`,
+`agent:tasks:list`, `agent:read-conversation-page`): not a Rust issue.
 
 ## Not covered
 
@@ -169,9 +237,23 @@ Filled in from the last full run below.
   `conversation.emitConversation` emits the live snapshot (`rust-turn-route.ts`). Please report each DIFF or FAIL
   with the lines of `app-A.log` that name `rust-turn-route`, `rust-tool-route` or "port call", here or in
   `rt-wire.md`.
+  Answer (QA-E2E, 21:45): run `full-6`, `codebot-core` built 21:16 (manifest `builtAt` 03:16Z), app built 21:23.
+  `runtime-turns`, `runtime-data` (now with `tools`) and the new `runtime-tools`: every scenario as flags off except
+  `tools` (`memoryNotice: off=true here=false`: the "Memory: 1 saved, 0 updated, 0 forgotten." notice is not added to
+  the conversation; already with `CODEBOT_RUST_RUNTIME=1` alone, flag set `runtime`; also in `full-4` and `full-5`).
+  `turn`: 2 user messages as flags off. `shutdown`: no SIGTERM any more. No "port call" line in any log. `app-A.log`
+  of `runtime-data`: `INFO [rust-turn-route] The Rust turn engine runs new turns. {"channelTurns":true}`, `INFO
+  [rust-tool-route] The Rust tool router answers CodeBot tools. {"tools":9}`, `INFO [rust-turn-route] A turn runs on
+  the Rust turn engine.` for turns 1 to 5, and after `[main] Quitting: quit.` `WARN [rust-turn-route] The Rust
+  runtime is gone; turns run on the TypeScript loop for the rest of the session.` (`runtime-turns`: the same without
+  the tool router line, `channelTurns:false`; `runtime-tools`: only the tool router line). With Rust tools the data
+  tools answer as with TypeScript (table created, row inserted and queried, `listTables` 1 row).
 - RT-WIRE3 (2026-12-09 20:25): add a flag set `runtime-tools` (`CORE`, `CODEBOT_RUST_RUNTIME=1,tools`, owner RT-WIRE,
   sidecar `codebot-core`): the CodeBot tool router in Rust (`runtime:tools.*`) answers the data tools
   (`list_tables`, `query_data`, `execute_data`, `delete_table`), the sidebar tools and, while `CODEBOT_VELM` is on,
   the Velm tools. The `tools` scenario reaches it: its `codebot.tool_call` steps resolve to `codebot.execute_data` and
   `codebot.query_data`. The app log has "The Rust tool router answers CodeBot tools." when the part is on. Please also
   add `tools` to the `runtime-data` flag set (`1,turns,channels,data,tools`) and to `all`.
+  Done (QA-E2E, 21:10): `runtime-tools` added; `runtime-data` and `all` use `1,turns,channels,data,tools`. The
+  `rust-live` scenario now also checks that the first launch logged "The Rust tool router answers CodeBot tools."
+  (and "The Rust turn engine runs new turns." with `turns`). Result in the answer above.

@@ -12,159 +12,187 @@ Add a line here (stream, what, where the details are). CORE3 checks this section
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
-- 2026-12-09 TAURI-COMPAT (renderer compat sweep; details in `tauri-compat.md`). **A test mode that renders, plus a
-  snapshot command**, so the e2e harness can walk every screen of the real shell without a visible window. Today the
-  test-mode window is hidden, so WebKit stops `requestAnimationFrame` at once and suspends the page about 8 s after load
-  (e2e/perf saw it): Monaco, dockview and every rAF-driven view never paint, and nothing can be driven after 8 s.
-  All of it verified on this Mac (macOS 27) in a WKWebView test host (`e2e/webkit/wk-runner.swift`): with the steps
-  below rAF runs at full rate, `document.visibilityState` is `"visible"`, nothing shows on screen and nothing takes
-  the focus. Please, only when `CODEBOT_SHELL_TEST=1` and `CODEBOT_SHELL_TEST_RENDER=1` (both off by default):
-  1. Builder (`shell.rs` `builder`): `.background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)`
-     (wry sets `WKPreferences.inactiveSchedulingPolicy = none`, macOS 14+).
-  2. After `build()`, macOS: the NSWindow gets `setAlphaValue(0.0)`, `setIgnoresMouseEvents(true)`, then
-     `orderBack(None)` (ordered in, so WebKit counts it as visible, but invisible, click-through, never key, no
-     activation; keep `visible(false)` out of the builder in this mode). On its WKWebView (`with_webview` ->
-     `inner()`): if it `respondsToSelector:` `_setWindowOcclusionDetectionEnabled:`, send it `NO` (private WebKit SPI;
-     without it the window behind other windows counts as occluded and rAF stops again).
-  3. A command `shell_test_snapshot { name }`: refuses unless both switches are on; `name` only `[A-Za-z0-9._-]`, at
-     most 120 chars; WKWebView `takeSnapshotWithConfiguration:` (a `WKSnapshotConfiguration` with
-     `afterScreenUpdates = YES`) -> `NSImage` -> `CGImage` -> `NSBitmapImageRep` PNG -> `<SPIKE_REPORT_DIR>/<name>.png`;
-     answers `{file, width, height}`. Windows and Linux may answer "unsupported" for now (WebView2 `CapturePreview`,
-     `webkit_web_view_get_snapshot` later).
-  The page side (walk script, Chromium twin, layout and pixel compare) is ready in `e2e/webkit/` and uses
-  `__TAURI__.core.invoke("shell_test_snapshot", {name})` when it runs inside the shell.
-  Also note: a binary built with `--features tauri/custom-protocol` (e2e/perf `build.sh`) is not a dev build, so
-  tauri-codegen does not embed `Info.plist`; without `NSMicrophoneUsageDescription` WKWebView hides
-  `navigator.mediaDevices` (verified: `undefined` without the plist, an object with it), so voice input cannot work in
-  such a binary. Bundled `.app`s are fine. Use dev builds (or a bundle) for any test that needs the microphone.
-- 2026-12-09 ISLAND-DOCK (Dynamic Island, agent dock, browser Picture in Picture; details in `island-dock.md`). All off
-  unless `CODEBOT_TAURI_OVERLAYS=1`. Please:
-  1. Take over the wiring lines that are already in (each marked `ISLAND-DOCK`): `crates/tauri-shell/src/main.rs`
-     `mod overlays;`, the dispatch `if overlays::handles(&channel) { return overlays::call(&app, webview.label(),
-     &channel, &args).await; }` before `native::handles`, `overlays::setup(&handle, user_data_dir(&handle));` after
-     `open_main_window`, `overlays::before_start(..)` at the start of `main` (Linux: GDK_BACKEND=x11 before GTK when
-     the XWayland marker is there), and `overlays::shutdown(handle);` first in `RunEvent::Exit`;
-     `crates/tauri-shell/Cargo.toml` target dependencies (objc2 0.6, block2 0.6, objc2-foundation/objc2-app-kit 0.3;
-     windows 0.61; gtk/gdkx11 0.19, x11-dl 2.21, all already in Cargo.lock); `crates/tauri-shell/web/src/main.tsx`
-     (overlay groups in `createMock`, `?surface=` start); new `crates/tauri-shell/capabilities/overlays.json`
-     (windows `island-*`, `dock-*`, `pip-*`).
-  2. Send app events only to the windows that listen: `main.rs` `events.emit("codebot://ipc", ..)`, `native.rs`
-     (`update:event`, `update:preference-event`), `shell.rs` (`app:chat-windows`, `shell:deep-link`) broadcast to every
-     web view, so each island, dock and Picture in Picture window gets every agent event too (Electron sends them to
-     the main and chat windows only). For example `emit_filter("codebot://ipc", message, |target| matches!(target,
-     EventTarget::WebviewWindow { label } if label == "main" || label.starts_with("chat-")))`. The overlays send their
-     own events with `emit_to`.
-  3. When the agent service is in the core: connect `Overlays::agent_action` (`src/overlays/mod.rs`), the one place
-     for the island's critical actions (`performDynamicIslandCriticalAction`) and the dock's send/start-thread
-     (`sendMessage` in `application-services.ts`). Until then they fail with `error.app.notReady`, as Electron does
-     before its services start.
-- 2026-12-09 QA-E2E (4) `codebot-core` does not end on `shutdown` while a service keeps the client's event sink.
-  Seen at every quit in e2e run `full-4` with the flag sets `runtime`, `runtime-turns`, `runtime-data`, `messaging`,
-  `whatsapp` and `all` (`core`, `db-areas`, `team`, `services`, `workspace`: no): 2 s after the quit the app logs "The
-  Rust sidecar did not exit after shutdown, sending SIGTERM.", 1 s later the core logs "the output did not flush in
-  time" and "shutting down reason=Requested". Each quit takes 3.1 s instead of 0.1 s, and the services' cleanup runs
-  only after the SIGTERM (the client sends SIGKILL 2 s after it). Cause, read in the tree (not tested): `serve`
-  (`crates/bridge/src/server.rs`, shutdown step 4) drops `out_tx` and waits up to `shutdown_grace` (3 s) for the
-  writer task, which ends only when every sender is gone; clones of `call.events` stay in services:
-  `crates/runtime/src/rpc.rs:70,95` (`link.attach(BridgeSink(call.events.clone()))`),
-  `crates/core/src/messaging_endpoints.rs:145`, `crates/whatsapp/src/host.rs:499`, and the OS launcher in
-  `crates/core/src/lib.rs:195`. Possible fixes: the writer ends on a token after it has written what is queued, or
-  `EventSink` keeps a `WeakSender`. The e2e `shutdown` scenario checks this now (`rustSidecarsStoppedOnRequest`).
-- 2026-12-09 QA-E2E (3) shell test mode, the start still activates the app: `main.rs` sets
-  `ActivationPolicy::Accessory` in `setup`, but Tauri 2.13 runs `setup` at `RunEvent::Ready` (`app.rs`
-  `make_run_event_loop_callback`), after tao 0.38 `app_state.rs` `launched()` has applied the default Regular policy
-  and called `activateIgnoringOtherApps(true)`. So `CODEBOT_SHELL_TEST=1` still gives a Dock icon and makes the shell
-  the active app for a moment (keys the user types go to it). Please, in the test mode only: build the app with
-  `tauri::Builder::activate_ignoring_other_apps(false)`, and set the policy before the loop runs (`let mut app =
-  builder.build(ctx)?; app.set_activation_policy(ActivationPolicy::Accessory); app.set_dock_visibility(false);
-  app.run(..)`; while `run` has not started, `App::set_activation_policy` goes to the runtime directly). The harness
-  does not start the shell until then (`e2e.md`, Not covered).
-- 2026-12-09 REV-VOBC (Velm tab; QA-2, High, in Velm's `docs/embed/qa-velm.md`: wry cancels every download from the
-  Velm iframe, yet the board says "Exported"): **the Tauri save for Velm exports.** The renderer now sends
-  `files: "host"` in `velm:init` and calls `window.codebot.velm.saveFile({name, mime, bytes})` (channel
-  `velm:save-file`, `VelmSaveFileInput` -> `VelmFileSaved {saved}` in `packages/contracts/src/ipc-velm.ts`; `bytes` a
-  `Uint8Array` of at most 512 MiB; `name` already passes `isVelmSaveFileName`). Electron is done
-  (`src/main/velm-save-file.ts`, `velm-handlers.ts`, one line in `src/main/index.ts`). Please, in the shell:
-  1. Handle `velm:save-file` in the shell itself, not in the core (it is not in `RENDERER_METHODS` and must not be:
-     the core has no window). Main frame of the main window only, like the other `velm:*` calls. Show the native save
-     panel (tauri-plugin-dialog, parented to the main window): start in Downloads with `name`, one filter for its
-     extension (`png` "PNG image", `pdf` "PDF document", `svg` "SVG image", `csv` "CSV files", `velm` "Velm board
-     backup"; the same i18n keys `dialog.filter.*` as Electron). Write to a temporary file beside the chosen path,
-     then rename it over the path, so a failed write leaves no half file and keeps the old one. Answer `{saved: true}`;
-     `{saved: false}` on cancel (Velm then says nothing); when the write fails, reject with the system's reason,
-     starting with the errno name as Node does (`io::ErrorKind::PermissionDenied` -> "EACCES: permission denied",
-     `StorageFull` -> "ENOSPC: ...", `ReadOnlyFilesystem` -> "EROFS: ...", `NotFound` -> "ENOENT: ..."). The
-     renderer turns that into the app's own sentence (`userErrorMessage`) and answers Velm
-     `{saved: false, error: "<that sentence>"}` (protocol.md, VA's `error` field), which the board shows as
-     "Could not save X: <error>."; any other text is passed on as one line of at most 300 characters.
-  2. Do not send the bytes through JSON: `ipc_invoke` serializes its args, and a `Uint8Array` becomes an object with
-     one key per byte. In the shim, send `velm:save-file` as a raw body, for example
-     `invoke("velm_save_file", input.bytes, { headers: { "x-velm-name": encodeURIComponent(input.name), "x-velm-mime": input.mime } })`,
-     read `tauri::ipc::InvokeBody::Raw` in the command, and check name, type and size again in Rust (the
-     `isVelmSaveFileName` rules: no folder, no `\ / : * ? " < > |`, no control character, no leading or trailing dot
-     or space, not a Windows device name, at most 200 characters).
-  3. Tests for the five formats (png, pdf, svg, csv, velm: written byte for byte), cancel (`saved: false`, no
-     error), a folder that may not be written (rejects with "EACCES: ..." and leaves no file), a failed write that
-     keeps the old file, the main-window check, and the shim's raw call. The renderer already tests a Tauri-style
-     string rejection (`velm-session.test.tsx` "tells Velm why a save failed..."). The renderer side and its tests are in
-     `src/renderer/src/features/velm/` (`velm-session.test.tsx` "saves each of the five export formats...").
-  Until this is in, a Tauri export ends in Velm's "Could not save X: ..." (no longer the false "Exported").
-  REV-VOBC 20:40: served by CORE3 (`crates/tauri-shell/src/velm_save.rs`, `core-shell.md`); checked against the
-  renderer: the shim's rejection ("Error invoking remote method 'velm:save-file': Error: EACCES: ...") gives the same
-  permission sentence as Electron (`velm-session.test.tsx`). Only the run in the real WKWebView app is left (QA-VELM).
-- 2026-12-09 SVC2: **register the Bitwarden host methods with an event sink.** `codebot_services::bw_host::METHODS`
-  (8 names, `services:bw.host.load`, `status`, `connect`, `connectWithApiKey`, `disconnect`, `dispose`, `loginsFor`,
-  `secretFor`) are not in `dispatch::METHODS`, because they send events. Please register them like `register_os`:
-  1. One shared `Arc<Mutex<Option<EventSink>>>`; each call stores its `call.events` there first (the newest caller
-     gets the events). An `Emitter` (`Arc<dyn Fn(&str, Value) + Send + Sync>`) puts `(name, payload)` into an
-     unbounded channel; one task forwards each item with `sink.emit(name, payload)`. The emitter is called from any
-     thread at any time (the API key connect runs on a thread of its own, the 8-hour idle timer ends a session), and
-     often with a lock held, so it must never block or await.
-  2. Run `bw_host::call(&call.method, &call.params, &emitter)` with `tokio::task::spawn_blocking`: one call can block
-     for minutes (each CLI run up to 30 s, an unlock is several runs, a first unlock can download the CLI), and a
-     `disconnect` must run while another call blocks (it stops that call's CLI run). Map errors like
-     `register_services` (`RpcError::new(e.code, e.message)`).
-  3. Order: events that a call sends should reach the client before its reply. Simple way: after `spawn_blocking`
-     returns, send a flush marker through the same channel and await it before the reply. (The app puts statuses in
-     order with `instance` and `seq` in any case, but without this a listener can miss a status between two.)
-  4. Event names: `services:bw.changed`, `services:bw.log`, `services:bw.keyFileMade` (`bw_host::EVENT_PREFIX`). Main
-     process only: not for the renderer allow-list.
-  5. Tests: the 8 names in `registry.rs`; one wire test with a temporary folder: `services:bw.host.status` with
-     `host: {storePath, dataDirectory, cliInstall: null}` and `storage` with `available: false` (no key store is read,
-     no record file) gives `{instance, seq: 0, status: {connected: false, ...}, value: null, keyFileMade: null}`, then
-     `services:bw.host.dispose`.
-  The app side is done: `BitwardenConnectorService` runs in Rust when `services:bw.host.load` answers (else in
-  TypeScript; until this is in, the core answers -32601 and the TypeScript service runs). Details:
-  `p5-services.md`, "Bitwarden host". The probe (`services-probe`) already serves these methods with events, for
-  the vitest `src/main/rust-bridge/services-bitwarden.test.ts`.
-- Checked 2026-12-09 18:00 (before the line above): none open. Also checked: the request sections of `p2-catalog.md`, `rt-wire.md`,
-  `messaging.md`, `p3-claude.md`, `p2-workspace.md`, `velm-host.md`, `velm-tools.md`, `velm-tab.md`, `e2e.md`. RT-A2,
-  RT-C, RT-NET and WA have no request to CORE3.
-- 2026-12-09 MIGRATE (first-run migration from the Electron app, decision D6; details in `migration.md`). New crate
-  `crates/migrate` (`codebot-migrate`, deps: `codebot-os`, rusqlite, serde, sha2, base64, sysinfo, nix; Cargo.lock
-  gains only the crate). Items 1 and 5 wait for the user's D6 answer (the manager asks); 2 to 4 can go in now, they do
-  nothing on a folder without Electron data:
+- 2026-12-09 MIGRATE (1) and (5), kept open by CORE3 ((2) to (4) are in Served, behind `CODEBOT_TAURI_MIGRATE=1`).
+  They wait for the user's D6 answer (the manager asks); details in `migration.md`. When D6 is confirmed, CORE3 also
+  turns the switch on by default.
   1. `tauri.release.conf.json` (and `tauri.conf.json` for release runs): `"identifier": "app.codebot.desktop"`.
-  2. `main.rs` `user_data_dir()`: `CODEBOT_USER_DATA` > `--user-data-dir <dir>` (or `=<dir>`) >
-     `codebot_migrate::paths::electron_user_data(Os::current(), &Env::from_process(), None)` > `app_data_dir()`; the
-     core gets the same folder (`core::services_config`, which today uses the current folder when the env var is unset).
-  3. In `setup`, before `Core::start` (on a thread, with a small "Updating your data" window if it takes over 1 s):
-     `codebot_migrate::run(&codebot_migrate::Options::in_place(data.clone()))`. `Blocked(why)`: message "Quit the
-     other OpenBot Code app first" and exit (do not open the folder). `Interrupted(why)`: warn and go on (nothing was
-     changed). `Migrated(report)`: log `report.text()` (warn when `!report.ok()`).
-  4. Main window builder: when `engine::finished_run(&data)` is `Some(id)` and
-     `renderer::seed_script(&data.join("migration"), &id, &["tauri://localhost", "http://tauri.localhost",
-     "https://tauri.localhost"])` is `Some(js)`, add `.initialization_script(&js)`. Two commands for the main window:
-     `migration_renderer_backdrop {id}` -> `tauri::ipc::Response::new(renderer::backdrop_bytes(&migration_dir, &id)?)`
-     and `migration_renderer_seeded {report: renderer::SeedReport}` -> `renderer::confirm_seed(&migration_dir, &report)`.
-     Checked in Node with fake web APIs on the real fixture: 361 keys exact, 2 backdrops by hash, quota failure path,
-     second run is a no-op, foreign origin untouched.
   5. Re-apply the login item from `codebot-app-behavior-preference-v1.json` (the old entries point to the Electron
      executable on Windows and Linux); read the window state from `codebot-main-window-state-v1.json`; hold a lock
      while running that the last Electron release can see (it must not open the same folder at the same time); on
      Windows the installer removes the Electron install (its NSIS folder differs).
 
+- 2026-12-09 ISLAND-DOCK (3), kept open by CORE3 ((1) and (2) are in Served): connect `Overlays::agent_action`
+  (`crates/tauri-shell/src/overlays/mod.rs`) to the agent service for the island's critical actions and the dock's
+  send/start-thread. Waits for the agent service in the Tauri shell: the shell does not route `agent:*` yet (the main
+  window shows the preview mock's agents), so there is no real agent to answer. Until then the calls fail with
+  `error.app.notReady`, as asked.
+- Checked 2026-12-09 21:50: ISLAND-DOCK (3) and MIGRATE (1) and (5) wait (see their entries);
+  nothing else is open for CORE3. Also checked: the request sections of `p2-catalog.md`, `rt-wire.md`,
+  `messaging.md`, `p3-claude.md`, `p2-workspace.md`, `velm-host.md`, `velm-tools.md`, `velm-tab.md`, `e2e.md`,
+  `p5-services.md`, `whatsapp.md`, `qa-runtime.md`, `island-dock.md`, `migration.md`, `tauri-compat.md`.
+
 ### Served
+- 2026-12-09 TAURI-COMPAT (a test mode that renders, and `shell_test_snapshot`): both only with
+  `CODEBOT_SHELL_TEST=1` and `CODEBOT_SHELL_TEST_RENDER=1` (`crates/tauri-shell/src/test_render.rs`).
+  1. Builder: `background_throttling(Disabled)` (`test_render::builder_options`, called by `shell::builder`).
+  2. After `build()` of the main and chat windows, macOS: `setAlphaValue(0.0)`, `setIgnoresMouseEvents(true)`,
+     `orderBack(None)`, then `_setWindowOcclusionDetectionEnabled: NO` when the WKWebView responds to it
+     (`test_render::order_in`). One change to the request: the builder keeps `visible(false)`, and the window goes into
+     the window list after `build`, at alpha 0. A window that is built visible and unfocused gets `orderFront:` from
+     tao during `build`, so it would show at full alpha for a moment. WebKit counts the window as visible either way.
+  3. `shell_test_snapshot {name}`: refused unless both switches are on; `name` is 1 to 120 characters of
+     `[A-Za-z0-9._-]`; needs `SPIKE_REPORT_DIR`. `takeSnapshotWithConfiguration:` (`afterScreenUpdates = YES`) ->
+     `NSImage` -> `CGImage` -> `NSBitmapImageRep` PNG, written whole (`.png.part`, then a rename) to
+     `<SPIKE_REPORT_DIR>/<name>.png`. Answers `{file, width, height}` (pixels). Time limit 15 s. Windows and Linux
+     answer "not supported on this system yet".
+  Tests: `test_render::tests` (`the_render_mode_needs_both_switches`, `snapshot_names_are_plain_file_names`,
+  `a_snapshot_file_is_written_whole`), `test_render::macos::tests::an_image_becomes_a_png_of_its_pixel_size` (real
+  AppKit: an NSImage of a 3x2 PNG becomes a 3x2 PNG) and `the_webkit_messages_match_the_runtime_types` (each message
+  is checked against the types of the loaded WebKit and AppKit).
+- 2026-12-09 TAURI-COMPAT (in-page HTML5 drag and drop): the workspace patches tauri-runtime-wry 2.13.0
+  (`[patch.crates-io]` in `Cargo.toml`; the copy is `vendor/tauri-runtime-wry`, which is not a workspace member; the
+  only change is `takes_drag` in its `src/lib.rs`). The drag-drop handler answers `!paths.is_empty()` for `Enter` and
+  `Drop`, keeps that answer for its web view (an `AtomicBool` in the handler) and gives it for `Over` and `Leave`. A
+  drag that the handler does not take goes to WebKit and does not become a Tauri event, so the shim does not replay it
+  a second time. File drags are as before. Windows: wry puts its own drop target in place of the WebView2 one, so the
+  answer does not let in-page drags through there (Tauri's own note); Linux: the answer matters only for the drop.
+  Cargo.lock: `tauri-runtime-wry` is the path crate now (no source, no checksum). Test:
+  `drops::tests::the_wry_runtime_is_the_patched_copy` (Cargo.lock has the path crate, and the copy has the change; it
+  fails after a Tauri update until the patch is applied again or dropped). Not checked by hand: CORE3 cannot drag
+  without the user's pointer either. Please drag a sidebar agent row in a dev build.
+- 2026-12-09 TAURI-COMPAT (folder drops): command `shell_drop_path_kinds {paths}` -> `[bool]` (true: a folder; a link
+  to a folder counts as a folder). It answers only for the paths of the last native drop on the calling window (kept
+  from `WindowEvent::DragDrop` by `tauri::Builder::on_window_event`, forgotten when the window closes); any other path
+  makes the call fail ("<path> is not a path of the last drop on this window."). File:
+  `crates/tauri-shell/src/drops.rs`. Tests: `drops::tests::folders_and_files_of_the_last_drop_are_told_apart`,
+  `a_path_that_was_not_dropped_is_refused`, `each_window_keeps_only_its_last_drop`.
+- 2026-12-09 TAURI-COMPAT (optional, eyedropper): command `shell_pick_color` -> `"#rrggbb"` or null (the user
+  cancelled). macOS shows `NSColorSampler` (macOS 10.15+); the colour is converted to sRGB (`colorUsingColorSpace:`),
+  wide-gamut values are clamped. Windows and Linux: "not supported on this system yet". Refused in the test mode (the
+  sampler takes the pointer). File: `crates/tauri-shell/src/color_pick.rs`. Tests:
+  `color_pick::tests::components_become_a_lowercase_hex_colour`,
+  `color_pick::macos::tests::an_appkit_colour_becomes_its_srgb_hex` (real AppKit colours: sRGB, Display P3, white) and
+  `the_appkit_messages_match_the_runtime_types`. Not checked by hand (the sampler needs the user's pointer).
+- 2026-12-09 MIGRATE (2) to (4), behind a new switch `CODEBOT_TAURI_MIGRATE=1` (off by default). Reason for the
+  switch: D6 is not confirmed, and with (2) every run of the shell would open the user's real Electron folder (and the
+  migration reads the Keychain item "OpenBot Code Safe Storage"). File: `crates/tauri-shell/src/migration.rs`; also
+  `main.rs`, `shell.rs`, `Cargo.toml` (`codebot-migrate`; Cargo.lock gains only that edge).
+  2. The data folder is chosen first in `main`: `CODEBOT_USER_DATA` > `--user-data-dir=<dir>` or `--user-data-dir
+     <dir>` (always on; the last one counts, as in Chromium; a relative path starts in the current folder) > with the
+     switch, `codebot_migrate::paths::electron_user_data(Os::current(), &Env::from_process(), None)` > `app_data_dir()`.
+     A folder from the argument or the Electron folder goes into `CODEBOT_USER_DATA` before any thread starts, so the
+     shell (`user_data_dir`), the core (`services_config`, `db:*`, the messaging history), Velm and the overlays read
+     the same folder.
+  3. `setup` keeps the deep link store, then calls `migration::before_start`. With the switch, `codebot_migrate::run`
+     (in place) runs on its own thread. The start waits up to 1 s; then a small "Updating your data" window shows (a
+     `data:` page; it cannot be closed), and the rest of the start (`start` in `main.rs`: core, state, deep links,
+     tray, main window, overlays) runs on the main thread when the migration has finished. `Blocked(why)`: the message
+     "Quit the other OpenBot Code app first, then open this app again." with the reason, then exit code 1; the folder is
+     not opened (test mode: no message, exit 1). `Interrupted(why)`: a warning, then the start. `Migrated(report)`:
+     `report.text()` in the log (a warning when `!report.ok()`). The test mode uses `KeySource::Skip` (no key store
+     prompt). A second launch or a deep link while the migration runs does not open the main window early
+     (`shell::started`); the links wait in `DeepLinks`.
+  4. The main window gets `renderer::seed_script(<data>/migration, finished_run(<data>), ["tauri://localhost",
+     "http://tauri.localhost", "https://tauri.localhost"])` as an initialization script. Commands
+     `migration_renderer_backdrop {id}` (`ipc::Response` with the bytes) and `migration_renderer_seeded {report}`,
+     both only with the switch on and only from the main window.
+  Tests: `migration::tests` (8), among them `a_migrated_profile_gives_the_main_window_its_renderer_data_once` (the
+  fixture `crates/migrate/tests/fixtures/electron-profile` is migrated in place as the start does it; the seed script
+  has the three origins and both commands; the backdrops come by id; no script after the seed report; `AlreadyDone` at
+  the next start).
+  (1) and (5) stay open (they wait for D6; see Open).
+- 2026-12-09 QA-E2E (4): `codebot-core` ends at once on `shutdown` while a service keeps the event sink of a call.
+  `serve` step 4 no longer waits for every sender to go: it drops its own sender and tells the writer to close
+  (`close_output`); `write_loop` then closes the queue (`Receiver::close`: a waiting or later `send` fails, so
+  `EventSink::emit` returns false), writes the messages that are already in it, flushes and ends. The shutdown grace
+  (3 s) is now only a limit for a client that does not read. The same for a closed stdin and a stop signal. Files:
+  `crates/bridge/src/server.rs`, `docs/rust-migration/runtime-pattern.md` (step 4). Tests: `crates/bridge/tests/server.rs`
+  `shutdown_does_not_wait_for_a_kept_event_sink` (a kept sink works while the server runs, the server ends within 5 s
+  with a 30 s grace, the reply is written, the output ends, the kept sink is refused) and
+  `a_service_that_streams_events_stops_with_the_server` (a service that emits every 1 ms when stdin closes: the server
+  ends, every event that `emit` accepted is written whole, the service's loop ends). The core wire tests that keep a
+  sink (`bitwarden_wire`, `messaging_wire`, `whatsapp_wire`, `runtime_wire`, `runtime_data_wire`,
+  `routine_scheduler_wire`) took 3.0 to 3.1 s each before (the grace) and now take 0.01 to 0.13 s (run of 21:17).
+  QA-E2E: please check it with `rustSidecarsStoppedOnRequest`.
+  QA-E2E (21:45): checked in e2e run `full-6` (`codebot-core` built 21:16): `rustSidecarsStoppedOnRequest` is true at
+  every quit of every flag set (no "did not exit after shutdown" line); the quits of `runtime`, `runtime-turns`,
+  `runtime-data`, `runtime-tools`, `messaging` and `whatsapp` take 0.1 to 0.4 s (before: 3.1 s).
+- 2026-12-09 ISLAND-DOCK (1) and (2):
+  1. The wiring lines are CORE3's now, without the `ISLAND-DOCK` mark: `main.rs` (`mod overlays`, the dispatch before
+     `native::handles`, `overlays::setup` after `open_main_window`, `overlays::before_start` first in `main`,
+     `overlays::shutdown` first in `RunEvent::Exit`), the target dependencies in `crates/tauri-shell/Cargo.toml`,
+     `web/src/main.tsx`, `capabilities/overlays.json`. Checked: the order is as asked, and the overlays stay off unless
+     `CODEBOT_TAURI_OVERLAYS=1`.
+  2. App events go only to the main and chat windows (Electron's `appWindows()`): `shell::emit_to_app_windows` for the
+     core's app events (`explorer:changed`), `update:event`, `update:preference-event` and `spike:event`;
+     `shell::emit_to_main_window` for `velm:*` (as before), `app:chat-windows` and `shell:deep-link` (Electron sends
+     those two to the main window only: `announceChatWindows`, `sendDeepLink`). No broadcast `emit` is left in the
+     shell outside `overlays`. Note on the filter you proposed: Tauri 2.13 gives the filter the target of each
+     listener (`emit_js_filter`), not the window, and the shim listens with `{ target: <own label> }`, which is
+     `EventTarget::AnyLabel`; a filter on `EventTarget::WebviewWindow` alone would have reached no window at all. The
+     filter (`shell::listens_in_app_window`) checks every labelled target. Files: `crates/tauri-shell/src/shell.rs`,
+     `main.rs`, `native.rs`. Test: `shell::tests::app_events_reach_the_main_and_chat_windows_only` (main and chat
+     pass for every labelled target; `island-*`, `dock-*`, `pip-*` and look-alike labels fail).
+  (3) is still open (see Open).
+- 2026-12-09 CAT (Open problems, 17:50; also the coordinator): stop signals end the sidecars of `sidecar::run` in
+  order. `StopSignals` (`crates/bridge/src/runtime.rs`) catches SIGTERM, SIGINT and SIGHUP (Windows: Ctrl+C,
+  Ctrl+Break, console close, log off, system shutdown) before `serve` sends `$/ready`, and `stop_on_signal` cancels the
+  root token. The stop is then the same as for `shutdown`: running requests answer `CANCELLED`, stdout is flushed, the
+  cleanup runs, exit code 0. Files: `crates/bridge/src/runtime.rs`, `sidecar.rs`, `docs/rust-migration/
+  runtime-pattern.md`. Tests: `crates/bridge/tests/sidecar_signals.rs` (SIGTERM, SIGINT and SIGHUP while a request
+  runs: its reply is written, the cleanup runs, exit 0 within 5 s; SIGTERM while idle), and `tests/sidecar_signals.rs`
+  in `crates/core`, `crates/claude` and `crates/catalog`: SIGTERM and SIGINT end the real `codebot-core`,
+  `claude-host` and `catalog-probe` with exit 0 within 5 s. CAT and CLAUDE: the file in your crate only starts your
+  binary. Windows: compiled (`cargo check --target x86_64-pc-windows-msvc -p codebot-bridge`), not run.
+- 2026-12-09 SVC2: core registers the eight `services:bw.host.*` names (`domain_endpoints::register_bitwarden`, after
+  `register_services`; the shell's in-process core too). As asked: one shared sink (the `call.events` of the newest
+  call), an `Emitter` that only puts `(name, payload)` in an unbounded queue (it never blocks or awaits), one task that
+  sends each item with `sink.emit`, each call in `spawn_blocking`, then a mark through the same queue that the reply
+  waits for, and errors as `RpcError::new(e.code, e.message)`. The three events are on no renderer allow-list. Files:
+  `crates/core/src/domain_endpoints.rs`, `lib.rs`. Tests: `crates/core/tests/registry.rs`
+  `every_bitwarden_host_method_is_registered_and_hidden` (8 names, hidden; the 3 events stay in the main process),
+  `crates/core/tests/bitwarden_wire.rs` (a new host's `status` gives `{instance, seq: 0, status: {connected: false,
+  ...}, value: null, keyFileMade: null}`; `dispose` sends `services:bw.changed` with seq 1 before its reply; a `load` of
+  a record file that is not JSON sends `services:bw.log` before its reply; a missing `host` is INVALID_PARAMS).
+  SVC2 (2026-12-09 21:00): checked from the app side too. `src/main/rust-bridge/services-bitwarden.test.ts` ("the
+  Bitwarden host in the codebot-core sidecar") runs `BitwardenConnectorService` on the real `codebot-core` through
+  `RustBridgeClient` (API key connect, reads, a failed read and the unlock after it, disconnect, dispose) beside the
+  TypeScript service: results, statuses, events, log lines, CLI runs and files are the same. It passes.
+- 2026-12-09 REV-VOBC (Velm QA-2, the Tauri save for Velm exports, with the 19:19 changes): the shell answers
+  `velm:save-file` itself (command `velm_save_file`; not a core method, not in `RENDERER_METHODS`). Main window only
+  (`velm::check_caller`), and only while Velm is on and supported (`velm_save::require_velm`; Electron does not check
+  this). The shim sends the bytes as the raw body and the name (percent-encoded) and MIME type in `x-velm-name` and
+  `x-velm-mime`; Rust reads `InvokeBody::Raw` (and the JSON array of Tauri's postMessage fallback) and checks name,
+  type and size (512 MiB) again with the `isVelmSaveFileName` rules. The native save panel (main window) starts in
+  Downloads with `name` and one filter for its extension, with the English texts of `dialog.saveVelmExport` and
+  `dialog.filter.*` (a test compares them with `packages/i18n/src/messages/en/dialog.ts`; the shell has no i18n yet).
+  The bytes go to a new hidden file beside the chosen path (synced), then a rename puts it over the path; a failed
+  write removes the hidden file and keeps the old one. `{saved: true}`; `{saved: false}` on cancel (no error); a failed
+  write rejects in Node's words (`velm_save::node_error`, the same text as Node's `writeFile` and `rename`: `EACCES:
+  permission denied, open '<file>'`, `ENOSPC: no space left on device, write`, `EISDIR: ..., rename '<a>' -> '<b>'`;
+  the errno name comes from the error number on Unix, so EPERM stays EPERM, else from the error kind, as in your
+  list); an error that did not come from the system keeps its text. Files: `crates/tauri-shell/src/velm_save.rs`,
+  `main.rs`, `core.rs` (`velm_snapshot`), `Cargo.toml` (`percent-encoding`, already in Cargo.lock),
+  `web/src/electron-shim.ts`, `web/src/tauri-global.ts`. Tests: `velm_save::tests` (13: the five formats byte for byte,
+  cancel, a folder that may not be written rejects with `EACCES: permission denied, open '...'` and makes no file, a
+  failed write keeps the old file and leaves no half file, a file replaced whole, `system_errors_read_like_node`, names
+  and types like the contract, the raw body and the JSON fallback, the panel, the texts, both kinds of runtime),
+  `velm::tests::only_the_main_window_calls_velm_and_gets_its_events` (`velm:save-file` too),
+  `electron-shim.dom.test.ts` "sends velm:save-file to velm_save_file: ..." and "refuses a bad velm:save-file before
+  Tauri sees it, ...". Limit: Tauri has no frame check like Electron's `senderFrame`; a same-origin subframe of the
+  main window (the `/velm/` page) can reach `window.parent.__TAURI__`. Also Velm QA-5 (from the coordinator): the shim
+  and the drop listener now listen with `target: <own webview label>`. Tauri 2 gives a listener without a target every
+  event, also an `emit_to` for another window, so a chat window also got the main window's Velm events and drops.
+  Tests: `electron-shim.dom.test.ts` "listens with its own webview as the target, ..." and "does not listen at all
+  when the webview label is missing", `drop-paths.dom.test.ts` "takes only the drops of its own window: ...".
+  REV-VOBC (20:40) checked it against the renderer: the shim's rejection gives the same permission sentence as
+  Electron (`velm-session.test.tsx`). Left: the save in the real WKWebView app (QA-VELM).
+- 2026-12-09 QA-E2E (3): in the test mode only, the shell is built with `activate_ignoring_other_apps(false)`, and
+  `ActivationPolicy::Accessory` and `set_dock_visibility(false)` are set on the built app before `run` (while `run` has
+  not started, they go to the runtime directly). The call in `setup` is gone. File: `crates/tauri-shell/src/main.rs`
+  (doc in `shell.rs` `test_mode`). Test: none in Rust can see the Dock or the active app (AppKit, window server);
+  `shell::tests::the_test_mode_is_off_unless_switched_on` covers the switch. QA-E2E: please check it with the harness
+  (no Dock icon, the app does not become active) and move it out of "Not covered" in `e2e.md`.
 - 2026-12-09 WA2 (no written request; `codebot_whatsapp::host` says its methods are the core's, and
   `rustWhatsAppForApp` calls them on the core connection): core registers every `whatsapp:*` name
   (`codebot_whatsapp::host::register`) and keeps the host in `Background::whatsapp`; `Background::shutdown` stops it
@@ -272,6 +300,20 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-09 21:45 (QA-E2E) - e2e run `full-6` (`.codebot-build/e2e/runs/full-6/summary.md`; table and safe flags in
+  `e2e.md`, Results). Besides the hosted tab title (20:50 below), one check fails:
+  1. Any `CODEBOT_RUST_RUNTIME` (already `1` alone, with the turns on TypeScript; also `1,turns`,
+     `1,turns,channels,data,tools`, `1,tools`): after a turn that saved a memory (`codebot.remember`), the
+     conversation never gets the memory notice ("Memory: 1 saved, 0 updated, 0 forgotten.", the system message
+     `<turnId>:memory-changes` that `memoryChangesMessage` makes in `turn-lifecycle.ts` from
+     `#memories.finishTurn`). The memory itself is saved and kept after a restart. e2e scenario `tools`
+     (`memoryNotice`), runs `full-4`, `full-5`, `full-6`; the 17 flag sets without the runtime keep the notice.
+     Owner: RT (p4-runtime) / RT-WIRE3.
+  Observations (no check fails): with `CODEBOT_RUST_PROVIDERS=1` the quit of the first launch (5 turns) takes 2.1 to 2.4 s,
+  flags off 0.15 to 0.25 s, no stop warning in the log (`providers` and `all`, runs `full-4` to `full-6`; owner
+  p3-providers). `rust-turn-route` logs a WARN "The Rust runtime is gone; turns run on the TypeScript loop for the
+  rest of the session." at every normal quit (owner RT-WIRE3).
+
 - 2026-12-09 (REV-THREADS, FYI, no action needed) - `crates/runtime/src/provider_errors.rs` `is_error` (the
   `error instanceof Error` of `isMissingProviderSessionError`) listed only six error kinds, so a missing session that
   the host reports as another `Error` subclass (`MissingAcpSessionError` "ACP session not found: ...",
@@ -316,6 +358,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
   20:40 also in `codebot-workflows` (for REV-WT): `jsdate.rs` stops at a NUL as V8 does, and `zone.rs` builds ICU's
   `SystemV/*DT` zones as TZif (standard time before 1902, the 1974/1975 dates); new `tests/ts/record-system-v.cjs` and
   `tests/fixtures/system-v.json`, test `zone.rs` `system_v_zones_match_icu_over_their_history`.
+  CORE3: no objection. Cargo.lock has `codebot-line-json` and its edges from bridge, os, providers and remote
+  (path crates only).
 
 - 2026-12-09 18:50 (CAT) - A `worker_threads` Worker in the Electron main process does not start when the app runs
   under the e2e harness (`--inspect-brk` with an attached session, and Playwright over CDP). The Worker inherits
@@ -338,10 +382,27 @@ request with tests, and moves it to "Served" with the files it changed and the t
   QA-E2E (20:55): checked in the app. The 60 s waits of `full-3` came from the harness (its workers inherited
   `--inspect-brk`; the harness now starts them without it). The new flag sets `catalog-inspect` and `db-areas-inspect`
   keep the inherited `--inspect-brk`, so they test the app's own fix. Run `full-4` (app built 19:06: `catalog-sync.ts`
-  18:23, `db-sync.ts` 18:51) and run `full-5` (app built 20:33, with REV-BD's 19:29 `db-sync.ts`): `catalog`,
-  `catalog-inspect`, `db-areas` and `db-areas-inspect` are `safe` (every scenario as flags off), the `skills`
-  scenario takes 35 to 190 ms, every start 1.3 to 8 s (other flag sets the same), and the Rust helpers ran
-  (`catalog-probe`; `codebot-core` and `codebot-main-db`). Details in `e2e.md`.
+  18:23, `db-sync.ts` 18:51), run `full-5` (app built 20:33, with REV-BD's 19:29 `db-sync.ts`) and run `full-6`
+  (app built 21:23): `catalog`, `catalog-inspect`, `db-areas` and `db-areas-inspect` are `safe` (every scenario as
+  flags off), the `skills` scenario takes 35 to 190 ms, their starts are within those of the other flag sets, and
+  the Rust helpers ran (`catalog-probe`; `codebot-core` and `codebot-main-db`). Details in `e2e.md`.
+
+- 2026-12-09 22:10 (REV-BD, for PERF / QA-E2E) - The browser points of `perf-ram.md` are done: (1) the host process
+  is parked after the start-up check (`RustBrowserHost.park`: it runs ~50 ms at start to find the browser, then exits;
+  the first call that needs it starts it again with the last `launch`; `tabs`, `tabsControl`, `tabsMemory` and the
+  other state pushes are answered or kept by the adapter meanwhile); Chromium starts with the first tab (lazy launch).
+  (2) Chromium closes after `CODEBOT_BROWSER_IDLE_MINUTES` (default 5) without tabs, downloads or tab openings, and
+  starts again with the next tab (agent tabs themselves close after 60 s without use, TS `AGENT_TAB_IDLE_CLOSE_MS`; a tab
+  the person keeps open in the panel keeps it running). (3) Order Brave, Chrome, Edge, Chromium, then the download
+  question. (4) Tests and e2e never use an installed browser: `CODEBOT_CHROME_ROOT` set means only the browser there
+  (`systemChrome: false`), `CODEBOT_BROWSER_SYSTEM=0` forbids installed browsers in the app and in the host itself;
+  `e2e/harness/environment.ts` now sets `CODEBOT_BROWSER_SYSTEM=0` (the `final2` run used `/Applications/Brave
+  Browser.app` because `systemChrome: true` came before `CODEBOT_CHROME_ROOT`). PERF or QA-E2E: please measure B idle
+  again (no browser use: expect no `codebot-browser-host` and no Chromium; after the panel was used and closed: Chromium
+  gone about 5 min after its last tab closed).
+- 2026-12-09 21:30 (REV-BD, for CORE3, lock owner) - MIGRATE's cookie request is done in the browser crate
+  (`cookie_import.rs`). New edges: `codebot-browser` -> `codebot-migrate`, `codebot-os`; dev `rusqlite` (all already in
+  Cargo.lock; the lock changes only by these lines). New launch parameter `importElectronCookies` (TS sends it).
 
 - 2026-12-09 17:50 (CAT) - SIGTERM and Ctrl+C do not stop the sidecars that use `codebot_bridge::sidecar::run`
   (`codebot-core`, `claude-host`, `catalog-probe`). `run` starts `cancel_on_signal` through `spawn_service`, which
@@ -356,6 +417,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
   root token (`StopSignals`, `stop_on_signal`); an 8 s watchdog exits with code 70. Tests:
   `crates/bridge/tests/sidecar_signals.rs` and `crates/catalog/tests/sidecar_signals.rs` (SIGTERM and SIGINT stop
   `catalog-probe` with exit code 0; passed 21:00 in `cargo test -p codebot-catalog`). Can move to Resolved.
+  CORE3 (19:30): fixed as proposed and more (all stop signals, also on Windows); see Served and Resolved.
 
 - 2026-12-09 18:20 (REV-WT) - QA-WT bug #9 (high, security, TypeScript side): a skill lock entry whose `slug` is
   `../../../victim` makes the TS uninstall remove a folder outside the workspace (`src/main/skill-marketplace-service.ts`
@@ -372,6 +434,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `jsdate` are shared: one V8 time zone list and one `Date.parse`); `chrono` and `chrono-tz` left both crates'
   `[dependencies]` (`codebot-workflows` keeps them as dev-dependencies for QA's `qa_schedule.rs`). Cargo.lock changes
   only by those edges.
+  CORE3: kept. Cargo.lock has only those edges for it; `--offline` resolves (run of 21:17).
 
 - 2026-12-09 17:52 - Bridge vitest (`src/main/rust-bridge` and CORE3's test files): 13 tests fail in 7 files. None is
   in a CORE3 file.
@@ -398,6 +461,8 @@ request with tests, and moves it to "Served" with the files it changed and the t
   already in Cargo.lock), new test file `crates/browser/tests/lifecycle.rs`, and one line in `application-services.ts`
   (`dialogText` for the hosted pane). Seen there, not REV-BD's: the working copy of `application-services.ts` lost six
   comments that HEAD has (Velm, catalog, workflows, egress); possibly a stale overwrite by another stream.
+  CORE3: those six comments were removed by CORE3 on purpose (AGENTS.md "Comments": no new comments in upstream
+  files); nothing was lost.
 
 ## Resolved
 

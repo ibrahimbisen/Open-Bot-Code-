@@ -1,0 +1,172 @@
+# TAURI-COMPAT: the renderer on WebKit (Tauri shell, macOS)
+
+Owner: TAURI-COMPAT. Scope: renderer fixes in `src/renderer` and `packages/ui`, which keep Electron's behaviour the
+same, plus the shim gaps on the renderer side (`crates/tauri-shell/web/src`). Shell-side needs go to CORE3 through
+`integration-health.md`. The island, the dock and Picture in Picture belong to ISLAND-DOCK.
+
+## Result
+
+Every screen that the preview mock can reach renders and works in WKWebView (macOS 27, WebKit 627). Each screen is
+compared with an Electron 45 (Chromium) twin of the same bundle and the same steps. Screens differ by
+SCREEN_PIXEL_RANGE of their pixels: text anti-aliasing, the WebKit date format, and KaTeX box metrics. No control is
+missing in WebKit, and no step throws in WebKit only.
+
+Eight problems were found and fixed, all on the renderer and shim side:
+
+- a WebKit custom-property bug that pushed the side panel off screen
+- clipped glows and focus rings
+- Enter-to-send firing during IME composition
+- a crash on animated avatars
+- avatars saved with the wrong type
+- start-up hooks missing from the shim's mock mode
+- no drop overlay while files hover
+- drops landing at half the position on Retina screens
+
+Two shell problems remain: in-page drag and drop, and folder drops. They are posted to CORE3.
+
+## Run it
+
+```sh
+e2e/webkit/run.sh                         # all checks on .codebot-build/e2e/webkit/web-dist (built once if missing)
+e2e/webkit/run.sh --build                 # rebuild the Tauri web bundle first (one heavy-lock call)
+e2e/webkit/run.sh --dist <dir>            # use a bundle that is already built
+e2e/webkit/run.sh --checks walk --walk chat,check-   # some checks; walk steps whose names start with these
+e2e/webkit/run.sh --run-id R              # output to .codebot-build/e2e/webkit/R/
+```
+
+This is macOS only; on other systems it says so and exits 0. It needs Node 24 and the Electron cache of
+`e2e/harness` (`~/Developer/.codebot-e2e-cache`). The run writes `summary.md` and `result.json`, and exits 1 on any
+failure. It opens no visible window and never takes the focus:
+
+- The WebKit host (`wk-runner.swift`, compiled on demand) is a borderless window with alpha 0 that ignores the mouse.
+  It sits behind all other windows, with WebKit's occlusion detection off so that `requestAnimationFrame` keeps running.
+- The Chromium twin (`electron-host.cjs`) renders offscreen.
+
+Both hosts load the bundle from `tauri://localhost`, as in the shell, with a non-persistent profile.
+
+| Check | What it does | Fails when |
+| --- | --- | --- |
+| `source` | Scans `src/renderer/src`, `packages/{ui,i18n,contracts}/src` and `crates/tauri-shell/web/src` for 22 Chromium-only APIs (requestIdleCallback, File System Access, EyeDropper, keyboard map, SpeechRecognition, desktopCapturer, CloseWatcher, moveBefore, ImageDecoder, Temporal, scheduler, setSinkId, captureStream, popover=hint, …). | A hit is not listed in `expected.json` with a reason. |
+| `css` | Lists every declaration, selector, `@media` and `@supports` in the source CSS and the built CSS. Asks both engines with `CSS.supports`. | WebKit drops something that Chromium keeps and `expected.json` does not explain it. |
+| `api` | Builds a table of about 120 web APIs and their behaviours (Intl, media types, MediaRecorder, observers, clipboard, …) in both engines. | A difference is not listed in `expected.json`. |
+| `media` | Records an oscillator with MediaRecorder (the default type and webm/opus, in 250 ms slices) and decodes the partial and the final blobs. | WebKit cannot decode the result (voice input would break). |
+| `walk` | Runs the real app on the preview mock and walks every screen and dialog (`walk-screens.js`). It takes a screenshot plus layout and control lists, then compares WebKit with Chromium. It also runs functional `check-*` steps (below). | A step fails in WebKit only; a `check-*` step fails in either engine; WebKit logs a page error that Chromium does not; more than 1.5 % of the pixels differ; a control shows only in Chromium. |
+
+The functional checks are:
+
+- `check-engine-flag`
+- `check-ime-enter`
+- `check-side-panel-reveal`
+- `check-file-drag`: drives the shim's drag replay with a stand-in `window.__TAURI__` (`fake-tauri.js`, which is
+  injected at document start in both hosts).
+- `explorer-monaco-typing`: real key events through AppKit and Electron's `sendInputEvent`.
+
+Known, explained differences are listed in `e2e/webkit/expected.json`, each with its reason.
+
+## Audit: Chromium-only APIs and behaviours
+
+| Area | Where | WebKit | Status |
+| --- | --- | --- | --- |
+| `requestIdleCallback` | `src/renderer/src/completion-sound.ts:84`, `src/renderer/src/perf-probes.ts:142-169` (bench only) | missing | guarded before this work |
+| `navigator.keyboard.getLayoutMap` | `src/renderer/src/features/conversation/voice-talk-key.ts:56-60` | missing | guarded; the talk key falls back to key codes |
+| `ImageDecoder` (animated avatars) | `packages/ui/src/avatar-image.ts:23,64` | missing; the old code threw on GIF and animated WebP | **fixed**: guarded; WebKit keeps the first frame |
+| `canvas.toBlob("image/webp")` | `packages/ui/src/avatar-image.ts:33` | WebKit cannot encode WebP and returns PNG; the avatar was saved as PNG bytes labelled `image/webp` | **fixed**: the type comes from the blob (`isAvatarMimeType`); Chromium still gives WebP |
+| `EyeDropper` | `packages/ui/src/color-picker.tsx:184,390-398` | missing | guarded (the button hides); optional shell request below |
+| File System Access, Web Speech, `desktopCapturer`, CloseWatcher, `moveBefore`, `userAgentData`, Temporal, `scheduler`, `setSinkId`, `captureStream`, MediaStreamTrackProcessor | none in the renderer | n/a | the `source` check keeps it that way (the only hits are the probe table in `crates/tauri-shell/web/src/compat.tsx`) |
+| `structuredClone`, `Promise.withResolvers`, `Array.fromAsync`, `Set` methods, iterator helpers, `ResizeObserver`, `IntersectionObserver`, `ReadableStream` iteration, `AbortSignal.any`/`timeout`, `navigator.mediaDevices`, `MediaRecorder` | everywhere | present | `api` check: same as Chromium |
+| `-webkit-app-region` | 40+ rules (for example `app-shell.css:893`, `header-layout.css:32`) | ignored by WebKit | handled by the shell: the Vite build mirrors it into `--codebot-app-region` and `window-drag.ts` starts the window drag |
+| `user-select` | many | needs `-webkit-` | the Tauri build (lightningcss, target safari16) adds the prefix; verified in the built CSS |
+| `overflow-clip-margin` | `agent-steps.css:4`, `messages.css:670`, `routine-schedule.css:81`, `app-shell.css:2080` | missing: glows and focus rings were cut at the box edge | **fixed**: `@supports not (overflow-clip-margin: 1px)` fallbacks (`agent-steps.css:11`, `messages.css:698`, `routine-schedule.css:84`, `app-shell.css:2083`) |
+| `interpolate-size: allow-keywords` | `header-controls.css:205`, `workflows.css:104` | missing | accepted: the model picker and the workflow world snap to their new width instead of animating |
+| `calc-size()` | `side-panel.css:236-238` | missing | already inside `@supports`; WebKit keeps the plain `min-width` |
+| Registered custom property with `inherits: false`, changed by a transition | `side-panel.css` (`--side-panel-reveal`) | **WebKit bug**: children that set `--side-panel-reveal: inherit` keep a stale value. The side panel header stayed 360 px off to the side, and a `scrollIntoView` then scrolled `.app-frame-panes` by 252 px. | **fixed**: on WebKit only (`:root[data-codebot-engine="webkit"]`), the value passes through an unregistered, inherited helper property (end of `side-panel.css`). `check-side-panel-reveal` guards it. |
+| `:has()`, container queries, `backdrop-filter`, `color-mix()`, nesting, `@layer`, `@property`, view transitions, `text-wrap` | many | supported | `css` check: same as Chromium |
+| IME: the Enter key that commits a composition | composer and every Enter-to-send field | WebKit sends `keyCode 229`, `key: "Enter"` and `isComposing: false`, so Enter-to-send fired mid-composition (Japanese, Chinese, Korean) | **fixed** in the shim: `webkit-keys.ts` reports such keys as `key: "Process"`, `isComposing: true`, before any page handler. `check-ime-enter` guards it. |
+| `Intl.DateTimeFormat` with `dateStyle` and `timeStyle` | chat action markers, file previews | `Aug 19, 2026 at 4:44 AM`, where Chromium writes `Aug 19, 2026, 4:44 AM` (ICU locale data) | accepted (it moves the action marker text by about 6 px) |
+| `Intl.supportedValuesOf("timeZone")` | time zone pickers | canonical names only (`Asia/Kolkata`, no `Asia/Calcutta`) | ok: `crates/core` `zone.rs` accepts both |
+| MediaRecorder | voice input | default `audio/mp4; codecs=mp4a.40.2`, also webm/opus | ok: partial and final blobs decode (`media` check) |
+| `navigator.clipboard.write` without user activation | Monaco (`BrowserClipboardService.installWebKitWriteTextWorkaround`) | refused; Monaco logs `ERR write` and an unhandled `Canceled` | accepted: only scripted clicks lack activation; real clicks have it. The app's own `writeClipboardText` falls back to `execCommand("copy")`. Not run against the real clipboard (it would overwrite the user's). |
+| Monaco text input | explorer editor | WebKit has no EditContext, so Monaco uses its classic `textarea.inputarea` | ok: typing with real key events works (`explorer-monaco-typing`) |
+| Kobalte listbox options | `@`-mention and `/` command pickers | Kobalte leaves out `aria-label` on macOS WebKit on purpose (a VoiceOver workaround for WebKit bug 209279); VoiceOver reads the text | accepted; the walk reports these as "named differently" |
+| Scrollbars, fonts, `-webkit-font-smoothing`, focus rings | all screens | same look | screenshots compared |
+| HTML5 drag and drop in the page | sidebar reorder (`createSidebarDragEngine.ts`), `QueuePanel.tsx`, `ServerRail.tsx`, explorer, library | Tauri's native drag handler takes every drag | **shell request** (below) |
+| Dropping files | conversation drop overlay, composer, agent folders | Tauri sends native drag events; the shim used to replay only the drop, at half the position on Retina screens | **fixed** in the shim (below); folder drops are a **shell request** |
+| `ResizeObserver loop` warnings, `scrollIntoView`, `content-visibility` | lists and chat | same in both, apart from the side panel bug above | the walk sees no WebKit-only page errors |
+
+## Screens
+
+Tested on 2026-12-09 with run `RUN_ID`, the bundle built from this tree. Each screen was checked in both hosts with the
+same steps. The pixel column shows the share of pixels that differ (pixelmatch, threshold 0.1).
+
+Side-by-side screenshots (Electron on the left, WebKit on the right, half size) are in
+`docs/rust-migration/status/shots/tauri-compat/<screen>.jpg`.
+
+SCREEN_TABLE
+
+Not reachable in the preview mock, so not walked:
+
+- dockview layouts (the project shell is off in the mock)
+- the Velm tab (off in the mock)
+- pricing (no path in the UI)
+- People and team (`peopleEnabled` is off in the preview)
+
+The island, the dock and Picture in Picture belong to ISLAND-DOCK. The `New channel` menu entry needs the
+`multiAgentChannels` capability, which the mock server does not report. Its settings switch is covered by the
+`advanced-*` screens.
+
+## Fixes
+
+Renderer (Electron unchanged):
+
+- `packages/ui/src/features/conversation/styles/side-panel.css`: the WebKit-only pass-through for
+  `--side-panel-reveal`. It is active only under `data-codebot-engine="webkit"`, which only the shim sets.
+- `packages/ui/src/features/conversation/styles/agent-steps.css`, `messages.css`, `routine-schedule.css`,
+  `src/renderer/src/styles/app-shell.css`: `@supports not (overflow-clip-margin: 1px)` fallbacks. Chromium supports
+  the property, so these rules never apply there.
+- `packages/ui/src/avatar-image.ts`: `ImageDecoder` is used only when it exists, and the stored type comes from the
+  encoded blob.
+
+Shim (`crates/tauri-shell/web/src`):
+
+- `webkit-engine.ts`: sets `data-codebot-engine="webkit"` on `<html>` in WebKit (WKWebView, WebKitGTK).
+- `webkit-keys.ts`: the IME Enter fix.
+- `main.tsx`: the mock start runs the same start-up hooks as the Electron renderer:
+  - `installPointerFocusGuard`
+  - `syncAppearance({ windowGlass })`
+  - `syncLogoColor`
+  - `syncWindowZoom`
+  - `startActionSounds`
+  - `startRendererTiming`
+  - KaTeX `copy-tex`
+  - `selection-copy`
+- `drop-paths.ts`:
+  - Replays Tauri's `tauri://drag-enter/-over/-leave/-drop` as HTML5 `dragenter`, `dragover`, `dragleave` and `drop`,
+    with `relatedTarget` set as browsers set it. Drop overlays now show while files hover, and the drop lands where
+    they show.
+  - Fixes the drop position on Retina screens: WKWebView and WebKitGTK give CSS pixels, and only WebView2 gives device
+    pixels (wry 0.58.2 `wkwebview/drag_drop.rs` and `webview2/drag_drop.rs`).
+  - `drop-paths.dom.test.ts` covers the payload parsing and the units.
+
+Harness (`e2e/webkit/`):
+
+- `run.ts` and `run.sh`: the checks above.
+- `wk-runner.swift`: the WebKit host. It adds `--appearance`, `--init`, and the trusted `click` and `type` commands
+  through AppKit.
+- `electron-host.cjs` and `electron-preload.cjs`: the twin, with the same commands.
+- Drivers: `walk-lib.js`, `walk-screens.js`, `css-audit.ts`, `api-surface.js` and `media-probe.js`.
+- `compare.ts`: aligns layouts, ignoring generated ids and clock times, and matches controls whose names differ by
+  their position.
+- `fake-tauri.js`: the stand-in Tauri global.
+- `expected.json`: the accepted differences.
+
+## Open shell requests (CORE3, in `integration-health.md`)
+
+1. **A test mode that renders, plus `shell_test_snapshot`**, so that the walk can also run inside the real shell. It
+   was posted earlier.
+2. **In-page drag and drop.** Tauri's drag handler always returns `true`, so wry never calls WebKit's
+   `draggingEntered:` and the other drag methods. Sidebar reorder, the queue, the server rail and the explorer and
+   library drags are dead in the shell. Proposed: patch tauri-runtime-wry so that the handler returns
+   `!paths.is_empty()`.
+3. **Folder drops.** A command that tells folders from files for the paths of the last drop, so that the shim can give
+   folder items a directory entry.
+4. Optional: `shell_pick_color` (NSColorSampler), so that the shim can provide `EyeDropper`.
