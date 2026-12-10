@@ -287,14 +287,14 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 993 |
+| TAURI | 1001 |
 | TAURI-FLAG | 0 |
-| PORT | 10 |
+| PORT | 2 |
 | SHELL-FEAT | 0 |
 
-Coverage: 993 of 1003 channels in scope (99.0%) are TAURI. With TAURI-FLAG: 993 (99.0%).
+Coverage: 1001 of 1003 channels in scope (99.8%) are TAURI. With TAURI-FLAG: 1001 (99.8%).
 
-Local server only: 91 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
+Local server only: 98 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
 ### By group
 
@@ -339,7 +339,7 @@ Local server only: 91 of the TAURI rows are scoped requests of the core that no 
 | `update` | SHELL-FEAT | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 12 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
 | `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
 | `notifications` | SHELL-FEAT | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 6 | 0 | 0 | 0 |  | SHELL-FEAT: notifications |
-| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 90 | 0 | 2 | 0 | 89 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
+| `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 91 | 0 | 1 | 0 | 90 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
 | `agentMemories` | REV-BD | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 7 | 0 | 0 | 0 |  |  |
 | `sharedTables` | REV-BD | 2 | 0 | 2 | `main/ipc/shared-table-handlers.ts` | db | none | 2 | 0 | 0 | 0 |  |  |
 | `agentRoutines` | REV-BD | 8 | 0 | 8 | `main/ipc/routine-handlers.ts` | db (`routines.*`) + workflows | parts | 8 | 0 | 0 | 0 |  |  |
@@ -361,7 +361,7 @@ Local server only: 91 of the TAURI rows are scoped requests of the core that no 
 | `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 19 | 0 | 0 | 0 |  | all 19 channels are TAURI; the access store is Rust (REV-BD) |
 | `storage` | CORE3-B | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 12 | 0 | 0 | 0 |  | done: machine readings (shell); `channels/storage.rs`: disk, open location, removable runtimes; the storage scanner (`storage-usage.ts`), library folders and `open-file` are TS |
 | `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 9 | 0 | 0 | 0 |  | `agent-import-service.ts`, Hermes import |
-| `instanceTransfer` | AUTH-B | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 |  | `instance-transfer-service.ts` |
+| `instanceTransfer` | AUTH-B | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 7 | 0 | 1 | 0 | 6 | `instance-transfer-service.ts` |
 | `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: deep links |
 | `marketplace` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/marketplace-link-handlers.ts` | shell (deep links) | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: deep links |
 | `host` | SRV2 | 21 | 1 | 0 | `main/ipc/team-handlers.ts` | team (`TeamHost`) | parts | 22 | 0 | 0 | 0 |  | `host-service.ts` |
@@ -932,7 +932,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent:list-installed-skills` | request | `agent.listInstalledSkills` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:list` | request | `agent.listChannels` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:read` | request | `agent.readChannel` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
-| `agent:channels:command` | request | `agent.channelCommand` | yes | `main/ipc/agent-handlers.ts` | - (target: runtime, db, providers, claude) | PORT |
+| `agent:channels:command` | request | `agent.channelCommand` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:delete` | request | `agent.deleteChannel` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:delete-message` | request | `agent.deleteChannelMessage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
 | `agent:channels:set-image` | request | `agent.setChannelImage` | yes | `main/ipc/agent-handlers.ts` | core `channels/agent.rs` (local server only) | TAURI |
@@ -1301,13 +1301,13 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent-import:choose-hermes` | request | `agentImport.chooseHermes` |  | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
 | `agent-import:apply-hermes` | request | `agentImport.applyHermes` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
 | `agent-import:discard-hermes` | request | `agentImport.discardHermes` | yes | `main/ipc/agent-import-handlers.ts` | core `channels/agent_import.rs` | TAURI |
-| `instance-transfer:summary` | request | `instanceTransfer.summary` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
-| `instance-transfer:export` | request | `instanceTransfer.export` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
-| `instance-transfer:show-export` | request | `instanceTransfer.showExport` |  | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
-| `instance-transfer:choose` | request | `instanceTransfer.choose` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
-| `instance-transfer:apply` | request | `instanceTransfer.apply` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
-| `instance-transfer:discard` | request | `instanceTransfer.discard` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
-| `instance-transfer:copy` | request | `instanceTransfer.copy` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
+| `instance-transfer:summary` | request | `instanceTransfer.summary` | yes | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` (local server only) | TAURI |
+| `instance-transfer:export` | request | `instanceTransfer.export` | yes | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` (local server only) | TAURI |
+| `instance-transfer:show-export` | request | `instanceTransfer.showExport` |  | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` | TAURI |
+| `instance-transfer:choose` | request | `instanceTransfer.choose` | yes | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` (local server only) | TAURI |
+| `instance-transfer:apply` | request | `instanceTransfer.apply` | yes | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` (local server only) | TAURI |
+| `instance-transfer:discard` | request | `instanceTransfer.discard` | yes | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` (local server only) | TAURI |
+| `instance-transfer:copy` | request | `instanceTransfer.copy` | yes | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` (local server only) | TAURI |
 | `instance-transfer:upload-progress` | event | `instanceTransfer.uploadProgress` |  | `main/renderer-forwarders.ts` | - (target: core) | PORT |
 | `plugins:take-pending-listing` | request | `plugins.takePendingListing` |  | `main/ipc/plugin-handlers.ts` | shell `features/` | TAURI (deep links) |
 | `plugins:open-listing` | event | `plugins.openListing` |  | `main/index.ts` | shell event | TAURI (deep links) |
