@@ -31,7 +31,7 @@ use codebot_team::host::{
 };
 use codebot_team::server::{self, Handler, HandlerFuture, HttpRequest, HttpResponse, LoopbackServer};
 use codebot_team::side::{SideOptions, team_side_route_codec};
-use codebot_team::store::{MemberSummary, SharedTeamStore};
+use codebot_team::store::{CentralUser, MemberSummary, SharedTeamStore};
 use codebot_team::support;
 use codebot_team::v4_adapter::ResponseOptions;
 use codebot_team::webrtc_adapter::{HttpCodecOptions, team_http_codec};
@@ -48,6 +48,9 @@ use crate::texts::{is_fixed_source_text, text};
 
 /// Called with every presence snapshot (`onPresence`: the host sends it as `presence` on `host_events()`).
 pub type PresenceListener = Arc<dyn Fn(&Value) + Send + Sync>;
+/// `redeemCentralTicket(ticket, serverId)`: the account of a ticket a client got from the control plane, or `None`.
+pub type RedeemTicket =
+    Arc<dyn Fn(String, String) -> BoxFuture<'static, HostResult<Option<CentralUser>>> + Send + Sync>;
 /// Called with the direct message events that concern the owner: `("directMessage" | "directTyping", event)`.
 pub type DirectListener = Arc<dyn Fn(&str, &Value) + Send + Sync>;
 
@@ -104,6 +107,8 @@ struct Inner {
     chat: OnceLock<Arc<TeamChatStore>>,
     /// `onDirectMessage` / `onDirectTyping`: `(name, event)` with `directMessage` or `directTyping`.
     on_direct: OnceLock<DirectListener>,
+    /// `options.redeemCentralTicket`.
+    redeem: OnceLock<RedeemTicket>,
 }
 
 #[derive(Default)]
@@ -134,6 +139,7 @@ impl LoopbackTeamApi {
                 live: Mutex::new(Live::default()),
                 chat: OnceLock::new(),
                 on_direct: OnceLock::new(),
+                redeem: OnceLock::new(),
             }),
             server: tokio::sync::Mutex::new(None),
             port: Mutex::new(None),
@@ -143,6 +149,11 @@ impl LoopbackTeamApi {
     /// The host service whose `createInvite`, `updateMember` and `removeMember` the member routes call.
     pub fn attach(&self, host: &Arc<HostService>) {
         let _ = self.inner.host.set(Arc::downgrade(host));
+    }
+
+    /// `options.redeemCentralTicket`: the account routes (`/v1/join/account`, `/v1/auth/account`) answer with it.
+    pub fn set_redeem_central_ticket(&self, redeem: RedeemTicket) {
+        let _ = self.inner.redeem.set(redeem);
     }
 
     /// `options.chat`: the direct messages of the team (`TeamChatStore`), and where the owner's events go.
@@ -521,9 +532,7 @@ impl Inner {
         let method = request.method.as_str();
         let protocol = support::request_protocol(header_lookup(&request.headers));
         if method == "POST" && (path == "/v1/join/account" || path == "/v1/auth/account") {
-            self.front.read_json(request, &path, protocol)?;
-            // No `redeemCentralTicket` in the Rust host yet: the user is `undefined`.
-            return Err(HttpError::new(401, text("error.team.signInRequired")));
+            return self.account_route(request, &path, protocol).await;
         }
         let token = bearer_token(first_header_value(&request.headers, "authorization").as_deref());
         let session = token.as_deref().and_then(|token| self.store.lock().authenticate_session(token));
@@ -591,6 +600,31 @@ impl Inner {
             return Ok(answer);
         }
         Err(HttpError::new(404, text("error.team.routeNotFound")))
+    }
+
+    /// `POST /v1/join/account` and `POST /v1/auth/account` of `#handle`: the account of the ticket joins with an
+    /// invitation, or signs in.
+    async fn account_route(&self, request: &HostRequest, path: &str, protocol: i64) -> Result<Answer, HttpError> {
+        let body = self.body(request, path, protocol)?;
+        let identity = self.store.lock().identity();
+        let user = match (identity, self.redeem.get()) {
+            (Some(identity), Some(redeem)) => {
+                let ticket = string_field(&body, "accountTicket", false, IDENTIFIER_LIMIT)?;
+                redeem(ticket, identity.server_id).await.map_err(http_error)?
+            }
+            // No identity: `null`; no `redeemCentralTicket`: `undefined`.
+            _ => None,
+        };
+        let Some(user) = user else { return Err(HttpError::new(401, text("error.team.signInRequired"))) };
+        self.front.check_rate(request, &user.email)?;
+        let store_error = |error: codebot_team::store::StoreError| HttpError::new(400, error.0);
+        if path == "/v1/join/account" {
+            let token = string_field(&body, "inviteToken", false, IDENTIFIER_LIMIT)?;
+            let joined = self.store.lock().accept_invite_with_account(&token, &user).map_err(store_error)?;
+            return Ok(Answer::Json(201, json!(joined)));
+        }
+        let signed_in = self.store.lock().login_with_account(&user).map_err(store_error)?;
+        Ok(Answer::Json(200, json!(signed_in)))
     }
 
     /// `routeDirect` (`route-direct.ts`) with the methods of the server (`listDirectThreads`, ...).

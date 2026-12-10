@@ -11,12 +11,21 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use super::{
+    AuthenticatedMember, MSG_INVITE_INVALID, require_new_member_seat,
+};
+use super::{
     MSG_ALREADY_CONFIGURED, MSG_NOT_CONFIGURED, MSG_SERVER_NOT_ACTIVE, MemberSummary, Result, StoreError, StoredMember,
     StoredTeam, TeamIdentity, TeamRole, TeamStore, fingerprint, generate_key_pair, iso_from_ms,
     normalize_email, owner_account_id, owner_of, public_member, sign_message, utf16_len, validate_server_name,
 };
 use crate::js::js_trim;
 
+/// `error.team.inviteEmailMismatch`.
+pub const MSG_INVITE_EMAIL_MISMATCH: &str = "This invitation belongs to a different email address.";
+/// `error.team.memberDisabled`.
+pub const MSG_MEMBER_DISABLED: &str = "This team member is disabled.";
+/// `error.team.accountNotMember`.
+pub const MSG_ACCOUNT_NOT_MEMBER: &str = "This OpenBot Code account is not a member of the team.";
 pub const MSG_OWNER_NOT_LINKED: &str = "This host is not linked to an OpenBot Code owner account.";
 pub const MSG_OWNER_EMAIL_REQUIRED: &str = "Sign in with the OpenBot Code email that created this host.";
 pub const MSG_ACCOUNT_CHANGED_DURING_CREATE: &str = "The signed-in account changed while this server was being created.";
@@ -508,6 +517,102 @@ impl TeamStore {
         Ok(true)
     }
 
+    /// `acceptInviteWithAccount(token, user)`: the account joins with the invitation. A member of the same email (or
+    /// user name) takes the account; else a new member gets the role of the invitation. Then a session.
+    pub fn accept_invite_with_account(&mut self, token: &str, user: &CentralUser) -> Result<AuthenticatedMember> {
+        self.host()?;
+        let email = normalize_email(&user.email)?;
+        let invite_index = self.usable_invite_index(token).ok_or_else(|| StoreError::new(MSG_INVITE_INVALID))?;
+        let host = self.host()?;
+        let invite = &host.invites[invite_index];
+        if invite.email.as_deref().is_some_and(|wanted| !wanted.is_empty() && wanted != email) {
+            return Err(StoreError::new(MSG_INVITE_EMAIL_MISMATCH));
+        }
+        let role = invite.role;
+        let existing =
+            host.members.iter().position(|member| member.email.as_deref() == Some(email.as_str()) || member.username == email);
+        let now_iso = self.now_iso();
+        if let Some(index) = existing {
+            if host.members[index].disabled {
+                return Err(StoreError::new(MSG_MEMBER_DISABLED));
+            }
+            let name = normalize_name(user.name.as_deref())?;
+            let avatar_url = normalize_avatar_url(user.avatar_url.as_deref())?;
+            return self.commit(|store| {
+                let host = store.host_mut()?;
+                let member = &mut host.members[index];
+                member.email = Some(email.clone());
+                member.account_id = Some(user.id.clone());
+                member.username = email;
+                member.name = name;
+                member.avatar_url = avatar_url;
+                apply_chat_color(member, &user.chat_color);
+                let member = member.clone();
+                consume_invite(host, invite_index, now_iso);
+                store.create_session(&member)
+            });
+        }
+        require_new_member_seat(host)?;
+        let name = normalize_name(user.name.as_deref())?;
+        let avatar_url = normalize_avatar_url(user.avatar_url.as_deref())?;
+        let mut member = StoredMember {
+            id: uuid::Uuid::new_v4().to_string(),
+            username: email.clone(),
+            email: Some(email),
+            name,
+            avatar_url,
+            chat_color: None,
+            role,
+            disabled: false,
+            created_at: now_iso.clone(),
+            account_id: Some(user.id.clone()),
+            password_salt: None,
+            password_hash: None,
+            extra: Map::new(),
+        };
+        // `...(isAvatarColor(user.chatColor) ? { chatColor } : {})`.
+        if let Some(Some(color)) = &user.chat_color
+            && is_avatar_color(color)
+        {
+            member.chat_color = Some(Value::String(color.clone()));
+        }
+        self.commit(|store| {
+            let host = store.host_mut()?;
+            consume_invite(host, invite_index, now_iso);
+            host.members.push(member.clone());
+            store.create_session(&member)
+        })
+    }
+
+    /// `loginWithAccount(user)`: the enabled member of the account's email (or user name) takes the account, then a
+    /// session.
+    pub fn login_with_account(&mut self, user: &CentralUser) -> Result<AuthenticatedMember> {
+        self.host()?;
+        let email = normalize_email(&user.email)?;
+        let index = self
+            .host()?
+            .members
+            .iter()
+            .position(|member| {
+                (member.email.as_deref() == Some(email.as_str()) || member.username == email) && !member.disabled
+            })
+            .ok_or_else(|| StoreError::new(MSG_ACCOUNT_NOT_MEMBER))?;
+        let name = normalize_name(user.name.as_deref())?;
+        let avatar_url = normalize_avatar_url(user.avatar_url.as_deref())?;
+        self.commit(|store| {
+            let host = store.host_mut()?;
+            let member = &mut host.members[index];
+            member.email = Some(email.clone());
+            member.account_id = Some(user.id.clone());
+            member.username = email;
+            member.name = name;
+            member.avatar_url = avatar_url;
+            apply_chat_color(member, &user.chat_color);
+            let member = member.clone();
+            store.create_session(&member)
+        })
+    }
+
     /// `memberAccounts()`.
     pub fn member_accounts(&self) -> Result<Vec<MemberAccount>> {
         Ok(self
@@ -746,4 +851,14 @@ pub fn host_key_handover_statement(host_id: &str, issued_at: i64, previous_publi
         Value::from(public_key),
     ])
     .to_string()
+}
+
+/// `#consumeInvite(invite)`: a permanent invitation counts one more use, another one is used up.
+fn consume_invite(host: &mut StoredTeam, index: usize, now_iso: String) {
+    let invite = &mut host.invites[index];
+    if invite.permanent == Some(true) {
+        invite.use_count = Some(invite.use_count.unwrap_or(0) + 1);
+    } else {
+        invite.used_at = Some(now_iso);
+    }
 }

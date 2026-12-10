@@ -109,6 +109,23 @@ impl HostApp {
             on_status,
         });
         api.attach(&service);
+        // `redeemCentralTicket: (ticket, serverId) => centralAuth.redeemTeamAuthTicket(ticket, serverId)`.
+        let account = services.clone();
+        api.set_redeem_central_ticket(Arc::new(move |ticket, server_id| {
+            let account = account.account();
+            Box::pin(async move {
+                let user = account
+                    .redeem_team_auth_ticket(&ticket, &server_id)
+                    .await
+                    .map_err(|error| crate::error::HostError::plain(error.message))?;
+                match user {
+                    None => Ok(None),
+                    Some(value) => crate::service::central_user(&value)
+                        .map(Some)
+                        .ok_or_else(|| crate::error::HostError::plain("Invalid account user.")),
+                }
+            })
+        }));
         if let Some(db) = options.db {
             // `onDirectMessage` / `onDirectTyping`: the core sends them as `servers:*` of the local server.
             let events = services.clone();

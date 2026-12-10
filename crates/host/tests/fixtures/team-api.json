@@ -4,8 +4,12 @@
     "username": "owner",
     "password": "correct horse battery"
   },
-  "inviteToken": "Gf6gbRZYX1wjg621LOKwxEL22_ZLDmHdiBziU_hdvPo",
-  "teamFile": "{\"version\":2,\"activeAccountId\":null,\"hosts\":[{\"version\":1,\"serverId\":\"8ece7f0e-dc9d-4c4c-b46a-c43a93717933\",\"serverName\":\"Test Server\",\"enabledOnLaunch\":false,\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAYyAe1OFHQ0wvcillP7fuR0twCDXW/Iw4IXDBVQ0+FhE=\\n-----END PUBLIC KEY-----\\n\",\"privateKey\":\"-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEICTDuIkPLhIPPoMu2pILGrr+fZgcs/mBluW9CtFH8F0u\\n-----END PRIVATE KEY-----\\n\",\"members\":[{\"id\":\"14e97245-ebb1-49c2-a38b-9f16406268b5\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"disabled\":false,\"createdAt\":\"2026-12-10T10:43:45.028Z\",\"passwordSalt\":\"qwPzvOh0swFdkpX10zdWCA\",\"passwordHash\":\"v056nb3FYAWjgdMBuIEypcSp0WcCBBiQUlEErmhByEUsidxgtiT3PKAaaD5ZNrZiFISoHODzh5ZxYF8rs56Dlw\"}],\"invites\":[{\"id\":\"fcd8e26b-feff-4378-ab06-8faba9269f91\",\"tokenHash\":\"imDDOYyNleRcnAmMLwHgbZr6Wb2wRgdX6Zp4P9UkLNE\",\"role\":\"member\",\"expiresAt\":\"2026-12-11T10:43:45.031Z\",\"usedAt\":null,\"email\":null,\"permanent\":false,\"useCount\":0}],\"sessions\":[]}]}\n",
+  "inviteTokens": {
+    "<invite>": "J9D1b89al4Ou7TN46QxSI3WvX0FXoiYAHrVaZapXQ00",
+    "<emailInvite>": "JIeTz1jwNgsSINasKIaLP8LHXjrzJgkm6LelI7LXvmM",
+    "<accountInvite>": "zfgPgbXYM_RcrR-Y9wGzD0r73tgqzb4E4K2rfajOUSY"
+  },
+  "teamFile": "{\"version\":2,\"activeAccountId\":null,\"hosts\":[{\"version\":1,\"serverId\":\"34edd167-91a3-4303-b61d-fc312a179aa5\",\"serverName\":\"Test Server\",\"enabledOnLaunch\":false,\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAVJS1sMEOFqbSpDnKGwsjuHzxI80yRcH7mYdjo9fxT58=\\n-----END PUBLIC KEY-----\\n\",\"privateKey\":\"-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIDk1CMJUvjzkMDIyDniiLQxxKYSh39bH22fcCPXZFxPx\\n-----END PRIVATE KEY-----\\n\",\"members\":[{\"id\":\"fe1eae6c-0ef5-4317-b220-d906a3587762\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"disabled\":false,\"createdAt\":\"2026-12-10T10:48:14.389Z\",\"passwordSalt\":\"f3VVc_2W7s_F_4YkMScZ0Q\",\"passwordHash\":\"cX3-cXzvBoRcnYUKP-6ZwUPJjfMfPerp-Nf0GATH-3bZFapl68hKMBWcyHBbjs5mYcx0sni2txaYy4CPlm6wPg\"}],\"invites\":[{\"id\":\"781a3e29-b2bf-429a-b61a-7886bd984d96\",\"tokenHash\":\"V-c1gKkwMypPmhU32L8BvYTPw6HdvxkMunCo1aWhV9w\",\"role\":\"member\",\"expiresAt\":\"2026-12-11T10:48:14.424Z\",\"usedAt\":null,\"email\":null,\"permanent\":false,\"useCount\":0},{\"id\":\"99151a37-51c3-4ef3-aaa4-b630c7d83741\",\"tokenHash\":\"faA-T0QnDuk7ycPG6kGuf7NASVa-SXqdB-d8av2-0KM\",\"role\":\"admin\",\"expiresAt\":\"2026-12-11T10:48:14.426Z\",\"usedAt\":null,\"email\":\"invited@example.test\",\"permanent\":false,\"useCount\":0},{\"id\":\"67b69000-7a39-4033-b3ae-6fbe68c3c9e2\",\"tokenHash\":\"Y8GK6gpwOlw9sr-Du0baSjqjNvM3HQ5Q1EZ0YGytsd8\",\"role\":\"member\",\"expiresAt\":\"2026-12-11T10:48:14.428Z\",\"usedAt\":null,\"email\":null,\"permanent\":false,\"useCount\":0}],\"sessions\":[]}]}\n",
   "entries": [
     {
       "name": "compatibility without headers",
@@ -95,7 +99,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "{\"serverId\":\"<uuid>\",\"serverName\":\"Test Server\",\"fingerprint\":\"P8R4RDjPFyzCygAblV2FWi3A1QnIONEPik5zUGglNVg\",\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAYyAe1OFHQ0wvcillP7fuR0twCDXW/Iw4IXDBVQ0+FhE=\\n-----END PUBLIC KEY-----\\n\",\"enabledOnLaunch\":false,\"logoVersion\":null}\n"
+      "responseBody": "{\"serverId\":\"<uuid>\",\"serverName\":\"Test Server\",\"fingerprint\":\"EvOzJXWdu7VrkhnpulAxR-Io7N43NjXmjoS6KVTynGM\",\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAVJS1sMEOFqbSpDnKGwsjuHzxI80yRcH7mYdjo9fxT58=\\n-----END PUBLIC KEY-----\\n\",\"enabledOnLaunch\":false,\"logoVersion\":null}\n"
     },
     {
       "name": "identity proof",
@@ -250,6 +254,210 @@
       "responseBody": "{\"member\":{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<memberToken>\",\"sessionExpiresAt\":\"<time>\"}\n"
     },
     {
+      "name": "account join, unknown ticket",
+      "method": "POST",
+      "target": "/v1/join/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-none\",\"inviteToken\":\"<accountInvite>\"}",
+      "status": 401,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"OpenBot Code sign-in is required.\"}\n"
+    },
+    {
+      "name": "account join, account service down",
+      "method": "POST",
+      "target": "/v1/join/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-fail\",\"inviteToken\":\"<accountInvite>\"}",
+      "status": 500,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Request failed.\"}\n"
+    },
+    {
+      "name": "account join without a ticket",
+      "method": "POST",
+      "target": "/v1/join/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"inviteToken\":\"<accountInvite>\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "account join without an invitation",
+      "method": "POST",
+      "target": "/v1/join/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-new\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A valid JSON object is required.\"}\n"
+    },
+    {
+      "name": "account join, used invitation",
+      "method": "POST",
+      "target": "/v1/join/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-new\",\"inviteToken\":\"<invite>\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"The invitation is invalid or expired.\"}\n"
+    },
+    {
+      "name": "account join, invitation of another email",
+      "method": "POST",
+      "target": "/v1/join/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-new\",\"inviteToken\":\"<emailInvite>\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"This invitation belongs to a different email address.\"}\n"
+    },
+    {
+      "name": "account join",
+      "method": "POST",
+      "target": "/v1/join/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-new\",\"inviteToken\":\"<accountInvite>\"}",
+      "status": 201,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<session>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "account join, invitation of this email",
+      "method": "POST",
+      "target": "/v1/join/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-invited\",\"inviteToken\":\"<emailInvite>\"}",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"A host can have up to 3 members.\"}\n"
+    },
+    {
+      "name": "account sign in, member",
+      "method": "POST",
+      "target": "/v1/auth/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-new\"}",
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"member\":{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<session>\",\"sessionExpiresAt\":\"<time>\"}\n"
+    },
+    {
+      "name": "account sign in, unknown ticket",
+      "method": "POST",
+      "target": "/v1/auth/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-none\"}",
+      "status": 401,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"OpenBot Code sign-in is required.\"}\n"
+    },
+    {
+      "name": "account sign in, account service down",
+      "method": "POST",
+      "target": "/v1/auth/account",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3"
+      },
+      "body": "{\"accountTicket\":\"ticket-fail\"}",
+      "status": 500,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "{\"error\":\"Request failed.\"}\n"
+    },
+    {
+      "name": "members after account joins",
+      "method": "GET",
+      "target": "/v1/team/members",
+      "headers": {
+        "CodeBot-Protocol-Version": "9",
+        "CodeBot-App-Version": "1.2.3",
+        "Authorization": "Bearer <token>"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff"
+      },
+      "responseBody": "[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false}]\n"
+    },
+    {
       "name": "me without a token",
       "method": "GET",
       "target": "/v1/me",
@@ -314,7 +522,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}\n"
+      "responseBody": "{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}\n"
     },
     {
       "name": "members",
@@ -331,7 +539,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false}]\n"
+      "responseBody": "[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false}]\n"
     },
     {
       "name": "members as a member",
@@ -365,7 +573,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "[{\"id\":\"<uuid>\",\"role\":\"member\",\"expiresAt\":\"<time>\",\"usedAt\":\"<time>\",\"email\":null}]\n"
+      "responseBody": "[{\"id\":\"<uuid>\",\"role\":\"member\",\"expiresAt\":\"<time>\",\"usedAt\":\"<time>\",\"email\":null},{\"id\":\"<uuid>\",\"role\":\"admin\",\"expiresAt\":\"<time>\",\"usedAt\":null,\"email\":\"invited@example.test\"},{\"id\":\"<uuid>\",\"role\":\"member\",\"expiresAt\":\"<time>\",\"usedAt\":\"<time>\",\"email\":null}]\n"
     },
     {
       "name": "sessions",
@@ -382,7 +590,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "[{\"id\":\"<uuid>\",\"memberId\":\"<owner>\",\"username\":\"owner\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"},{\"id\":\"<uuid>\",\"memberId\":\"<member>\",\"username\":\"member.one\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"}]\n"
+      "responseBody": "[{\"id\":\"<uuid>\",\"memberId\":\"<owner>\",\"username\":\"owner\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"},{\"id\":\"<uuid>\",\"memberId\":\"<member>\",\"username\":\"member.one\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"},{\"id\":\"<uuid>\",\"memberId\":\"<uuid>\",\"username\":\"new.person@example.test\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"},{\"id\":\"<uuid>\",\"memberId\":\"<uuid>\",\"username\":\"new.person@example.test\",\"createdAt\":\"<time>\",\"expiresAt\":\"<time>\"}]\n"
     },
     {
       "name": "logo",

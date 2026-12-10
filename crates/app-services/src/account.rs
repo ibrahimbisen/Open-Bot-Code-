@@ -347,6 +347,14 @@ pub trait CentralAuth: Send + Sync {
         Err(sign_in_required())
     }
 
+    /// `redeemTeamAuthTicket(ticket, serverId): CentralAuthUser | null` (the Team API's `/v1/join/account` and
+    /// `/v1/auth/account`; caller SRV2). No session is needed: an empty ticket or a 401 of the service is `None`, the
+    /// user's `avatarUrl` is resolved on the API address. Not ready until the account is installed (SRV2's host then
+    /// answers the error text).
+    async fn redeem_team_auth_ticket(&self, ticket: &str, server_id: &str) -> Result<Option<Value>, ServiceError> {
+        Err(ServiceError::not_ready())
+    }
+
     /// `pendingOwnerTransfer(hostId): OwnerTransfer | null`.
     async fn pending_owner_transfer(&self, host_id: &str) -> Result<Value, ServiceError> {
         Err(sign_in_required())

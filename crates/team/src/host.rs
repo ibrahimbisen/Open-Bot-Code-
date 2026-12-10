@@ -623,7 +623,8 @@ impl TeamHost {
     }
 
     /// `#checkRate(request, username)`.
-    fn check_rate(&self, request: &HostRequest, username: &str) -> Result<(), HttpError> {
+    /// `#checkRate(request, username)`: the sign-in rate limit of the request's source and the user name.
+    pub fn check_rate(&self, request: &HostRequest, username: &str) -> Result<(), HttpError> {
         if let Some(source) = &request.rate_limit_source {
             return self.limiter.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).check(
                 source,

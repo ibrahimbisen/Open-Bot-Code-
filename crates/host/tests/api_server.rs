@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use codebot_host::api_server::{LoopbackTeamApi, served_capabilities};
 use codebot_host::chat::{MainChatDb, TeamChatStore};
 use codebot_host::ports::{IdleRemoteScreen, NoBrowser, TeamApi};
-use codebot_team::store::{SharedTeamStore, TeamStore};
+use codebot_host::error::HostError;
+use codebot_team::store::{CentralUser, SharedTeamStore, TeamStore};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -324,6 +325,46 @@ fn take_capabilities(value: &mut Value, out: &mut Vec<String>) {
     }
 }
 
+/// `"sessionToken":"<session>"` for every session token that is not a named placeholder.
+fn session_placeholders(text: &str) -> String {
+    let key = "\"sessionToken\":\"";
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(start) = rest.find(key) {
+        let (head, tail) = rest.split_at(start + key.len());
+        out.push_str(head);
+        let end = tail.find('"').unwrap_or(tail.len());
+        let token = &tail[..end];
+        let plain = !token.is_empty() && token.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+        out.push_str(if plain { "<session>" } else { token });
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The fake `redeemCentralTicket` of `tools/record-team-api.ts` (`ACCOUNTS`).
+fn redeem(ticket: &str) -> codebot_host::ports::HostResult<Option<CentralUser>> {
+    match ticket {
+        "ticket-fail" => Err(HostError::plain("The account service is unreachable.")),
+        "ticket-new" => Ok(Some(CentralUser {
+            id: "acct-new".into(),
+            email: "New.Person@Example.test".into(),
+            name: Some("New Person".into()),
+            avatar_url: None,
+            chat_color: Some(Some("#1a2b3c".into())),
+        })),
+        "ticket-invited" => Ok(Some(CentralUser {
+            id: "acct-invited".into(),
+            email: "invited@example.test".into(),
+            name: None,
+            avatar_url: None,
+            chat_color: None,
+        })),
+        _ => Ok(None),
+    }
+}
+
 /// The placeholder values of the run (`<token>`, `<owner>`, `<memberToken>`, `<member>`, `<invite>`).
 struct Values(Vec<(String, String)>);
 
@@ -357,7 +398,15 @@ async fn the_answers_match_the_typescript_recording() {
     let chat = TeamChatStore::new(Arc::new(MainChatDb(db)));
     api.set_chat(Arc::new(chat), None);
     let port = api.start().await.expect("start").expect("a port");
-    let mut values = Values(vec![("<invite>".into(), fixture["inviteToken"].as_str().expect("an invite").into())]);
+    api.set_redeem_central_ticket(Arc::new(|ticket, _server_id| Box::pin(async move { redeem(&ticket) })));
+    let mut values = Values(
+        fixture["inviteTokens"]
+            .as_object()
+            .expect("the invitations")
+            .iter()
+            .map(|(name, token)| (name.clone(), token.as_str().unwrap_or_default().to_string()))
+            .collect(),
+    );
     let mut checked = 0;
     let mut differences = Vec::new();
     for entry in fixture["entries"].as_array().expect("entries") {
@@ -406,7 +455,7 @@ async fn the_answers_match_the_typescript_recording() {
                 differences.push(format!("{name}: header {header} {:?} (TS {value})", answer.header(header)));
             }
         }
-        let actual = placeholders(&values.unfill(&answer.body));
+        let actual = session_placeholders(&placeholders(&values.unfill(&answer.body)));
         let expected = entry["responseBody"].as_str().unwrap_or_default();
         match (serde_json::from_str::<Value>(expected), serde_json::from_str::<Value>(&actual)) {
             (Ok(mut expected_value), Ok(mut actual_value)) => {

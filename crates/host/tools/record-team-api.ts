@@ -56,6 +56,7 @@ const { SidebarLayoutStore } = await import("../../../src/backend/sidebar-layout
 const { TeamApiServer } = await import("../../../src/main/team-api-server");
 const { TeamStore } = await import("../../../src/main/team-store");
 const { TeamChatStore } = await import("../../../src/backend/team-chat-store");
+const { RemoteWorkflowError } = await import("../../../src/main/remote-service-effects");
 
 const unused = () => Effect.die(new Error("Not used by this recording."));
 const agentBrowser = new Proxy(
@@ -113,6 +114,23 @@ await runCauseEffect(mailbox.initialize());
 await runCauseEffect(team.initialize());
 await runCauseEffect(team.configure("Test Server", OWNER.username, OWNER.password));
 const invite = await runCauseEffect(team.createInvite("member"));
+const emailInvite = await runCauseEffect(team.createInvite("admin", "invited@example.test"));
+const accountInvite = await runCauseEffect(team.createInvite("member"));
+// `redeemCentralTicket`: the accounts of the tickets the requests carry (the same table is in `tests/api_server.rs`).
+const ACCOUNTS: Record<string, unknown> = {
+  "ticket-new": {
+    id: "acct-new",
+    email: "New.Person@Example.test",
+    name: "New Person",
+    avatarUrl: null,
+    chatColor: "#1a2b3c",
+  },
+  "ticket-invited": { id: "acct-invited", email: "invited@example.test", name: null, avatarUrl: null },
+};
+const redeemCentralTicket = (ticket: string, _serverId: string) =>
+  ticket === "ticket-fail"
+    ? Effect.fail(new RemoteWorkflowError({ cause: new Error("The account service is unreachable.") }))
+    : Effect.succeed((ACCOUNTS[ticket] ?? null) as never);
 const chatDatabase = new CodeBotDatabase(join(root, "chat-data"));
 await runCauseEffect(chatDatabase.initialize());
 const teamFileText = readFileSync(teamFile, "utf8");
@@ -132,6 +150,7 @@ const server = new TeamApiServer({
   // A database of its own: the Rust replay starts from an empty app database (the agent store above already wrote
   // events, which move the sequence numbers of the direct messages).
   chat: new TeamChatStore(chatDatabase),
+  redeemCentralTicket,
 });
 const port = await Effect.runPromise(server.start());
 
@@ -221,6 +240,85 @@ const entries: Entry[] = [
     headers: V9,
     body: JSON.stringify({ inviteToken: "<invite>", username: "member.one", password: "member password 1" }),
   },
+  // The account routes (`redeemCentralTicket`).
+  {
+    name: "account join, unknown ticket",
+    method: "POST",
+    target: "/v1/join/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-none", inviteToken: "<accountInvite>" }),
+  },
+  {
+    name: "account join, account service down",
+    method: "POST",
+    target: "/v1/join/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-fail", inviteToken: "<accountInvite>" }),
+  },
+  {
+    name: "account join without a ticket",
+    method: "POST",
+    target: "/v1/join/account",
+    headers: V9,
+    body: JSON.stringify({ inviteToken: "<accountInvite>" }),
+  },
+  {
+    name: "account join without an invitation",
+    method: "POST",
+    target: "/v1/join/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-new" }),
+  },
+  {
+    name: "account join, used invitation",
+    method: "POST",
+    target: "/v1/join/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-new", inviteToken: "<invite>" }),
+  },
+  {
+    name: "account join, invitation of another email",
+    method: "POST",
+    target: "/v1/join/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-new", inviteToken: "<emailInvite>" }),
+  },
+  {
+    name: "account join",
+    method: "POST",
+    target: "/v1/join/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-new", inviteToken: "<accountInvite>" }),
+  },
+  {
+    name: "account join, invitation of this email",
+    method: "POST",
+    target: "/v1/join/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-invited", inviteToken: "<emailInvite>" }),
+  },
+  {
+    name: "account sign in, member",
+    method: "POST",
+    target: "/v1/auth/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-new" }),
+  },
+  {
+    name: "account sign in, unknown ticket",
+    method: "POST",
+    target: "/v1/auth/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-none" }),
+  },
+  {
+    name: "account sign in, account service down",
+    method: "POST",
+    target: "/v1/auth/account",
+    headers: V9,
+    body: JSON.stringify({ accountTicket: "ticket-fail" }),
+  },
+  { name: "members after account joins", method: "GET", target: "/v1/team/members", headers: OWNER_AUTH },
   { name: "me without a token", method: "GET", target: "/v1/me", headers: V9 },
   { name: "me with a wrong token", method: "GET", target: "/v1/me", headers: { ...V9, Authorization: "Bearer nope" } },
   { name: "me", method: "GET", target: "/v1/me", headers: OWNER_AUTH },
@@ -460,7 +558,11 @@ const entries: Entry[] = [
   { name: "me after sign out", method: "GET", target: "/v1/me", headers: OWNER_AUTH },
 ];
 
-const values = new Map<string, string>([["<invite>", invite.token]]);
+const values = new Map<string, string>([
+  ["<invite>", invite.token],
+  ["<emailInvite>", emailInvite.token],
+  ["<accountInvite>", accountInvite.token],
+]);
 const fill = (text: string) => [...values].reduce((out, [name, value]) => out.split(name).join(value), text);
 
 function send(entry: Entry): Promise<{ status: number; headers: Record<string, string>; body: string }> {
@@ -511,7 +613,8 @@ function normalize(text: string): string {
     .reduce((out, [name, value]) => out.split(value).join(name), text)
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "<time>")
-    .replace(/dm-[0-9a-f]{32}/g, "<thread>");
+    .replace(/dm-[0-9a-f]{32}/g, "<thread>")
+    .replace(/"sessionToken":"[A-Za-z0-9_-]+"/g, '"sessionToken":"<session>"');
 }
 
 const recorded = [];
@@ -545,7 +648,7 @@ database.close();
 chatDatabase.close();
 writeFileSync(
   join(import.meta.dirname, "../tests/fixtures/team-api.json"),
-  `${JSON.stringify({ appVersion: APP_VERSION, owner: OWNER, inviteToken: invite.token, teamFile: teamFileText, entries: recorded }, null, 1)}\n`,
+  `${JSON.stringify({ appVersion: APP_VERSION, owner: OWNER, inviteTokens: Object.fromEntries([...values].filter(([name]) => name.endsWith("nvite>"))), teamFile: teamFileText, entries: recorded }, null, 1)}\n`,
 );
 rmSync(root, { recursive: true, force: true });
 process.exit(0);
