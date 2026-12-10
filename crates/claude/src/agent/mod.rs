@@ -1,0 +1,1060 @@
+pub mod options;
+pub mod query;
+pub mod texts;
+mod turn;
+
+use crate::launch::Launch;
+use crate::slash::{ClaudeSessionCommands, HostPlugins};
+use crate::spawn_plan::{self, J};
+use async_trait::async_trait;
+use codebot_runtime::prompts::turn_context::TurnContext;
+use codebot_runtime::redaction::Redactor;
+use options::{ThreadConfig, env_get, env_set};
+use query::Query;
+use serde_json::{Map, Value, json};
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use texts::source_text;
+use tokio::sync::mpsc;
+
+pub const PROVIDER: &str = "claude";
+pub const CONTEXT_COMPACTION: &str = "native";
+pub const COMPACTS_ON_DEMAND: bool = true;
+pub const TURN_CONTEXT: bool = true;
+pub const USER_INPUT_NOTE: bool = true;
+pub const STRUCTURED_OUTPUT: bool = true;
+pub const IMAGE_INPUT: bool = true;
+const TAKEN_PROMPT_LIMIT: usize = 1_000;
+const MAX_RUNS: u32 = 16;
+const SKIPPED_PROMPT_RETRIES: u32 = MAX_RUNS + 1;
+const CLAUDE_COMPACT_COMMAND: &str = "/compact";
+const CLAUDE_FAST_SERVICE_TIER: &str = "fast";
+const COMMAND_PROBE_TIMEOUT: Duration = Duration::from_secs(20);
+
+pub fn enabled() -> bool {
+    std::env::var("CODEBOT_RUST_CLAUDE").is_ok_and(|value| value == "1")
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum AgentEvent {
+    Notification { method: String, params: Value },
+    Request { id: String, method: String, params: Value },
+    RequestCancelled { id: String },
+    Diagnostic { message: String },
+    Exit { message: String },
+}
+
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum ClaudeFailure {
+    #[error("Claude request {method} timed out.")]
+    Timeout { method: String },
+    #[error("Claude is busy with a turn of its own.")]
+    TurnActive,
+    #[error("{0}")]
+    ModelLimited(String),
+    #[error("Claude has no saved session {0}.")]
+    MissingSession(String),
+    #[error("{message}")]
+    Rpc { code: i64, message: String },
+    #[error("{0}")]
+    Other(String),
+}
+
+fn other(text: impl Into<String>) -> ClaudeFailure {
+    ClaudeFailure::Other(text.into())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CliSource {
+    #[default]
+    Unknown,
+    System,
+    Managed,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ClaudeCli {
+    pub executable: String,
+    pub version: String,
+    pub source: CliSource,
+    pub launch_path: Option<String>,
+    pub launch_arguments: Vec<String>,
+}
+
+#[async_trait]
+pub trait ClaudeHost: Send + Sync {
+    fn request_timeout(&self) -> Duration {
+        Duration::from_secs(30)
+    }
+    fn state_directory(&self) -> Option<PathBuf> {
+        None
+    }
+    fn agent_environment(&self) -> Option<Vec<(String, String)>> {
+        None
+    }
+    fn process_environment(&self) -> Vec<(String, String)> {
+        std::env::vars().collect()
+    }
+    fn os_home(&self) -> PathBuf {
+        std::env::home_dir().unwrap_or_default()
+    }
+    fn fallback_api_key(&self) -> Option<String> {
+        None
+    }
+    fn user_setup(&self) -> bool {
+        false
+    }
+    fn chrome(&self) -> bool {
+        false
+    }
+    async fn agent_launch_path(&self) -> Option<String> {
+        None
+    }
+    fn redactor(&self) -> Redactor {
+        Redactor::new()
+    }
+    fn sdk_mcp_servers(&self, _thread_id: &str, _channel_tools: bool) -> Vec<(String, Value)> {
+        Vec::new()
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct Emitter(mpsc::UnboundedSender<AgentEvent>);
+
+impl Emitter {
+    pub(crate) fn notify(&self, method: &str, params: Value) {
+        let _ = self.0.send(AgentEvent::Notification { method: method.to_string(), params });
+    }
+    pub(crate) fn exit(&self, message: String) {
+        let _ = self.0.send(AgentEvent::Exit { message });
+    }
+}
+
+pub(crate) fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+pub(crate) fn new_uuid() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
+pub(crate) fn is_uuid(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 36 {
+        return false;
+    }
+    for (index, byte) in bytes.iter().enumerate() {
+        let dash = matches!(index, 8 | 13 | 18 | 23);
+        if dash != (*byte == b'-') || (!dash && !byte.is_ascii_hexdigit()) {
+            return false;
+        }
+    }
+    matches!(bytes[14], b'1'..=b'8') && matches!(bytes[19].to_ascii_lowercase(), b'8' | b'9' | b'a' | b'b')
+}
+
+fn with_run(id: &str, run: u32) -> Option<String> {
+    let split = id.len().checked_sub(8)?;
+    let tail = u32::from_str_radix(id.get(split..)?, 16).ok()?;
+    Some(format!("{}{:08x}", &id[..split], tail ^ run))
+}
+
+fn untaken_run_id(id: &str, taken: &PromptIds) -> Option<String> {
+    for run in 0..=MAX_RUNS {
+        let candidate = if run == 0 { Some(id.to_string()) } else { with_run(id, run) };
+        if let Some(candidate) = candidate
+            && !taken.contains(&candidate)
+        {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+#[derive(Default, Debug)]
+pub(crate) struct PromptIds {
+    order: VecDeque<String>,
+    set: HashSet<String>,
+}
+
+impl PromptIds {
+    fn contains(&self, id: &str) -> bool {
+        self.set.contains(id)
+    }
+    fn add(&mut self, id: &str) {
+        if self.set.insert(id.to_string()) {
+            self.order.push_back(id.to_string());
+        }
+        while self.set.len() > TAKEN_PROMPT_LIMIT {
+            match self.order.pop_front() {
+                Some(old) => {
+                    self.set.remove(&old);
+                }
+                None => break,
+            }
+        }
+    }
+}
+
+pub(crate) type SharedPromptIds = Arc<Mutex<PromptIds>>;
+
+pub(crate) fn prompt_uuid(ids: &SharedPromptIds, requested: Option<&str>) -> String {
+    let run = requested.filter(|id| is_uuid(id)).and_then(|id| ids.lock().ok().and_then(|taken| untaken_run_id(id, &taken)));
+    match run {
+        Some(run) if is_uuid(&run) => run,
+        _ => new_uuid(),
+    }
+}
+
+pub(crate) fn take_prompt(ids: &SharedPromptIds, uuid: &str) {
+    if let Ok(mut taken) = ids.lock() {
+        taken.add(uuid);
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct Prompt {
+    pub requested_id: Option<String>,
+    pub message: Value,
+    pub retries: u32,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct UsageLimit {
+    pub resets_at: Option<Value>,
+    pub text: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct ActiveTurn {
+    pub id: String,
+    pub item_id: String,
+    pub reasoning_item_id: String,
+    pub text: String,
+    pub seen_text: String,
+    pub published_text: String,
+    pub last_narration: Option<(String, String)>,
+    pub narration_count: u64,
+    pub stop_hook_blocked: bool,
+    pub thinking: String,
+    pub thinking_started: bool,
+    pub thinking_blocks: Vec<(String, String)>,
+    pub thinking_tail: Option<String>,
+    pub thinking_snapshot_counts: HashMap<String, u64>,
+    pub thinking_snapshots: HashSet<String>,
+    pub assistant_messages: Vec<(String, String)>,
+    pub tool_calls: Vec<(String, String, Value)>,
+    pub usage_limit: Option<UsageLimit>,
+    pub ran_tools: bool,
+    pub authentication_failed: bool,
+    pub balance_spent: bool,
+    pub billing_failed: bool,
+    pub model_not_found: bool,
+    pub retrying: bool,
+    pub sandbox_blocked_warned: bool,
+    pub unprompted: bool,
+    pub prompt: Option<Prompt>,
+    pub message_ids: HashSet<String>,
+    pub untaken_steer_ids: HashSet<String>,
+    pub host_tool_calls: Vec<String>,
+    pub prompt_started: bool,
+    pub last_activity_at: u64,
+    pub stalled: bool,
+    pub person_requests: u64,
+    pub stop_requested: bool,
+}
+
+impl ActiveTurn {
+    pub(crate) fn assistant_text(&self) -> String {
+        self.assistant_messages.iter().map(|(_, text)| text.as_str()).collect()
+    }
+    pub(crate) fn tool_call(&self, id: &str) -> Option<&(String, String, Value)> {
+        self.tool_calls.iter().find(|(call, _, _)| call == id)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct BackgroundTask {
+    pub id: String,
+}
+
+pub(crate) struct Runtime {
+    pub id: String,
+    pub serial: u64,
+    pub first_party_api: bool,
+    pub custom_api_host: Option<String>,
+    pub usage_counter_id: String,
+    pub usage_cost: f64,
+    pub resumed_usage: bool,
+    pub request_usage: Vec<(String, String, Value)>,
+    pub context_request: u64,
+    pub compacting: bool,
+    pub config: ThreadConfig,
+    pub applied_effort: Option<String>,
+    pub applied_ultracode: bool,
+    pub workflow_tools: bool,
+    pub applied_fast_mode: Option<bool>,
+    pub fast_mode_disabled_reason: Option<String>,
+    pub query: Arc<Query>,
+    pub active_turn: Option<ActiveTurn>,
+    pub idle_since: u64,
+    pub background_tasks: usize,
+    pub background_roster: Vec<BackgroundTask>,
+    pub unreported_tasks: Vec<BackgroundTask>,
+    pub awaits_result_turn: bool,
+    pub takes_own_turns: bool,
+    pub task_turns: HashMap<String, Option<String>>,
+    pub ended_task_turns: Vec<Option<String>>,
+    pub subagent_limit: Option<UsageLimit>,
+    pub last_output_at: u64,
+    pub answered: bool,
+    pub prompt_ids: SharedPromptIds,
+    pub next_turn_id: Option<String>,
+    pub unread_steers: Vec<(String, String, String)>,
+    pub stream_message_id: Option<String>,
+    pub stream_thinking_blocks: Vec<(i64, String)>,
+    pub slash_commands: ClaudeSessionCommands,
+    pub host_plugins: HostPlugins,
+}
+
+pub(crate) struct State {
+    pub running: bool,
+    pub threads: HashMap<String, Runtime>,
+    pub released: HashMap<String, ThreadConfig>,
+    pub starting_turns: HashSet<String>,
+    pub taken_prompts: HashMap<String, SharedPromptIds>,
+    pub cache_ttls: HashMap<String, u64>,
+    pub turn_context: TurnContext,
+    pub redactor: Redactor,
+    pub effort_capabilities: HashMap<String, Option<(Vec<String>, String)>>,
+    pub model_sdk_values: Vec<(String, String)>,
+    pub listed_models: HashSet<String>,
+    pub weekly_limit_key: String,
+    pub on_api_key: bool,
+    pub cli_api_key: bool,
+    pub signed_in_claude_account: bool,
+}
+
+pub(crate) struct Inner {
+    pub host: Arc<dyn ClaudeHost>,
+    pub cli: ClaudeCli,
+    pub emitter: Emitter,
+    pub state: Mutex<State>,
+    pub serials: AtomicU64,
+}
+
+#[derive(Clone)]
+pub struct ClaudeAgentClient {
+    inner: Arc<Inner>,
+}
+
+impl Inner {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn environment(&self, with_api_key: bool) -> Vec<(String, String)> {
+        let mut env = self.host.agent_environment().unwrap_or_default();
+        if with_api_key && let Some(key) = self.host.fallback_api_key().filter(|key| !key.is_empty()) {
+            env_set(&mut env, "ANTHROPIC_API_KEY", &key);
+        }
+        env
+    }
+
+    fn process_environment(&self) -> Vec<(String, String)> {
+        let mut env = self.host.process_environment();
+        if env_get(&env, "NoDefaultCurrentDirectoryInExePath").is_none() {
+            env.push(("NoDefaultCurrentDirectoryInExePath".into(), "1".into()));
+        }
+        env
+    }
+
+    fn claude_environment(&self) -> Vec<(String, String)> {
+        let mut env = self.process_environment();
+        if let Some(path) = self.cli.launch_path.as_deref().filter(|path| !path.is_empty()) {
+            env_set(&mut env, "PATH", path);
+        }
+        if self.cli.source == CliSource::Managed {
+            env_set(&mut env, "DISABLE_AUTOUPDATER", "1");
+        }
+        env
+    }
+
+    fn config_directory(&self) -> PathBuf {
+        if let Some(dir) = self.host.agent_environment().and_then(|env| env_get(&env, "CLAUDE_CONFIG_DIR").map(PathBuf::from)) {
+            return dir;
+        }
+        if let Some(dir) = env_get(&self.host.process_environment(), "CLAUDE_CONFIG_DIR") {
+            return PathBuf::from(dir);
+        }
+        self.host.os_home().join(".claude")
+    }
+
+    pub(crate) fn uses_api_key(&self, state: &State) -> bool {
+        if state.cli_api_key {
+            return true;
+        }
+        let mut env = self.claude_environment();
+        for (key, value) in self.environment(state.on_api_key) {
+            env_set(&mut env, &key, &value);
+        }
+        env_get(&env, "ANTHROPIC_API_KEY").is_some_and(|key| !key.is_empty())
+    }
+
+    fn resolve_effort(state: &State, model: Option<&str>, effort: Option<&str>) -> Option<String> {
+        let effort = effort.filter(|effort| !effort.is_empty())?;
+        let normalized = options::normalize_effort(effort).to_string();
+        let Some(model) = model.filter(|model| !model.is_empty()) else { return Some(normalized) };
+        match state.effort_capabilities.get(model) {
+            Some(None) => None,
+            Some(Some((supported, default))) => Some(if supported.contains(&normalized) { normalized } else { default.clone() }),
+            None => Some(normalized),
+        }
+    }
+
+    fn uses_ultracode(state: &State, config: &ThreadConfig) -> bool {
+        config.effort.as_deref() == Some("ultra")
+            && !config.workspace_only
+            && !config.profile_generation
+            && Self::resolve_effort(state, config.model.as_deref(), config.effort.as_deref()).as_deref()
+                == Some(options::CLAUDE_ULTRACODE_EFFORT)
+    }
+
+    fn sdk_model(state: &State, model: &str) -> String {
+        if let Some((_, value)) = state.model_sdk_values.iter().find(|(id, _)| id == model) {
+            return value.clone();
+        }
+        if state.listed_models.contains(model) || model.starts_with("claude-") {
+            return model.to_string();
+        }
+        let ids: Vec<&str> = state.model_sdk_values.iter().map(|(id, _)| id.as_str()).collect();
+        let chosen = ids
+            .iter()
+            .find(|id| **id == options::CLAUDE_NEW_AGENT_MODEL)
+            .or_else(|| ids.iter().find(|id| id.starts_with(&format!("{}[", options::CLAUDE_NEW_AGENT_MODEL))))
+            .or_else(|| ids.iter().find(|id| id.starts_with(options::CLAUDE_NEW_AGENT_MODEL_PREFIX)))
+            .or_else(|| ids.iter().find(|id| **id == options::CLAUDE_DEFAULT_MODEL))
+            .map_or(options::CLAUDE_DEFAULT_MODEL.to_string(), |id| id.to_string());
+        state.model_sdk_values.iter().find(|(id, _)| *id == chosen).map_or(chosen.clone(), |(_, value)| value.clone())
+    }
+}
+
+fn j(value: Value) -> J {
+    J::parse(&value.to_string()).unwrap_or(J::Null)
+}
+
+fn obj(entries: Vec<(&str, J)>) -> J {
+    J::Obj(entries.into_iter().map(|(key, value)| (key.to_string(), value)).collect())
+}
+
+pub(crate) struct ThreadPlan {
+    pub options: J,
+    pub process_env: Vec<(String, String)>,
+    pub first_party_api: bool,
+    pub custom_api_host: Option<String>,
+    pub applied_effort: Option<String>,
+    pub ultracode: bool,
+    pub host_plugins: HostPlugins,
+}
+
+impl ClaudeAgentClient {
+    pub fn new(host: Arc<dyn ClaudeHost>, cli: ClaudeCli) -> (Self, mpsc::UnboundedReceiver<AgentEvent>) {
+        let (tx, rx) = mpsc::unbounded_channel();
+        let redactor = host.redactor();
+        let state = State {
+            running: false,
+            threads: HashMap::new(),
+            released: HashMap::new(),
+            starting_turns: HashSet::new(),
+            taken_prompts: HashMap::new(),
+            cache_ttls: HashMap::new(),
+            turn_context: TurnContext::new(),
+            redactor,
+            effort_capabilities: HashMap::new(),
+            model_sdk_values: Vec::new(),
+            listed_models: HashSet::new(),
+            weekly_limit_key: "seven_day".into(),
+            on_api_key: false,
+            cli_api_key: false,
+            signed_in_claude_account: false,
+        };
+        let inner = Inner { host, cli, emitter: Emitter(tx), state: Mutex::new(state), serials: AtomicU64::new(1) };
+        (Self { inner: Arc::new(inner) }, rx)
+    }
+
+    pub fn provider(&self) -> &'static str {
+        PROVIDER
+    }
+
+    pub fn running(&self) -> bool {
+        self.inner.lock().running
+    }
+
+    pub fn start(&self) {
+        self.inner.lock().running = true;
+    }
+
+    pub async fn stop(&self) {
+        let queries: Vec<Arc<Query>> = {
+            let mut state = self.inner.lock();
+            state.running = false;
+            state.released.clear();
+            state.threads.drain().map(|(_, runtime)| runtime.query).collect()
+        };
+        for query in queries {
+            query.close();
+        }
+    }
+
+    pub fn notify(&self) {}
+
+    pub fn prompt_cache_ttl_ms(&self, thread_id: &str) -> Option<u64> {
+        self.inner.lock().cache_ttls.get(thread_id).copied()
+    }
+
+    pub fn can_release_process(&self) -> bool {
+        self.inner.lock().threads.values().all(|runtime| runtime.active_turn.is_none() && runtime.background_tasks == 0)
+    }
+
+    pub fn runs_background_work(&self) -> bool {
+        self.inner.lock().threads.values().any(|runtime| runtime.background_tasks > 0)
+    }
+
+    pub fn holds_background_work(&self, thread_id: &str) -> bool {
+        self.inner.lock().threads.get(thread_id).is_some_and(|runtime| runtime.background_tasks > 0)
+    }
+
+    pub fn wakes_after_background_work(&self, thread_id: &str) -> bool {
+        self.holds_background_work(thread_id)
+    }
+
+    pub async fn request(&self, method: &str, params: Value, timeout: Option<Duration>) -> Result<Value, ClaudeFailure> {
+        let _ = timeout;
+        if !self.running() {
+            return Err(other("Claude Agent SDK is not running."));
+        }
+        match method {
+            "initialize" => Ok(json!({})),
+            "plugin/list" => Ok(json!({"marketplaces": []})),
+            "thread/start" => {
+                let thread_id = new_uuid();
+                let config = options::read_thread_config(&params, self.inner.host.chrome()).map_err(other)?;
+                self.start_thread(&thread_id, config, false).await?;
+                self.inner.lock().turn_context.set(&thread_id, &params, false);
+                Ok(json!({"thread": {"id": thread_id}}))
+            }
+            "turn/start" => {
+                let thread_id = options::str_param(&params, "threadId").ok_or_else(|| other("threadId is required."))?.to_string();
+                self.inner.lock().starting_turns.insert(thread_id.clone());
+                let result = self.open_turn(&thread_id, &params).await;
+                self.inner.lock().starting_turns.remove(&thread_id);
+                result
+            }
+            "turn/steer" => self.steer_turn(&params),
+            "turn/interrupt" => self.interrupt_turn(&params).await,
+            "thread/compact/start" => {
+                let thread_id = options::str_param(&params, "threadId").ok_or_else(|| other("threadId is required."))?.to_string();
+                self.open_compaction(&thread_id)?;
+                Ok(json!({}))
+            }
+            _ => Err(other(format!("Claude adapter does not implement {method}."))),
+        }
+    }
+
+    pub fn respond(&self, id: &str, result: Value) {
+        turn::resolve_server_request(&self.inner, id, Ok(result));
+    }
+
+    pub fn respond_error(&self, id: &str, code: i64, message: &str) {
+        turn::resolve_server_request(&self.inner, id, Err((code, message.to_string())));
+    }
+
+    async fn thread_plan(&self, thread_id: &str, config: &ThreadConfig, resume: bool) -> ThreadPlan {
+        let inner = &self.inner;
+        let host = &inner.host;
+        let (applied_effort, ultracode, on_api_key, sdk_model) = {
+            let state = inner.lock();
+            (
+                Inner::resolve_effort(&state, config.model.as_deref(), config.effort.as_deref()),
+                Inner::uses_ultracode(&state, config),
+                state.on_api_key,
+                config.model.as_deref().map(|model| Inner::sdk_model(&state, model)),
+            )
+        };
+        let handoff = !config.profile_generation;
+        let user_setup = !config.profile_generation && host.user_setup();
+        let config_directory = inner.config_directory();
+        let user_settings_file = options::read_settings_file(&config_directory.join("settings.json"));
+        let agent_environment = host.agent_environment();
+        let sign_in = if user_setup {
+            Map::new()
+        } else {
+            options::without_replaced_gateway(options::sign_in_settings(&user_settings_file), agent_environment.as_deref())
+        };
+        let launch_path = match host.agent_launch_path().await {
+            Some(path) => {
+                let mut folders: Vec<String> = path.split(':').map(str::to_string).collect();
+                let own = Path::new(&inner.cli.executable).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+                if inner.cli.source == CliSource::System && !folders.contains(&own) {
+                    folders.push(own);
+                }
+                Some(folders.join(":"))
+            }
+            None => None,
+        };
+        let node_options = agent_environment.as_deref().and_then(|env| env_get(env, "NODE_OPTIONS").map(str::to_string));
+        let sources = options::setting_sources(config, user_setup);
+        let mut cli_environment = inner.claude_environment();
+        if let Some(path) = &launch_path {
+            env_set(&mut cli_environment, "PATH", path);
+        }
+        for (key, value) in inner.environment(on_api_key) {
+            env_set(&mut cli_environment, &key, &value);
+        }
+        let flag = if config.profile_generation {
+            let sign_in_env = sign_in.get("env").and_then(Value::as_object);
+            let value = |name: &str| {
+                sign_in_env
+                    .and_then(|env| env.get(name))
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .or_else(|| env_get(&cli_environment, name).map(str::to_string))
+            };
+            options::FlagSettings {
+                settings: Map::new(),
+                first_party_api: options::CLAUDE_OTHER_API_VARIABLES.iter().all(|name| value(name).is_none_or(|v| v.is_empty())),
+                custom_api_host: options::custom_api_host(value("ANTHROPIC_BASE_URL").as_deref()),
+            }
+        } else {
+            let mut user_settings = user_settings_file.clone();
+            if !user_setup {
+                user_settings.insert("env".into(), sign_in.get("env").cloned().unwrap_or_else(|| json!({})));
+            }
+            options::flag_settings(options::FlagInput {
+                user_settings: &user_settings,
+                config_directory: &config_directory,
+                cwd: &config.cwd,
+                sources: &sources,
+                environment: &cli_environment,
+                excluded_instruction_files: &config.excluded_instruction_files,
+                workflow_tools: ultracode,
+                os_home: &host.os_home(),
+            })
+        };
+        let mut flag_settings = flag.settings.clone();
+        if ultracode {
+            flag_settings.insert("ultracode".into(), json!(true));
+        }
+        if let Some(node_options) = &node_options {
+            let mut env = flag.settings.get("env").and_then(Value::as_object).cloned().unwrap_or_default();
+            env.insert("NODE_OPTIONS".into(), json!(node_options));
+            flag_settings.insert("env".into(), Value::Object(env));
+        }
+        let mut extra_args: Vec<(String, J)> = Vec::new();
+        let mut set_arg = |name: &str, value: J| match extra_args.iter_mut().find(|(key, _)| key == name) {
+            Some(slot) => slot.1 = value,
+            None => extra_args.push((name.to_string(), value)),
+        };
+        for (name, value) in options::launch_flags(&inner.cli.launch_arguments).unwrap_or_default() {
+            set_arg(&name, value.map_or(J::Null, J::Str));
+        }
+        if options::takes_prompt_snapshot_flag(&inner.cli.version) {
+            set_arg("system-prompt-snapshot", J::Str("off".into()));
+        }
+        if config.chrome {
+            set_arg("chrome", J::Null);
+        } else {
+            set_arg("no-chrome", J::Null);
+        }
+        let mut entries: Vec<(&str, J)> = vec![("cwd", J::Str(config.cwd.clone()))];
+        entries.push(("pathToClaudeCodeExecutable", J::Str(inner.cli.executable.clone())));
+        if let Some(model) = sdk_model {
+            entries.push(("model", J::Str(model)));
+        }
+        if let Some(effort) = &applied_effort {
+            entries.push(("effort", J::Str(effort.clone())));
+        }
+        if resume {
+            entries.push(("resume", J::Str(thread_id.to_string())));
+        } else {
+            entries.push(("sessionId", J::Str(thread_id.to_string())));
+            entries.push(("title", J::Str(options::CLAUDE_SESSION_TITLE.into())));
+        }
+        entries.push((
+            "systemPrompt",
+            if config.profile_generation {
+                J::Str(config.developer_instructions.clone())
+            } else {
+                obj(vec![
+                    ("type", J::Str("preset".into())),
+                    ("preset", J::Str("claude_code".into())),
+                    ("append", J::Str(config.developer_instructions.clone())),
+                ])
+            },
+        ));
+        if !extra_args.is_empty() {
+            entries.push(("extraArgs", J::Obj(extra_args)));
+        }
+        if let Some(schema) = &config.output_schema {
+            entries.push(("outputFormat", obj(vec![("type", J::Str("json_schema".into())), ("schema", j(schema.clone()))])));
+        }
+        if config.profile_generation {
+            entries.push(("tools", J::Arr(Vec::new())));
+        } else {
+            let mut disallowed: Vec<&str> = Vec::new();
+            disallowed.extend(options::CLAUDE_NATIVE_SCHEDULING);
+            disallowed.extend(options::CLAUDE_DUPLICATE_TOOLS);
+            if !ultracode {
+                disallowed.extend(options::CLAUDE_WORKFLOW_TOOLS);
+            }
+            disallowed.extend(options::CLAUDE_HOST_TOOLS);
+            entries.push(("disallowedTools", J::Arr(disallowed.into_iter().map(|t| J::Str(t.into())).collect())));
+        }
+        entries.push(("settingSources", J::Arr(sources.iter().map(|s| J::Str((*s).into())).collect())));
+        entries.push(("strictMcpConfig", J::Bool(true)));
+        entries.push(("permissionMode", J::Str("default".into())));
+        entries.push(("includePartialMessages", J::Bool(true)));
+        entries.push(("persistSession", J::Bool(config.persist_session)));
+        entries.push(("additionalDirectories", J::Arr(config.additional_directories.iter().map(|d| J::Str(d.clone())).collect())));
+        if !flag_settings.is_empty() {
+            entries.push(("settings", j(Value::Object(flag_settings))));
+        }
+        entries.push(("mcpServers", J::Obj(Vec::new())));
+        let mut env = cli_environment.clone();
+        for (key, value) in options::CODEBOT_CLAUDE_CLIENT {
+            env_set(&mut env, key, value);
+        }
+        if env_get(&cli_environment, "ANTHROPIC_API_KEY").is_some_and(|key| !key.is_empty()) {
+            env_set(&mut env, "CLAUDE_CODE_ENTRYPOINT", "sdk-ts");
+        }
+        if handoff && env_get(&cli_environment, "MCP_TIMEOUT").is_none_or(|value| value.trim().is_empty()) {
+            env_set(&mut env, "MCP_TIMEOUT", &options::MCP_STDIO_PROBE_TIMEOUT_MS.to_string());
+        }
+        if resume && env_get(&cli_environment, "MCP_CONNECTION_NONBLOCKING").is_none() {
+            env_set(&mut env, "MCP_CONNECTION_NONBLOCKING", "0");
+        }
+        env_set(&mut env, "CLAUDE_CODE_ENABLE_TODO_TOOLS", "1");
+        env_set(&mut env, "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1");
+        if handoff {
+            env_set(&mut env, "CLAUDE_CODE_TERMINAL_MCP_TOOLS", &options::terminal_tools(config.channel_tools).join(","));
+        }
+        entries.push(("env", J::Obj(env.iter().map(|(k, v)| (k.clone(), J::Str(v.clone()))).collect())));
+        if handoff {
+            let servers = host.sdk_mcp_servers(thread_id, config.channel_tools);
+            if !servers.is_empty() {
+                entries.push(("sdkMcpServers", J::Arr(servers.iter().map(|(name, _)| J::Str(name.clone())).collect())));
+                entries.push(("sdkMcpServerManifests", J::Obj(servers.iter().map(|(name, m)| (name.clone(), j(m.clone()))).collect())));
+            }
+        }
+        entries.push(("canUseTool", J::Bool(true)));
+        ThreadPlan {
+            options: obj(entries),
+            process_env: cli_environment,
+            first_party_api: flag.first_party_api,
+            custom_api_host: flag.custom_api_host,
+            applied_effort,
+            ultracode,
+            host_plugins: HostPlugins { project: false, user: false },
+        }
+    }
+
+    async fn start_thread(&self, thread_id: &str, config: ThreadConfig, resume: bool) -> Result<(), ClaudeFailure> {
+        let plan = self.thread_plan(thread_id, &config, resume).await;
+        let spawn = spawn_plan::plan(&plan.options, &plan.process_env).map_err(other)?;
+        if !self.running() {
+            return Err(other("Claude Agent SDK is not running."));
+        }
+        let (query, outputs) = Query::start(spawn, Launch::Direct);
+        let serial = self.inner.serials.fetch_add(1, Ordering::SeqCst);
+        let profile_generation = config.profile_generation;
+        {
+            let mut state = self.inner.lock();
+            let prompt_ids = if resume { state.taken_prompts.get(thread_id).cloned() } else { None }.unwrap_or_default();
+            if config.persist_session {
+                state.taken_prompts.insert(thread_id.to_string(), prompt_ids.clone());
+            }
+            let runtime = Runtime {
+                id: thread_id.to_string(),
+                serial,
+                first_party_api: plan.first_party_api,
+                custom_api_host: plan.custom_api_host,
+                usage_counter_id: new_uuid(),
+                usage_cost: 0.0,
+                resumed_usage: resume,
+                request_usage: Vec::new(),
+                context_request: 0,
+                compacting: false,
+                applied_effort: plan.applied_effort,
+                applied_ultracode: plan.ultracode,
+                workflow_tools: plan.ultracode,
+                applied_fast_mode: None,
+                fast_mode_disabled_reason: None,
+                query: query.clone(),
+                active_turn: None,
+                idle_since: 0,
+                background_tasks: 0,
+                background_roster: Vec::new(),
+                unreported_tasks: Vec::new(),
+                awaits_result_turn: false,
+                takes_own_turns: false,
+                task_turns: HashMap::new(),
+                ended_task_turns: Vec::new(),
+                subagent_limit: None,
+                last_output_at: now_ms(),
+                answered: false,
+                prompt_ids,
+                next_turn_id: None,
+                unread_steers: Vec::new(),
+                stream_message_id: None,
+                stream_thinking_blocks: Vec::new(),
+                slash_commands: ClaudeSessionCommands::default(),
+                host_plugins: plan.host_plugins,
+                config,
+            };
+            state.released.remove(thread_id);
+            state.threads.insert(thread_id.to_string(), runtime);
+        }
+        let inner = self.inner.clone();
+        let id = thread_id.to_string();
+        tokio::spawn(turn::consume(inner, id.clone(), serial, outputs));
+        if !profile_generation {
+            let inner = self.inner.clone();
+            tokio::spawn(async move {
+                let Ok(Ok(response)) = tokio::time::timeout(COMMAND_PROBE_TIMEOUT, query.initialization()).await else { return };
+                let mut state = inner.lock();
+                let Some(runtime) = state.threads.get_mut(&id).filter(|runtime| runtime.serial == serial) else { return };
+                runtime.slash_commands.fold_initialization(&response);
+                turn::publish_slash_commands(&inner.emitter, runtime);
+            });
+        }
+        Ok(())
+    }
+
+    async fn open_turn(&self, thread_id: &str, params: &Value) -> Result<Value, ClaudeFailure> {
+        let inner = &self.inner;
+        let (query, model_change, effort_change, fast_change) = {
+            let mut state = inner.lock();
+            let sdk_model = options::str_param(params, "model").map(|model| Inner::sdk_model(&state, model));
+            let selected_effort = {
+                let runtime = state.threads.get(thread_id).ok_or_else(|| other(format!("Unknown Claude thread: {thread_id}")))?;
+                options::str_param(params, "effort").map(str::to_string).or_else(|| runtime.config.effort.clone())
+            };
+            let runtime = state.threads.get(thread_id).ok_or_else(|| other(format!("Unknown Claude thread: {thread_id}")))?;
+            if let Some(turn) = &runtime.active_turn {
+                return Err(turn_active_error(turn));
+            }
+            let requested_model = options::str_param(params, "model").filter(|model| !model.is_empty());
+            let model_changed = requested_model.is_some_and(|model| Some(model) != runtime.config.model.as_deref());
+            let model_after = if model_changed { requested_model.map(str::to_string) } else { runtime.config.model.clone() };
+            let applied = Inner::resolve_effort(&state, model_after.as_deref(), selected_effort.as_deref());
+            let mut probe = runtime.config.clone();
+            probe.model = model_after.clone();
+            probe.effort = selected_effort.clone();
+            let ultracode = runtime.workflow_tools && Inner::uses_ultracode(&state, &probe);
+            let effort_changed = match &applied {
+                Some(applied) => model_changed || Some(applied) != runtime.applied_effort.as_ref(),
+                None => runtime.applied_effort.is_some(),
+            };
+            let effort_change = (effort_changed || ultracode != runtime.applied_ultracode).then(|| {
+                let mut settings = Map::new();
+                if effort_changed {
+                    settings.insert("effortLevel".into(), applied.clone().map_or(Value::Null, Value::String));
+                }
+                if ultracode || runtime.applied_ultracode {
+                    settings.insert("ultracode".into(), json!(ultracode));
+                }
+                (Value::Object(settings), applied.clone(), ultracode)
+            });
+            let fast_change = params
+                .as_object()
+                .filter(|p| p.contains_key("serviceTier"))
+                .map(|p| p.get("serviceTier") == Some(&json!(CLAUDE_FAST_SERVICE_TIER)))
+                .filter(|fast| Some(*fast) != runtime.applied_fast_mode);
+            let query = runtime.query.clone();
+            let model_change = if model_changed { requested_model.map(|m| (m.to_string(), sdk_model.unwrap_or_default())) } else { None };
+            if let Some(runtime) = state.threads.get_mut(thread_id) {
+                runtime.context_request += 1;
+            }
+            (query, model_change, effort_change, fast_change)
+        };
+        if let Some((model, sdk_model)) = model_change {
+            query
+                .control(json!({"subtype": "set_model", "model": sdk_model}), Duration::from_secs(60))
+                .await
+                .map_err(|failure| match turn::limit_refusal(&failure) {
+                    Some(refusal) => ClaudeFailure::ModelLimited(refusal),
+                    None => other(failure),
+                })?;
+            if let Some(runtime) = inner.lock().threads.get_mut(thread_id) {
+                runtime.config.model = Some(model);
+            }
+        }
+        if let Some((settings, applied, ultracode)) = effort_change {
+            query.control(json!({"subtype": "apply_flag_settings", "settings": settings}), Duration::from_secs(60)).await.map_err(other)?;
+            if let Some(runtime) = inner.lock().threads.get_mut(thread_id) {
+                runtime.applied_effort = applied;
+                runtime.applied_ultracode = ultracode;
+            }
+        }
+        if let Some(effort) = options::str_param(params, "effort").filter(|e| !e.is_empty())
+            && let Some(runtime) = inner.lock().threads.get_mut(thread_id)
+        {
+            runtime.config.effort = Some(effort.to_string());
+        }
+        if let Some(fast) = fast_change {
+            query.control(json!({"subtype": "apply_flag_settings", "settings": {"fastMode": fast}}), Duration::from_secs(60)).await.map_err(other)?;
+            if let Some(runtime) = inner.lock().threads.get_mut(thread_id) {
+                runtime.applied_fast_mode = Some(fast);
+            }
+        }
+        let mut state = inner.lock();
+        let state = &mut *state;
+        let runtime = state.threads.get_mut(thread_id).ok_or_else(|| other(format!("Unknown Claude thread: {thread_id}")))?;
+        let client_id = options::str_param(params, "clientUserMessageId");
+        let requested_turn_id = options::str_param(params, "clientTurnId").or(client_id).map(str::to_string);
+        let turn_id = prompt_uuid(&runtime.prompt_ids, requested_turn_id.as_deref());
+        let text = read_input_text(params);
+        if let Some(turn) = &runtime.active_turn {
+            return Err(turn_active_error(turn));
+        }
+        turn::begin_turn(&inner.emitter, runtime, &turn_id, false);
+        let context = state.turn_context.take(thread_id, text.starts_with('/'), &state.redactor);
+        take_prompt(&runtime.prompt_ids, &turn_id);
+        let content = if context.is_empty() {
+            json!(text)
+        } else {
+            let mut blocks: Vec<Value> = context.iter().map(|block| json!({"type": "text", "text": block})).collect();
+            blocks.push(json!({"type": "text", "text": text}));
+            Value::Array(blocks)
+        };
+        let message = json!({
+            "type": "user",
+            "message": {"role": "user", "content": content},
+            "parent_tool_use_id": null,
+            "uuid": turn_id,
+            "session_id": thread_id,
+        });
+        if let Some(turn) = runtime.active_turn.as_mut() {
+            turn.prompt = Some(Prompt { requested_id: requested_turn_id, message: message.clone(), retries: 0 });
+            turn.message_ids.insert(turn_id.clone());
+        }
+        runtime.query.push(message).map_err(other)?;
+        Ok(json!({"turn": {"id": turn_id, "status": "inProgress"}}))
+    }
+
+    fn open_compaction(&self, thread_id: &str) -> Result<(), ClaudeFailure> {
+        let mut state = self.inner.lock();
+        let runtime = state.threads.get_mut(thread_id).ok_or_else(|| other(format!("Unknown Claude thread: {thread_id}")))?;
+        if let Some(turn) = &runtime.active_turn {
+            return Err(turn_active_error(turn));
+        }
+        runtime.context_request += 1;
+        let turn_id = new_uuid();
+        turn::begin_turn(&self.inner.emitter, runtime, &turn_id, false);
+        take_prompt(&runtime.prompt_ids, &turn_id);
+        if let Some(turn) = runtime.active_turn.as_mut() {
+            turn.message_ids.insert(turn_id.clone());
+        }
+        runtime
+            .query
+            .push(json!({
+                "type": "user",
+                "message": {"role": "user", "content": CLAUDE_COMPACT_COMMAND},
+                "parent_tool_use_id": null,
+                "uuid": turn_id,
+                "session_id": thread_id,
+            }))
+            .map_err(other)
+    }
+
+    fn steer_turn(&self, params: &Value) -> Result<Value, ClaudeFailure> {
+        let thread_id = options::str_param(params, "threadId").ok_or_else(|| other("threadId is required."))?;
+        let expected = options::str_param(params, "expectedTurnId").ok_or_else(|| other("expectedTurnId is required."))?;
+        let mut state = self.inner.lock();
+        let Some(runtime) = state.threads.get_mut(thread_id).filter(|r| r.active_turn.as_ref().is_some_and(|t| t.id == expected)) else {
+            return Err(other(source_text("error.backend.steerTurnChanged", &[])));
+        };
+        let client_id = options::str_param(params, "clientUserMessageId");
+        let message_id = prompt_uuid(&runtime.prompt_ids, client_id);
+        take_prompt(&runtime.prompt_ids, &message_id);
+        runtime.takes_own_turns = true;
+        let Some(turn) = runtime.active_turn.as_mut() else { return Err(other(source_text("error.backend.steerTurnChanged", &[]))) };
+        turn.message_ids.insert(message_id.clone());
+        let turn_id = turn.id.clone();
+        let waits = params.get("waitsForRunningTools") == Some(&Value::Bool(true));
+        let stops = !waits && !turn.tool_calls.is_empty() && turn.person_requests == 0;
+        if stops {
+            turn.untaken_steer_ids.insert(message_id.clone());
+        }
+        if let Some(client_id) = client_id {
+            runtime.unread_steers.retain(|(id, _, _)| *id != message_id);
+            runtime.unread_steers.push((message_id.clone(), client_id.to_string(), turn_id.clone()));
+        }
+        let mut message = json!({
+            "type": "user",
+            "message": {"role": "user", "content": read_input_text(params)},
+            "parent_tool_use_id": null,
+            "uuid": message_id,
+            "session_id": thread_id,
+        });
+        if stops {
+            message["priority"] = json!("now");
+        }
+        runtime.query.push(message).map_err(other)?;
+        Ok(json!({"turnId": turn_id}))
+    }
+
+    async fn interrupt_turn(&self, params: &Value) -> Result<Value, ClaudeFailure> {
+        let thread_id = options::str_param(params, "threadId").ok_or_else(|| other("threadId is required."))?.to_string();
+        let turn_id = options::str_param(params, "turnId").map(str::to_string);
+        let not_running = if turn_id.is_none() { json!({}) } else { json!({"turnActive": false}) };
+        let (query, stopped, serial) = {
+            let mut state = self.inner.lock();
+            if state.released.contains_key(&thread_id) && !state.threads.contains_key(&thread_id) {
+                return Ok(not_running);
+            }
+            let runtime = state.threads.get_mut(&thread_id).ok_or_else(|| other(format!("Unknown Claude thread: {thread_id}")))?;
+            let stopped = match runtime.active_turn.as_mut() {
+                Some(turn) if Some(&turn.id) == turn_id.as_ref() => {
+                    turn.stop_requested = true;
+                    Some(turn.id.clone())
+                }
+                _ => None,
+            };
+            (runtime.query.clone(), stopped, runtime.serial)
+        };
+        if let Some(stopped) = &stopped {
+            turn::close_if_stop_ignored(self.inner.clone(), thread_id.clone(), serial, stopped.clone());
+        }
+        if let Err(failure) = query.interrupt().await {
+            let state = self.inner.lock();
+            let gone = match &stopped {
+                Some(stopped) => state
+                    .threads
+                    .get(&thread_id)
+                    .is_none_or(|runtime| runtime.serial != serial || runtime.active_turn.as_ref().is_none_or(|turn| &turn.id != stopped)),
+                None => turn_id.is_some(),
+            };
+            if !gone {
+                return Err(other(failure));
+            }
+        }
+        Ok(if stopped.is_some() { json!({}) } else { not_running })
+    }
+}
+
+pub(crate) fn turn_active_error(turn: &ActiveTurn) -> ClaudeFailure {
+    if turn.unprompted { ClaudeFailure::TurnActive } else { other("The Claude thread already has an active turn.") }
+}
+
+pub(crate) fn read_input_text(params: &Value) -> String {
+    let Some(items) = params.get("input").and_then(Value::as_array) else { return String::new() };
+    items
+        .iter()
+        .filter(|item| item.get("type") == Some(&json!("text")))
+        .filter_map(|item| item.get("text").and_then(Value::as_str))
+        .collect::<Vec<_>>()
+        .join("\n")
+}

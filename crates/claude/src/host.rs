@@ -305,6 +305,7 @@ impl Host {
                             .await;
                         break;
                     }
+                    Event::Control(_) | Event::ControlCancelled(_) => true,
                 };
                 if !ok {
                     break;

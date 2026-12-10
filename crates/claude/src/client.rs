@@ -225,6 +225,15 @@ pub enum Event {
     /// The CLI version is not in `VERIFIED_CLI_VERSIONS`.
     VersionUnverified(String),
     Exited(ProcessExit),
+    Control(ControlCall),
+    ControlCancelled(String),
+}
+
+#[derive(Debug, Clone)]
+pub struct ControlCall {
+    pub request_id: String,
+    pub subtype: String,
+    pub request: Value,
 }
 
 type Pending = Arc<Mutex<HashMap<String, oneshot::Sender<Result<Value, String>>>>>;
@@ -240,6 +249,7 @@ struct Start {
     initialize: Value,
     servers: Vec<SdkMcpServer>,
     strict: bool,
+    ordered: bool,
 }
 
 pub struct ClaudeSession {
@@ -285,6 +295,7 @@ impl ClaudeSession {
             initialize: opts.initialize_request(),
             servers: opts.sdk_mcp_servers.clone(),
             strict: opts.strict,
+            ordered: false,
         };
         Self::launch(start, handler, trace).await
     }
@@ -305,12 +316,33 @@ impl ClaudeSession {
             initialize: plan.initialize.clone(),
             servers,
             strict,
+            ordered: false,
         };
         Self::launch(start, handler, trace).await
     }
 
+    pub async fn start_plan_ordered(
+        plan: &crate::spawn_plan::SpawnPlan,
+        process: ProcessCommand,
+        trace: Option<Arc<TraceSink>>,
+    ) -> Result<Self, ClientError> {
+        let start = Start {
+            process,
+            inherit_env: false,
+            initialize: plan.initialize.clone(),
+            servers: Vec::new(),
+            strict: false,
+            ordered: true,
+        };
+        Self::launch(start, Arc::new(NoHandler), trace).await
+    }
+
+    pub fn respond_control(&self, request_id: &str, result: Result<Value, String>) {
+        respond(&self.tx, request_id, result);
+    }
+
     async fn launch(start: Start, handler: Arc<dyn Handler>, trace: Option<Arc<TraceSink>>) -> Result<Self, ClientError> {
-        let Start { process, inherit_env, initialize, servers, strict } = start;
+        let Start { process, inherit_env, initialize, servers, strict, ordered } = start;
         if let Some(t) = &trace {
             t.record("args", &serde_json::to_string(&process.args).unwrap_or_default());
         }
@@ -346,6 +378,7 @@ impl ClaudeSession {
             servers: Arc::new(servers),
             trace: trace.clone(),
             strict,
+            ordered,
             process: control.clone(),
         };
         tokio::spawn(read_loop(stdout, ctx));
@@ -482,7 +515,17 @@ struct ReaderCtx {
     servers: Arc<Vec<SdkMcpServer>>,
     trace: Option<Arc<TraceSink>>,
     strict: bool,
+    ordered: bool,
     process: Arc<ProcessControl>,
+}
+
+struct NoHandler;
+
+#[async_trait]
+impl Handler for NoHandler {
+    async fn can_use_tool(&self, _req: CanUseToolRequest) -> PermissionDecision {
+        PermissionDecision::Deny { message: String::new(), interrupt: false }
+    }
 }
 
 fn respond(tx: &mpsc::UnboundedSender<Out>, request_id: &str, result: Result<Value, String>) {
@@ -541,6 +584,12 @@ async fn read_loop(stdout: tokio::process::ChildStdout, ctx: ReaderCtx) {
                 if let Some(s) = ctx.pending.lock().ok().and_then(|mut p| p.remove(&request_id)) {
                     let _ = s.send(result);
                 }
+            }
+            Ok(Inbound::ControlCancel { request_id }) if ctx.ordered => {
+                let _ = ctx.ev_tx.send(Event::ControlCancelled(request_id));
+            }
+            Ok(Inbound::ControlRequest { request_id, subtype, request }) if ctx.ordered => {
+                let _ = ctx.ev_tx.send(Event::Control(ControlCall { request_id, subtype, request }));
             }
             Ok(Inbound::ControlCancel { request_id }) => {
                 if let Some(h) = inflight.lock().ok().and_then(|mut m| m.remove(&request_id)) {

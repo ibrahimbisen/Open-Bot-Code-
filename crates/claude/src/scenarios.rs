@@ -87,7 +87,7 @@ where
             Err(_) => return Err("timeout waiting for the CLI".into()),
             Ok(None) | Ok(Some(Event::Exited(_))) => return Err("CLI exited before a result".into()),
             Ok(Some(Event::ProtocolError(e))) => return Err(format!("protocol error: {e}")),
-            Ok(Some(Event::VersionUnverified(_))) => {}
+            Ok(Some(Event::VersionUnverified(_) | Event::Control(_) | Event::ControlCancelled(_))) => {}
             Ok(Some(Event::Message(m))) => {
                 on_message(s, &m).await;
                 if m["type"] == "result" {

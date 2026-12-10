@@ -11,7 +11,8 @@ async fn main() {
     if let Ok(golden) = std::env::var("CLAUDE_PROBE_FAKE") {
         let seg = std::env::var("CLAUDE_PROBE_SEGMENT").ok().and_then(|s| s.parse().ok()).unwrap_or(0);
         let text = std::fs::read_to_string(golden).expect("golden trace");
-        std::process::exit(replay::run_fake_cli(&text, seg));
+        let record = std::env::var("CLAUDE_PROBE_RECORD").ok();
+        std::process::exit(replay::run_fake_cli_recording(&text, seg, record.as_deref()));
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
