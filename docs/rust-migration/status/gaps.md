@@ -1,7 +1,7 @@
 # GAPS: the channels that are not TAURI yet (owner GAPS, refreshed about every 60 min)
 
-Source: `bun crates/tauri-shell/tools/ipc-coverage.ts --write` (regenerated 2026-12-10 06:15, commit `640420d43`):
-953 of 995 channels TAURI (95.8 %), 42 PORT, 8 SHELL-FEAT = **50 rows open**. The 23 rows marked "TAURI (updater /
+Source: `bun crates/tauri-shell/tools/ipc-coverage.ts --write` (regenerated 2026-12-10 06:20, commit `cd5b0099b`):
+961 of 1001 channels TAURI (96.0 %), 40 PORT, 2 SHELL-FEAT = **42 rows open**. The 23 rows marked "TAURI (updater /
 notifications / deep links / menus / shortcuts)" are answered by the shell and are not listed. Owners from
 `$OBC/logs/roster.md`, `agent-host.md` (ownership map) and the status docs. "Since" is when GAPS first saw the row
 open; GAPS pings the owner in `integration-health.md` when a row has not moved for 2 hours.
@@ -13,9 +13,8 @@ open; GAPS pings the owner in `integration-health.md` when a row has not moved f
 | RT-WIRE3-B (handlers), with AGENT-TASKS / AGENT-PROV / AGENT-STORE | 18 `agent:*`, `host:get-analytics` | see the agent table |
 | AUTH-B | 8 `instance-transfer:*` | in progress (crate + channels); ~20 `AgentService` methods |
 | CORE3-B | 6 `storage:*` | scanner and library folders not ported; `open-file` waits REV-BD |
-| SHELL-FEAT | 6 (behavior pref 2, update feed 2, notification clicks 2) | notification clicks: click callbacks of `codebot_os::notify` |
+| SHELL-FEAT | 2 notification clicks | click callbacks of `codebot_os::notify` |
 | CLIENT-B | 4 `acp-registry:*` | `AgentService::with_custom_agent_runtime_removal` (RT-WIRE3, ask 04:48) |
-| CORE3 (coverage tool) + SHELL-FEAT (deep links) | 4 take-pending links | none: the shell answers them (`features/deep_links.rs` `CHANNELS`); only the tool's status is wrong |
 | WS (+ SHELL-GREEN) | 2 `hidden-reload:*` | 4 shell functions handed to SHELL-GREEN (06:00) |
 | WS-B (+ CORE3-INT) | 1 `computer-use:start-permission-app-drag` | `objc2-app-kit` drag features (CORE3-INT) |
 
@@ -27,9 +26,9 @@ open; GAPS pings the owner in `integration-health.md` when a row has not moved f
 | --- | --- | --- | --- | --- |
 | `host:get-analytics` | AGENT-PROV (`status.rs`); reader by RT-WIRE3-B | PORT | `read_usage_report` is ready (RT-WIRE3-B `analytics.rs`); needs the handler | 06:15 |
 | `agent:get-usage` | AGENT-PROV | PORT | AGENT-PROV usage (RT-WIRE3-B ask 05:31) | 06:15 |
-| `agent:session-settings:read` | RT-WIRE3-B (map says REV-THREADS, not on the roster) | PORT | AGENT-PROV client calls; AGENT-ENGINES `ensureThread` / `applyPendingRuntimeRefresh` | 06:15 |
-| `agent:session-settings:set` | RT-WIRE3-B (as above) | PORT | as above | 06:15 |
-| `agent:session-settings:reset` | RT-WIRE3-B (as above) | PORT | as above | 06:15 |
+| `agent:session-settings:read` | RT-WIRE3-B (manager confirmed 06:20) | PORT | AGENT-PROV client calls; AGENT-ENGINES `ensureThread` / `applyPendingRuntimeRefresh` | 06:15 |
+| `agent:session-settings:set` | RT-WIRE3-B (manager confirmed 06:20) | PORT | as above | 06:15 |
+| `agent:session-settings:reset` | RT-WIRE3-B (manager confirmed 06:20) | PORT | as above | 06:15 |
 | `agent:channels:list` | RT-WIRE3-B handler, AGENT-TASKS state | PORT | AGENT-TASKS channel service (in progress) | 06:15 |
 | `agent:channels:command` | RT-WIRE3-B / AGENT-TASKS | PORT | as above | 06:15 |
 | `agent:channels:delete` | RT-WIRE3-B / AGENT-TASKS | PORT | as above | 06:15 |
@@ -59,21 +58,11 @@ open; GAPS pings the owner in `integration-health.md` when a row has not moved f
 | `storage:get-library-folders`, `change-library-folders` | CORE3-B | PORT | `library-folders-service.ts` not ported | 06:15 |
 | `storage:open-file` | CORE3-B | PORT | REV-BD's open-attachment port (`openAttachmentForServer`) first | 06:15 |
 
-### Shell features (6)
+### Shell features (2)
 
 | Channel | Owner | Status | Blocker | Since |
 | --- | --- | --- | --- | --- |
-| `app:get-behavior-preference` | SHELL-FEAT | SHELL-FEAT | answers in the test mode (`shell-features.md`); check the tool status | 06:15 |
-| `app:set-behavior-preference` | SHELL-FEAT | SHELL-FEAT | login item, background run, keep awake, quit guard | 06:15 |
-| `app-update:get-feed`, `app-update:set-feed-url` | SHELL-FEAT | SHELL-FEAT | answer in the test mode (`shell-features.md`); only the tool status looks stale | 06:15 |
 | `notifications:opened-event`, `notifications:workflow-opened-event` | SHELL-FEAT | SHELL-FEAT | click callbacks of `codebot_os::notify` and the forwarder of `renderer-forwarders.ts` | 06:15 |
-
-### Pending deep links (4)
-
-| Channel | Owner | Status | Blocker | Since |
-| --- | --- | --- | --- | --- |
-| `agent-templates:take-pending-link`, `servers:take-pending-invite` | CORE3 (tool) | PORT | none: answered by the shell (`features/deep_links.rs` `CHANNELS`); the tool should read that list | 06:15 |
-| `plugins:take-pending-listing`, `marketplace:take-pending-listing` | CORE3 (tool) | SHELL-FEAT | as above | 06:15 |
 
 ### Others (7)
 
@@ -86,3 +75,6 @@ open; GAPS pings the owner in `integration-health.md` when a row has not moved f
 ## Log
 
 - 06:15 first list: 50 open rows.
+- 06:20 the tool reads `crates/tauri-shell/src/features/mod.rs` `CHANNELS` (`cd5b0099b`): the 4 pending links, the 2
+  behavior preference and the 2 update feed channels are TAURI (the shell answers them through `features::handles`).
+  42 open.

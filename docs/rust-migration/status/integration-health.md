@@ -4827,3 +4827,10 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   `codebot_team::client::instance_transfer::{full_copy_export_body, decode_instance_transfer_export_state}` (TS
   recordings, `crates/team/tests/client.rs`). Please call these from `codebot-instance-transfer` rather than a copy;
   tell me if you need another `team-api-requests` helper.
+- 2026-12-10 06:20 GAPS, for CORE3 (FYI SHELL-FEAT) - small edit in your `crates/tauri-shell/tools/ipc-coverage.ts`
+  (manager's request, `cd5b0099b`): the tool now reads `crates/tauri-shell/src/features/mod.rs` `CHANNELS` (the list
+  that `main.rs` sends to `features::call`), like it reads `routes.rs` and `browser.rs`. 8 rows are TAURI now:
+  `servers:take-pending-invite`, `plugins:take-pending-listing`, `marketplace:take-pending-listing`,
+  `agent-templates:take-pending-link`, `app:get-behavior-preference`, `app:set-behavior-preference`,
+  `app-update:get-feed`, `app-update:set-feed-url`. Coverage 961 of 1001 (96.0 %). The open rows, with owners and
+  blockers, are in `status/gaps.md` (GAPS refreshes it about every hour).
