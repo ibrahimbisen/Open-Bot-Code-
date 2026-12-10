@@ -15,6 +15,7 @@ use codebot_catalog::skills::js_trim;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
@@ -89,6 +90,8 @@ pub struct Snapshot {
 }
 
 pub struct BwHost {
+    /// Names this host in its events and results: after a restart of the process a new host counts from 0 again.
+    instance: String,
     parts: HostParts,
     store_path: PathBuf,
     data_directory: PathBuf,
@@ -107,6 +110,14 @@ pub struct BwHost {
     timer: Arc<(Mutex<Timer>, Condvar)>,
     emitter: Mutex<Option<Emitter>>,
     background: Mutex<Vec<std::thread::JoinHandle<()>>>,
+}
+
+static NEXT_HOST: AtomicU64 = AtomicU64::new(1);
+
+/// A name no other host has, in this process or in an earlier one.
+fn instance_id() -> String {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    format!("{}-{nanos:x}-{}", std::process::id(), NEXT_HOST.fetch_add(1, Ordering::Relaxed))
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -128,6 +139,7 @@ fn ready_session(state: &State) -> Option<Arc<Session>> {
 impl BwHost {
     pub fn new(parts: HostParts, store_path: PathBuf, data_directory: PathBuf, cipher: AppCipher) -> Arc<Self> {
         let host = Arc::new(Self {
+            instance: instance_id(),
             store: Mutex::new(ConnectorStore::new(store_path.clone(), Box::new(cipher.clone()))),
             cipher: Mutex::new(cipher),
             store_path,
@@ -160,6 +172,7 @@ impl BwHost {
 
     fn send(&self, event: &str, mut payload: Value) {
         payload["storePath"] = json!(self.store_path);
+        payload["instance"] = json!(self.instance);
         let emitter = lock(&self.emitter).clone();
         if let Some(emit) = emitter {
             emit(event, payload);
@@ -264,7 +277,9 @@ impl BwHost {
             RunError::KeyIdBackfill => BwError::KeyIdBackfill,
             RunError::Failed => BwError::failed(),
         })?;
-        if !is_session(&lock(&self.state), session) {
+        // The check and the new idle time are one step, as in JavaScript: a session that ended meanwhile gets none.
+        let state = lock(&self.state);
+        if !is_session(&state, session) {
             return Err(BwError::failed());
         }
         self.touch();
@@ -387,7 +402,7 @@ impl BwHost {
                 drop(state);
                 self.wait_running();
                 if is_connecting(&lock(&self.state), attempt) {
-                    let _ = std::fs::remove_dir_all(&self.data_directory);
+                    let _ = crate::bw_cli::remove_path(&self.data_directory);
                 }
             }
         }
@@ -438,10 +453,7 @@ impl BwHost {
             let _queue = lock(&self.store_queue);
             lock(&self.store).clear()?;
         }
-        match std::fs::remove_dir_all(&self.data_directory) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(BwError::Message(e.to_string())),
-            _ => {}
-        }
+        crate::bw_cli::remove_path(&self.data_directory).map_err(|e| BwError::Message(e.to_string()))?;
         let mut state = lock(&self.state);
         self.emit(&mut state);
         Ok(self.snapshot_of(&state))
@@ -712,8 +724,8 @@ fn parse_cli_status(output: &str) -> Option<(String, Option<String>)> {
 // ---- the app's methods ------------------------------------------------------------------------------------------
 
 /// The `services:bw.host.*` methods. Each takes `host` (`{ storePath, dataDirectory, cliInstall: { directory, target }
-/// | null }`) and `storage` (the cipher, see `secret_cipher`), and gives `{ seq, status, value, keyFileMade }`. They
-/// send events, so they are not in `dispatch::METHODS`: the core registers them with an event sink (`call`).
+/// | null }`) and `storage` (the cipher, see `secret_cipher`), and gives `{ instance, seq, status, value, keyFileMade }`.
+/// They send events, so they are not in `dispatch::METHODS`: the core registers them with an event sink (`call`).
 pub const METHODS: &[&str] = &[
     "services:bw.host.load",
     "services:bw.host.status",
@@ -725,8 +737,8 @@ pub const METHODS: &[&str] = &[
     "services:bw.host.secretFor",
 ];
 
-/// The events: `services:bw.changed` (`{ storePath, seq, status }`), `services:bw.log` (`{ storePath, scope, level,
-/// message, cause, fields }`) and `services:bw.keyFileMade` (`{ storePath, reason }`).
+/// The events: `services:bw.changed` (`{ seq, status }`), `services:bw.log` (`{ scope, level, message, cause, fields }`)
+/// and `services:bw.keyFileMade` (`{ reason }`), each also with `storePath` and `instance`.
 pub const EVENT_PREFIX: &str = "services:bw.";
 
 static HOSTS: LazyLock<Mutex<HashMap<PathBuf, Arc<BwHost>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -833,7 +845,7 @@ pub fn call(method: &str, params: &Value, emit: &Emitter) -> Result<Value, Servi
         }
     };
     let key_file = lock(&host.cipher).key_file_made();
-    Ok(json!({ "seq": snapshot.seq, "status": snapshot.status, "value": value, "keyFileMade": key_file }))
+    Ok(json!({ "instance": host.instance, "seq": snapshot.seq, "status": snapshot.status, "value": value, "keyFileMade": key_file }))
 }
 
 #[cfg(test)]
@@ -1104,7 +1116,7 @@ mod tests {
 
     #[test]
     fn the_stored_record_unlocks_once_and_the_idle_timer_ends_the_session() {
-        let f = fixture(Some("/bin/bw"), None, Duration::from_millis(300));
+        let f = fixture(Some("/bin/bw"), None, Duration::from_millis(1000));
         unlock_script(&f.script, r#"{"status":"unauthenticated"}"#);
         f.host.connect_with_api_key("https://vault.example.com", "id", "secret", "pw").unwrap();
         wait_until("the connect ends", || !f.host.snapshot().status.connecting);
@@ -1152,12 +1164,19 @@ mod tests {
         assert_eq!(code("services:bw.host.status", json!({ "host": { "storePath": "rel", "dataDirectory": "/d" }, "storage": storage })), crate::INVALID_PARAMS);
         let bad_target = json!({ "storePath": "/a/bw.json", "dataDirectory": "/d", "cliInstall": { "directory": "/c", "target": "plan9-x" } });
         assert_eq!(code("services:bw.host.status", json!({ "host": bad_target, "storage": storage })), crate::INVALID_PARAMS);
-        let reply = call("services:bw.host.load", &json!({ "host": host, "storage": storage }), &emit).unwrap();
+        let mut reply = call("services:bw.host.load", &json!({ "host": host, "storage": storage }), &emit).unwrap();
+        let instance = reply.as_object_mut().unwrap().remove("instance").unwrap();
+        assert!(instance.as_str().is_some_and(|i| i.starts_with(&format!("{}-", std::process::id()))));
         assert_eq!(reply, json!({ "seq": 0, "status": { "connected": false, "connecting": false, "serverUrl": null, "error": null }, "value": null, "keyFileMade": null }));
         assert_eq!(code("services:bw.host.secretFor", json!({ "host": host, "storage": storage, "id": ITEM, "origin": "https://x", "kind": "pin" })), crate::INVALID_PARAMS);
         let none = call("services:bw.host.loginsFor", &json!({ "host": host, "storage": storage, "origin": "https://x" }), &emit).unwrap();
         assert_eq!(none["value"], Value::Null);
         call("services:bw.host.dispose", &json!({ "host": host, "storage": storage }), &emit).unwrap();
         assert!(!lock(&HOSTS).contains_key(&folder.path().join("bw.json")));
+        // A host made after the dispose has a new name: the app knows that its numbers start again.
+        let again = call("services:bw.host.status", &json!({ "host": host, "storage": storage }), &emit).unwrap();
+        assert_ne!(again["instance"], instance);
+        assert_eq!(again["seq"], 0);
+        call("services:bw.host.dispose", &json!({ "host": host, "storage": storage }), &emit).unwrap();
     }
 }

@@ -175,16 +175,18 @@ pub fn server_address(value: &str) -> Option<String> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Uri {
     pub uri: Option<String>,
-    pub match_kind: Option<i64>,
+    /// `match` as a JavaScript number (the check compares it with 0 and 1).
+    pub match_kind: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Item {
     pub id: String,
     pub name: String,
-    pub kind: i64,
+    /// `type` as a JavaScript number: 1.5 is not a login.
+    pub kind: f64,
     pub folder_id: Option<String>,
-    pub reprompt: Option<i64>,
+    pub reprompt: Option<f64>,
     pub deleted_date: Option<String>,
     pub username: Option<String>,
     pub password: Option<String>,
@@ -200,10 +202,10 @@ fn opt_string(value: Option<&Value>) -> Option<Option<String>> {
     }
 }
 
-fn opt_int(value: Option<&Value>) -> Option<Option<i64>> {
+fn opt_number(value: Option<&Value>) -> Option<Option<f64>> {
     match value {
         None | Some(Value::Null) => Some(None),
-        Some(Value::Number(n)) => Some(Some(n.as_i64().unwrap_or(i64::MAX))),
+        Some(Value::Number(n)) => Some(Some(n.as_f64()?)),
         _ => None,
     }
 }
@@ -219,13 +221,13 @@ pub fn decode_item(value: &Value) -> Option<Item> {
     };
     let reprompt = match o.get("reprompt") {
         None => None,
-        Some(Value::Number(n)) => Some(n.as_i64().unwrap_or(i64::MAX)),
+        Some(Value::Number(n)) => Some(n.as_f64()?),
         Some(_) => return None,
     };
     let mut item = Item {
         id: o.get("id")?.as_str()?.to_owned(),
         name: o.get("name")?.as_str()?.to_owned(),
-        kind: kind as i64,
+        kind,
         folder_id,
         reprompt,
         deleted_date: opt_string(o.get("deletedDate"))?,
@@ -250,7 +252,7 @@ pub fn decode_item(value: &Value) -> Option<Item> {
                             Value::String(s) => Some(s.clone()),
                             _ => return None,
                         };
-                        item.uris.push(Uri { uri, match_kind: opt_int(e.get("match"))? });
+                        item.uris.push(Uri { uri, match_kind: opt_number(e.get("match"))? });
                     }
                 }
                 Some(_) => return None,
@@ -263,18 +265,18 @@ pub fn decode_item(value: &Value) -> Option<Item> {
 
 /// `matches(item, folderId, origin)`: a live login in the shared folder, no reprompt, with a website for this origin.
 pub fn item_matches(item: &Item, folder_id: &str, origin: &str) -> bool {
-    if item.kind != 1 || item.folder_id.as_deref() != Some(folder_id) || item.reprompt.is_some_and(|r| r != 0) || item.deleted_date.as_ref().is_some_and(|d| !d.is_empty()) {
+    if item.kind != 1.0 || item.folder_id.as_deref() != Some(folder_id) || item.reprompt.is_some_and(|r| r != 0.0) || item.deleted_date.as_ref().is_some_and(|d| !d.is_empty()) {
         return false;
     }
     item.uris.iter().any(|entry| {
         let Some(uri) = entry.uri.as_deref().filter(|u| !u.is_empty()) else { return false };
-        if entry.match_kind.is_some_and(|m| m != 0 && m != 1) {
+        if entry.match_kind.is_some_and(|m| m != 0.0 && m != 1.0) {
             return false;
         }
         if website_url(uri).is_none_or(|u| u.scheme() != "https") {
             return false;
         }
-        let autofill = if entry.match_kind == Some(1) { VaultAutofill::Exact } else { VaultAutofill::Anywhere };
+        let autofill = if entry.match_kind == Some(1.0) { VaultAutofill::Exact } else { VaultAutofill::Anywhere };
         website_matches_origin(&VaultWebsite { url: uri.to_owned(), autofill }, origin)
     })
 }

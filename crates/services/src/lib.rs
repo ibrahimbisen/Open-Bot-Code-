@@ -5,6 +5,8 @@
 //! - `skill_lock`: lock writes (install, uninstall, enable, disable) and the chat tag listing.
 //! - `custom_agents`: custom agent input checks, command forms, the `custom-agents.json` store, save-if-unchanged rules.
 //! - `bitwarden`: the `bw` CLI session (argument building, output parsing, error states) over a runner trait.
+//! - `bw_cli`: running, finding and installing the `bw` CLI (`runBitwardenCli`, `findCli`, `managedBitwardenCli`).
+//! - `bw_host`: the Bitwarden connector as a long-lived host for the app (`services:bw.host.*`, with status events).
 //! - `model_servers`: local model server (Ollama, LM Studio, vLLM) readings, GPU status, Prometheus text, host scan targets.
 //! - `model_server_http`: the HTTP reader the app measures model servers with.
 //! - `connectors`: GitHub app config, the encrypted connector record stores (GitHub, 1Password, Bitwarden).
@@ -12,6 +14,8 @@
 //! - `dispatch`: the `services:*` request methods: scenario methods for the conformance fixtures and real-path methods
 //!   for the app (served by `codebot-core` and `services-probe`).
 pub mod bitwarden;
+pub mod bw_cli;
+pub mod bw_host;
 pub mod connectors;
 pub mod custom_agents;
 pub mod dispatch;
@@ -71,7 +75,7 @@ pub fn js_len(text: &str) -> usize {
 
 /// Encrypts and decrypts connector and agent secrets. The app passes Electron `safeStorage` (or its Rust
 /// replacement); tests pass a reversible fake. Implementations must never log the plain text.
-pub trait Cipher {
+pub trait Cipher: Send {
     /// False when the OS has no secure storage (secrets cannot be saved).
     fn can_persist(&self) -> bool;
     fn encrypt(&self, plain: &str) -> Result<Vec<u8>, ServiceError>;

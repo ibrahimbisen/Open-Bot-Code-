@@ -6,7 +6,7 @@ use crate::ServiceError;
 use crate::bitwarden::{BwCli, CLI_TIMEOUT, MAX_OUTPUT, PARENT_ENV, RunError, text};
 use codebot_catalog::skills::js_trim;
 use regex::Regex;
-use serde_json::{Value, json};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashSet};
 use std::fs::File;
@@ -219,7 +219,7 @@ fn stop_child(child: &mut Child, wrapper: bool, warn: Warn<'_>) {
         if first.is_none_or(|s| !s.success() && s.code() != Some(128)) && matches!(child.try_wait(), Ok(None)) {
             let again = run();
             if again.is_none_or(|s| !s.success()) && matches!(child.try_wait(), Ok(None)) {
-                warn("taskkill did not stop a process tree.", json!({ "pid": pid, "code": again.and_then(|s| s.code()) }));
+                warn("taskkill did not stop a process tree.", serde_json::json!({ "pid": pid, "code": again.and_then(|s| s.code()) }));
             }
         }
     }
@@ -680,7 +680,7 @@ impl CliInstaller for ManagedCli {
 }
 
 /// `rm(path, { recursive: true, force: true })`.
-fn remove_path(path: &Path) -> std::io::Result<()> {
+pub(crate) fn remove_path(path: &Path) -> std::io::Result<()> {
     let result = match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => std::fs::remove_dir_all(path),
         Ok(_) => std::fs::remove_file(path),
@@ -860,7 +860,9 @@ mod tests {
         assert!(verbatim);
         assert_eq!(argv, vec!["/d", "/s", "/c", r#"""C:\npm\bw.CMD" get item "a b"""#]);
         assert_eq!(spawn_target(r"C:\100%\bw.bat", &[], true, Some(" ")).0, "cmd.exe");
-        assert_eq!(spawn_target(r"C:\100%\bw.bat", &[], true, None).1[3], r#"""C:\100%%cd:~,%\bw.bat""#);
+        // The whole command line is quoted once more: `"` + `"C:\100%%cd:~,%\bw.bat"` + `"`.
+        assert_eq!(spawn_target(r"C:\100%\bw.bat", &[], true, None).1[3], r#"""C:\100%%cd:~,%\bw.bat"""#);
+        assert_eq!(batch_argument("50%"), r#""50%%cd:~,%""#);
     }
 
     #[test]
