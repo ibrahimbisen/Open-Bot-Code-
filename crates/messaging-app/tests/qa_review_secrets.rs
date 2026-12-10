@@ -22,7 +22,6 @@ use codebot_services::FakeCipher;
 /// `tauri-shell/src/features/logs.rs:86`, `browser.rs:218`), so a Slack, Discord or Telegram bot token that shows in a
 /// log line or a page stays readable there.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "RP-017"]
 async fn rp017_saved_messaging_tokens_are_redacted_in_the_process() {
     let folder = tempfile::tempdir().unwrap();
     // A value that no built-in pattern of `redaction.rs` hides (a Slack `xoxb-` or Telegram `123:ABC` token would be

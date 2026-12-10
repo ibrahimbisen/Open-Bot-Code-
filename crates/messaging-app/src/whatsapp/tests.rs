@@ -143,7 +143,7 @@ impl MessagingStore for FixtureStore {
     fn touch(&self, link_id: &str, history_cursor: Option<&str>) {
         self.inner.touch(link_id, history_cursor);
     }
-    fn delete_for_agent(&self, agent_id: &str) -> Vec<String> {
+    fn delete_for_agent(&self, agent_id: &str) -> Result<Vec<String>, codebot_messaging::store::StoreError> {
         self.inner.delete_for_agent(agent_id)
     }
     fn restore_orchestrator(&self, agent_id: &str, connection_ids: &[String]) {

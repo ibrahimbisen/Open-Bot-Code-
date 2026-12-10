@@ -2,6 +2,7 @@
 //! (src/backend/messaging/messaging-service.ts) and the `messaging` channels of src/main/ipc/messaging-handlers.ts, over
 //! the Rust service loop, direct mode and relay of `codebot-messaging` and the WhatsApp connector of
 //! `codebot-whatsapp`.
+mod agent_removal;
 mod app;
 mod bindings;
 pub mod connect;

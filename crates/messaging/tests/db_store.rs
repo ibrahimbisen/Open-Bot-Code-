@@ -156,7 +156,7 @@ fn links_are_created_once_touched_and_deleted_with_their_agent() {
         "a plain touch keeps the cursor"
     );
 
-    let orchestrated = store.delete_for_agent("agent-1");
+    let orchestrated = store.delete_for_agent("agent-1").unwrap();
     assert_eq!(orchestrated, vec![connection.connection_id.clone()]);
     assert!(store.link(&link.link_id).is_none() && store.links("agent-1").is_empty());
     assert!(

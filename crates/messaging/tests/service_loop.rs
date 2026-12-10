@@ -359,9 +359,9 @@ impl MessagingStore for ScriptStore {
     fn touch(&self, _: &str, _: Option<&str>) {
         self.unexpected("touch");
     }
-    fn delete_for_agent(&self, _: &str) -> Vec<String> {
+    fn delete_for_agent(&self, _: &str) -> Result<Vec<String>, StoreError> {
         self.unexpected("deleteForAgent");
-        Vec::new()
+        Ok(Vec::new())
     }
     fn restore_orchestrator(&self, _: &str, _: &[String]) {
         self.unexpected("restoreOrchestrator");

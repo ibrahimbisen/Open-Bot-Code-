@@ -45,8 +45,12 @@ impl AppPorts {
         decoded(answer, call)
     }
 
-    fn redactor(&self) -> std::sync::RwLockReadGuard<'_, Redactor> {
-        self.redactor.read().unwrap_or_else(PoisonError::into_inner)
+    /// The messaging tokens plus every secret the app registered in the process: `redactText` and `redactPostText`
+    /// of `@codebot/logging` read the one process registry (a vault password in a reply is hidden before it is posted).
+    fn redactor(&self) -> Redactor {
+        let mut redactor = self.redactor.read().unwrap_or_else(PoisonError::into_inner).clone();
+        codebot_runtime::redaction::absorb_process_registry(&mut redactor);
+        redactor
     }
 }
 

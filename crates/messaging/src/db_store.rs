@@ -412,19 +412,12 @@ impl MessagingStore for DbMessagingStore {
         };
     }
 
-    fn delete_for_agent(&self, agent_id: &str) -> Vec<String> {
+    fn delete_for_agent(&self, agent_id: &str) -> Result<Vec<String>, StoreError> {
         let payload = json!({"agentId": agent_id, "commandId": format!("messaging-agent-deleted:{agent_id}:{}", uuid::Uuid::new_v4()), "now": now_iso()});
-        match self.db.call("deleteForAgent", &payload) {
-            Ok(Value::Array(ids)) => ids
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_string)
-                .collect(),
-            Ok(_) => Vec::new(),
-            Err(error) => {
-                tracing::warn!(%error, "Deleting the messaging rows of an agent failed.");
-                Vec::new()
-            }
+        // `Invalid messaging delete result.` when the answer is not a list, like the TS store.
+        match self.db.call("deleteForAgent", &payload)? {
+            Value::Array(ids) => Ok(ids.iter().map(|id| id.as_str().map_or_else(|| id.to_string(), str::to_string)).collect()),
+            _ => Err(StoreError::Failed("Invalid messaging delete result.".to_string())),
         }
     }
 

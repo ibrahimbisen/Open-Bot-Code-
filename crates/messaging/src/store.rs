@@ -171,8 +171,9 @@ pub trait MessagingStore: Send + Sync {
     fn execution_threads(&self) -> Vec<(String, String)>;
     fn ensure_link(&self, input: &LinkInput) -> Result<Link, StoreError>;
     fn touch(&self, link_id: &str, history_cursor: Option<&str>);
-    /// Removes the links, pings and thread rows of an agent. Returns the connections it orchestrated.
-    fn delete_for_agent(&self, agent_id: &str) -> Vec<String>;
+    /// Removes the links, pings and thread rows of an agent. Returns the connections it orchestrated. An error
+    /// (the TS `deleteForAgent` throws) stops the agent removal, which then gives the orchestrator role back.
+    fn delete_for_agent(&self, agent_id: &str) -> Result<Vec<String>, StoreError>;
     fn restore_orchestrator(&self, agent_id: &str, connection_ids: &[String]);
     fn thread_ids_for_agent(&self, agent_id: &str) -> Vec<String>;
 }
@@ -516,7 +517,7 @@ impl MessagingStore for MemoryMessagingStore {
         }
     }
 
-    fn delete_for_agent(&self, agent_id: &str) -> Vec<String> {
+    fn delete_for_agent(&self, agent_id: &str) -> Result<Vec<String>, StoreError> {
         let mut rows = self.rows.lock().unwrap();
         let orchestrated: Vec<String> = rows
             .connections
@@ -561,7 +562,7 @@ impl MessagingStore for MemoryMessagingStore {
                 connection.orchestrator_agent_id = None;
             }
         }
-        orchestrated
+        Ok(orchestrated)
     }
 
     fn restore_orchestrator(&self, agent_id: &str, connection_ids: &[String]) {
@@ -647,7 +648,7 @@ mod tests {
             agent_id: "a1".into(),
             text: "x".into(),
         });
-        assert_eq!(store.delete_for_agent("a1"), vec![c.connection_id.clone()]);
+        assert_eq!(store.delete_for_agent("a1").unwrap(), vec![c.connection_id.clone()]);
         assert!(store.links("a1").is_empty());
         assert!(store.pings(&c.connection_id, "C1", "9").is_empty());
         assert_eq!(

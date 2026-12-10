@@ -118,6 +118,9 @@ impl MessagingApp {
             let redactor = Arc::clone(&redactor);
             Arc::new(move |value: &str| {
                 redactor.write().unwrap_or_else(PoisonError::into_inner).register_secret_value(value, false);
+                // `registerSecretValue` of `@codebot/logging` is process-wide (`messaging-credential-store.ts:25`,
+                // `ingress-queue-key.ts:27`): the logs and the browser text redact these too (RP-017).
+                codebot_runtime::redaction::register_secret_value(value, false);
             })
         };
         let credentials = Arc::new(CredentialStore::new(
