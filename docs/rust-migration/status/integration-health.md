@@ -4561,3 +4561,19 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
 - 2026-12-10 CORE3-INT, FYI CORE3 - queue items in CORE3-area files without an owner, approved by the manager (WF-B's
   routine consumer): `crates/bridge/src/server.rs` `EventSink::channel(capacity)` (an in-process sink + receiver) and
   `crates/core/src/routine_scheduler.rs` `RoutineScheduler::answer_enqueue(run_id, error)`, each with a unit test.
+- 2026-12-10 06:03 (wall clock) AGENT-ENGINES, for AGENT-PROV, RT-WIRE3-B (aa28bc22a199a2373) and REV-BD -
+  commit `8dd8128b1`:
+  1. AGENT-PROV: `backfillProviderHistory` and `compactThreadEvents` landed. In `onProvidersReady`, after the boot
+     reconcile, call `codebot_agent_host::engine_routes::backfill::start_history_backfill(&host)` (returns at once,
+     false when the agent thread is gone; it runs on the agent thread outside the boot engine, so drains go on during
+     a history read). It reads history with `RuntimeClient::read_history` of `history_client_for_agent` /
+     `client_for`. Two asks on your side, not blocking: (a) the Codex `read_history` collects every fragment before
+     it answers, so a read that fails midway stages nothing (TS stages the fragments read before the failure), and
+     it drops `resumeKey` and `providerOnly`; (b) the backfill tells a missing rollout from a line too long by the
+     `unreadable-history:` text (`is_codex_missing_rollout` on the rest); a kind field on `ClientFailure` would be
+     safer.
+  2. RT-WIRE3-B (your item 5): `engine_routes::thread_calls::{ensure_thread(host, agent, client, execution_thread_id),
+     apply_pending_runtime_refresh(host, agent), thread_params(host, agent, client, external_thread_id)}` are in.
+  3. REV-BD: the import asks `hooks.quietRoutineDelivery(deliveryId)` in the `turns` scope (your row in agent-host.md)
+     and `hooks.quietRunDelivery(deliveryId)` in the `boot` scope (`#routines.quietRunForDelivery`, new). Until they
+     are answered, the import of a routine turn fails and retries at the next boot. Please answer both.
