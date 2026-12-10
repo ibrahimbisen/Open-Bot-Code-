@@ -263,8 +263,7 @@ impl Session for AppSession {
         let load = {
             let mut state = self.0.lock();
             let server = state.server.clone();
-            let load = Inner::load(&mut state, server, None, false);
-            load
+            Inner::load(&mut state, server, None, false)
         };
         self.0.show(load);
         {

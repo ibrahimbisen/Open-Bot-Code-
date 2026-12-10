@@ -83,20 +83,6 @@ pub fn decode_uri_component(text: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn uri_components_are_encoded_and_decoded_like_javascript() {
-        assert_eq!(encode_uri_component("a b/ü!'()*~"), "a%20b%2F%C3%BC!'()*~");
-        assert_eq!(form_encode(&[("token", "a b&c=d~")]), "token=a+b%26c%3Dd%7E");
-        assert_eq!(decode_uri_component("a%20b%2F%C3%BC").as_deref(), Some("a b/ü"));
-        assert_eq!(decode_uri_component("%E0%A4%A"), None);
-        assert_eq!(decode_uri_component("%C3"), None);
-        assert_eq!(trim("\u{feff} a \u{3000}"), "a");
-    }
-}
 
 pub fn io_message(error: &std::io::Error, syscall: &str, path: &std::path::Path) -> String {
     use std::io::ErrorKind as Kind;
@@ -213,4 +199,19 @@ pub fn to_number(text: &str) -> f64 {
         return f64::NAN;
     }
     text.parse().unwrap_or(f64::NAN)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn uri_components_are_encoded_and_decoded_like_javascript() {
+        assert_eq!(encode_uri_component("a b/ü!'()*~"), "a%20b%2F%C3%BC!'()*~");
+        assert_eq!(form_encode(&[("token", "a b&c=d~")]), "token=a+b%26c%3Dd%7E");
+        assert_eq!(decode_uri_component("a%20b%2F%C3%BC").as_deref(), Some("a b/ü"));
+        assert_eq!(decode_uri_component("%E0%A4%A"), None);
+        assert_eq!(decode_uri_component("%C3"), None);
+        assert_eq!(trim("\u{feff} a \u{3000}"), "a");
+    }
 }

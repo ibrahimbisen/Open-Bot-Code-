@@ -85,7 +85,7 @@ fn read_decimal(source: &str, negative: bool, whole: &str, fraction: &str, power
     if mantissa == 0 {
         return decimal(false, 0, 0);
     }
-    while mantissa % 10 == 0 {
+    while mantissa.is_multiple_of(10) {
         mantissa /= 10;
         exponent += 1;
     }
@@ -100,7 +100,7 @@ pub fn as_int64(number: &Number) -> Option<i128> {
                 return None;
             }
             let value = *value;
-            (value >= INT64_MIN as f64 && value < 9_223_372_036_854_775_808.0).then(|| value as i128)
+            (value >= INT64_MIN as f64 && value < 9_223_372_036_854_775_808.0).then_some(value as i128)
         }
         Kind::Decimal { negative, magnitude, exponent } => {
             let negative = *negative;

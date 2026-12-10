@@ -79,6 +79,16 @@ The tree is green: `cargo check -p codebot-core --offline --tests` passed with t
 - CORE3 (integration-health 04:20 AUTH-B): bundle `vendor/live-editor` as `live-editor/`; later the `live_pages`
   mod and start lines, a JPEG encoder for Windows/Linux, the `macos-proxy` feature.
 
+### Last results (2026-12-10 04:45)
+
+- `cargo test -p codebot-cloud-sync --offline --lib`: 40 passed.
+- `cargo clippy -p codebot-cloud-sync --offline --all-targets -- -D warnings`: clean (fixed `js.rs`, `live/json.rs`,
+  `live/app_session.rs`, `live/previews.rs`).
+- `cargo test -p codebot-core --offline --lib -- channels`: 53 passed, 1 failed in `channels::app` (font list sort,
+  not AUTH-B). Clippy not run on `channels/cloud_sync.rs` and `channels/live_pages.rs`.
+- Parity from TS output: excerpts and preview pages only. The service, cache and input tests are hand-written from
+  the TS code.
+
 ### How to run the tests
 
 - `$OBC/tools/heavy.sh cargo test -p codebot-cloud-sync --offline --lib`

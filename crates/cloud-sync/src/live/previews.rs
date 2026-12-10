@@ -454,7 +454,8 @@ mod tests {
 
     #[test]
     fn preview_pages_match_the_typescript_ones() {
-        let fixture: Vec<(String, Vec<(String, String)>, String)> =
+        type Case = (String, Vec<(String, String)>, String);
+        let fixture: Vec<Case> =
             serde_json::from_str(include_str!("../../tests/fixtures/live-preview-pages.json")).unwrap();
         assert!(fixture.len() >= 6);
         for (html, values, expected) in fixture {
@@ -561,7 +562,7 @@ mod tests {
             fn watch_main_window(&self, _listener: crate::live::view::WindowListener) {}
 
             async fn draw_preview(&self, page: Arc<PreviewPage>) -> Result<Option<Picture>, String> {
-                let answer = page.respond("GET", &page.url().to_owned());
+                let answer = page.respond("GET", page.url());
                 self.pages.lock().unwrap().push(String::from_utf8(answer.body).unwrap());
                 if self.fail.load(Ordering::SeqCst) {
                     return Err("The preview page was not drawn.".into());
