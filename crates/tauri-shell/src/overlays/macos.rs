@@ -7,11 +7,14 @@
 //! (subrole AXFloatingWindow). Tao makes an NSWindow subclass (`TaoWindow`); the shell turns it into
 //! [`OverlayPanel`], an NSPanel subclass without instance variables, as `tauri-nspanel` does. NSPanel has no instance
 //! variables of its own, so the object keeps its memory (and Tao's instance variables) and only its class changes;
-//! the change is made only when the sizes say it is safe.
+//! the change is made only when the sizes say it is safe. Before Tauri destroys such a window it gets its own class
+//! back ([`forget`]): the class it had was the key-value observing subclass that AppKit made for WebKit's observers
+//! (`NSKVONotifying_TaoWindow`), and WebKit could not take its `contentLayoutRect` observer off a window of another
+//! class (NSRangeException, which aborts the shell).
 #![allow(unsafe_code)]
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 
@@ -60,6 +63,8 @@ thread_local! {
     static KEY_ALLOWED: RefCell<HashSet<usize>> = RefCell::new(HashSet::new());
     static FORWARDED: RefCell<Vec<Forwarded>> = const { RefCell::new(Vec::new()) };
     static MONITORS: RefCell<Vec<Retained<AnyObject>>> = const { RefCell::new(Vec::new()) };
+    /// The class each window had before [`make_panel`] changed it, by window address.
+    static OWN_CLASS: RefCell<HashMap<usize, &'static AnyClass>> = RefCell::new(HashMap::new());
 }
 
 struct Forwarded {
@@ -162,6 +167,7 @@ fn make_panel(window: &NSWindow) -> Result<(), String> {
         }
         // `AnyObject::set_class` asserts equal sizes, but TaoWindow is larger than NSPanel: it keeps Tao's instance
         // variables after NSWindow's. The runtime call is the one tauri-nspanel makes.
+        OWN_CLASS.with(|classes| classes.borrow_mut().insert(std::ptr::from_ref(window) as usize, current));
         // SAFETY: OverlayPanel adds no instance variables to NSPanel and NSPanel adds none to NSWindow, so every
         // variable the new class reads lies inside the object (at least as large, checked above). Tao's own
         // variables stay where they are and Tao reads them at TaoWindow's offsets, which are still in the object;
@@ -199,10 +205,50 @@ pub fn set_key_allowed(ns_window: *mut c_void, allowed: bool) {
     });
 }
 
-/// The window is gone: forget its flags and stop forwarding to it.
+/// The window is about to be destroyed: give it back the class it had before [`make_panel`] (see the module doc),
+/// forget its flags and stop forwarding to it.
 pub fn forget(ns_window: *mut c_void) {
+    restore_class(ns_window);
     set_key_allowed(ns_window, false);
     FORWARDED.with(|targets| targets.borrow_mut().retain(|target| Retained::as_ptr(&target.window).cast::<c_void>() != ns_window.cast_const()));
+}
+
+fn restore_class(ns_window: *mut c_void) {
+    let Some(own) = OWN_CLASS.with(|classes| classes.borrow_mut().remove(&(ns_window as usize))) else { return };
+    if main_thread().is_err() {
+        tracing::warn!("The panel window keeps its panel class: not on the main thread.");
+        return;
+    }
+    // SAFETY: main thread, live window handle from Tauri (the window is not destroyed yet).
+    let Some(window) = (unsafe { window(ns_window) }) else { return };
+    let current = object(window).class();
+    if !std::ptr::eq(current, OverlayPanel::class()) {
+        // Observers added after the change made their own observing subclass of the panel class: that class must
+        // stay so that they can be taken off.
+        tracing::warn!(class = %current.name().to_string_lossy(), "The panel window keeps its class.");
+        return;
+    }
+    // SAFETY: `own` is the class the object had when Tao made it (recorded in `make_panel`); the object was
+    // allocated with that class's size and its instance variables never moved.
+    unsafe {
+        objc2::ffi::object_setClass(std::ptr::from_ref(object(window)).cast_mut(), own);
+    }
+}
+
+/// Rendering test mode only: WebKit stops checking whether the window is covered (`_setWindowOcclusionDetectionEnabled:`,
+/// as `test_render` does for the app windows), so the page counts as visible while the screen is locked.
+pub fn keep_painting(web_view: *mut c_void) {
+    if main_thread().is_err() {
+        return;
+    }
+    // SAFETY: main thread; `web_view` is the live WKWebView that Tauri gives to `with_webview`.
+    let Some(view) = (unsafe { web_view.cast::<AnyObject>().as_ref() }) else { return };
+    if view.class().responds_to(sel!(_setWindowOcclusionDetectionEnabled:)) {
+        // SAFETY: WebKit's `- (void)_setWindowOcclusionDetectionEnabled:(BOOL)enabled` (`WKWebViewPrivate.h`).
+        unsafe {
+            let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: false];
+        }
+    }
 }
 
 /// `showInactive` and `moveTop`: in front of the other windows of its level, without activating the app.
@@ -442,4 +488,29 @@ pub fn report(ns_window: *mut c_void) -> Value {
         "visible": window.isVisible(),
         "frame": from_cocoa(window.frame(), primary_height(mtm)).to_json(),
     })
+}
+
+// TEMP-DIAG (ISLAND-DOCK): log every Objective-C exception with the Rust stack before it is thrown.
+pub fn log_exceptions() {
+    unsafe extern "C" {
+        fn objc_setExceptionPreprocessor(
+            preprocessor: extern "C" fn(*mut AnyObject) -> *mut AnyObject,
+        ) -> *mut c_void;
+    }
+    extern "C" fn preprocess(exception: *mut AnyObject) -> *mut AnyObject {
+        // SAFETY: the runtime passes a live NSException.
+        unsafe {
+            if let Some(exception) = exception.as_ref() {
+                let name: Option<Retained<NSString>> = msg_send![exception, name];
+                let reason: Option<Retained<NSString>> = msg_send![exception, reason];
+                eprintln!("[objc-exception] {:?}: {:?}", name.map(|n| n.to_string()), reason.map(|r| r.to_string()));
+                eprintln!("{}", std::backtrace::Backtrace::force_capture());
+            }
+        }
+        exception
+    }
+    // SAFETY: installs a plain C function.
+    unsafe {
+        objc_setExceptionPreprocessor(preprocess);
+    }
 }

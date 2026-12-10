@@ -217,9 +217,17 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// The log of the shell and its in-process core on stderr. Filter: `CODEBOT_SHELL_LOG` (`RUST_LOG` syntax), default
+/// `info`.
+fn init_logging() {
+    let filter = tracing_subscriber::EnvFilter::try_from_env("CODEBOT_SHELL_LOG").unwrap_or_else(|_| "info".into());
+    let _ = tracing_subscriber::fmt().with_writer(std::io::stderr).with_env_filter(filter).try_init();
+}
+
 fn main() {
     // First, while the process has one thread: the data folder (it can go into the environment).
     let chosen = migration::choose_user_data();
+    init_logging();
     let _ = STARTED.set(Instant::now());
     // Linux only, before GTK starts: XWayland for the windows above other apps (overlays).
     overlays::before_start(std::env::var_os("CODEBOT_USER_DATA").map(PathBuf::from));

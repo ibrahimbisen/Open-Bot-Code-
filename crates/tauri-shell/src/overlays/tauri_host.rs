@@ -406,7 +406,15 @@ impl Host for TauriHost<'_> {
         if !pip || cfg!(target_os = "macos") {
             builder = builder.visible_on_all_workspaces(true);
         }
+        // Rendering test mode only (`test_render`): no background throttling, as for the app windows.
+        builder = crate::test_render::builder_options(builder);
         let window = builder.build().map_err(|error| error.to_string())?;
+        #[cfg(target_os = "macos")]
+        if crate::test_render::render_mode() {
+            // The page keeps painting while the screen is locked or the window is covered, so that the screenshot
+            // run can take snapshots of it.
+            let _ = window.with_webview(|webview| super::macos::keep_painting(webview.inner()));
+        }
         {
             let mut data = self.data.borrow_mut();
             data.surfaces.insert(spec.label.clone(), spec.surface);

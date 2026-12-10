@@ -284,6 +284,8 @@ pub fn setup(app: &AppHandle, user_data: PathBuf) {
     if !enabled() {
         return;
     }
+    #[cfg(target_os = "macos")]
+    macos::log_exceptions(); // TEMP-DIAG
     let kind = window_kind();
     let mut island = Island::new(
         kind,
