@@ -633,6 +633,12 @@ impl MessagingService {
         }
     }
 
+    /// The relay ingress came online (a new socket): a queued delivery for a connection that starts waits its full
+    /// time again (the TypeScript service clears `#transportDeadlines` when its ingress is online).
+    pub fn ingress_online(&self) {
+        self.state().deadlines.clear();
+    }
+
     /// `stop`: stops every connection and the work of the loop.
     pub async fn stop(&self) {
         let (lives, waiters) = {

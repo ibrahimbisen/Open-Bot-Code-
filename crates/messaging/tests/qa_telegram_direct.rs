@@ -155,7 +155,7 @@ async fn long_answers_are_split_under_the_message_limit_and_keep_their_order() {
     let words: Vec<String> = (0..600)
         .map(|i| format!("w{i:04}-\u{1F600}\u{65E5}<&>"))
         .collect();
-    let markdown = words.join(" ");
+    let markdown = words.chunks(10).map(|line| line.join(" ")).collect::<Vec<_>>().join("\n");
     let first = adapter.post_answer(&target(), &markdown, None).await.unwrap();
     assert_eq!(first, "1");
     let sent = sent.lock().unwrap().clone();
@@ -167,7 +167,7 @@ async fn long_answers_are_split_under_the_message_limit_and_keep_their_order() {
         let units = text.encode_utf16().count();
         assert!(units <= 4_096, "a message of {units} UTF-16 units is over Telegram's limit");
         seen.push_str(&text);
-        seen.push(' ');
+        seen.push('\n');
     }
     let mut last = 0usize;
     for word in &words {

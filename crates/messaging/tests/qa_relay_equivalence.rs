@@ -150,7 +150,7 @@ async fn telegram_direct_sends_exactly_what_the_relay_would_have_sent() {
     script(&adapter_over(relay.clone()), &file).await;
 
     let next = Arc::new(AtomicI64::new(0));
-    let mock = AsyncMock::start(handler(move |request| {
+    let mock = AsyncMock::start(handler(move |_request| {
         let next = Arc::clone(&next);
         async move {
             let id = 500 + next.fetch_add(1, Ordering::SeqCst);

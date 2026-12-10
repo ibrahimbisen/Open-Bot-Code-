@@ -1,9 +1,9 @@
 //! Where the connectors get their events and their platform access (`MessagingIngress` of `messaging-types.ts`).
 //!
 //! In the shipped app the relay (`src/main/signal-ingress.ts`, a websocket to the CodeBot signal service) is the
-//! ingress for all three platforms. [`LocalIngress`] is the ingress of the direct mode: no relay, the bot
-//! tokens are on this computer and the clients in `telegram::bot_api`, `discord::rest` and `slack::socket_mode`
-//! feed the transports. The relay ingress stays in TypeScript until `signal-ingress.ts` is ported.
+//! ingress for all three platforms; `crate::relay::RelayIngress` is its Rust port. [`LocalIngress`] is the ingress
+//! of the direct mode: no relay, the bot tokens are on this computer and the clients in `telegram::bot_api`,
+//! `discord::rest` and `slack::socket_mode` feed the transports.
 use crate::discord::api::DiscordApi;
 use crate::telegram::gateway::TelegramGateway;
 use crate::types::{IngressState, Platform};

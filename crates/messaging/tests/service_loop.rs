@@ -24,9 +24,10 @@ use codebot_messaging::store::{
 };
 use codebot_messaging::types::{
     AdapterError, AdapterResult, AnswerFile, ConnectionIdentity, ConnectionState, ContextEntry,
-    Decision, DriverOptions, HistoryFilter, InboundFile, MessageBody, MessageTarget,
-    MessagingAdapter, MessagingDriver, MessagingPlaces, MessagingTransport, Platform,
-    RecentMessages, StatusReaction, TransportSink, UploadResult,
+    Decision, DriverOptions, HistoryFilter, InboundFile, IngressAnswer, IngressDelivery,
+    MessageBody, MessageTarget, MessagingAdapter, MessagingDriver, MessagingPlaces,
+    MessagingTransport, Platform, RecentMessages, SlackDeliveryKind, StatusReaction,
+    TransportSink, UploadResult,
 };
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
@@ -1202,6 +1203,7 @@ impl Harness {
                 downloads_root: root.path().to_path_buf(),
                 status_path: None,
                 import_path: None,
+                relay: false,
             };
             // No store: the loop asks the app's (this test's) store over the bridge.
             let service = host.open_service(None, settings).await;
@@ -1753,6 +1755,46 @@ async fn reconnect_all_restarts_a_connection_that_waits_to_identify() {
     assert!(harness.service.has_live_connection());
     harness.service.stop().await;
     assert!(!harness.service.has_live_connection());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_queued_delivery_waits_its_minute_once_and_again_after_the_ingress_came_online() {
+    let harness = Harness::new(&timer_scenario(
+        json!({ "identityFail": { "kind": "other", "message": "offline" } }),
+    ))
+    .await;
+    harness.step(json!({ "do": "start" })).await;
+    // The connection waits to identify again: it starts, and has no transport yet.
+    assert_eq!(harness.overview_state(), json!("reconnecting"));
+    let delivery = || IngressDelivery::Slack {
+        kind: SlackDeliveryKind::Events,
+        retry_num: None,
+        body: b"{}".to_vec(),
+    };
+    let service = &harness.service;
+    let deliver = move |queued: bool| async move {
+        let started = tokio::time::Instant::now();
+        let answer = service.deliver("c1", delivery(), queued).await;
+        (answer, started.elapsed())
+    };
+    let minute = |waited: Duration| {
+        waited >= Duration::from_secs(60) && waited < Duration::from_secs(61)
+    };
+    let unavailable = IngressAnswer::status(503);
+    // A delivery that is not queued does not wait.
+    assert_eq!(deliver(false).await, (unavailable.clone(), Duration::ZERO));
+    // A queued one waits a minute for the transport, which does not come.
+    let (answer, waited) = deliver(true).await;
+    assert_eq!(answer, unavailable);
+    assert!(minute(waited), "{waited:?}");
+    // The connection's minute is over: the next queued delivery does not wait.
+    assert_eq!(deliver(true).await, (unavailable.clone(), Duration::ZERO));
+    // The ingress came online (a new socket, `#transportDeadlines.clear()`): a queued delivery waits its minute again.
+    harness.service.ingress_online();
+    let (answer, waited) = deliver(true).await;
+    assert_eq!(answer, unavailable);
+    assert!(minute(waited), "{waited:?}");
+    harness.service.stop().await;
 }
 
 #[tokio::test(start_paused = true)]

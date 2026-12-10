@@ -149,7 +149,10 @@ fn record(value: &Value) -> Decoded<&Map<String, Value>> {
 }
 
 fn text(value: Option<&Value>) -> Decoded<String> {
-    value.and_then(Value::as_str).map(str::to_string).ok_or(Invalid)
+    value
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .ok_or(Invalid)
 }
 
 fn identifier(value: Option<&Value>) -> Decoded<String> {
@@ -409,8 +412,8 @@ pub fn decode_server_message(value: &Value) -> Decoded<Option<ServerMessage>> {
         }
         "discord-delivery" => {
             let guild_id = identifier(field("guildId"))?;
-            let delivery = decode_discord_delivery(field("delivery").ok_or(Invalid)?)
-                .map_err(|_| Invalid)?;
+            let delivery =
+                decode_discord_delivery(field("delivery").ok_or(Invalid)?).map_err(|_| Invalid)?;
             ServerMessage::DiscordDelivery { guild_id, delivery }
         }
         "queued-delivery" => {
@@ -556,7 +559,11 @@ pub fn queued_ack(id: &str) -> String {
 /// The HTTP origin of the signal service (`signalHttpOrigin`): `ws:` becomes `http:`, anything else `https:`.
 pub fn signal_http_origin(signal_url: &str) -> Option<String> {
     let mut url = url::Url::parse(signal_url).ok()?;
-    let scheme = if url.scheme() == "ws" { "http" } else { "https" };
+    let scheme = if url.scheme() == "ws" {
+        "http"
+    } else {
+        "https"
+    };
     url.set_scheme(scheme).ok()?;
     Some(url.origin().ascii_serialization())
 }
@@ -564,7 +571,11 @@ pub fn signal_http_origin(signal_url: &str) -> Option<String> {
 /// The Discord API address next to the signal socket (`discordApiUrl`).
 pub fn discord_api_url(signal_url: &str) -> Option<String> {
     let mut url = url::Url::parse(signal_url).ok()?;
-    let scheme = if url.scheme() == "ws" { "http" } else { "https" };
+    let scheme = if url.scheme() == "ws" {
+        "http"
+    } else {
+        "https"
+    };
     url.set_scheme(scheme).ok()?;
     url.set_path(DISCORD_API_PATH);
     url.set_query(None);
@@ -638,7 +649,10 @@ mod tests {
         assert_eq!(decode(json!({"type": "ready", "version": 2})), Err(Invalid));
         assert_eq!(decode(json!({"version": 1})), Err(Invalid));
         assert_eq!(decode(json!([])), Err(Invalid));
-        assert_eq!(decode(json!({"type": "something-new", "version": 1})), Ok(None));
+        assert_eq!(
+            decode(json!({"type": "something-new", "version": 1})),
+            Ok(None)
+        );
         assert_eq!(
             decode(json!({"type": "account-servers-changed", "version": 1})),
             Ok(Some(ServerMessage::Other))

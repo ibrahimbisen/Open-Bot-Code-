@@ -139,7 +139,11 @@ async fn a_token_revoked_mid_session_becomes_invalid_token_and_long_answers_spli
     };
     let words: Vec<String> = (0..2_000).map(|i| format!("s{i:04}")).collect();
     let first = adapter
-        .post_answer(&target, &words.join(" "), None)
+        .post_answer(
+            &target,
+            &words.chunks(15).map(|line| line.join(" ")).collect::<Vec<_>>().join("\n"),
+            None,
+        )
         .await
         .unwrap();
     assert_eq!(first, "1.0");

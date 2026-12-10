@@ -94,7 +94,8 @@ async fn long_answers_are_split_under_2000_units_in_order_and_a_failed_edit_is_r
     .await;
     let adapter = adapter(&mock.origin);
     let words: Vec<String> = (0..700).map(|i| format!("n{i:04}\u{1F680}\u{00E9}")).collect();
-    let markdown = words.join(" ");
+    // lines of 12 words, as an answer has them (one line longer than a part is cut hard, mid-word, as in TS)
+    let markdown = words.chunks(12).map(|line| line.join(" ")).collect::<Vec<_>>().join("\n");
     let first = adapter
         .post_answer(&target("100"), &markdown, Some("590"))
         .await

@@ -54,7 +54,7 @@ impl Backoff {
 }
 
 /// A number in [0, 1). Not for cryptography: only spreads retries.
-fn random_fraction() -> f64 {
+pub(crate) fn random_fraction() -> f64 {
     let mut hasher = RandomState::new().build_hasher();
     hasher.write_u64(
         std::time::SystemTime::now()

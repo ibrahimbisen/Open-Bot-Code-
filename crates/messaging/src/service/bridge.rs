@@ -11,14 +11,25 @@
 //! `codebot.db`): `connection {connectionId}`, `updateConnection {connectionId, patch}`, `allowedRoles {connectionId}`,
 //! `linkByKey {connectionId, platformChannelId, threadKey}`, `linkForThread {threadId}`,
 //! `pings {connectionId, platformChannelId, threadKey}`, `savePings {input}`.
+//!
+//! With the relay ingress in Rust (`relay: true` at `messaging:service.open`), its account ([`RelayAccount`]: the
+//! TypeScript side keeps the sign-in and the keys): `relayHost {}` (`{hostId, signedIn}`), `relayTicket {hostId}`
+//! (`{ticket, signalUrl}`), `relaySlackRoute {hostId}` and `relayTelegramRoute {hostId}` (`{ticket, ids}`; Telegram
+//! `null` when there is none), `relayDiscordRoute {hostId}` (the ticket), `relayQueueKey {}` (the public key or
+//! `null`), `relayOpenQueued {hostId, sealed}` (the opened frame or `null`), `relayProxy {url}` (Chromium's proxy rules);
+//! and its deliveries: `ingressDeliver {workspaceId, delivery}` (see [`delivery_json`]) answers
+//! `{status, contentType?, body?}`.
 use super::engine::LiveUpdate;
 use super::ports::{
     AgentInfo, LoopStore, Mention, MentionResult, Origin, PortError, PortResult, ReceiveInput,
     ReceiveResult, ServicePorts, TeammateRequest,
 };
+use crate::discord::api::decode_discord_delivery;
 use crate::host::HostEvent;
+use crate::relay::protocol::{decode_base64, encode_base64};
+use crate::relay::{Bootstrap, HostAccess, RelayAccount, RouteTicket};
 use crate::store::{AllowedRole, ConnectionChanges, ConnectionRecord, Link, Ping, PingInput};
-use crate::types::{Decision, Platform};
+use crate::types::{Decision, IngressAnswer, IngressDelivery, Platform, SlackDeliveryKind};
 use async_trait::async_trait;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -325,5 +336,249 @@ impl LoopStore for BridgePorts {
             )
             .await?;
         Ok(())
+    }
+}
+
+/// The JSON of a relay delivery between the Rust core and the app: `IngressDelivery` of `messaging-types.ts` with the
+/// body in base64 (`bodyBase64`) and `queued`.
+pub fn delivery_json(delivery: &IngressDelivery, queued: bool) -> Value {
+    match delivery {
+        IngressDelivery::Slack {
+            kind,
+            retry_num,
+            body,
+        } => json!({
+            "platform": "slack",
+            "kind": match kind {
+                SlackDeliveryKind::Events => "events",
+                SlackDeliveryKind::Interactivity => "interactivity",
+            },
+            "retryNum": retry_num,
+            "bodyBase64": encode_base64(body),
+            "queued": queued,
+        }),
+        IngressDelivery::Discord(delivery) => json!({
+            "platform": "discord",
+            "delivery": delivery,
+            "queued": queued,
+        }),
+        IngressDelivery::Telegram {
+            bot_id,
+            body,
+            linked,
+        } => json!({
+            "platform": "telegram",
+            "botId": bot_id,
+            "bodyBase64": encode_base64(body),
+            "linked": linked,
+            "queued": queued,
+        }),
+    }
+}
+
+/// Reads [`delivery_json`]: the delivery and whether the relay kept it (`queued`).
+pub fn delivery_from_json(value: &Value) -> Result<(IngressDelivery, bool), String> {
+    let wrong = |what: &str| format!("The delivery has no valid {what}.");
+    let text = |name: &str| value.get(name).and_then(Value::as_str);
+    let queued = match value.get("queued") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(queued)) => *queued,
+        Some(_) => return Err(wrong("queued")),
+    };
+    let body = || {
+        text("bodyBase64")
+            .map(decode_base64)
+            .ok_or_else(|| wrong("bodyBase64"))
+    };
+    let delivery = match text("platform") {
+        Some("slack") => IngressDelivery::Slack {
+            kind: match text("kind") {
+                Some("events") => SlackDeliveryKind::Events,
+                Some("interactivity") => SlackDeliveryKind::Interactivity,
+                _ => return Err(wrong("kind")),
+            },
+            retry_num: match value.get("retryNum") {
+                None | Some(Value::Null) => None,
+                Some(number) => Some(
+                    number
+                        .as_u64()
+                        .and_then(|number| u32::try_from(number).ok())
+                        .ok_or_else(|| wrong("retryNum"))?,
+                ),
+            },
+            body: body()?,
+        },
+        Some("discord") => IngressDelivery::Discord(
+            value
+                .get("delivery")
+                .ok_or_else(|| wrong("delivery"))
+                .and_then(|delivery| {
+                    decode_discord_delivery(delivery).map_err(|_| wrong("delivery"))
+                })?,
+        ),
+        Some("telegram") => IngressDelivery::Telegram {
+            bot_id: text("botId").ok_or_else(|| wrong("botId"))?.to_string(),
+            body: body()?,
+            linked: value
+                .get("linked")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+        },
+        _ => return Err(wrong("platform")),
+    };
+    Ok((delivery, queued))
+}
+
+impl BridgePorts {
+    /// Hands a relay delivery to the app's service (`deliver` of `MessagingService`), which finds its connection;
+    /// a connection of the loop comes back as `messaging:service.deliver`. Without an answer it is 503.
+    pub async fn ingress_deliver(
+        &self,
+        workspace_id: &str,
+        delivery: &IngressDelivery,
+        queued: bool,
+    ) -> IngressAnswer {
+        let answer = self
+            .call::<IngressAnswer>(
+                "ingressDeliver",
+                json!({ "workspaceId": workspace_id, "delivery": delivery_json(delivery, queued) }),
+            )
+            .await;
+        answer.unwrap_or_else(|error| {
+            tracing::warn!(error = %error.0, "The app did not take a relay delivery.");
+            IngressAnswer::status(503)
+        })
+    }
+}
+
+/// The relay account is the app's: the sign-in, the tickets, the queue key and the proxy settings.
+#[async_trait]
+impl RelayAccount for BridgePorts {
+    async fn host(&self) -> Result<HostAccess, String> {
+        self.call("relayHost", json!({}))
+            .await
+            .map_err(|error| error.0)
+    }
+    async fn ticket(&self, host_id: &str) -> Result<Bootstrap, String> {
+        self.call("relayTicket", json!({ "hostId": host_id }))
+            .await
+            .map_err(|error| error.0)
+    }
+    async fn slack_route(&self, host_id: &str) -> Result<RouteTicket, String> {
+        self.call("relaySlackRoute", json!({ "hostId": host_id }))
+            .await
+            .map_err(|error| error.0)
+    }
+    async fn discord_route(&self, host_id: &str) -> Result<String, String> {
+        self.call("relayDiscordRoute", json!({ "hostId": host_id }))
+            .await
+            .map_err(|error| error.0)
+    }
+    async fn telegram_route(&self, host_id: &str) -> Option<RouteTicket> {
+        match self
+            .call::<Option<RouteTicket>>("relayTelegramRoute", json!({ "hostId": host_id }))
+            .await
+        {
+            Ok(route) => route,
+            Err(error) => {
+                tracing::warn!(error = %error.0, "The Telegram route ticket is not available. The socket opens again later for Telegram.");
+                None
+            }
+        }
+    }
+    async fn queue_key(&self) -> Option<String> {
+        self.call::<Option<String>>("relayQueueKey", json!({}))
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(error = %error.0, "The ingress queue key could not be read.");
+                None
+            })
+    }
+    async fn open_queued(&self, host_id: &str, sealed: &str) -> Option<Value> {
+        self.call::<Option<Value>>(
+            "relayOpenQueued",
+            json!({ "hostId": host_id, "sealed": sealed }),
+        )
+        .await
+        .unwrap_or(None)
+        .filter(|value| !value.is_null())
+    }
+    async fn resolve_proxy(&self, url: &str) -> String {
+        self.call::<String>("relayProxy", json!({ "url": url }))
+            .await
+            .unwrap_or_else(|_| {
+                tracing::warn!(
+                    "CodeBot could not read the proxy settings. Signal connects directly."
+                );
+                "DIRECT".into()
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::discord::api::{DiscordDelivery, DiscordInboundInteraction};
+
+    #[test]
+    fn deliveries_go_both_ways() {
+        let deliveries = [
+            IngressDelivery::Slack {
+                kind: SlackDeliveryKind::Interactivity,
+                retry_num: Some(2),
+                body: b"payload=%7B%7D".to_vec(),
+            },
+            IngressDelivery::Slack {
+                kind: SlackDeliveryKind::Events,
+                retry_num: None,
+                body: Vec::new(),
+            },
+            IngressDelivery::Discord(DiscordDelivery::Removed),
+            IngressDelivery::Discord(DiscordDelivery::Interaction {
+                interaction: DiscordInboundInteraction {
+                    id: "1".into(),
+                    channel_id: "2".into(),
+                    message_id: "3".into(),
+                    reply_to_id: None,
+                    user_id: "4".into(),
+                    custom_id: "codebot:stop".into(),
+                },
+            }),
+            IngressDelivery::Telegram {
+                bot_id: "12".into(),
+                body: vec![0, 159, 255],
+                linked: true,
+            },
+        ];
+        for (index, delivery) in deliveries.into_iter().enumerate() {
+            let queued = index % 2 == 0;
+            let value = delivery_json(&delivery, queued);
+            assert_eq!(
+                delivery_from_json(&value),
+                Ok((delivery, queued)),
+                "{value}"
+            );
+        }
+        assert_eq!(
+            delivery_json(
+                &IngressDelivery::Telegram {
+                    bot_id: "12".into(),
+                    body: b"{}".to_vec(),
+                    linked: false
+                },
+                false
+            ),
+            json!({"platform": "telegram", "botId": "12", "bodyBase64": "e30=", "linked": false, "queued": false})
+        );
+        for wrong in [
+            json!({"platform": "whatsapp"}),
+            json!({"platform": "slack", "kind": "events", "retryNum": -1, "bodyBase64": "e30="}),
+            json!({"platform": "slack", "kind": "other", "retryNum": null, "bodyBase64": "e30="}),
+            json!({"platform": "discord", "delivery": {"kind": "unknown"}}),
+            json!({"platform": "telegram", "bodyBase64": "e30="}),
+            json!({"platform": "telegram", "botId": "1", "bodyBase64": "e30=", "queued": "yes"}),
+        ] {
+            assert!(delivery_from_json(&wrong).is_err(), "{wrong}");
+        }
     }
 }

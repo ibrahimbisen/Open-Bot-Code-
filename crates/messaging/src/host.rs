@@ -13,22 +13,43 @@
 //! `message` (`message`), `action` (`action`), `renamed` (`workspaceName`), `placeCreated` (`platformChannelId`),
 //! `rateLimited` (`retryAt`).
 //!
+//! The service loop (`messaging:service.*`, [`crate::service::bridge`] has its ports and events): `.open`
+//! (`{downloadsRoot, statusPath, importPath, relay}`; answers `{platforms, directPlatforms, relay}`), the lifecycle
+//! and outbound methods, `.deliver` (`{connectionId, delivery}`: a relay delivery the app routed to a connection of the
+//! loop) and `.reply` (the answer of a port call).
+//!
+//! With `relay: true` the loop also runs the relay connections of Slack, Discord and Telegram, on the Rust relay
+//! ingress ([`crate::relay::RelayIngress`]; its account is the app's, over the bridge). The app's view of it:
+//! `.ingress` (`{version, snapshot}`), `.ingressAcquire {platform}` (`{holdId}`), `.ingressRelease {holdId}`,
+//! `.ingressReconnect`, `.ingressTelegram {botId, method, params}`, `.ingressTelegramDownload {fileToken,
+//! destination, maxBytes}`, `.ingressTelegramUpload {uploadToken, path}` (the message id) and `.ingressDiscord
+//! {request, file?: {bytesBase64, mimeType}}`; and the `messaging:service` events `{type: "ingress", change, version,
+//! snapshot}` (`change`: `state`, `ready` or `discordRoutes`; a lower `version` is older).
+//!
 //! The core registers every name of [`METHODS`] and calls [`MessagingHost::call`]; it forwards the events of the
 //! channel it gave to [`MessagingHost::new`] to the client that called last (like `os:launcher`).
 use crate::direct::driver::{DirectClientOptions, DirectDriver};
 use crate::direct::vault::TokenVault;
 use crate::direct::{DirectError, DirectOrigins, DirectTokens, check_tokens, probe};
+use crate::discord::DiscordDriver;
+use crate::discord::api::{DiscordApiRequest, DiscordUploadFile};
 use crate::dispatch::{INVALID_PARAMS, MessagingError};
 use crate::history::{MessagingHistoryStore, matches_history_filter};
-use crate::service::bridge::BridgePorts;
+use crate::ingress::{Ingress, Release};
+use crate::relay::protocol::decode_base64;
+use crate::relay::{IngressChange, RelayAccount, RelayIngress};
+use crate::service::bridge::{BridgePorts, SERVICE_EVENT, delivery_from_json};
 use crate::service::drivers::DriverRegistry;
 use crate::service::engine::{
     HistoryScope, MessagingService, OutboundSend, ServiceError, ServiceOptions,
 };
 use crate::service::ports::{ConnectionHooks, LoopStore};
+use crate::slack::SlackDriver;
+use crate::telegram::TelegramDriver;
+use crate::telegram::gateway::TelegramCallResult;
 use crate::types::{
     AdapterError, AnswerFile, ConnectionIdentity, ConnectionState, DriverOptions, HistoryFilter,
-    InboundAction, InboundFile, InboundMessage, MessageBody, MessageTarget, MessagingAdapter,
+    InboundAction, InboundFile, InboundMessage, IngressState, MessageBody, MessageTarget, MessagingAdapter,
     MessagingDriver, MessagingTransport, Platform, RecentMessages, StatusReaction, TransportSink,
 };
 use serde::de::DeserializeOwned;
@@ -81,6 +102,14 @@ pub const METHODS: &[&str] = &[
     "messaging:service.adapter",
     "messaging:service.deliver",
     "messaging:service.reply",
+    "messaging:service.ingress",
+    "messaging:service.ingressAcquire",
+    "messaging:service.ingressRelease",
+    "messaging:service.ingressReconnect",
+    "messaging:service.ingressTelegram",
+    "messaging:service.ingressTelegramDownload",
+    "messaging:service.ingressTelegramUpload",
+    "messaging:service.ingressDiscord",
 ];
 
 /// A call of the service loop failed: `data.kind` is `port` (the app did not answer a port call) or `failed`. An
@@ -131,23 +160,153 @@ pub struct MessagingHost {
     drivers: HashMap<Platform, Arc<DirectDriver>>,
     conns: Mutex<HashMap<u64, Conn>>,
     next: AtomicU64,
-    /// The drivers of the service loop: the direct drivers above, and the ones registered later (WhatsApp).
+    /// The drivers of the service loop: the direct drivers above, and the ones registered later (WhatsApp, and the
+    /// relay drivers while the loop runs the relay ingress).
     registry: Arc<DriverRegistry>,
+    /// The relay drivers this host registered, so it removes only its own.
+    relay_drivers: Mutex<Vec<Arc<dyn MessagingDriver>>>,
+    history: Option<Arc<dyn MessagingHistoryStore>>,
     service: tokio::sync::Mutex<Option<ServiceSlot>>,
 }
 
-/// The open service loop and its bridge ports.
+/// The open service loop, its bridge ports and its relay ingress.
 struct ServiceSlot {
     service: MessagingService,
     ports: Arc<BridgePorts>,
+    relay: Option<Arc<RelaySlot>>,
 }
 
-/// Where the service loop keeps its files.
+/// What the service loop is opened with: where it keeps its files, and whether it runs the relay ingress.
 #[derive(Debug, Clone, Default)]
 pub struct ServiceSettings {
     pub downloads_root: std::path::PathBuf,
     pub status_path: Option<std::path::PathBuf>,
     pub import_path: Option<std::path::PathBuf>,
+    /// The loop runs the relay connections of Slack, Discord and Telegram on the Rust relay ingress.
+    pub relay: bool,
+}
+
+/// The relay ingress of the service loop, the holds the app took on it (its link flows), and the number of its
+/// newest `ingress` event.
+struct RelaySlot {
+    ingress: RelayIngress,
+    holds: Mutex<HashMap<u64, Release>>,
+    next_hold: AtomicU64,
+    /// Taken while a snapshot is read and sent, so a higher number always has a newer snapshot.
+    version: Arc<Mutex<u64>>,
+    changes: Mutex<Option<Release>>,
+}
+
+impl RelaySlot {
+    /// The ingress, with the app as its account and its deliveries going to the app's service. When it comes online,
+    /// the loop's queued deliveries wait their full time again.
+    fn open(
+        ports: &Arc<BridgePorts>,
+        service: &MessagingService,
+        events: mpsc::Sender<HostEvent>,
+    ) -> Arc<Self> {
+        let ingress = RelayIngress::new(Arc::clone(ports) as Arc<dyn RelayAccount>);
+        let deliver = Arc::clone(ports);
+        ingress.handle(Some(Arc::new(move |workspace_id, delivery, queued| {
+            let ports = Arc::clone(&deliver);
+            Box::pin(async move {
+                ports
+                    .ingress_deliver(&workspace_id, &delivery, queued)
+                    .await
+            })
+        })));
+        let version: Arc<Mutex<u64>> = Arc::default();
+        let numbered = Arc::clone(&version);
+        let watched = ingress.downgrade();
+        let loop_service = Arc::downgrade(&service.0);
+        let changes = ingress.on_change(Arc::new(move |change: IngressChange| {
+            let Some(ingress) = watched.upgrade() else {
+                return;
+            };
+            let mut version = numbered
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *version += 1;
+            let snapshot = ingress.snapshot();
+            if change == IngressChange::State
+                && snapshot.state == IngressState::Online
+                && let Some(service) = loop_service.upgrade()
+            {
+                MessagingService(service).ingress_online();
+            }
+            let payload = json!({
+                "type": "ingress",
+                "change": change,
+                "version": *version,
+                "snapshot": snapshot,
+            });
+            if events
+                .try_send(HostEvent {
+                    name: SERVICE_EVENT,
+                    payload,
+                })
+                .is_err()
+            {
+                tracing::warn!("A relay ingress change could not be sent to the app.");
+            }
+        }));
+        Arc::new(Self {
+            ingress,
+            holds: Mutex::default(),
+            next_hold: AtomicU64::new(1),
+            version,
+            changes: Mutex::new(Some(changes)),
+        })
+    }
+
+    fn current(&self) -> Value {
+        let version = self
+            .version
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        json!({ "version": *version, "snapshot": self.ingress.snapshot() })
+    }
+
+    /// Closes the socket for good. No event follows.
+    fn dispose(&self) {
+        self.changes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        self.ingress.dispose();
+        let holds: Vec<Release> = self
+            .holds
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .drain()
+            .map(|(_, hold)| hold)
+            .collect();
+        drop(holds);
+    }
+}
+
+/// `TelegramCallResult` of the contract: only the fields the relay sent.
+fn telegram_result_json(result: &TelegramCallResult) -> Value {
+    let mut fields = serde_json::Map::new();
+    if let Some(id) = result.message_id {
+        fields.insert("messageId".into(), json!(id));
+    }
+    if let Some(id) = &result.bot_id {
+        fields.insert("botId".into(), json!(id));
+    }
+    if let Some(name) = &result.username {
+        fields.insert("username".into(), json!(name));
+    }
+    if let Some(token) = &result.file_token {
+        fields.insert("fileToken".into(), json!(token));
+    }
+    if let Some(size) = result.file_size {
+        fields.insert("fileSize".into(), json!(size));
+    }
+    if let Some(token) = &result.upload_token {
+        fields.insert("uploadToken".into(), json!(token));
+    }
+    Value::Object(fields)
 }
 
 fn invalid(text: impl Into<String>) -> MessagingError {
@@ -353,6 +512,8 @@ impl MessagingHost {
             conns: Mutex::default(),
             next: AtomicU64::new(1),
             registry,
+            relay_drivers: Mutex::default(),
+            history,
             service: tokio::sync::Mutex::new(None),
         }
     }
@@ -373,6 +534,33 @@ impl MessagingHost {
         &self.registry
     }
 
+    /// The Slack, Discord and Telegram relay drivers run on `ingress`; without it they leave the loop (the TypeScript
+    /// service runs those connections then).
+    fn set_relay_drivers(&self, ingress: Option<&RelayIngress>) {
+        let mut registered = self
+            .relay_drivers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for driver in registered.drain(..) {
+            let platform = driver.platform();
+            let current = self.registry.driver(platform, false);
+            if current.is_some_and(|current| Arc::ptr_eq(&current.driver, &driver)) {
+                self.registry.unregister(platform);
+            }
+        }
+        let Some(ingress) = ingress else { return };
+        let ingress: Arc<dyn Ingress> = Arc::new(ingress.clone());
+        let drivers: [Arc<dyn MessagingDriver>; 3] = [
+            Arc::new(SlackDriver::new(None, Some(Arc::clone(&ingress)))),
+            Arc::new(DiscordDriver::new(Some(Arc::clone(&ingress)))),
+            Arc::new(TelegramDriver::new(Some(ingress), self.history.clone())),
+        ];
+        for driver in drivers {
+            registered.push(Arc::clone(&driver));
+            self.registry.register(driver, None);
+        }
+    }
+
     /// Opens the service loop (a new one replaces and stops the old one). `store` `None` is the app's: the
     /// TypeScript side owns `codebot.db` and answers the store calls over the bridge (`messaging:service.open`).
     pub async fn open_service(
@@ -385,6 +573,9 @@ impl MessagingHost {
             // The old loop's calls end at once (its answers would come to the new one), so its work stops quickly.
             old.ports.close();
             old.service.stop().await;
+            if let Some(relay) = old.relay {
+                relay.dispose();
+            }
         }
         let ports = Arc::new(BridgePorts::new(self.events.clone()));
         let live_ports = Arc::clone(&ports);
@@ -399,19 +590,30 @@ impl MessagingHost {
             import_path: settings.import_path,
             on_live: Box::new(move |update| live_ports.live(update)),
         });
+        // Before the slot holds it, nothing starts a connection: the relay drivers are there for the first start.
+        let relay = settings
+            .relay
+            .then(|| RelaySlot::open(&ports, &service, self.events.clone()));
+        self.set_relay_drivers(relay.as_ref().map(|relay| &relay.ingress));
         *slot = Some(ServiceSlot {
             service: service.clone(),
             ports,
+            relay,
         });
         service
     }
 
-    async fn current_service(&self) -> Option<(MessagingService, Arc<BridgePorts>)> {
-        self.service
-            .lock()
-            .await
-            .as_ref()
-            .map(|slot| (slot.service.clone(), Arc::clone(&slot.ports)))
+    #[allow(clippy::type_complexity)]
+    async fn current_service(
+        &self,
+    ) -> Option<(MessagingService, Arc<BridgePorts>, Option<Arc<RelaySlot>>)> {
+        self.service.lock().await.as_ref().map(|slot| {
+            (
+                slot.service.clone(),
+                Arc::clone(&slot.ports),
+                slot.relay.clone(),
+            )
+        })
     }
 
     async fn service_call(&self, method: &str, params: Value) -> Result<Value, MessagingError> {
@@ -422,20 +624,26 @@ impl MessagingHost {
                     .filter(|value| !value.is_empty())
                     .map(std::path::PathBuf::from))
             };
+            let relay = opt_arg::<bool>(&params, "relay")?.unwrap_or(false);
             let settings = ServiceSettings {
                 downloads_root: downloads_root.into(),
                 status_path: path("statusPath")?,
                 import_path: path("importPath")?,
+                relay,
             };
             self.open_service(None, settings).await;
             let (normal, direct) = self.registry.platforms();
-            return Ok(json!({ "platforms": normal, "directPlatforms": direct }));
+            return Ok(json!({ "platforms": normal, "directPlatforms": direct, "relay": relay }));
         }
-        let (service, ports) = self
+        let (service, ports, relay) = self
             .current_service()
             .await
             .ok_or_else(|| invalid("The messaging service is not open."))?;
         let failed = service_failed;
+        if method.starts_with("messaging:service.ingress") {
+            let relay = relay.ok_or_else(|| invalid("The relay ingress is not open."))?;
+            return ingress_call(&relay, method, &params).await;
+        }
         match method {
             "messaging:service.reply" => {
                 let call_id: u64 = arg(&params, "callId")?;
@@ -454,6 +662,20 @@ impl MessagingHost {
             "messaging:service.stop" => {
                 service.stop().await;
                 ports.fail_all();
+                // The relay ingress closes for good; its methods answer "not open" until the next open.
+                if let Some(relay) = relay {
+                    let mut slot = self.service.lock().await;
+                    if let Some(slot) = slot.as_mut()
+                        && slot
+                            .relay
+                            .as_ref()
+                            .is_some_and(|current| Arc::ptr_eq(current, &relay))
+                    {
+                        slot.relay = None;
+                        relay.dispose();
+                        self.set_relay_drivers(None);
+                    }
+                }
                 Ok(Value::Null)
             }
             "messaging:service.connectionsStarted" => {
@@ -545,9 +767,12 @@ impl MessagingHost {
                 let args = params.get("args").cloned().unwrap_or(json!({}));
                 service.adapter_call(&id, &op, &args).await
             }
-            "messaging:service.deliver" => Err(invalid(
-                "Relay deliveries reach the service loop only from the Rust relay ingress.",
-            )),
+            "messaging:service.deliver" => {
+                let id: String = arg(&params, "connectionId")?;
+                let delivery = params.get("delivery").unwrap_or(&Value::Null);
+                let (delivery, queued) = delivery_from_json(delivery).map_err(invalid)?;
+                Ok(json!(service.deliver(&id, delivery, queued).await))
+            }
             other => Err(MessagingError {
                 code: crate::dispatch::METHOD_NOT_FOUND,
                 message: format!("Unknown method {other}"),
@@ -811,11 +1036,115 @@ impl MessagingHost {
             // The app quits: no port call gets an answer any more.
             slot.ports.close();
             slot.service.stop().await;
+            if let Some(relay) = slot.relay {
+                relay.dispose();
+            }
         }
         let all: Vec<Conn> = self.conns.lock().unwrap().drain().map(|(_, c)| c).collect();
         for conn in all {
             self.end(conn).await;
         }
+    }
+}
+
+/// The app's calls on the relay ingress of the loop (`messaging:service.ingress*`).
+async fn ingress_call(
+    relay: &RelaySlot,
+    method: &str,
+    params: &Value,
+) -> Result<Value, MessagingError> {
+    let ingress = &relay.ingress;
+    match method {
+        "messaging:service.ingress" => Ok(relay.current()),
+        "messaging:service.ingressAcquire" => {
+            let platform: Platform = arg(params, "platform")?;
+            if platform == Platform::Whatsapp {
+                return Err(invalid("WhatsApp does not use the relay ingress."));
+            }
+            let id = relay.next_hold.fetch_add(1, Ordering::Relaxed);
+            let hold = ingress.acquire(platform);
+            relay
+                .holds
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(id, hold);
+            Ok(json!({ "holdId": id }))
+        }
+        "messaging:service.ingressRelease" => {
+            let id: u64 = arg(params, "holdId")?;
+            let hold = relay
+                .holds
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .remove(&id);
+            let released = hold.is_some();
+            drop(hold);
+            Ok(json!(released))
+        }
+        "messaging:service.ingressReconnect" => {
+            ingress.reconnect();
+            Ok(Value::Null)
+        }
+        "messaging:service.ingressTelegram" => {
+            let bot_id: String = arg(params, "botId")?;
+            let telegram_method: String = arg(params, "method")?;
+            let call_params = params.get("params").cloned().unwrap_or(json!({}));
+            let result = ingress
+                .telegram()
+                .call(&bot_id, &telegram_method, call_params)
+                .await
+                .map_err(adapter_failed)?;
+            Ok(telegram_result_json(&result))
+        }
+        "messaging:service.ingressTelegramDownload" => {
+            let file_token: String = arg(params, "fileToken")?;
+            let destination: String = arg(params, "destination")?;
+            let max_bytes: u64 = arg(params, "maxBytes")?;
+            ingress
+                .telegram()
+                .download(&file_token, std::path::Path::new(&destination), max_bytes)
+                .await
+                .map_err(adapter_failed)?;
+            Ok(Value::Null)
+        }
+        "messaging:service.ingressTelegramUpload" => {
+            let upload_token: String = arg(params, "uploadToken")?;
+            let path: String = arg(params, "path")?;
+            let message_id = ingress
+                .telegram()
+                .upload(&upload_token, std::path::Path::new(&path))
+                .await
+                .map_err(adapter_failed)?;
+            Ok(json!(message_id))
+        }
+        "messaging:service.ingressDiscord" => {
+            let request: DiscordApiRequest = arg(params, "request")?;
+            let file = match params.get("file") {
+                None | Some(Value::Null) => None,
+                Some(file) => Some(DiscordUploadFile {
+                    bytes: decode_base64(
+                        file.get("bytesBase64")
+                            .and_then(Value::as_str)
+                            .ok_or_else(|| invalid("Parameter file: no bytesBase64"))?,
+                    ),
+                    mime_type: file
+                        .get("mimeType")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| invalid("Parameter file: no mimeType"))?
+                        .to_string(),
+                }),
+            };
+            ingress
+                .discord()
+                .call(request, file)
+                .await
+                .map_err(adapter_failed)
+        }
+        other => Err(MessagingError {
+            code: crate::dispatch::METHOD_NOT_FOUND,
+            message: format!("Unknown method {other}"),
+            data: None,
+        }),
     }
 }
 

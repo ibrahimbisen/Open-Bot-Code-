@@ -493,6 +493,30 @@ fn inbound_interaction(value: &Value) -> Decoded<DiscordInboundInteraction> {
     })
 }
 
+/// The refusal body of the relay's Discord API (`decodeDiscordApiError`): `{error: {code, retryAfterMs?}}`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscordApiRefusal {
+    pub code: String,
+    pub retry_after_ms: Option<u64>,
+}
+
+pub fn decode_discord_api_error(value: &Value) -> Option<DiscordApiRefusal> {
+    let error = value.get("error")?.as_object()?;
+    let code = error.get("code")?.as_str()?;
+    if !DISCORD_API_ERROR_CODES.contains(&code) {
+        return None;
+    }
+    let retry_after_ms = error
+        .get("retryAfterMs")
+        .and_then(Value::as_f64)
+        .filter(|ms| *ms >= 0.0)
+        .map(|ms| ms as u64);
+    Some(DiscordApiRefusal {
+        code: code.to_string(),
+        retry_after_ms,
+    })
+}
+
 pub fn decode_discord_delivery(value: &Value) -> Decoded<DiscordDelivery> {
     let item = object(Some(value))?;
     match item.get("kind").and_then(Value::as_str) {

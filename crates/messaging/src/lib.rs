@@ -14,6 +14,7 @@ pub mod http;
 pub mod ingress;
 pub mod js;
 pub mod mentions;
+pub mod relay;
 pub mod rx;
 pub mod service;
 pub mod slack;
