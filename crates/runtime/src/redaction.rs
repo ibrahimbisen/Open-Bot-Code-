@@ -647,6 +647,12 @@ pub fn register_secret_value(value: &str, allow_short: bool) {
     register_secret_values([value], allow_short);
 }
 
+/// A copy of the registry of the process now, for code that takes a `&Redactor` (a later registration does not
+/// reach the copy).
+pub fn process_redactor() -> Redactor {
+    read_process_registry().clone()
+}
+
 /// `redactText` with the secrets and public values of the process.
 pub fn redact_text(value: &str) -> String {
     read_process_registry().redact_text(value)

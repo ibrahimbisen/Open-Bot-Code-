@@ -37,6 +37,18 @@ fn a_registered_value_is_hidden_by_every_free_function() {
 }
 
 #[test]
+fn a_copy_of_the_registry_keeps_what_was_registered_before_it() {
+    let before = "heron-copper-3141-moss";
+    let after = "heron-copper-2718-moss";
+    redaction::register_secret_value(before, false);
+    let copy = redaction::process_redactor();
+    redaction::register_secret_value(after, false);
+    assert_eq!(copy.redact_text(&format!("a {before} b")), "a [redacted] b");
+    assert_eq!(copy.redact_text(&format!("a {after} b")), format!("a {after} b"), "a later registration");
+    assert_eq!(redaction::redact_text(&format!("a {after} b")), "a [redacted] b");
+}
+
+#[test]
 fn a_short_value_needs_allow_short_and_the_length_counts_utf16_units() {
     // 7 UTF-16 units: not registered without `allowShort`.
     let short = "kq7wxzt";

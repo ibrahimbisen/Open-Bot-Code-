@@ -1195,6 +1195,18 @@ impl CompactionRunner {
         self.0.lock().budget.context_input_characters(thread_id)
     }
 
+    /// `#display.get(externalThreadId)` as it is (no handoff change): `None` when the thread shows nothing. The host
+    /// builds `snapshot()` from it, with the app's thread id in place of the external one.
+    pub fn display(&self, external_thread_id: &str) -> Option<(Option<UsageShown>, Option<CompactionShown>)> {
+        let state = self.0.lock();
+        state.display.get(external_thread_id).map(|shown| (shown.usage.clone(), shown.compaction.clone()))
+    }
+
+    /// `#display.size === 0`.
+    pub fn displays_nothing(&self) -> bool {
+        self.0.lock().display.is_empty()
+    }
+
     /// One entry of `threadSnapshot`: `thread_id` is the external session id of the agent's active session.
     pub fn context_state(&self, agent_id: &str, thread_id: &str) -> Option<ContextState> {
         let handoff = self
