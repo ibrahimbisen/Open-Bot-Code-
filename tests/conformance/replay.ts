@@ -56,7 +56,8 @@ export async function replayFixtures(fixtures: readonly Fixture[], transport: Re
       if (!(error instanceof ReplayErrorReply)) throw error;
       outcome = { error: { code: error.code, message: error.message } };
     }
-    if (!sameJson(events, fixture.events)) problems.push(`${fixture.name}: events differ, got ${JSON.stringify(events)}`);
+    if (!sameJson(events, fixture.events))
+      problems.push(`${fixture.name}: events differ, got ${JSON.stringify(events)}`);
     const expected = fixture.outcome;
     const same =
       "result" in expected && "result" in outcome
@@ -67,11 +68,21 @@ export async function replayFixtures(fixtures: readonly Fixture[], transport: Re
   return problems;
 }
 
-/** A TypeScript stub transport that answers from the fixtures themselves. */
+/**
+ * A TypeScript stub transport that answers from the fixtures themselves. Equal requests (method and params) get the
+ * answers of their fixtures in the fixtures' order, then the last one again, like the Rust stub (`stub_registry`): a
+ * recorded answer can depend on a state that the params do not show.
+ */
 export function stubTransport(fixtures: readonly Fixture[]): ReplayTransport {
+  const answered = new Map<number, number>();
   return {
     async call(method, params, onEvent) {
-      const found = fixtures.find((f) => f.method === method && sameJson(f.params, params));
+      const group = fixtures.flatMap((f, index) => (f.method === method && sameJson(f.params, params) ? [index] : []));
+      const first = group[0];
+      if (first === undefined) throw new ReplayErrorReply(-32601, `No fixture for ${method}.`);
+      const turn = answered.get(first) ?? 0;
+      answered.set(first, turn + 1);
+      const found = fixtures[group[Math.min(turn, group.length - 1)] ?? first];
       if (!found) throw new ReplayErrorReply(-32601, `No fixture for ${method}.`);
       for (const event of found.events) onEvent(event);
       if ("error" in found.outcome) throw new ReplayErrorReply(found.outcome.error.code, found.outcome.error.message);
