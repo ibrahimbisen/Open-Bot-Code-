@@ -15,7 +15,9 @@ Severity: critical (trust boundary, data loss, secret leak), high (wrong data wr
   `crates/core/tests/qa_review_remote_routing.rs`; recount when PREFS, CONN, REV-BD, WF-PORT, RT-WIRE3 commit their
   remote lists), RP-014/RP-015 (pass on macOS, Windows run wanted), RP-016 (RT-WIRE3 fix in working tree), RP-017
   (custom agents, vault, CRM, webhooks, cloud sync, prov-admin registered in working trees; messaging still private;
-  Bitwarden saved record and unlock key not registered; 1Password and Proton match), RP-018 (new, project lock, AGENT-ENGINES + RT-WIRE3).
+  Bitwarden saved record and unlock key not registered; 1Password and Proton match), RP-018 (project lock,
+  AGENT-ENGINES + RT-WIRE3), RP-019 (workflow folders text, WF-PORT), RP-020 (agent delete leaves API keys and browser
+  session, AGENT-STORE).
 - Test safety: W-14 (manual shell runs, Windows agent root, smoke.sh with the shell binary), W-15 (Electron Rust
   profiles open the real Keychain item; QA-E2E blocks them on this Mac since `1512f86f4`; CORE3 fix open), W-16
   (redaction of notification previews and `workflows:export-file` when ported).
@@ -39,6 +41,7 @@ Severity: critical (trust boundary, data loss, secret leak), high (wrong data wr
 | RP-017 | high | CONN (vault, Bitwarden, password managers), CATALOG (custom agents, CRM key), SRV2 (event webhook secrets), WF-PORT (routine feed token), VOICE (voice API key), AUTH-B (cloud sync password); since 03:48 MSG3 (messaging bot tokens) | secret redaction of the flipped ports | e.g. `crates/connectors/src/vault/service.rs:531` (`load`), `crates/app-catalog/src/custom_agents` (save) | `crates/app-catalog/tests/qa_review_secrets.rs` `rp017_custom_agent_environment_values_are_redacted` (confirmed failing 03:04); `crates/connectors/tests/qa_review_vault.rs` `rp017_saved_vault_secrets_are_redacted` (compile NOT yet confirmed: connectors did not build). Recheck 03:48: the process-wide registry exists (`codebot_runtime::redaction::register_secret_value`, `redact_text` read `process_registry()`, `redaction.rs:640`-`:660`). Done in the working tree, uncommitted: WF-PORT routine feed token (`routine_feed/server.rs:278`, in `#open`, as `routine-feed-server.ts:155`); VOICE API key (`voice/src/prefs.rs` `load` and `set`, as `voice-api-key-store.ts:44`, `:66`; wired in `core/src/channels/voice.rs:92`); AUTH-B cloud sync is in progress (`channels/cloud_sync.rs:49`, does not compile yet). Still missing (no `register_secret` call): CONN vault, Bitwarden, password managers (Proton); CATALOG custom agent env values, CRM Stripe key; SRV2 event webhook secrets (`crates/host`). Also in Electron and not in this list before: `local-servers.ts:587`, `:644` (machine token, secret; WS `localServers`), `automation-server.ts:151`, `ingress-queue-key.ts:27`, `messaging-credential-store.ts:25` (messaging-app registers: check), `voice-server-service.ts:195` (covered by the VOICE sink if the server uses it) Recheck 04:05 (working trees, uncommitted; run `$OBC/logs/review-port/crates-qa-2.log`): registered now: CATALOG custom agent env (`custom_agents/mod.rs:178`, `:308`; `rp017_custom_agent_environment_values_are_redacted` passes) and CRM Stripe key (`crm/mod.rs:446`); CONN vault (`vault/service.rs:524`, same values and groupings as `vault-service.ts:57`; `rp017_saved_vault_secrets_are_redacted` passes); SRV2 webhook secrets (`core/src/channels/events.rs:71`); AUTH-B cloud sync password (`cloud_sync.rs:50`); prov-admin secrets committed (`09000a918`). Still missing: MSG3 messaging tokens (private `Redactor`, `messaging-app/src/app.rs:116`; `crates/messaging-app/tests/qa_review_secrets.rs` `rp017_saved_messaging_tokens_are_redacted_in_the_process` fails, committed `8a26b6254`; Slack `xoxb-` and Telegram tokens are caught by the built-in patterns anyway, Discord tokens and signing secrets are not); 04:11 Bitwarden: saved record at load and unlock session key not registered (CONN, SVC2; see the RP-017 update); 1Password and Proton match. Closes when these commit and the tests pass on the committed tree. |
 | RP-018 | high (security, once the agent channels run) | AGENT-ENGINES (read the source), RT-WIRE3 (pass it) | the agent host's sandbox and lock (`agent:*` turns, `background-processes`, failover) | `agent-host/src/engine_routes/workspace.rs:67` (`project_context` is always `None`, code); the stand-ins named in `providers/failover.rs:11` and `workspace_files.rs:11` (module text: the lock follows `access`); `engine_routes/boot.rs:64` `set_project_workspace` exists but nothing in `agent-host` calls it (grep) | by code read, no test yet; the fix adds a project source and its test |
 | RP-019 | low | WF-PORT (WF-B owns the group) | `workflows:folders`, `workflows:folder-action` on a joined server without `workflow-folders-v1` | `crates/workflow-app/src/workflows/remote.rs:112` (working tree, uncommitted): the folders capability goes through `need`, so the error is `error.workflow.serverTooOld` | by code read, no test (the file is not committed; a test now could break the build when its API moves). Electron: `remoteFolders` (`workflow-handlers.ts:179`) throws `error.team.workflowFoldersUnsupported` ("Workflow folders are not supported by this connection."); the text is already in `workflows/text.rs:123` and unused |
+| RP-020 | medium (privacy; live once RP-016's fix installs the host) | AGENT-STORE (`lifecycle/removal.rs`), with BROWSER-PORT (agent browser session), MSG3 (messaging lanes), the API key part's owner | `agent:delete` | `crates/agent-host/src/lifecycle/removal.rs:235`-`:247`, `:276` (committed `ab771dee0`): the steps are seams that assume the part has no data | by code read, no test yet (see the detail) |
 
 ### RP-001: a page chooses the explorer's root folders (read, write, rename, trash of any file)
 
@@ -309,6 +312,24 @@ to a built-in model (Electron `CustomEndpoints.removeCustomAgent`), so they keep
 always answers `restart: "not-running"`; `leftover:start-job` fails; CRM and leftover events are lost (RP-009).
 Projects' `reconcile` is safe (it waits for `agents_loaded`). Fix: install the agent host in the core, or keep these
 rows PORT. Next session: run the test first (it was not built yet).
+
+### RP-020: deleting an agent leaves its API key files and browser session on disk (2026-12-10 04:17)
+
+Electron's `AgentRemoval.deleteData` (`src/backend/agent/agent-removal.ts:235`-`:246`) removes the agent's messaging
+lanes, channel contexts and its API keys (`AgentApiKeys.removeAgent`, `agent-api-keys.ts:156`: `rm -r
+<userData>/agent-api-keys/<agentId>` and the agent's key folder), and after the record goes it clears the agent's
+browser session (`:296` -> `browser-host.ts:3997` `clearTabSession`: the `persist:` partition's storage and cache,
+so the agent's cookies and sign-ins). The Rust removal (`ab771dee0`) keeps these as seams that log at debug level and
+do nothing: `messaging.deleteForAgent` (`removal.rs:235`), `channels.clearAgentContexts`, `apiKeys.removeAgent`
+(`:243`-`:244`), `browser.clearAgentSession` (`:276`), also `approvalAutomation.deleteAgent` (`:182`),
+`stepDetails.deleteAgent` (`:97`), `libraryFolders.removeAgent` (`:349`). The module text says each seam "does what
+the TypeScript app does when that part has nothing for the agent", but the Tauri app opens the Electron data folder in
+place (D6), so an agent made in Electron has these files. Result: after `agent:delete` in Tauri, the agent's saved
+API key files and its browser cookies stay on disk, and its messaging and channel data stay in the database.
+The workspace and avatar delete itself is safe (`store/mod.rs:793`: `validate_agent_id`, fixed roots). Fix: at least
+`apiKeys.removeAgent` (a plain `remove_dir_all` of `<userData>/agent-api-keys/<id>` after `validate_agent_id`) and the
+session partition delete before `agent:delete` goes live; the other seams with their parts. Test: an agent with a
+`agent-api-keys/<id>/x` file in a temp data folder, `delete_agent`, the folder is gone.
 
 ### RP-018: an agent in a locked project runs without the project's folder lock (2026-12-10 04:05)
 
