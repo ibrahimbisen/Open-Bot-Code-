@@ -278,6 +278,7 @@ pub fn system_password(backend: LinuxBackend, app_name: &str, create: bool) -> R
     if backend == LinuxBackend::BasicText {
         return Ok(None);
     }
+    crate::system_key_store::check()?;
     dbus::password(backend, app_name, create).map(Some)
 }
 

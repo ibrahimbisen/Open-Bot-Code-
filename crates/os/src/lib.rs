@@ -13,5 +13,7 @@ pub mod notify;
 pub mod resource;
 pub mod safe_storage;
 pub mod secrets;
+/// The permission of the process to use the system key stores (off in tests, tools and recorders).
+pub mod system_key_store;
 #[cfg(windows)]
 pub mod windows;

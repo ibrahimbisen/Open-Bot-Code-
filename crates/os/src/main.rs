@@ -11,6 +11,11 @@ use tokio::task::JoinSet;
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() {
+    // Only the Electron app starts the host with `--system-key-store`: the `secrets.*` methods then reach the
+    // Keychain, Credential Manager or keyring. Tests and tools start it without the argument (review W-11).
+    if codebot_os::system_key_store::requested_by(std::env::args().skip(1)) {
+        codebot_os::system_key_store::allow_system_key_store();
+    }
     let (events_tx, mut events_rx) = mpsc::channel(256);
     let (out_tx, mut out_rx) = mpsc::channel::<String>(256);
     let host = Arc::new(Host::new(events_tx));

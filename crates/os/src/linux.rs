@@ -42,6 +42,7 @@ fn is_own_item(attributes: &HashMap<String, String>) -> bool {
 }
 
 async fn connect() -> Result<SecretService<'static>, SecretError> {
+    crate::system_key_store::check().map_err(SecretError::Unavailable)?;
     // `Dh` encrypts the secret on the bus. Providers without it fail here and the caller falls back.
     SecretService::connect(EncryptionType::Dh).await.map_err(|error| SecretError::Unavailable(error.to_string()))
 }
@@ -141,6 +142,8 @@ mod tests {
         if std::env::var("CODEBOT_OS_KEYRING_TESTS").ok().as_deref() != Some("1") {
             return;
         }
+        // This run asked for the real store (throwaway names only).
+        crate::system_key_store::allow_system_key_store();
         let store = SecretServiceStore::new("codebot-os-test-service-delete-me");
         let account = format!("test-{}", std::process::id());
         store.set(&account, "not-a-real-secret").await.unwrap();

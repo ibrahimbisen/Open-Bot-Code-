@@ -61,13 +61,14 @@ pub fn safe_storage_password(keychain: &dyn Keychain, names: &KeychainNames, cre
 
 /// The login Keychain through the `keyring` crate (generic password items, the same items `SecItemCopyMatching`
 /// finds). Reading an item that another app made can show the macOS "wants to use your confidential information"
-/// prompt.
+/// prompt. Each call fails with [`crate::system_key_store::NOT_ALLOWED`] in a process without the permission.
 #[cfg(target_os = "macos")]
 pub struct SystemKeychain;
 
 #[cfg(target_os = "macos")]
 impl Keychain for SystemKeychain {
     fn find(&self, service: &str, account: &str) -> Result<Option<Vec<u8>>, String> {
+        crate::system_key_store::check()?;
         let entry = keyring::Entry::new(service, account).map_err(|e| e.to_string())?;
         match entry.get_secret() {
             Ok(bytes) => Ok(Some(bytes)),
@@ -76,9 +77,11 @@ impl Keychain for SystemKeychain {
         }
     }
     fn add(&self, service: &str, account: &str, password: &[u8]) -> Result<(), String> {
+        crate::system_key_store::check()?;
         keyring::Entry::new(service, account).and_then(|e| e.set_secret(password)).map_err(|e| e.to_string())
     }
     fn delete(&self, service: &str, account: &str) -> Result<(), String> {
+        crate::system_key_store::check()?;
         match keyring::Entry::new(service, account).and_then(|e| e.delete_credential()) {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(error) => Err(error.to_string()),

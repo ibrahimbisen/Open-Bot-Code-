@@ -108,6 +108,8 @@ fn real_keychain_round_trip_with_a_throwaway_app_name() {
     if std::env::var("CODEBOT_OS_KEYRING_TESTS").ok().as_deref() != Some("1") {
         return;
     }
+    // This run asked for the real Keychain (a throwaway app name only).
+    codebot_os::system_key_store::allow_system_key_store();
     let names = KeychainNames::for_app(&format!("CodeBot SafeStorage Test {}", std::process::id()));
     struct Cleanup<'a>(&'a KeychainNames);
     impl Drop for Cleanup<'_> {

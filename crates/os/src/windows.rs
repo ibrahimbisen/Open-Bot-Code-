@@ -162,6 +162,10 @@ pub fn dpapi_protect(plain: &[u8]) -> Result<Vec<u8>, SecretError> {
 
 /// Reads the blob of a generic credential (`CredReadW`, type CRED_TYPE_GENERIC). `None` when there is no such entry.
 pub fn credential_read(target: &str) -> Option<Vec<u8>> {
+    // No Credential Manager read in a process without the permission (`crate::system_key_store`).
+    if !crate::system_key_store::system_key_store_allowed() {
+        return None;
+    }
     let wide: Vec<u16> = target.encode_utf16().chain(std::iter::once(0)).collect();
     let mut credential: *mut Credential = std::ptr::null_mut();
     // SAFETY: `wide` is NUL-terminated and outlives the call; `credential` is a valid output slot.

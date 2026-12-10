@@ -300,6 +300,7 @@ pub fn electron_safe_storage_password(service: &str) -> Result<String, SecretErr
 
 /// Reads the Chromium master password Electron keeps in the login Keychain (macOS only; may prompt the user).
 pub fn keychain_safe_storage_password(service: &str, account: &str) -> Result<String, SecretError> {
+    crate::system_key_store::check().map_err(SecretError::Unavailable)?;
     Ok(keyring::Entry::new(service, account)?.get_password()?)
 }
 
@@ -313,6 +314,7 @@ impl KeyringStore {
         Self { service: service.into() }
     }
     fn entry(&self, account: &str) -> Result<keyring::Entry, SecretError> {
+        crate::system_key_store::check().map_err(SecretError::Unavailable)?;
         Ok(keyring::Entry::new(&self.service, account)?)
     }
     pub fn set(&self, account: &str, value: &str) -> Result<(), SecretError> {
@@ -345,6 +347,7 @@ async fn blocking_keyring<T: Send + 'static>(
 /// Stores a secret owned by the Rust side. Linux: the Secret Service (persistent), or the kernel keyring (until
 /// reboot) when no Secret Service answers. macOS and Windows: Keychain and Credential Manager.
 pub async fn keyring_set(service: &str, account: &str, value: &str) -> Result<(), SecretError> {
+    crate::system_key_store::check().map_err(SecretError::Unavailable)?;
     #[cfg(target_os = "linux")]
     match crate::linux::SecretServiceStore::new(service).set(account, value).await {
         Err(SecretError::Unavailable(_)) => {}
@@ -356,6 +359,7 @@ pub async fn keyring_set(service: &str, account: &str, value: &str) -> Result<()
 
 /// Reads a secret stored with [`keyring_set`]. `None` when there is none.
 pub async fn keyring_get(service: &str, account: &str) -> Result<Option<String>, SecretError> {
+    crate::system_key_store::check().map_err(SecretError::Unavailable)?;
     #[cfg(target_os = "linux")]
     match crate::linux::SecretServiceStore::new(service).get(account).await {
         Ok(Some(value)) => return Ok(Some(value)),
@@ -369,6 +373,7 @@ pub async fn keyring_get(service: &str, account: &str) -> Result<Option<String>,
 
 /// Deletes a secret from every store that may hold it. Returns whether one existed.
 pub async fn keyring_delete(service: &str, account: &str) -> Result<bool, SecretError> {
+    crate::system_key_store::check().map_err(SecretError::Unavailable)?;
     #[cfg(target_os = "linux")]
     let in_service = match crate::linux::SecretServiceStore::new(service).delete(account).await {
         Ok(deleted) => deleted,
@@ -459,6 +464,7 @@ pub fn credential_manager_text(service: &str, read: impl Fn(&str) -> Option<Stri
 ///   [`credential_manager_text`]). `account` is not used there.
 /// - Linux: Claude keeps the sign-in in a file (`~/.claude/.credentials.json`), which the TypeScript code reads itself.
 pub fn claude_credentials_text(suffix: &str, account: &str) -> Result<Option<String>, SecretError> {
+    crate::system_key_store::check().map_err(SecretError::Unavailable)?;
     platform_claude_credentials_text(suffix, account)
 }
 
@@ -654,6 +660,8 @@ mod tests {
         if std::env::var("CODEBOT_OS_KEYRING_TESTS").ok().as_deref() != Some("1") {
             return;
         }
+        // This run asked for the real store (throwaway names only).
+        crate::system_key_store::allow_system_key_store();
         let store = KeyringStore::new("codebot-os-test-service-delete-me");
         let account = format!("test-{}", std::process::id());
         store.set(&account, "not-a-real-secret").unwrap();
