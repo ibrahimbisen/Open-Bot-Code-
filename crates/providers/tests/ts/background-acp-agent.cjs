@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 const fs = require("node:fs");
 const config = JSON.parse(fs.readFileSync(process.env.AGENT_CONFIG, "utf8"));
+const argv = process.argv.slice(2);
+if (argv[0] === "sessions") {
+  fs.appendFileSync(process.env.TEE_OUT, `${JSON.stringify({ dir: "run", msg: { argv } })}\n`);
+  process.exit(config.discardExit ?? 0);
+}
 const write = (value) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...value })}\n`);
 const sessions = [];
 const hung = [];
@@ -31,7 +36,7 @@ function handle(message) {
   if (hungAnswer) answerHung(hungAnswer);
   switch (method) {
     case "initialize":
-      return write({ id, result: { protocolVersion: 1, agentInfo: { name: "scripted", version: "0.0.0" }, agentCapabilities: config.capabilities ?? { loadSession: true }, authMethods: [] } });
+      return write({ id, result: { protocolVersion: 1, agentInfo: config.agentInfo ?? { name: "scripted", version: "0.0.0" }, agentCapabilities: config.capabilities ?? { loadSession: true }, authMethods: [] } });
     case "session/new": {
       const sessionId = `s-${sessions.length + 1}`;
       sessions.push({ sessionId, cwd: params.cwd ?? "" });
@@ -39,9 +44,12 @@ function handle(message) {
     }
     case "session/cancel": {
       const reaction = pick(config.onCancel ?? [], next("cancel"));
-      if (reaction) send(params.sessionId, reaction);
-      if (reaction?.answer) answerHung(reaction.answer);
-      return;
+      const react = () => {
+        if (reaction) send(params.sessionId, reaction);
+        if (reaction?.answer) answerHung(reaction.answer);
+      };
+      if (reaction?.afterMs) return setTimeout(react, reaction.afterMs);
+      return react();
     }
     case "session/prompt": {
       const text = firstText(params);
@@ -51,7 +59,7 @@ function handle(message) {
       prompted[text] = (prompted[text] ?? 0) + 1;
       send(params.sessionId, scenario);
       if (scenario.hang) return hung.push(id);
-      return setTimeout(() => write(scenario.error ? { id, error: scenario.error } : { id, result: scenario.result ?? { stopReason: "end_turn" } }), 20);
+      return setTimeout(() => write(scenario.error ? { id, error: scenario.error } : { id, result: scenario.result ?? { stopReason: "end_turn" } }), scenario.delayMs ?? 20);
     }
     case "session/resume": {
       const error = pick(config.resumeErrors ?? [], next("resume")) ?? config.resumeError;

@@ -162,8 +162,8 @@ async function scenario(spec: Spec): Promise<void> {
 }
 
 mkdirSync(fixtures, { recursive: true });
-const only = process.argv[2];
-const run = (spec: Spec) => (only && only !== spec.name ? Promise.resolve() : scenario(spec));
+const only = process.argv.slice(2);
+const run = (spec: Spec) => (only.length > 0 && !only.includes(spec.name) ? Promise.resolve() : scenario(spec));
 const init = (c: Ctx) => c.request("initialize", { clientInfo: { name: "codebot", title: "CodeBot", version: "0.1.0" } });
 const completed = (event: Json) => event.event === "notification" && event.method === "turn/completed";
 
@@ -962,70 +962,93 @@ await run({
 const lifeCapabilities = { loadSession: true, sessionCapabilities: { close: {}, resume: {} } };
 const running = (id: string) => ({ sessionUpdate: "tool_call", toolCallId: id, title: "Run", kind: "execute", status: "in_progress", rawInput: { command: "sleep 60" } });
 const itemStarted = (id: string) => (e: Json) => e.event === "notification" && e.method === "item/started" && ((e.params as Json).item as Json).id === id;
-const turnId = (started: unknown) => ((started as Json).turn as Json).id as string;
-const stopRun = (graceMs: number) => async (c: Ctx) => {
+const turnIdOf = (started: unknown) => ((started as Json).turn as Json).id as string;
+const slowTurn = { updates: [chunk("Working."), running("t1")], hang: true };
+const back = { updates: [chunk("Back.")] };
+const stopSlow = async (c: Ctx) => {
   await init(c);
   const thread = await start(c);
   const slow = await turn(c, thread, {}, "slow");
   await c.waitFor(itemStarted("t1"));
-  await c.request("turn/interrupt", { threadId: thread, turnId: turnId(slow) });
-  await quiet(turn(c, thread, {}, "next"));
-  await c.waitFor(completed, 20_000);
-  await pause(graceMs);
-  await turn(c, thread, {}, "next");
-  await done(c, 2);
+  await c.request("turn/interrupt", { threadId: thread, turnId: turnIdOf(slow) });
+  return { thread, turnId: turnIdOf(slow) };
 };
-const slowTurn = { updates: [chunk("Working."), running("t1")], hang: true };
 await run({
   name: "stop-grace-abandon",
   script: backgroundAgent,
-  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: { updates: [chunk("Back.")] } }, answerHungOn: { "session/resume": "cancelled" } },
-  run: stopRun(0),
+  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: back }, answerHungOn: { "session/resume": "cancelled" } },
+  run: async (c) => {
+    const { thread, turnId } = await stopSlow(c);
+    await quiet(turn(c, thread, {}, "next"));
+    await c.request("turn/interrupt", { threadId: thread, turnId });
+    await c.waitFor(completed, 20_000);
+    await c.request("turn/interrupt", { threadId: thread, turnId });
+    await turn(c, thread, {}, "next");
+    await done(c, 2);
+  },
 });
 await run({
   name: "stop-grace-answered",
   script: backgroundAgent,
-  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: { updates: [chunk("Back.")] } }, onCancel: [{ answer: "cancelled" }] },
-  run: stopRun(11_000),
+  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: { ...back, delayMs: 11_000 } }, onCancel: [{ answer: "cancelled" }] },
+  run: async (c) => {
+    const { thread } = await stopSlow(c);
+    await done(c, 1);
+    await turn(c, thread, {}, "next");
+    await c.waitFor(() => c.events.filter(completed).length >= 2, 20_000);
+  },
 });
 await run({
   name: "stop-grace-load",
   script: backgroundAgent,
   agent: {
     capabilities: { loadSession: true, sessionCapabilities: { close: {} } },
-    prompts: { slow: slowTurn, next: { updates: [chunk("Back.")] } },
+    prompts: { slow: slowTurn, next: back },
     loads: [{ updates: [{ sessionUpdate: "user_message_chunk", content: { type: "text", text: "slow" } }, chunk("Working.")] }],
     answerHungOn: { "session/close": "cancelled" },
   },
-  run: stopRun(0),
+  run: async (c) => {
+    const { thread } = await stopSlow(c);
+    await c.waitFor(completed, 20_000);
+    await turn(c, thread, {}, "next");
+    await done(c, 2);
+  },
 });
-const active = { code: -32602, message: "Session is already active" };
+const stillActive = { code: -32602, message: "Session is already active" };
+const stopThenNext = async (c: Ctx) => {
+  const { thread } = await stopSlow(c);
+  await c.waitFor(completed, 20_000);
+  await quiet(turn(c, thread, {}, "next"));
+  await pause(300);
+};
 await run({
   name: "stop-grace-still-active",
   script: backgroundAgent,
-  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: { updates: [chunk("Back.")] } }, resumeErrors: [active, null], answerHungOn: { "session/close": "cancelled" } },
-  run: stopRun(0),
+  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: back }, resumeErrors: [stillActive, null], answerHungOn: { "session/close": "cancelled" } },
+  run: stopThenNext,
 });
 await run({
   name: "stop-grace-still-busy",
   script: backgroundAgent,
-  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: { updates: [chunk("Back.")] } }, resumeErrors: [active] },
-  run: async (c) => {
-    await init(c);
-    const thread = await start(c);
-    const slow = await turn(c, thread, {}, "slow");
-    await c.waitFor(itemStarted("t1"));
-    await c.request("turn/interrupt", { threadId: thread, turnId: turnId(slow) });
-    await c.waitFor(completed, 20_000);
-    await quiet(turn(c, thread, {}, "next"));
-    await pause(300);
-  },
+  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: back }, resumeErrors: [stillActive] },
+  run: stopThenNext,
 });
 await run({
   name: "stop-grace-still-kept",
   script: backgroundAgent,
-  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: { updates: [chunk("Back.")] } }, resumeErrors: [active], onCancel: [{}, { answer: "cancelled" }] },
-  run: stopRun(0),
+  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn, next: back }, resumeErrors: [stillActive], onCancel: [{}, { answer: "cancelled" }] },
+  run: stopThenNext,
+});
+const askLater = { afterMs: 11_000, requests: [{ method: "session/request_permission", params: { toolCall: { toolCallId: "t9", title: "Run", kind: "execute", status: "pending" }, options: [{ optionId: "yes", name: "Allow", kind: "allow_once" }, { optionId: "no", name: "Deny", kind: "reject_once" }] } }] };
+await run({
+  name: "stop-grace-asks-after",
+  script: backgroundAgent,
+  agent: { capabilities: lifeCapabilities, prompts: { slow: slowTurn }, onCancel: [askLater] },
+  run: async (c) => {
+    await stopSlow(c);
+    await c.waitFor(completed, 20_000);
+    await pause(2_500);
+  },
 });
 const failedRead = (id: string) => [
   { sessionUpdate: "tool_call", toolCallId: id, title: "Read", kind: "read", status: "in_progress", rawInput: { path: "a.txt" } },
@@ -1036,7 +1059,7 @@ await run({
   script: backgroundAgent,
   agent: {
     capabilities: lifeCapabilities,
-    prompts: { loop: { updates: ["r1", "r2", "r3", "r4", "r5"].flatMap(failedRead), hang: true }, next: { updates: [chunk("Back.")] } },
+    prompts: { loop: { updates: ["r1", "r2", "r3", "r4", "r5"].flatMap(failedRead), hang: true }, next: back },
     answerHungOn: { "session/resume": "cancelled" },
   },
   run: async (c) => {
@@ -1048,24 +1071,24 @@ await run({
     await done(c, 2);
   },
 });
-const usage = { inputTokens: 5, outputTokens: 0, totalTokens: 5 };
+const promptUsage = { inputTokens: 5, outputTokens: 0, totalTokens: 5 };
 await run({
   name: "cancelled-unstarted",
   script: backgroundAgent,
-  agent: { capabilities: lifeCapabilities, prompts: { hi: [{ result: { stopReason: "cancelled", usage } }, { updates: [chunk("Hi.")] }] } },
+  agent: { capabilities: lifeCapabilities, prompts: { hi: [{ result: { stopReason: "cancelled", usage: promptUsage } }, { updates: [chunk("Hi.")] }] } },
   run: staleRun,
 });
 await run({
   name: "cancelled-unstarted-twice",
   script: backgroundAgent,
-  agent: { capabilities: lifeCapabilities, prompts: { hi: [{ result: { stopReason: "cancelled", usage } }, { result: { stopReason: "cancelled" } }] } },
+  agent: { capabilities: lifeCapabilities, prompts: { hi: [{ result: { stopReason: "cancelled", usage: promptUsage } }, { result: { stopReason: "cancelled" } }] } },
   run: staleRun,
 });
 await run({
   name: "stall-abandon",
   script: backgroundAgent,
   options: { turnStallMs: 1500 },
-  agent: { capabilities: lifeCapabilities, prompts: { slow: { hang: true }, next: { updates: [chunk("Back.")] } }, answerHungOn: { "session/resume": "cancelled" } },
+  agent: { capabilities: lifeCapabilities, prompts: { slow: { hang: true }, next: back }, answerHungOn: { "session/resume": "cancelled" } },
   run: async (c) => {
     await init(c);
     const thread = await start(c);
@@ -1074,5 +1097,36 @@ await run({
     await turn(c, thread, {}, "next");
     await done(c, 2);
   },
+});
+const hermes = customAgentFlavor("hermes");
+const hermesInfo = { name: "hermes-agent", version: "0.30.0" };
+const lost = (details: string) => ({ error: { code: -32603, message: "Internal error", data: { details } } });
+await run({
+  name: "lost-turn-resent",
+  script: backgroundAgent,
+  flavor: hermes,
+  agent: { agentInfo: hermesInfo, capabilities: lifeCapabilities, prompts: { hi: [lost("unknown_execution: the gateway restarted (nothing was submitted)"), { updates: [chunk("Hi.")] }] } },
+  run: staleRun,
+});
+await run({
+  name: "lost-turn-submitted",
+  script: backgroundAgent,
+  flavor: hermes,
+  agent: { agentInfo: hermesInfo, capabilities: lifeCapabilities, prompts: { hi: [lost("unknown_execution: the gateway restarted"), { updates: [chunk("Hi.")] }] } },
+  run: staleRun,
+});
+await run({
+  name: "lost-turn-discard-fails",
+  script: backgroundAgent,
+  flavor: hermes,
+  agent: { agentInfo: hermesInfo, capabilities: lifeCapabilities, discardExit: 3, prompts: { hi: [lost("unknown_execution: the gateway restarted (nothing was submitted)"), { updates: [chunk("Hi.")] }] } },
+  run: staleRun,
+});
+await run({
+  name: "lost-turn-twice",
+  script: backgroundAgent,
+  flavor: hermes,
+  agent: { agentInfo: hermesInfo, capabilities: lifeCapabilities, prompts: { hi: [lost("unknown_execution: the gateway restarted (nothing was submitted)")] } },
+  run: staleRun,
 });
 process.exit(0);

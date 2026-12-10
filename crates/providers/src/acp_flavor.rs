@@ -365,6 +365,8 @@ pub mod text {
     pub const GROK_SERVICE_FAILURE: &str = "The Grok service is busy or has an error. Try again in a few minutes, or choose another model.";
     pub const ACP_SIGN_IN_LOST: &str = "{provider} lost its sign-in, so OpenBot Code ended its process. Send your message again.";
     pub const TURN_STALLED: &str = "{provider} stopped responding, so OpenBot Code ended this turn. Send the message again, or choose another model.";
+    pub const TOOL_LOOP_STOPPED: &str = "{provider} repeated a failed step many times, so OpenBot Code stopped this turn. Send the message again, or choose another model.";
+    pub const PROMPT_CANCELLED: &str = "{provider} cancelled this message before it started. Send the message again.";
     pub const NO_MODELS: &str = "ACP CLI did not advertise any ACP models. OpenBot Code will not guess a fallback model.";
     pub const MODEL_NOT_OFFERED: &str = "{provider} does not offer {model} now. Choose another model for this agent, then try again.";
     pub const SETTINGS_TIMED_OUT: &str = "{provider} did not answer in time. Try again in a moment.";
@@ -554,6 +556,10 @@ pub fn failure_cause(flavor: Flavor, error: &FlavorError, answer: &str) -> Optio
         }
         _ => None,
     }
+}
+
+pub fn has_lost_turns(flavor: Flavor) -> bool {
+    is_hermes(flavor)
 }
 
 /// `lostTurns` of Hermes: (refusal regex hit, unsent regex hit) for a text.

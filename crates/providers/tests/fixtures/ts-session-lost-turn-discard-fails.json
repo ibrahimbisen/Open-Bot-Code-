@@ -1,0 +1,70 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "6c3e2e00-8a79-48ec-a941-5002a6f5bfa9",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "6c3e2e00-8a79-48ec-a941-5002a6f5bfa9",
+    "message": "RequestError: Internal error: unknown_execution: the gateway restarted (nothing was submitted)",
+    "causeCode": "provider_internal_error"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "6c3e2e00-8a79-48ec-a941-5002a6f5bfa9",
+     "status": "failed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "6c3e2e00-8a79-48ec-a941-5002a6f5bfa9",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

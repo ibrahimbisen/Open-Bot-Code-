@@ -1,0 +1,169 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "be6246e2-2277-4e0e-86ea-c85a2a57b96c",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "be6246e2-2277-4e0e-86ea-c85a2a57b96c",
+    "item": {
+     "id": "be6246e2-2277-4e0e-86ea-c85a2a57b96c:assistant",
+     "type": "agentMessage",
+     "phase": "commentary",
+     "text": "Working."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "be6246e2-2277-4e0e-86ea-c85a2a57b96c",
+    "item": {
+     "id": "t1",
+     "type": "toolCall",
+     "name": "Run",
+     "toolKind": "execute",
+     "status": "in_progress",
+     "arguments": {
+      "command": "sleep 60"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "be6246e2-2277-4e0e-86ea-c85a2a57b96c",
+    "item": {
+     "id": "t1",
+     "type": "toolCall",
+     "name": "Run",
+     "toolKind": "execute",
+     "status": "interrupted",
+     "arguments": {
+      "command": "sleep 60"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "be6246e2-2277-4e0e-86ea-c85a2a57b96c",
+     "status": "interrupted"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "049c6013-8179-429a-8a56-d79472f20f96",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "049c6013-8179-429a-8a56-d79472f20f96",
+    "item": {
+     "id": "049c6013-8179-429a-8a56-d79472f20f96:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Back."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "049c6013-8179-429a-8a56-d79472f20f96",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "be6246e2-2277-4e0e-86ea-c85a2a57b96c",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "049c6013-8179-429a-8a56-d79472f20f96",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

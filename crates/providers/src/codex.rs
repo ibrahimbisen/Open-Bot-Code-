@@ -38,6 +38,8 @@ pub enum ClientError {
     History(String),
     #[error("{0} is in a turn that it started itself.")]
     TurnActive(String),
+    #[error("{0} still finishes a stopped turn. Try again in a moment.")]
+    AcpSessionBusy(String),
 }
 
 /// What the app layer sees. Same four streams as the TS `ClientEvents`.

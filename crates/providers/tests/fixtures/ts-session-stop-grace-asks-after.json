@@ -1,0 +1,115 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "04cd5bd1-49c4-4864-a593-dd225410c781",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "04cd5bd1-49c4-4864-a593-dd225410c781",
+    "item": {
+     "id": "04cd5bd1-49c4-4864-a593-dd225410c781:assistant",
+     "type": "agentMessage",
+     "phase": "commentary",
+     "text": "Working."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "04cd5bd1-49c4-4864-a593-dd225410c781",
+    "item": {
+     "id": "t1",
+     "type": "toolCall",
+     "name": "Run",
+     "toolKind": "execute",
+     "status": "in_progress",
+     "arguments": {
+      "command": "sleep 60"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "04cd5bd1-49c4-4864-a593-dd225410c781",
+    "item": {
+     "id": "t1",
+     "type": "toolCall",
+     "name": "Run",
+     "toolKind": "execute",
+     "status": "interrupted",
+     "arguments": {
+      "command": "sleep 60"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "04cd5bd1-49c4-4864-a593-dd225410c781",
+     "status": "interrupted"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "04cd5bd1-49c4-4864-a593-dd225410c781",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {}
+  }
+ ]
+}

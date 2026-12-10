@@ -1,0 +1,128 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "897e5c61-2276-4da5-8851-3c37c97738a8",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "diagnostic",
+   "message": "fake sent nothing for 1501 ms; ending turn 897e5c61-2276-4da5-8851-3c37c97738a8."
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "897e5c61-2276-4da5-8851-3c37c97738a8",
+    "message": "fake stopped responding, so OpenBot Code ended this turn. Send the message again, or choose another model.",
+    "causeCode": "stalled"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "897e5c61-2276-4da5-8851-3c37c97738a8",
+     "status": "failed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "29c8612e-dfa4-4622-9c11-21b6afe40e1b",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "29c8612e-dfa4-4622-9c11-21b6afe40e1b",
+    "item": {
+     "id": "29c8612e-dfa4-4622-9c11-21b6afe40e1b:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Back."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "29c8612e-dfa4-4622-9c11-21b6afe40e1b",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "897e5c61-2276-4da5-8851-3c37c97738a8",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "29c8612e-dfa4-4622-9c11-21b6afe40e1b",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

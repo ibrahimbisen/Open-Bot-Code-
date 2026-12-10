@@ -181,10 +181,8 @@ impl TurnMapper {
         self.stopped = true;
     }
 
-    /// True after five identical tool failures in a row: the caller must cancel and fail the turn
-    /// (`error.agent.toolLoopStopped`).
-    pub fn tool_loop_detected(&self) -> bool {
-        self.tool_loop
+    pub fn take_tool_loop(&mut self) -> bool {
+        std::mem::take(&mut self.tool_loop)
     }
 
     /// True when the agent cancelled before it showed anything: the caller sends the prompt again.
@@ -658,15 +656,31 @@ impl TurnMapper {
     }
 
     /// The agent sent nothing for too long: end the turn as failed with cause `stalled`.
-    pub fn finish_stalled(&mut self) -> Vec<Notification> {
+    pub fn finish_abandoned(&mut self, status: &str, error: Option<String>, cause: Option<&'static str>) -> Vec<Notification> {
         let mut out = Vec::new();
         if self.completing {
             return out;
         }
-        self.failure_cause = Some("stalled");
-        let message = text::with_provider(text::TURN_STALLED, &self.options.label);
+        if cause.is_some() {
+            self.failure_cause = cause;
+        }
+        self.abandoned = true;
+        self.complete_turn(status, error.map(TurnError::Text), &mut out);
+        out
+    }
+
+    pub fn finish_failed(&mut self, message: String, cause: &'static str) -> Vec<Notification> {
+        let mut out = Vec::new();
+        if self.completing {
+            return out;
+        }
+        self.failure_cause = Some(cause);
         self.complete_turn("failed", Some(TurnError::Text(message)), &mut out);
         out
+    }
+
+    pub fn answer_optional(&self) -> bool {
+        self.options.answer_optional
     }
 
     fn report_prompt_usage(&self, response: &Value, out: &mut Vec<Notification>) {

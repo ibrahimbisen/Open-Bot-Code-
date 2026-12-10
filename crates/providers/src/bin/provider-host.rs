@@ -61,7 +61,7 @@ fn error_json(error: &ClientError) -> Value {
         _ => Value::Null,
     };
     let kind = match error {
-        ClientError::SessionBusy => "sessionBusy",
+        ClientError::SessionBusy | ClientError::AcpSessionBusy(_) => "sessionBusy",
         ClientError::NotRunning(_) => "notRunning",
         ClientError::TurnActive(_) => "turnActive",
         ClientError::Rpc(RpcError::ProcessExit { .. }) => "exit",
@@ -267,6 +267,15 @@ fn open(params: &Value, clients: &Clients, out: &Out) -> Result<Value, Value> {
     Ok(Value::Null)
 }
 
+async fn close(client: Handle) {
+    match client {
+        Handle::Codex(c) => c.stop().await,
+        Handle::Acp(c) => c.stop().await,
+        Handle::Facade(c) => c.close().await,
+        Handle::Pipe(c) => c.stop().await,
+    }
+}
+
 async fn handle(op: &str, params: Value, clients: Clients, out: Out) -> Result<Value, Value> {
     if op == "open" {
         return open(&params, &clients, &out);
@@ -278,14 +287,16 @@ async fn handle(op: &str, params: Value, clients: Clients, out: Out) -> Result<V
     let e = |x: ClientError| error_json(&x);
     match (op, client) {
         ("stop" | "close", client) => {
-            match &client {
-                Handle::Codex(c) => c.stop().await,
-                Handle::Acp(c) => c.stop().await,
-                Handle::Facade(c) => c.stop().await,
-                Handle::Pipe(c) => c.stop().await,
-            }
             if op == "close" {
+                close(client).await;
                 clients.lock().unwrap().remove(text(&params, "client"));
+            } else {
+                match &client {
+                    Handle::Codex(c) => c.stop().await,
+                    Handle::Acp(c) => c.stop().await,
+                    Handle::Facade(c) => c.stop().await,
+                    Handle::Pipe(c) => c.stop().await,
+                }
             }
             Ok(Value::Null)
         }
@@ -385,6 +396,9 @@ async fn main() {
     let writer = tokio::spawn(async move {
         let mut stdout = tokio::io::stdout();
         while let Some(value) = out_rx.recv().await {
+            if value.is_null() {
+                break;
+            }
             if stdout.write_all(format!("{value}\n").as_bytes()).await.is_err() || stdout.flush().await.is_err() {
                 break;
             }
@@ -431,20 +445,16 @@ async fn main() {
             let _ = out.send(reply);
         });
     }
-    // stdin closed or shutdown: stop every CLI (each stop is bounded), then leave.
     std::thread::spawn(|| {
         std::thread::sleep(Duration::from_secs(15));
         std::process::exit(0);
     });
     let all: Vec<Handle> = clients.lock().unwrap().drain().map(|(_, h)| h).collect();
-    for client in all {
-        match client {
-            Handle::Codex(c) => c.stop().await,
-            Handle::Acp(c) => c.stop().await,
-            Handle::Facade(c) => c.stop().await,
-            Handle::Pipe(c) => c.stop().await,
-        }
+    let stopping: Vec<_> = all.into_iter().map(|client| tokio::spawn(close(client))).collect();
+    for stop in stopping {
+        let _ = stop.await;
     }
+    let _ = out_tx.send(Value::Null);
     drop(out_tx);
     let _ = tokio::time::timeout(Duration::from_secs(2), writer).await;
     std::process::exit(0);

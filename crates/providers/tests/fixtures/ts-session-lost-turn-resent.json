@@ -1,0 +1,74 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "3ed5efea-1c19-4328-bd71-1382c22a0717",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "3ed5efea-1c19-4328-bd71-1382c22a0717",
+    "item": {
+     "id": "3ed5efea-1c19-4328-bd71-1382c22a0717:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Hi."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "3ed5efea-1c19-4328-bd71-1382c22a0717",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "3ed5efea-1c19-4328-bd71-1382c22a0717",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

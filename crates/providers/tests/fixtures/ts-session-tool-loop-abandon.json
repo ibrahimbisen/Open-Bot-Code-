@@ -1,0 +1,319 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r1",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "in_progress",
+     "arguments": {
+      "path": "a.txt"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r1",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "failed",
+     "arguments": {
+      "path": "a.txt"
+     },
+     "result": {
+      "error": "denied"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r2",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "in_progress",
+     "arguments": {
+      "path": "a.txt"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r2",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "failed",
+     "arguments": {
+      "path": "a.txt"
+     },
+     "result": {
+      "error": "denied"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r3",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "in_progress",
+     "arguments": {
+      "path": "a.txt"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r3",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "failed",
+     "arguments": {
+      "path": "a.txt"
+     },
+     "result": {
+      "error": "denied"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r4",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "in_progress",
+     "arguments": {
+      "path": "a.txt"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r4",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "failed",
+     "arguments": {
+      "path": "a.txt"
+     },
+     "result": {
+      "error": "denied"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r5",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "in_progress",
+     "arguments": {
+      "path": "a.txt"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "item": {
+     "id": "r5",
+     "type": "toolCall",
+     "name": "Read",
+     "toolKind": "read",
+     "status": "failed",
+     "arguments": {
+      "path": "a.txt"
+     },
+     "result": {
+      "error": "denied"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+    "message": "fake repeated a failed step many times, so OpenBot Code stopped this turn. Send the message again, or choose another model.",
+    "causeCode": "turn_limit"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+     "status": "failed"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "b0688998-aab1-478c-b153-19f61d4990cc",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "b0688998-aab1-478c-b153-19f61d4990cc",
+    "item": {
+     "id": "b0688998-aab1-478c-b153-19f61d4990cc:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Back."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "b0688998-aab1-478c-b153-19f61d4990cc",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "0d5ac8ef-b850-4bcf-bdfb-5cb47b9ebeba",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "b0688998-aab1-478c-b153-19f61d4990cc",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,186 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "6d9ff598-d11e-48aa-8ab7-c64d13639eb7",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "6d9ff598-d11e-48aa-8ab7-c64d13639eb7",
+    "item": {
+     "id": "6d9ff598-d11e-48aa-8ab7-c64d13639eb7:assistant",
+     "type": "agentMessage",
+     "phase": "commentary",
+     "text": "Working."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/started",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "6d9ff598-d11e-48aa-8ab7-c64d13639eb7",
+    "item": {
+     "id": "t1",
+     "type": "toolCall",
+     "name": "Run",
+     "toolKind": "execute",
+     "status": "in_progress",
+     "arguments": {
+      "command": "sleep 60"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "6d9ff598-d11e-48aa-8ab7-c64d13639eb7",
+    "item": {
+     "id": "t1",
+     "type": "toolCall",
+     "name": "Run",
+     "toolKind": "execute",
+     "status": "interrupted",
+     "arguments": {
+      "command": "sleep 60"
+     }
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "6d9ff598-d11e-48aa-8ab7-c64d13639eb7",
+     "status": "interrupted"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "4e9862aa-a3ef-46d1-9b38-0f219c577e0d",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "item/completed",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "4e9862aa-a3ef-46d1-9b38-0f219c577e0d",
+    "item": {
+     "id": "4e9862aa-a3ef-46d1-9b38-0f219c577e0d:assistant",
+     "type": "agentMessage",
+     "phase": "final_answer",
+     "text": "Back."
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "4e9862aa-a3ef-46d1-9b38-0f219c577e0d",
+     "status": "completed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "6d9ff598-d11e-48aa-8ab7-c64d13639eb7",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "turn/start",
+   "ok": false,
+   "error": "The ACP thread already has an active turn."
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "turn/interrupt",
+   "ok": true,
+   "result": {
+    "turnActive": false
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "4e9862aa-a3ef-46d1-9b38-0f219c577e0d",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}

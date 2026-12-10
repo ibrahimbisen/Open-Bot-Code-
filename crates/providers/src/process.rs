@@ -53,7 +53,7 @@ pub fn cli_spawn_target(executable: &str, argv: &[String], platform: Platform, c
     }
 }
 
-fn batch_argument(argument: &str) -> String {
+pub fn batch_argument(argument: &str) -> String {
     static SAFE: OnceLock<Regex> = OnceLock::new();
     let safe = SAFE.get_or_init(|| Regex::new(r"^[\w\-.,/:=@+\\]+$").unwrap());
     if safe.is_match(argument) {

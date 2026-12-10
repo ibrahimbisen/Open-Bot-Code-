@@ -48,7 +48,10 @@ use crate::rpc::RpcError;
 
 mod apply;
 mod background;
+mod lifecycle;
 mod stale;
+
+pub use lifecycle::{RunCommand, SESSION_ID_ARGUMENT};
 
 /// Default time without any agent message before a turn is ended (`ACP_TURN_STALL_MS`).
 const DEFAULT_TURN_STALL: Duration = Duration::from_secs(5 * 60);
@@ -107,6 +110,8 @@ pub struct FacadeOptions {
     pub background_poll: Duration,
     pub background_quiet: Duration,
     pub background_watch: Duration,
+    pub stop_grace: Duration,
+    pub lost_turns_command: Option<RunCommand>,
 }
 
 impl Default for FacadeOptions {
@@ -134,6 +139,8 @@ impl Default for FacadeOptions {
             background_poll: Duration::from_secs(2),
             background_quiet: Duration::from_secs(15),
             background_watch: Duration::from_secs(30 * 60),
+            stop_grace: Duration::from_secs(10),
+            lost_turns_command: None,
         }
     }
 }
@@ -224,6 +231,9 @@ struct Thread {
     background_updated_at: Option<Value>,
     background_skip_until: Option<Instant>,
     background_replay: Option<tokio::sync::watch::Receiver<bool>>,
+    needs_resume: bool,
+    abandoned_turn: bool,
+    open_prompts: usize,
 }
 
 /// A thread released while idle (`IdleThreadPool` snapshot): enough to open the session again.
@@ -262,7 +272,8 @@ struct Inner {
     account: Mutex<Option<Value>>,
     /// State shared by the config writes of all threads (`AcpConfiguration` fields).
     config: Mutex<apply::SharedConfig>,
-    out: mpsc::UnboundedSender<FacadeEvent>,
+    out: Mutex<Option<mpsc::UnboundedSender<FacadeEvent>>>,
+    closed: tokio_util::sync::CancellationToken,
     barrier: mpsc::UnboundedSender<oneshot::Sender<()>>,
     next_request: AtomicU64,
     /// `#lastTurnStartedAt`: turn start times rise by at least a millisecond.
@@ -281,6 +292,7 @@ struct Inner {
     background_replays: Mutex<HashMap<String, (u64, Vec<Value>)>>,
     background_token: AtomicU64,
     opening_turns: Mutex<HashMap<String, usize>>,
+    reopening: tokio::sync::Mutex<()>,
 }
 
 #[derive(Clone)]
@@ -348,7 +360,8 @@ impl AcpFacade {
             contexts: Mutex::new(crate::acp_context::TurnContext::new()),
             redactor: crate::acp_context::Redactor::new(),
             pending: Mutex::new(HashMap::new()),
-            out,
+            out: Mutex::new(Some(out)),
+            closed: tokio_util::sync::CancellationToken::new(),
             barrier,
             next_request: AtomicU64::new(1),
             last_turn_started: Mutex::new(0.0),
@@ -363,6 +376,7 @@ impl AcpFacade {
             background_replays: Mutex::new(HashMap::new()),
             background_token: AtomicU64::new(1),
             opening_turns: Mutex::new(HashMap::new()),
+            reopening: tokio::sync::Mutex::new(()),
         });
         let facade = AcpFacade { inner };
         facade.pump(events, barrier_rx);
@@ -371,10 +385,12 @@ impl AcpFacade {
 
     fn pump(&self, mut events: mpsc::UnboundedReceiver<AcpEvent>, mut barrier: mpsc::UnboundedReceiver<oneshot::Sender<()>>) {
         let facade = self.clone();
+        let closed = self.inner.closed.clone();
         tokio::spawn(async move {
             loop {
                 let event = tokio::select! {
                     biased;
+                    _ = closed.cancelled() => break,
                     Some(ack) = barrier.recv() => {
                         while let Ok(event) = events.try_recv() {
                             facade.handle(event);
@@ -391,7 +407,9 @@ impl AcpFacade {
     }
 
     fn emit(&self, event: FacadeEvent) {
-        let _ = self.inner.out.send(event);
+        if let Some(out) = self.inner.out.lock().unwrap().as_ref() {
+            let _ = out.send(event);
+        }
     }
 
     /// Events of one thread's turn: a failed turn or a compaction makes the instructions and the turn context
@@ -960,6 +978,12 @@ impl AcpFacade {
         *self.inner.initialization.lock().unwrap() = None;
     }
 
+    pub async fn close(&self) {
+        self.stop().await;
+        self.inner.closed.cancel();
+        self.inner.out.lock().unwrap().take();
+    }
+
     /// `readUsageText`: ask the agent `prompt` in a private session (not a thread of the app) and return its
     /// answer text, trimmed; `None` while signed out or when the agent said nothing. The app redacts the text.
     pub async fn read_usage_text(&self, prompt: &str) -> Result<Option<String>, ClientError> {
@@ -1138,6 +1162,9 @@ impl AcpFacade {
             background_updated_at: None,
             background_skip_until: None,
             background_replay: None,
+            needs_resume: false,
+            abandoned_turn: false,
+            open_prompts: 0,
         }))
     }
 

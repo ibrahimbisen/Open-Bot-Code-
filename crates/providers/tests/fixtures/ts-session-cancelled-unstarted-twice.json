@@ -1,0 +1,84 @@
+{
+ "events": [
+  {
+   "event": "notification",
+   "method": "codebot/sessionSettings/updated",
+   "params": {
+    "threadId": "s-2",
+    "options": []
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/started",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "9f3af4f6-94aa-4b45-8d50-38b1170745d5",
+     "status": "inProgress"
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "codebot/usage",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "9f3af4f6-94aa-4b45-8d50-38b1170745d5",
+    "promptId": "1b63cfbc-f7bf-42e1-bd34-747b9255bcfa",
+    "usage": {
+     "inputTokens": 5,
+     "outputTokens": 0,
+     "totalTokens": 5
+    }
+   }
+  },
+  {
+   "event": "notification",
+   "method": "error",
+   "params": {
+    "threadId": "s-2",
+    "turnId": "9f3af4f6-94aa-4b45-8d50-38b1170745d5",
+    "message": "fake cancelled this message before it started. Send the message again.",
+    "causeCode": "cancelled"
+   }
+  },
+  {
+   "event": "notification",
+   "method": "turn/completed",
+   "params": {
+    "threadId": "s-2",
+    "turn": {
+     "id": "9f3af4f6-94aa-4b45-8d50-38b1170745d5",
+     "status": "failed"
+    }
+   }
+  }
+ ],
+ "results": [
+  {
+   "method": "initialize",
+   "ok": true,
+   "result": {}
+  },
+  {
+   "method": "thread/start",
+   "ok": true,
+   "result": {
+    "thread": {
+     "id": "s-2"
+    }
+   }
+  },
+  {
+   "method": "turn/start",
+   "ok": true,
+   "result": {
+    "turn": {
+     "id": "9f3af4f6-94aa-4b45-8d50-38b1170745d5",
+     "status": "inProgress"
+    }
+   }
+  }
+ ]
+}
