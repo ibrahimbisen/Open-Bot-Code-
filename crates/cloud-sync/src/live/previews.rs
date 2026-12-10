@@ -94,7 +94,7 @@ pub fn preview_headers() -> Vec<(String, String)> {
 }
 
 /// `/^\s*<!doctype[^>]*>/iu`: the length in bytes of the doctype at the start, if there is one.
-fn doctype_length(html: &str) -> usize {
+pub fn doctype_length(html: &str) -> usize {
     let start = html.len() - js::trim_start(html).len();
     let rest = &html[start..];
     let Some(head) = rest.get(..9) else { return 0 };

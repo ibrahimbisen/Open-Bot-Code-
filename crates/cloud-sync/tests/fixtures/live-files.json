@@ -1,0 +1,176 @@
+{
+  "files": [
+    ["", false, false, "page", null, null, null],
+    ["<p>page</p>", false, false, "page", null, null, null],
+    ["<p>doc</p><div id=\"cloudsync-live-state\" hidden></div>", false, true, "page", null, null, null],
+    [
+      "<p>app</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{},\"v\":1}</script>\n",
+      true,
+      false,
+      "app",
+      "<p>app</p>",
+      [],
+      0
+    ],
+    [
+      "<!doctype html><p>app</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"9\":\"nine\",\"10\":\"ten\",\"a\":\"\\u003c\\/script>\\u003c!--\",\"b\":\"2\",\"é\":\"😀\",\"nested\":\"{\\\"x\\\":[1,2,{\\\"y\\\":null}],\\\"z\\\":\\\"w\\\"}\"},\"v\":1}</script>\n",
+      true,
+      false,
+      "app",
+      "<!doctype html><p>app</p>",
+      [
+        ["9", "nine"],
+        ["10", "ten"],
+        ["a", "</script><!--"],
+        ["b", "2"],
+        ["é", "😀"],
+        ["nested", "{\"x\":[1,2,{\"y\":null}],\"z\":\"w\"}"]
+      ],
+      68
+    ],
+    [
+      "<p>a</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"k\":\"v\"},\"v\":1}</script>\n\r\ntrailing html",
+      true,
+      false,
+      "app",
+      "<p>a</p>\r\ntrailing html",
+      [["k", "v"]],
+      2
+    ],
+    [
+      "<p>a</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"k\":\"v\"},\"v\":1}</script>\n\n",
+      true,
+      false,
+      "app",
+      "<p>a</p>",
+      [["k", "v"]],
+      2
+    ],
+    [
+      "<p>a</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"k\":\"v\"},\"v\":2}</script>\n",
+      true,
+      false,
+      "unreadable",
+      "<p>a</p>",
+      null,
+      null
+    ],
+    [
+      "<p>a</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"k\":\"v\"},\"v\":\"1\"}</script>\n",
+      true,
+      false,
+      "unreadable",
+      "<p>a</p>",
+      null,
+      null
+    ],
+    [
+      "<p>a</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"k\":\"v\"}}</script>\n",
+      true,
+      false,
+      "app",
+      "<p>a</p>",
+      [["k", "v"]],
+      2
+    ],
+    [
+      "<p>a</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"k\":{\"deep\":[1,2.50,true]},\"n\":12e2},\"v\":1}</script>\n",
+      true,
+      false,
+      "app",
+      "<p>a</p>",
+      [["k", "{\"deep\":[1,2.50,true]}"], ["n", "12e2"]],
+      28
+    ],
+    [
+      "<p>a</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":[1],\"v\":1}</script>\n",
+      true,
+      false,
+      "unreadable",
+      "<p>a</p>",
+      null,
+      null
+    ],
+    [
+      "<p>a</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">not json</script>\n",
+      true,
+      false,
+      "unreadable",
+      "<p>a</p>",
+      null,
+      null
+    ],
+    [
+      "<p>a</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"k\":\"v\",\"k\":\"w\"},\"v\":1}</script>\n",
+      true,
+      false,
+      "app",
+      "<p>a</p>",
+      [["k", "v"]],
+      2
+    ],
+    [
+      "<p>one</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"a\":\"1\"},\"v\":1}</script>\n<p>two</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"b\":\"2\"},\"v\":1}</script>\n",
+      true,
+      false,
+      "app",
+      "<p>one</p>\n<!-- CloudSync Live App 1 -->\n<script type=\"application/json\" id=\"cloudsync-live-app\">{\"storage\":{\"a\":\"1\"},\"v\":1}</script>\n<p>two</p>",
+      [["b", "2"]],
+      2
+    ]
+  ],
+  "merges": [
+    [[["a", "1"], ["b", "2"]], [["a", "1"], ["b", "3"]], [["a", "4"], ["b", "2"]], [["a", "4"], ["b", "3"]], false],
+    [[["a", "1"]], [["a", "2"]], [["a", "3"]], [["a", "2"]], false],
+    [[["a", "1"], ["b", "1"]], [["b", "1"]], [["a", "1"], ["b", "2"], ["c", "3"]], [["b", "2"], ["c", "3"]], false],
+    [[["a", "1"]], [["a", "1"], ["new", "local"]], [["new", "remote"]], [["new", "local"]], false],
+    [
+      [["s", "{\"x\":1,\"y\":2,\"z\":[1]}"]],
+      [["s", "{\"x\":5,\"y\":2,\"z\":[1]}"]],
+      [["s", "{\"x\":1,\"y\":7,\"z\":[1,2]}"]],
+      [["s", "{\"x\":5,\"y\":7,\"z\":[1,2]}"]],
+      false
+    ],
+    [
+      [["s", "{\"list\":[1,2,3]}"]],
+      [["s", "{\"list\":[1,2,3,4]}"]],
+      [["s", "{\"list\":[0,1,2,3]}"]],
+      [["s", "{\"list\":[0,1,2,3,4]}"]],
+      false
+    ],
+    [
+      [["s", "{\"a\":{\"b\":1}}"]],
+      [["s", "{\"a\":{\"b\":1,\"c\":2}}"]],
+      [["s", "{\"a\":null}"]],
+      [["s", "{\"a\":{\"b\":1,\"c\":2}}"]],
+      false
+    ],
+    [[["t", "plain"]], [["t", "plain local"]], [["t", "plain remote"]], [["t", "plain local"]], false],
+    [[], [["x", "1"]], [["x", "1"]], [["x", "1"]], true],
+    [[["d", "1"]], [], [["d", "2"]], [["d", "2"]], false],
+    [[["n", "1.0"]], [["n", "1"]], [["n", "1.00"]], [["n", "1"]], true]
+  ],
+  "decoded": [
+    [[104, 105], "hi"],
+    [[239, 187, 191, 97], "a"],
+    [[255, 254, 97, 0], "a"],
+    [[195, 169, 255, 65], "Ã©ÿA"],
+    [
+      [
+        60, 109, 101, 116, 97, 32, 99, 104, 97, 114, 115, 101, 116, 61, 34, 119, 105, 110, 100, 111, 119, 115, 45, 49,
+        50, 53, 50, 34, 62, 60, 112, 62, 147, 120, 148, 60, 47, 112, 62
+      ],
+      "<meta charset=\"windows-1252\"><p>“x”</p>"
+    ],
+    [
+      [
+        60, 109, 101, 116, 97, 32, 104, 116, 116, 112, 45, 101, 113, 117, 105, 118, 61, 34, 67, 111, 110, 116, 101, 110,
+        116, 45, 84, 121, 112, 101, 34, 32, 99, 111, 110, 116, 101, 110, 116, 61, 34, 116, 101, 120, 116, 47, 104, 116,
+        109, 108, 59, 32, 99, 104, 97, 114, 115, 101, 116, 61, 105, 115, 111, 45, 56, 56, 53, 57, 45, 50, 34, 62, 60,
+        112, 62, 177, 60, 47, 112, 62
+      ],
+      "<meta http-equiv=\"Content-Type\" content=\"text/html; charset=iso-8859-2\"><p>ą</p>"
+    ],
+    [[60, 112, 62, 99, 97, 102, 233, 60, 47, 112, 62], "<p>café</p>"]
+  ]
+}

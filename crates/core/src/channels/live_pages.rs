@@ -13,6 +13,10 @@ use codebot_cloud_sync::inputs;
 use serde_json::Value;
 use std::sync::Arc;
 
+/// The live page types for the shell's web views (`crates/tauri-shell/src/live_pages/`), which has no direct
+/// dependency on `codebot-cloud-sync`.
+pub use codebot_cloud_sync::live as api;
+
 pub const GROUP: Group = Group {
     name: "livePages",
     requests: &[

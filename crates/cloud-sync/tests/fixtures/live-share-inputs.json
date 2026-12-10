@@ -1,0 +1,466 @@
+[
+  [
+    "shares",
+    [
+      [null, { "error": "Invalid live page share input." }],
+      ["x", { "error": "Invalid live page share input." }],
+      [[], { "error": "Invalid live page share input." }],
+      [{}, { "error": "path is required." }],
+      [{ "path": "/a.live" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/A.LIVE" }, { "ok": { "path": "/A.LIVE" } }],
+      [{ "path": "/dir/a.live" }, { "ok": { "path": "/dir/a.live" } }],
+      [{ "path": "a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a.txt" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/../a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/./a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "//a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a\\b.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a\u0007.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/ſ.live" }, { "ok": { "path": "/ſ.live" } }],
+      [{ "path": "" }, { "error": "path is required." }],
+      [{ "path": 5 }, { "error": "path is required." }],
+      [
+        {
+          "path": "/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x.live"
+        },
+        { "error": "path is too long." }
+      ],
+      [{ "path": "/a.live", "query": "bo" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "query": " bo " }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "query": "b" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "query": "  b  " }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "query": "" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "query": 3 }, { "ok": { "path": "/a.live" } }],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        { "ok": { "path": "/a.live" } }
+      ],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        { "ok": { "path": "/a.live" } }
+      ],
+      [{ "path": "/a.live", "query": "İİ" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "target": "user", "id": "bob", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "target": "group", "id": "team", "canEdit": false }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "target": "email", "id": "bob", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "target": "user", "id": "", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [
+        {
+          "path": "/a.live",
+          "target": "user",
+          "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "canEdit": true
+        },
+        { "ok": { "path": "/a.live" } }
+      ],
+      [{ "path": "/a.live", "target": "user", "id": "bob", "canEdit": "yes" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "target": "user", "id": "bob" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "7", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "7" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "007", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "007" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "12345678901234567890", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "12345678901234567890" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "123456789012345678901", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "123456789012345678901" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "-1", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "-1" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "1.5", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "1.5" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": 7, "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": 7 }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "٣", "canEdit": true }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.live", "shareId": "٣" }, { "ok": { "path": "/a.live" } }],
+      [{ "path": "/a.txt", "shareId": "x" }, { "error": "path must be the absolute path of a live page." }]
+    ]
+  ],
+  [
+    "people",
+    [
+      [null, { "error": "Invalid live page share input." }],
+      ["x", { "error": "Invalid live page share input." }],
+      [[], { "error": "Invalid live page share input." }],
+      [{}, { "error": "query is required." }],
+      [{ "path": "/a.live" }, { "error": "query is required." }],
+      [{ "path": "/A.LIVE" }, { "error": "query is required." }],
+      [{ "path": "/dir/a.live" }, { "error": "query is required." }],
+      [{ "path": "a.live" }, { "error": "query is required." }],
+      [{ "path": "/a.txt" }, { "error": "query is required." }],
+      [{ "path": "/../a.live" }, { "error": "query is required." }],
+      [{ "path": "/./a.live" }, { "error": "query is required." }],
+      [{ "path": "//a.live" }, { "error": "query is required." }],
+      [{ "path": "/a\\b.live" }, { "error": "query is required." }],
+      [{ "path": "/a\u0007.live" }, { "error": "query is required." }],
+      [{ "path": "/a.live" }, { "error": "query is required." }],
+      [{ "path": "/ſ.live" }, { "error": "query is required." }],
+      [{ "path": "" }, { "error": "query is required." }],
+      [{ "path": 5 }, { "error": "query is required." }],
+      [
+        {
+          "path": "/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x.live"
+        },
+        { "error": "query is required." }
+      ],
+      [{ "path": "/a.live", "query": "bo" }, { "ok": { "path": "/a.live", "query": "bo" } }],
+      [{ "path": "/a.live", "query": " bo " }, { "ok": { "path": "/a.live", "query": "bo" } }],
+      [{ "path": "/a.live", "query": "b" }, { "error": "query is too short." }],
+      [{ "path": "/a.live", "query": "  b  " }, { "error": "query is too short." }],
+      [{ "path": "/a.live", "query": "" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "query": 3 }, { "error": "query is required." }],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+          "ok": {
+            "path": "/a.live",
+            "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        }
+      ],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        { "error": "query is too long." }
+      ],
+      [{ "path": "/a.live", "query": "İİ" }, { "ok": { "path": "/a.live", "query": "İİ" } }],
+      [{ "path": "/a.live", "target": "user", "id": "bob", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "target": "group", "id": "team", "canEdit": false }, { "error": "query is required." }],
+      [{ "path": "/a.live", "target": "email", "id": "bob", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "target": "user", "id": "", "canEdit": true }, { "error": "query is required." }],
+      [
+        {
+          "path": "/a.live",
+          "target": "user",
+          "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "canEdit": true
+        },
+        { "error": "query is required." }
+      ],
+      [{ "path": "/a.live", "target": "user", "id": "bob", "canEdit": "yes" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "target": "user", "id": "bob" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "7", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "7" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "007", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "007" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "12345678901234567890", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "12345678901234567890" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "123456789012345678901", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "123456789012345678901" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "-1", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "-1" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "1.5", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "1.5" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "" }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": 7, "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": 7 }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "٣", "canEdit": true }, { "error": "query is required." }],
+      [{ "path": "/a.live", "shareId": "٣" }, { "error": "query is required." }],
+      [{ "path": "/a.txt", "shareId": "x" }, { "error": "query is required." }]
+    ]
+  ],
+  [
+    "add",
+    [
+      [null, { "error": "Invalid live page share input." }],
+      ["x", { "error": "Invalid live page share input." }],
+      [[], { "error": "Invalid live page share input." }],
+      [{}, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/A.LIVE" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/dir/a.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "a.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.txt" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/../a.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/./a.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "//a.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a\\b.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a\u0007.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/ſ.live" }, { "error": "target must be a user or a group." }],
+      [{ "path": "" }, { "error": "target must be a user or a group." }],
+      [{ "path": 5 }, { "error": "target must be a user or a group." }],
+      [
+        {
+          "path": "/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x.live"
+        },
+        { "error": "target must be a user or a group." }
+      ],
+      [{ "path": "/a.live", "query": "bo" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "query": " bo " }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "query": "b" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "query": "  b  " }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "query": "" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "query": 3 }, { "error": "target must be a user or a group." }],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        { "error": "target must be a user or a group." }
+      ],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        { "error": "target must be a user or a group." }
+      ],
+      [{ "path": "/a.live", "query": "İİ" }, { "error": "target must be a user or a group." }],
+      [
+        { "path": "/a.live", "target": "user", "id": "bob", "canEdit": true },
+        { "ok": { "path": "/a.live", "target": "user", "id": "bob", "canEdit": true } }
+      ],
+      [
+        { "path": "/a.live", "target": "group", "id": "team", "canEdit": false },
+        { "ok": { "path": "/a.live", "target": "group", "id": "team", "canEdit": false } }
+      ],
+      [
+        { "path": "/a.live", "target": "email", "id": "bob", "canEdit": true },
+        { "error": "target must be a user or a group." }
+      ],
+      [{ "path": "/a.live", "target": "user", "id": "", "canEdit": true }, { "error": "id is required." }],
+      [
+        {
+          "path": "/a.live",
+          "target": "user",
+          "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "canEdit": true
+        },
+        { "error": "id is too long." }
+      ],
+      [
+        { "path": "/a.live", "target": "user", "id": "bob", "canEdit": "yes" },
+        { "error": "canEdit must be a boolean." }
+      ],
+      [{ "path": "/a.live", "target": "user", "id": "bob" }, { "error": "canEdit must be a boolean." }],
+      [{ "path": "/a.live", "shareId": "7", "canEdit": true }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "7" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "007", "canEdit": true }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "007" }, { "error": "target must be a user or a group." }],
+      [
+        { "path": "/a.live", "shareId": "12345678901234567890", "canEdit": true },
+        { "error": "target must be a user or a group." }
+      ],
+      [{ "path": "/a.live", "shareId": "12345678901234567890" }, { "error": "target must be a user or a group." }],
+      [
+        { "path": "/a.live", "shareId": "123456789012345678901", "canEdit": true },
+        { "error": "target must be a user or a group." }
+      ],
+      [{ "path": "/a.live", "shareId": "123456789012345678901" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "-1", "canEdit": true }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "-1" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "1.5", "canEdit": true }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "1.5" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "", "canEdit": true }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": 7, "canEdit": true }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": 7 }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "٣", "canEdit": true }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.live", "shareId": "٣" }, { "error": "target must be a user or a group." }],
+      [{ "path": "/a.txt", "shareId": "x" }, { "error": "target must be a user or a group." }]
+    ]
+  ],
+  [
+    "change",
+    [
+      [null, { "error": "Invalid live page share input." }],
+      ["x", { "error": "Invalid live page share input." }],
+      [[], { "error": "Invalid live page share input." }],
+      [{}, { "error": "path is required." }],
+      [{ "path": "/a.live" }, { "error": "shareId is required." }],
+      [{ "path": "/A.LIVE" }, { "error": "shareId is required." }],
+      [{ "path": "/dir/a.live" }, { "error": "shareId is required." }],
+      [{ "path": "a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a.txt" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/../a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/./a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "//a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a\\b.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a\u0007.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/ſ.live" }, { "error": "shareId is required." }],
+      [{ "path": "" }, { "error": "path is required." }],
+      [{ "path": 5 }, { "error": "path is required." }],
+      [
+        {
+          "path": "/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x.live"
+        },
+        { "error": "path is too long." }
+      ],
+      [{ "path": "/a.live", "query": "bo" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": " bo " }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": "b" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": "  b  " }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": "" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": 3 }, { "error": "shareId is required." }],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        { "error": "shareId is required." }
+      ],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        { "error": "shareId is required." }
+      ],
+      [{ "path": "/a.live", "query": "İİ" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "user", "id": "bob", "canEdit": true }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "group", "id": "team", "canEdit": false }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "email", "id": "bob", "canEdit": true }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "user", "id": "", "canEdit": true }, { "error": "shareId is required." }],
+      [
+        {
+          "path": "/a.live",
+          "target": "user",
+          "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "canEdit": true
+        },
+        { "error": "shareId is required." }
+      ],
+      [{ "path": "/a.live", "target": "user", "id": "bob", "canEdit": "yes" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "user", "id": "bob" }, { "error": "shareId is required." }],
+      [
+        { "path": "/a.live", "shareId": "7", "canEdit": true },
+        { "ok": { "path": "/a.live", "shareId": "7", "canEdit": true } }
+      ],
+      [{ "path": "/a.live", "shareId": "7" }, { "error": "canEdit must be a boolean." }],
+      [
+        { "path": "/a.live", "shareId": "007", "canEdit": true },
+        { "ok": { "path": "/a.live", "shareId": "007", "canEdit": true } }
+      ],
+      [{ "path": "/a.live", "shareId": "007" }, { "error": "canEdit must be a boolean." }],
+      [
+        { "path": "/a.live", "shareId": "12345678901234567890", "canEdit": true },
+        { "ok": { "path": "/a.live", "shareId": "12345678901234567890", "canEdit": true } }
+      ],
+      [{ "path": "/a.live", "shareId": "12345678901234567890" }, { "error": "canEdit must be a boolean." }],
+      [
+        { "path": "/a.live", "shareId": "123456789012345678901", "canEdit": true },
+        { "error": "shareId must be a number." }
+      ],
+      [{ "path": "/a.live", "shareId": "123456789012345678901" }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "-1", "canEdit": true }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "-1" }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "1.5", "canEdit": true }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "1.5" }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "", "canEdit": true }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "shareId": "" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "shareId": 7, "canEdit": true }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "shareId": 7 }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "shareId": "٣", "canEdit": true }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "٣" }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.txt", "shareId": "x" }, { "error": "path must be the absolute path of a live page." }]
+    ]
+  ],
+  [
+    "remove",
+    [
+      [null, { "error": "Invalid live page share input." }],
+      ["x", { "error": "Invalid live page share input." }],
+      [[], { "error": "Invalid live page share input." }],
+      [{}, { "error": "path is required." }],
+      [{ "path": "/a.live" }, { "error": "shareId is required." }],
+      [{ "path": "/A.LIVE" }, { "error": "shareId is required." }],
+      [{ "path": "/dir/a.live" }, { "error": "shareId is required." }],
+      [{ "path": "a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a.txt" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/../a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/./a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "//a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a\\b.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a\u0007.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/a.live" }, { "error": "path must be the absolute path of a live page." }],
+      [{ "path": "/ſ.live" }, { "error": "shareId is required." }],
+      [{ "path": "" }, { "error": "path is required." }],
+      [{ "path": 5 }, { "error": "path is required." }],
+      [
+        {
+          "path": "/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x/x.live"
+        },
+        { "error": "path is too long." }
+      ],
+      [{ "path": "/a.live", "query": "bo" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": " bo " }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": "b" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": "  b  " }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": "" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "query": 3 }, { "error": "shareId is required." }],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        { "error": "shareId is required." }
+      ],
+      [
+        {
+          "path": "/a.live",
+          "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        { "error": "shareId is required." }
+      ],
+      [{ "path": "/a.live", "query": "İİ" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "user", "id": "bob", "canEdit": true }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "group", "id": "team", "canEdit": false }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "email", "id": "bob", "canEdit": true }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "user", "id": "", "canEdit": true }, { "error": "shareId is required." }],
+      [
+        {
+          "path": "/a.live",
+          "target": "user",
+          "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "canEdit": true
+        },
+        { "error": "shareId is required." }
+      ],
+      [{ "path": "/a.live", "target": "user", "id": "bob", "canEdit": "yes" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "target": "user", "id": "bob" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "shareId": "7", "canEdit": true }, { "ok": { "path": "/a.live", "shareId": "7" } }],
+      [{ "path": "/a.live", "shareId": "7" }, { "ok": { "path": "/a.live", "shareId": "7" } }],
+      [{ "path": "/a.live", "shareId": "007", "canEdit": true }, { "ok": { "path": "/a.live", "shareId": "007" } }],
+      [{ "path": "/a.live", "shareId": "007" }, { "ok": { "path": "/a.live", "shareId": "007" } }],
+      [
+        { "path": "/a.live", "shareId": "12345678901234567890", "canEdit": true },
+        { "ok": { "path": "/a.live", "shareId": "12345678901234567890" } }
+      ],
+      [
+        { "path": "/a.live", "shareId": "12345678901234567890" },
+        { "ok": { "path": "/a.live", "shareId": "12345678901234567890" } }
+      ],
+      [
+        { "path": "/a.live", "shareId": "123456789012345678901", "canEdit": true },
+        { "error": "shareId must be a number." }
+      ],
+      [{ "path": "/a.live", "shareId": "123456789012345678901" }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "-1", "canEdit": true }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "-1" }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "1.5", "canEdit": true }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "1.5" }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "", "canEdit": true }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "shareId": "" }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "shareId": 7, "canEdit": true }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "shareId": 7 }, { "error": "shareId is required." }],
+      [{ "path": "/a.live", "shareId": "٣", "canEdit": true }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.live", "shareId": "٣" }, { "error": "shareId must be a number." }],
+      [{ "path": "/a.txt", "shareId": "x" }, { "error": "path must be the absolute path of a live page." }]
+    ]
+  ]
+]
