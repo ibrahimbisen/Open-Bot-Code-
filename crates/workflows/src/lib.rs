@@ -25,6 +25,7 @@ pub mod receipts;
 pub mod routes;
 pub mod routines;
 pub mod runstore;
+pub mod scaffold;
 pub mod schedule;
 pub mod scheduler;
 pub mod timer;

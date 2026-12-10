@@ -399,6 +399,8 @@ jobs:
           jq -n --arg key "$CODEBOT_UPDATER_PUBKEY" '{plugins: {updater: {pubkey: $key}}}' > "$RUNNER_TEMP/updater-key.json"
           configs=(--config tauri.release.conf.json --config tauri.updater.conf.json --config "$RUNNER_TEMP/updater-key.json")
           if [ "$VELM_RELEASE" != "0" ]; then configs+=(--config tauri.velm.conf.json); fi
+          # The project template (CLAUDE.md and .claude) is bundled when resources/project-template is in the checkout.
+          if [ -d ../../resources/project-template ]; then configs+=(--config tauri.template.conf.json); fi
           cargo tauri build "${configs[@]}" --target aarch64-apple-darwin --bundles app
 
       - name: Check the signature, the notarization and the identity

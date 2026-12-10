@@ -2,8 +2,8 @@
 //! `ipc-agent-folders.ts` (`folderInside`), `src/backend/projects/project-prompt.ts` (agent prompt text) and the
 //! name rule of `src/main/ipc/project-inputs.ts`.
 //!
-//! The TS app has no project template or file scaffold: a new project only records a main folder. `plan_copy` below
-//! is new logic for a project that starts from template files; it never overwrites and never leaves the folder.
+//! The project template and file map (codebot/main b5c922ff3) are in `scaffold.rs`. `plan_copy` below is separate new
+//! logic for a project that starts from a list of template files; it never overwrites and never leaves the folder.
 use regex::Regex;
 use std::collections::BTreeSet;
 use std::sync::OnceLock;
