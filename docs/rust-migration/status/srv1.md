@@ -68,7 +68,7 @@ Run from `$OBC/repo` after `. $OBC/tools/env.sh`:
 
 ## Handoff (2026-12-10, new session on the new Mac)
 
-Done (commits `d145e9a37` and the next SRV1 commits):
+Done (commits `d145e9a37`, `020314b98`, `590ae791e`):
 - The first cargo check on this Mac passed. `servers_parity` passes against the new recording (the old `joined #29`
   timing differences are gone), and the app-services `refreshServers` doc test passes.
 - New parity replay `servers_files_parity` (see Tests). It passed against Electron on its first run, so the
@@ -80,8 +80,9 @@ Done (commits `d145e9a37` and the next SRV1 commits):
   `download_server_logo`, `forget_saved_pictures`, and `has_active_transfers` (always false). SHELL-FEAT asked for
   these on 04:35. `forget_saved_pictures` is a new trait method with a no-op default. Electron calls it at sign-out
   (`index.ts`), and that wiring is the account owner's.
-- Core test `list_and_presence_answer_through_the_core` (`crates/core/src/channels/servers.rs`), not run yet: the
-  core lib tests did not compile at the time because of `channels/computer_use.rs:361` (E0053, not SRV1's).
+- Core test `list_and_presence_answer_through_the_core` (`crates/core/src/channels/servers.rs`), not run yet. The
+  core did not build in two tries: first `channels/computer_use.rs:361` (E0053), then `agent-host` `analytics.rs:238`
+  and `workflow-app` `workflows/engine.rs`, `db.rs`. None of these files are SRV1's.
 - `get-presence`: the double lock in `crates/host/src/ports.rs` is gone (SRV2's fix, one guard now). The core test
   above checks it through the core once the core compiles.
 - Coverage: `ipc-coverage.ts --check` reports the table as current, and all 30 `servers` requests are TAURI.
