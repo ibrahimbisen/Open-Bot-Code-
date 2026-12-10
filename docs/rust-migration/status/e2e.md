@@ -39,26 +39,31 @@ the page called (the harness's own calls included). The rows before 03:35 are fr
 | 12-10 04:40 | `tp5` | 04:38 | 7 of 9 port (prefs, auth, servers, messaging, voice, connectors, catalog) | 2 (projects, provider-admin) | 0 | none | 97/113 | shell downloaded bun from npm for real (no sandbox yet) |
 | 12-10 04:42 | `tp6` | 04:38 | 7 of 9 port | 2 (projects, provider-admin) | 0 | none | 96/112 | first run in the loopback-only sandbox; quit 3.4 s |
 | 12-10 04:46 | `tp6c` | 04:38 | `browser` | 0 | 0 | none | 66/68 | `browser` alone, no sandbox, runtime downloads blocked |
+| 12-10 05:19 | `tp7` + `tp7b` | 05:19 | 7 of 9 port + `browser` | 2 (projects, provider-admin) | 0 | none | 95/111, 66/68 | `hermes` now listed but `ready`; quit 0.23 s (port), 5.3 s (browser) |
 
 `explorer` is `skipped` on both sides (it needs the `agent` scenario, which needs `agent:*` on Tauri). The Electron
 flags-off baseline passed all 11 scenarios in every run.
 
 ### Open diffs (Tauri vs Electron flags off), with owners
 
-Kept current after every loop run; each is filed in `integration-health.md` ("Open problems"). State after `tp6`.
+Kept current after every loop run; each is filed in `integration-health.md` ("Open problems"). State after `tp7` (shell 05:19).
 
 1. RT-WIRE3 / WF-PORT: `projects:create` answers `OpenBot Code is not ready.` (AgentService not installed, RP-016),
    so `get`, `update`, `archive`, `restore`, `delete` answer `projectId is required.` and `listActivity` is empty. The
    shell logs `The agent service could not start. ... No such method: runtime:planContinuation.init`.
-2. PROV-ADMIN / AGENT-PROV: `hermes` missing from `provider-admin:get-runtimes` and `provider-runtimes:get-status`;
-   no start-up `opencode` download (Electron: `download-error` behind the proxy; Tauri `not-downloaded`); revision 4
-   vs 12. The `bun` message differs only in the refusal text (proxy vs sandbox): harness, not a diff.
+2. PROV-ADMIN / AGENT-PROV: `hermes` is listed since `tp7` but as `phase: "ready", progress: 100` in a fresh temp
+   HOME (Electron: `not-downloaded`, `progress: null`) in `provider-admin:get-runtimes` and
+   `provider-runtimes:get-status`; no start-up `opencode` download (Electron: `download-error` behind the proxy;
+   Tauri `not-downloaded`); revision 5 vs 12. The `bun` message differs only in the refusal text (proxy vs sandbox):
+   harness, not a diff.
 3. PROV-ADMIN, CONN, VOICE, AGENT-ATTN (TEST SAFETY, filed 04:50): `.no_proxy()` HTTP clients escape the egress proxy
    (`tp5` downloaded bun from npm). Ask: honor the env proxy when `NODE_USE_ENV_PROXY=1`, as Node 24's fetch does.
-4. CORE3: the quit is slow again: the WebKit store is removed now (fixed since `tauri-port-3`), but the removal takes
-   1 to 3.2 s (quit 1.1 to 3.4 s; 0.46 s in `tp6c`; 0.11 s with the 00:42 shell).
-5. VA / REV-VOBC: Velm Tauri e2e "⌘Q quits in order" still fails on this Mac (VA's runs 04:16, 04:21, 04:25: 23/24,
-   "no quit within 30 s"; `e2e/velm/run.sh --tauri`, REV-VOBC's harness; A/B steps in Velm `docs/embed/va.md`).
+4. CORE3 / BROWSER-PORT: quit time. The WebKit store is removed at every quit now (fixed since `tauri-port-3`).
+   Shell 04:38: the removal took 1 to 3.2 s (quit 1.1 to 3.4 s). Shell 05:19: removal 87 ms, quit 0.23 s without
+   the browser, but 5.3 s after `browser` (`tp7b`: 5.0 s between `the web data was removed` and `in-process core
+   stopped`; `tp6c` with the 04:38 shell: 0.25 s). Watch one more run before filing.
+5. VA / REV-VOBC: Velm Tauri e2e "⌘Q quits in order" still fails on this Mac (VA's runs 04:16 to 04:39, 5 runs,
+   "no quit within 30 s"; VA is on it (`$OBC/logs/va/fix-build.log`); `e2e/velm/run.sh --tauri`, REV-VOBC's harness; A/B steps in Velm `docs/embed/va.md`).
 
 Fixed since `tauri-port-3` (checked in `tp6`/`tp6c`): `app:get-approval-automation` (CORE3); `servers:get-presence`
 and `servers:list-direct-threads` (SRV2); every `messaging:*` (MSG3), `github-connector:*` (CONN), `skills:*`

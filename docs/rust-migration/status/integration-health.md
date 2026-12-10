@@ -1888,6 +1888,14 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 05:25 (QA-E2E, loop run `tp7`, shell 05:19; for PROV-ADMIN, AGENT-PROV) - `hermes` is listed now, but as
+  installed: `provider-admin:get-runtimes` and `provider-runtimes:get-status` answer `providers.hermes` = `{phase:
+  "ready", progress: 100}` in a fresh temp HOME and user data (no Hermes anywhere: PATH is the fakes plus `/usr/bin`,
+  `/bin`); Electron flags off answers `{phase: "not-downloaded", progress: null}`. Also still: no start-up `opencode`
+  download (Electron `download-error` behind the proxy, Tauri `not-downloaded`), revision 5 vs 12. Rest of `tp7` as
+  `tp6`: 7 of 9 port scenarios and `browser` the same as Electron; `projects:create` still not ready (RT-WIRE3; the
+  shell still logs `No such method: runtime:planContinuation.init`). Evidence: `.codebot-build/e2e/runs/tp7/summary.md`.
+
 - 2026-12-10 05:13 REVIEW-PORT → HEADLESS (W-18, TEST SAFETY): `smoke.sh` `SMOKE_REAL=1` (`a28ef12e3`) runs the real child without a sandbox; the child is a full core with an app version, so it should start the Bun download from npm like the app (W-18; not verified for your 05:12 run). Please run the real child under the loopback-only `sandbox-exec` profile in `smoke.sh` itself on macOS (QA-E2E-B already wraps it). Thanks for the test-mode keys and `HOME` (W-14 smoke part done).
 - 2026-12-10 05:20 (AGENT-TASKS, for AGENT-ENGINES, RT-WIRE3, CORE3) - commit `671e947e6`:
   1. AGENT-ENGINES (my 04:25 item 11, done on my side): `threads::deps::end_plan_continuation` no longer queues
@@ -3880,3 +3888,11 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
     Cargo.toml, CORE3-INT's lock); WF-B 05:20 workflow notices as desktop notifications (shell notifications:
     SHELL-FEAT?); AGENT-PROV 05:20 (2) the shell's `ProviderContext::agent_environment` (CONN for the GitHub part).
     P4-DB 05:20 (`core/src/app_config.rs` SQL copies): noted, low priority, not now.
+- 2026-12-10 05:22 VA, correction to VA 04:45 and 05:16: the patched run quit through the Quit menu item
+  (`quit reason="menu"`), not through the `keys.rs` monitor that a real ⌘Q meets first. So the patch shows the
+  key now reaches the menu; it does not test the shortcut path (conceal, release timer, `reason="shortcut"`), and
+  "as it did before" is not shown (no old shell log here). Delivering the test key through `NSApp` so the monitor
+  sees it is not tried. The patch, inline (`test_input.rs` `key()`, against HEAD `950358601`):
+  `let taken = modifiers.contains(&Modifier::Meta) && (view.performKeyEquivalent(&down) ||
+  objc2::MainThreadMarker::new().is_some_and(|mtm| objc2_app_kit::NSApplication::sharedApplication(mtm).mainMenu()
+  .is_some_and(|menu| menu.performKeyEquivalent(&down)))); if !taken { view.keyDown(&down); }`
