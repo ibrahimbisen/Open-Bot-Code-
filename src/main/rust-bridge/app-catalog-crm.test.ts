@@ -18,10 +18,10 @@ import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import { CodeBotDatabase } from "../../backend/codebot-database";
-import { runCauseEffect } from "../../backend/effect-boundary";
 import { createCrm } from "../../backend/crm/crm";
 import { CrmError } from "../../backend/crm/crm-handle";
 import { stripeSource } from "../../backend/crm/crm-stripe";
+import { runCauseEffect } from "../../backend/effect-boundary";
 import { createCrmPreferenceStore, crmSettingsStore } from "../crm-preference-store";
 import { crmIpcHandlers } from "../ipc/crm-handlers";
 import { RemoteProtocolError } from "../remote-server-errors";
@@ -88,9 +88,7 @@ interface Fixture {
   files: Record<string, string | null>;
 }
 
-interface Run {
-  (method: string, params: Json, options?: { wait?: number; stripe?: StripeAnswers }): Promise<Outcome>;
-}
+type Run = (method: string, params: Json, options?: { wait?: number; stripe?: StripeAnswers }) => Promise<Outcome>;
 
 const sealed = (value: string) => Buffer.concat([Buffer.from("enc:"), Buffer.from(value).reverse()]);
 const fakeCipher = {
@@ -207,7 +205,9 @@ async function record(name: string, clock: string, script: (run: Run) => Promise
     try {
       outcome = { result: plain(await listener({ senderFrame: MAIN_FRAME, sender: { id: 1 } }, params)) };
     } catch (error) {
-      outcome = { error: { message: error instanceof Error ? error.message : String(error), reference: referenceOf(error) } };
+      outcome = {
+        error: { message: error instanceof Error ? error.message : String(error), reference: referenceOf(error) },
+      };
     }
     const wait = options.wait ?? 0;
     if (wait > 0) await until(() => events >= before + wait, `${wait} CRM events after ${method}`);
@@ -234,7 +234,8 @@ async function record(name: string, clock: string, script: (run: Run) => Promise
   return { format: 1, name, clock, steps, requests, files };
 }
 
-const local = (payload?: Json): Json => (payload === undefined ? { serverId: "local" } : { serverId: "local", payload });
+const local = (payload?: Json): Json =>
+  payload === undefined ? { serverId: "local" } : { serverId: "local", payload };
 const idOf = (outcome: Outcome): string => {
   if (!("result" in outcome)) throw new Error(`The step failed: ${JSON.stringify(outcome)}`);
   const id = (outcome.result as { id?: unknown }).id;
@@ -334,8 +335,14 @@ async function records(run: Run): Promise<void> {
   const beta = idOf(
     await run("crm:apply", local({ kind: "customer-create", customer: { name: "Beta Ltd", currency: "USD" } })),
   );
-  await run("crm:apply", local({ kind: "customer-create", customer: { name: "Gamma", currency: "USD", statusId: "x" } }));
-  await run("crm:apply", local({ kind: "customer-create", customer: { name: "Gamma", currency: "USD", tagIds: ["x"] } }));
+  await run(
+    "crm:apply",
+    local({ kind: "customer-create", customer: { name: "Gamma", currency: "USD", statusId: "x" } }),
+  );
+  await run(
+    "crm:apply",
+    local({ kind: "customer-create", customer: { name: "Gamma", currency: "USD", tagIds: ["x"] } }),
+  );
   await run(
     "crm:apply",
     local({ kind: "customer-update", customerId: acme, baseRevision: 1, patch: { phone: "+90 555 000 00 00" } }),
@@ -346,9 +353,17 @@ async function records(run: Run): Promise<void> {
   );
   await run(
     "crm:apply",
-    local({ kind: "customer-update", customerId: acme, baseRevision: 2, patch: { statusId: "customer", method: null } }),
+    local({
+      kind: "customer-update",
+      customerId: acme,
+      baseRevision: 2,
+      patch: { statusId: "customer", method: null },
+    }),
   );
-  await run("crm:apply", local({ kind: "customer-update", customerId: "nobody", baseRevision: 1, patch: { notes: "" } }));
+  await run(
+    "crm:apply",
+    local({ kind: "customer-update", customerId: "nobody", baseRevision: 1, patch: { notes: "" } }),
+  );
   await run("crm:apply", local({ kind: "customer-tags", customerId: beta, tagIds: [late, vip] }));
   await run("crm:apply", local({ kind: "customer-tags", customerId: beta, tagIds: [] }));
 
@@ -386,7 +401,10 @@ async function records(run: Run): Promise<void> {
     }),
   );
   await run("crm:apply", local({ kind: "plan-update", planId: monthly, patch: { amountMinor: 15_000 } }));
-  await run("crm:apply", local({ kind: "plan-update", planId: monthly, patch: { every: "quarter", name: "Support+" } }));
+  await run(
+    "crm:apply",
+    local({ kind: "plan-update", planId: monthly, patch: { every: "quarter", name: "Support+" } }),
+  );
   await run("crm:apply", local({ kind: "plan-end", planId: monthly, endsOn: "2025-12-31" }));
   await run("crm:apply", local({ kind: "plan-end", planId: monthly, endsOn: "2026-09-30" }));
   const open = resultOf(await run("crm:payments", local({ state: "open", customerId: acme })));
@@ -416,7 +434,10 @@ async function records(run: Run): Promise<void> {
       }),
     ),
   );
-  await run("crm:apply", local({ kind: "payment-update", paymentId: manual, patch: { amountMinor: 32_000, method: null } }));
+  await run(
+    "crm:apply",
+    local({ kind: "payment-update", paymentId: manual, patch: { amountMinor: 32_000, method: null } }),
+  );
   await run("crm:apply", local({ kind: "payment-update", paymentId: paidNow, patch: { label: "Deposit 2" } }));
   await run(
     "crm:apply",
@@ -441,7 +462,10 @@ async function records(run: Run): Promise<void> {
     }),
   );
   await run("crm:apply", local({ kind: "payment-paid", paymentIds: openIds.slice(0, 2), paidAt: null }));
-  await run("crm:apply", local({ kind: "payment-paid", paymentIds: openIds.slice(0, 1), paidAt: "2026-06-10T08:00:00Z" }));
+  await run(
+    "crm:apply",
+    local({ kind: "payment-paid", paymentIds: openIds.slice(0, 1), paidAt: "2026-06-10T08:00:00Z" }),
+  );
   await run("crm:apply", local({ kind: "payment-paid", paymentIds: ["nobody"], paidAt: null }));
   await run("crm:payments", local({ state: "paid" }));
   await run("crm:payments", local({ state: "open", customerId: beta }));
@@ -479,7 +503,12 @@ async function pages(run: Run): Promise<void> {
       "crm:apply",
       local({
         kind: "payment-create",
-        payment: { customerId: customer, label: `Part ${index}`, amountMinor: index * 7, dueOn: `2026-0${(index % 9) + 1}-${day}` },
+        payment: {
+          customerId: customer,
+          label: `Part ${index}`,
+          amountMinor: index * 7,
+          dueOn: `2026-0${(index % 9) + 1}-${day}`,
+        },
       }),
     );
   }
@@ -487,20 +516,31 @@ async function pages(run: Run): Promise<void> {
   await run("crm:payments", local({ state: "open", after: first.next as string }));
   await run("crm:payments", local({ state: "open", after: "bm90IGEgY3Vyc29y" }));
   const ids = ((first.payments as { id: string }[]) ?? []).map((payment) => payment.id);
-  await run("crm:apply", local({ kind: "payment-paid", paymentIds: ids.slice(0, 500), paidAt: "2026-06-01T10:00:00Z" }));
+  await run(
+    "crm:apply",
+    local({ kind: "payment-paid", paymentIds: ids.slice(0, 500), paidAt: "2026-06-01T10:00:00Z" }),
+  );
   const paid = resultOf(await run("crm:payments", local({ state: "paid", customerId: customer })));
   await run("crm:payments", local({ state: "paid", customerId: customer, after: paid.next as string }));
   for (let index = 0; index < 104; index += 1) {
     await run(
       "crm:apply",
-      local({ kind: "customer-update", customerId: customer, baseRevision: index + 1, patch: { notes: `Note ${index}` } }),
+      local({
+        kind: "customer-update",
+        customerId: customer,
+        baseRevision: index + 1,
+        patch: { notes: `Note ${index}` },
+      }),
     );
   }
   const activity = resultOf(await run("crm:activity", local({ customerId: customer })));
   await run("crm:activity", local({ customerId: customer, after: activity.next as string }));
   await run("crm:activity", local({ customerId: customer, after: "WzEsMl0" }));
   for (let index = 0; index < 500; index += 1) {
-    await run("crm:apply", local({ kind: "customer-create", customer: { name: `Customer ${index}`, currency: "USD" } }));
+    await run(
+      "crm:apply",
+      local({ kind: "customer-create", customer: { name: `Customer ${index}`, currency: "USD" } }),
+    );
   }
   const customers = resultOf(await run("crm:customers", local({})));
   await run("crm:customers", local({ after: customers.next as number }));
@@ -550,13 +590,14 @@ function lists(answers: {
     answers.trialing === undefined ? empty : answers.trialing;
   result[query("/v1/invoices", [...expand, ["status", "open"], limit])] = answers.open ?? empty;
   result[query("/v1/invoices", [...expand, ["status", "uncollectible"], limit])] = answers.uncollectible ?? empty;
-  result[query("/v1/invoices", [...expand, ["status", "paid"], ["created[gte]", since], limit])] = answers.paid ?? empty;
+  result[query("/v1/invoices", [...expand, ["status", "paid"], ["created[gte]", since], limit])] =
+    answers.paid ?? empty;
   result[query("/v1/customers", [limit])] = answers.customers ?? empty;
   return result;
 }
 
 const ada = { id: "cus_1", name: "Ada Lovelace", email: "ADA@example.com", phone: null, currency: "eur" };
-const subscriptionOne = {
+const subscriptionOne: Json = {
   id: "sub_1",
   status: "active",
   customer: ada,
@@ -567,9 +608,22 @@ const subscriptionOne = {
   canceled_at: null,
   items: {
     data: [
-      { price: { nickname: null, unit_amount: 1500, product: "prod_1", recurring: { interval: "month", interval_count: 1 } }, quantity: 2 },
       {
-        price: { nickname: " Seats ", unit_amount: 99, product: { id: "prod_2", name: "Ignored" }, recurring: { interval: "month", interval_count: 1, usage_type: "metered" } },
+        price: {
+          nickname: null,
+          unit_amount: 1500,
+          product: "prod_1",
+          recurring: { interval: "month", interval_count: 1 },
+        },
+        quantity: 2,
+      },
+      {
+        price: {
+          nickname: " Seats ",
+          unit_amount: 99,
+          product: { id: "prod_2", name: "Ignored" },
+          recurring: { interval: "month", interval_count: 1, usage_type: "metered" },
+        },
         quantity: 5,
       },
     ],
@@ -582,7 +636,11 @@ const subscriptionTwo = {
   currency: "isk",
   start_date: NOON - 400 * DAY,
   cancel_at: NOON - 500 * DAY,
-  items: { data: [{ price: { unit_amount: 1_234_567, product: "prod_9", recurring: { interval: "year", interval_count: 1 } } }] },
+  items: {
+    data: [
+      { price: { unit_amount: 1_234_567, product: "prod_9", recurring: { interval: "year", interval_count: 1 } } },
+    ],
+  },
 };
 const subscriptionWeekly = {
   id: "sub_3",
@@ -590,7 +648,9 @@ const subscriptionWeekly = {
   customer: { id: "cus_1", deleted: false, name: "Ada Lovelace" },
   currency: "eur",
   start_date: NOON,
-  items: { data: [{ price: { unit_amount: 100, product: "prod_1", recurring: { interval: "week", interval_count: 1 } } }] },
+  items: {
+    data: [{ price: { unit_amount: 100, product: "prod_1", recurring: { interval: "week", interval_count: 1 } } }],
+  },
 };
 const invoiceOpen = {
   id: "in_1",
@@ -623,19 +683,35 @@ async function stripe(run: Run): Promise<void> {
   await run("crm:set-settings", local({ enabled: true }));
   await run("crm:source-connect", local({ kind: "stripe", key: "sk_test_secret" }));
   await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_bad-key" }));
-  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), { stripe: probes({ status: 401, body: {} }) });
-  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), { stripe: probes({ status: 403, body: {} }) });
-  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), { stripe: probes({ status: 429, body: {} }) });
-  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), { stripe: probes({ status: 500, body: {} }) });
-  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), { stripe: probes({ status: 200, body: "not json" }) });
-  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), { stripe: probes({ status: 200, body: { data: {} } }) });
+  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), {
+    stripe: probes({ status: 401, body: {} }),
+  });
+  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), {
+    stripe: probes({ status: 403, body: {} }),
+  });
+  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), {
+    stripe: probes({ status: 429, body: {} }),
+  });
+  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), {
+    stripe: probes({ status: 500, body: {} }),
+  });
+  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), {
+    stripe: probes({ status: 200, body: "not json" }),
+  });
+  await run("crm:source-connect", local({ kind: "stripe", key: "rk_test_abc" }), {
+    stripe: probes({ status: 200, body: { data: {} } }),
+  });
   await run("crm:source-connect", local({ kind: "stripe", key: "  rk_test_AbCd1234  " }), {
     wait: 2,
     stripe: {
       ...probes(empty),
       "/v1/account": {
         status: 200,
-        body: { default_currency: "eur", business_profile: { name: "Acme Inc" }, settings: { dashboard: { display_name: "" } } },
+        body: {
+          default_currency: "eur",
+          business_profile: { name: "Acme Inc" },
+          settings: { dashboard: { display_name: "" } },
+        },
       },
       "/v1/products/prod_1": { status: 200, body: { id: "prod_1", name: "Gold" } },
       "/v1/customers/cus_2": { status: 200, body: { id: "cus_2", name: "Bob", email: "bob@example.com" } },
@@ -669,7 +745,10 @@ async function stripe(run: Run): Promise<void> {
   await run("crm:payments", local({ state: "paid" }));
   await run("crm:overview", local());
   // A sync that fails: the key is refused, then the rate limit, then a body that does not fit.
-  await run("crm:source-sync", local({ sourceId: source }), { wait: 2, stripe: { "/v1/account": { status: 401, body: {} } } });
+  await run("crm:source-sync", local({ sourceId: source }), {
+    wait: 2,
+    stripe: { "/v1/account": { status: 401, body: {} } },
+  });
   await run("crm:overview", local());
   await run("crm:source-sync", local({ sourceId: source }), {
     wait: 2,
