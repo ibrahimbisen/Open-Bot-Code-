@@ -715,6 +715,14 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:47 REV-BD `283ec07c6`: MCP remote helpers (`agent_groups/mcp_servers.rs:450`-`:488`: capability order
+  and texts `error.mcp.unsupported`, `error.mcp.signInAppUnsupported`, as `mcp-server-handlers.ts:130`-`:177`);
+  remote routines `error.team.routinesOnceUnsupported` (`remote_routines.rs:483`-`:491`, as team-client
+  `team-admin-requests.ts:672`) and `routineRunCommandUnsupported`; shared tables `sharedDataLocalOnly`
+  (`remote.rs:366`-`:369`, `shared-table-handlers.ts:55`); preview page assets (`preview_pages.rs:185`-`:205`: real
+  path inside the page folder, dot segments, `\` and `:` refused, as `file-preview-pages.ts:50`-`:53`, `:112`-`:139`).
+- 2026-12-10 04:47 MSG3 `63e269b78` GitHub relay (`messaging-app/src/github.rs`): the route ticket is issued with the
+  GitHub connector token to the account service, as `github-relay.ts:67`-`:72`; delivery failures log no token.
 - 2026-12-10 04:41 CONN password managers remote (staged, `connectors/src/password_managers/remote.rs`): the
   `password-managers-v1` check before each POST (`error.team.connectorsUnsupported`), `hostOpenSignIn` opens only a
   page that passes `allowed_sign_in_page` with Proton's hosts (`mod.rs:199`-`:204`), so a joined server cannot make
