@@ -1,0 +1,456 @@
+//! Node's global `fetch` (undici) as the MCP code uses it: no system proxy, up to 20 redirects (or none with
+//! `redirect: "manual"`), `user-agent: node`, `accept: */*` and `accept-language: *` unless the call sets them, a
+//! 10-second connect limit. A network failure is `TypeError: fetch failed` with the system error as its cause
+//! (`connect ECONNREFUSED 127.0.0.1:9`, code `ECONNREFUSED`); an aborted call is an `AbortError`.
+//!
+//! TLS is rustls on the ring provider with the platform's certificate check, and the webpki roots when that check is
+//! not available (as `codebot-provider-admin`).
+use crate::{BoxFuture, Failure};
+use bytes::Bytes;
+use std::sync::{Arc, LazyLock};
+use std::time::Duration;
+use tokio_util::sync::CancellationToken;
+
+/// `redirect` of the request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Redirect {
+    #[default]
+    Follow,
+    Manual,
+}
+
+/// One `fetch(url, init)` call.
+#[derive(Debug, Clone, Default)]
+pub struct FetchRequest {
+    pub url: String,
+    /// `GET` when empty.
+    pub method: String,
+    /// In the caller's order; a repeated name (any case) keeps the last value.
+    pub headers: Vec<(String, String)>,
+    pub body: Option<Vec<u8>>,
+    pub redirect: Redirect,
+    /// The `AbortSignal`.
+    pub signal: Option<CancellationToken>,
+}
+
+impl FetchRequest {
+    pub fn get(url: &str) -> Self {
+        Self { url: url.to_owned(), method: "GET".to_owned(), ..Self::default() }
+    }
+
+    /// `headers.get(name)` of the request (names in any case).
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().rev().find(|(key, _)| key.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str())
+    }
+
+    /// `headers.set(name, value)`: replaces every value of that name.
+    pub fn set_header(&mut self, name: &str, value: &str) {
+        self.headers.retain(|(key, _)| !key.eq_ignore_ascii_case(name));
+        self.headers.push((name.to_owned(), value.to_owned()));
+    }
+}
+
+/// A response once its headers came; the body is read later.
+pub struct FetchResponse {
+    pub status: u16,
+    pub status_text: String,
+    /// Lower-case names, in the server's order.
+    pub headers: Vec<(String, String)>,
+    /// `response.url`: the address after redirects.
+    pub url: String,
+    pub(crate) body: Option<Body>,
+    pub(crate) signal: Option<CancellationToken>,
+}
+
+/// The unread body of a response.
+pub(crate) enum Body {
+    Network(reqwest::Response),
+    Bytes(Bytes),
+}
+
+impl std::fmt::Debug for FetchResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FetchResponse")
+            .field("status", &self.status)
+            .field("url", &self.url)
+            .field("headers", &self.headers)
+            .finish_non_exhaustive()
+    }
+}
+
+impl FetchResponse {
+    /// A response made in memory (tests, and the replies of the proxies).
+    pub fn from_parts(status: u16, headers: Vec<(String, String)>, body: Vec<u8>, url: &str) -> Self {
+        Self {
+            status,
+            status_text: http_reason(status).to_owned(),
+            headers: headers.into_iter().map(|(name, value)| (name.to_ascii_lowercase(), value)).collect(),
+            url: url.to_owned(),
+            body: Some(Body::Bytes(Bytes::from(body))),
+            signal: None,
+        }
+    }
+
+    /// `response.ok`.
+    pub fn ok(&self) -> bool {
+        (200..300).contains(&self.status)
+    }
+
+    /// `response.headers.get(name)`: the values of that name joined with `, `.
+    pub fn header(&self, name: &str) -> Option<String> {
+        let name = name.to_ascii_lowercase();
+        let values: Vec<&str> =
+            self.headers.iter().filter(|(key, _)| *key == name).map(|(_, value)| value.as_str()).collect();
+        if values.is_empty() { None } else { Some(values.join(", ")) }
+    }
+
+    /// Whether the response has a body to read (`response.body !== null`): not for 204, 205, 304 and HEAD.
+    pub fn has_body(&self) -> bool {
+        self.body.is_some()
+    }
+
+    /// The next chunk of the body; `None` at its end.
+    pub async fn chunk(&mut self) -> Result<Option<Bytes>, Failure> {
+        let signal = self.signal.clone();
+        let Some(body) = self.body.as_mut() else { return Ok(None) };
+        match body {
+            Body::Bytes(bytes) => {
+                if bytes.is_empty() {
+                    self.body = None;
+                    return Ok(None);
+                }
+                Ok(Some(std::mem::take(bytes)))
+            }
+            Body::Network(response) => {
+                let read = response.chunk();
+                let cancelled = async {
+                    match &signal {
+                        Some(token) => token.cancelled().await,
+                        None => std::future::pending().await,
+                    }
+                };
+                tokio::select! {
+                    result = read => match result {
+                        Ok(Some(chunk)) => Ok(Some(chunk)),
+                        Ok(None) => {
+                            self.body = None;
+                            Ok(None)
+                        }
+                        Err(error) => {
+                            self.body = None;
+                            Err(Failure::type_error("terminated").with_cause(network_cause(&error, &self.url)))
+                        }
+                    },
+                    () = cancelled => {
+                        self.body = None;
+                        Err(Failure::aborted())
+                    }
+                }
+            }
+        }
+    }
+
+    /// `response.arrayBuffer()`.
+    pub async fn bytes(&mut self) -> Result<Vec<u8>, Failure> {
+        let mut all = Vec::new();
+        while let Some(chunk) = self.chunk().await? {
+            all.extend_from_slice(&chunk);
+        }
+        Ok(all)
+    }
+
+    /// `response.text()`: UTF-8 with the byte order mark removed and bad bytes as U+FFFD.
+    pub async fn text(&mut self) -> Result<String, Failure> {
+        let bytes = self.bytes().await?;
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        Ok(text.strip_prefix('\u{feff}').map(str::to_owned).unwrap_or(text))
+    }
+
+    /// `response.json()`: the text, then `JSON.parse` (a `SyntaxError` when it is not JSON).
+    pub async fn json(&mut self) -> Result<serde_json::Value, Failure> {
+        let text = self.text().await?;
+        serde_json::from_str(&text).map_err(|error| Failure::of("SyntaxError", "SyntaxError", json_syntax_text(&text, &error)))
+    }
+
+    /// `response.body?.cancel()`.
+    pub fn cancel_body(&mut self) {
+        self.body = None;
+    }
+}
+
+/// The `SyntaxError` text of `JSON.parse` for a text that is not JSON (V8's wording for the usual cases).
+pub fn json_syntax_text(text: &str, error: &serde_json::Error) -> String {
+    if text.trim().is_empty() {
+        return "Unexpected end of JSON input".to_owned();
+    }
+    let _ = error;
+    let shown: String = text.chars().take(10).collect();
+    let more = if text.chars().count() > 10 { "..." } else { "" };
+    let first = text.trim_start().chars().next().unwrap_or(' ');
+    format!("Unexpected token '{first}', \"{shown}{more}\" is not valid JSON")
+}
+
+/// The fetch that the MCP code calls (the global one, or a wrapper around it).
+pub trait Fetch: Send + Sync {
+    fn fetch(&self, request: FetchRequest) -> BoxFuture<'_, Result<FetchResponse, Failure>>;
+}
+
+/// A shared fetch.
+pub type SharedFetch = Arc<dyn Fetch>;
+
+/// Node's global `fetch`.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NodeFetch;
+
+impl Fetch for NodeFetch {
+    fn fetch(&self, request: FetchRequest) -> BoxFuture<'_, Result<FetchResponse, Failure>> {
+        Box::pin(node_fetch(request))
+    }
+}
+
+/// The global fetch as a [`SharedFetch`].
+pub fn global() -> SharedFetch {
+    Arc::new(NodeFetch)
+}
+
+#[allow(deprecated)]
+static TLS: LazyLock<rustls::ClientConfig> = LazyLock::new(|| {
+    use rustls_platform_verifier::BuilderVerifierExt;
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let builder = || {
+        rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
+            .with_safe_default_protocol_versions()
+            .expect("TLS versions")
+    };
+    match builder().with_platform_verifier() {
+        Ok(config) => config.with_no_client_auth(),
+        Err(_) => {
+            let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+            builder().with_root_certificates(roots).with_no_client_auth()
+        }
+    }
+});
+
+/// undici's `connectTimeout`.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+static FOLLOWING: LazyLock<reqwest::Client> = LazyLock::new(|| build(reqwest::redirect::Policy::limited(20)));
+static MANUAL: LazyLock<reqwest::Client> = LazyLock::new(|| build(reqwest::redirect::Policy::none()));
+
+fn build(policy: reqwest::redirect::Policy) -> reqwest::Client {
+    reqwest::Client::builder()
+        .tls_backend_preconfigured(TLS.clone())
+        .no_proxy()
+        .redirect(policy)
+        .connect_timeout(CONNECT_TIMEOUT)
+        .build()
+        .expect("HTTP client")
+}
+
+/// Whether a value may go in a header (`Headers` refuses the others with a `TypeError`).
+fn header_value_ok(value: &str) -> bool {
+    !value.bytes().any(|byte| byte == b'\r' || byte == b'\n' || byte == 0)
+}
+
+async fn node_fetch(request: FetchRequest) -> Result<FetchResponse, Failure> {
+    if request.signal.as_ref().is_some_and(CancellationToken::is_cancelled) {
+        return Err(Failure::aborted());
+    }
+    let parsed = url::Url::parse(&request.url)
+        .map_err(|_| Failure::type_error(format!("Failed to parse URL from {}", request.url)))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err(Failure::type_error("fetch failed").with_cause(Failure::error("unknown scheme")));
+    }
+    let client = match request.redirect {
+        Redirect::Follow => FOLLOWING.clone(),
+        Redirect::Manual => MANUAL.clone(),
+    };
+    let method_name = if request.method.is_empty() { "GET".to_owned() } else { request.method.to_ascii_uppercase() };
+    let method = reqwest::Method::from_bytes(method_name.as_bytes())
+        .map_err(|_| Failure::type_error(format!("'{}' is not a valid HTTP method.", request.method)))?;
+    let mut builder = client.request(method.clone(), parsed.as_str());
+    let mut names: Vec<String> = Vec::new();
+    for (name, value) in &request.headers {
+        let lower = name.to_ascii_lowercase();
+        if !header_value_ok(value) {
+            return Err(Failure::type_error(format!("Headers.append: \"{value}\" is an invalid header value.")));
+        }
+        if reqwest::header::HeaderName::from_bytes(lower.as_bytes()).is_err() {
+            return Err(Failure::type_error(format!("Headers.append: \"{name}\" is an invalid header name.")));
+        }
+        names.retain(|known| *known != lower);
+        names.push(lower);
+    }
+    for name in &names {
+        if let Some(value) = request.header(name) {
+            builder = builder.header(name.as_str(), value.trim());
+        }
+    }
+    let defaults = [("accept", "*/*"), ("accept-language", "*"), ("sec-fetch-mode", "cors"), ("user-agent", "node")];
+    for (name, value) in defaults {
+        if !names.iter().any(|known| known == name) {
+            builder = builder.header(name, value);
+        }
+    }
+    if let Some(body) = &request.body {
+        builder = builder.body(body.clone());
+    }
+    let send = builder.send();
+    let cancelled = async {
+        match &request.signal {
+            Some(token) => token.cancelled().await,
+            None => std::future::pending().await,
+        }
+    };
+    let response = tokio::select! {
+        result = send => result.map_err(|error| Failure::type_error("fetch failed").with_cause(network_cause(&error, &request.url)))?,
+        () = cancelled => return Err(Failure::aborted()),
+    };
+    let status = response.status().as_u16();
+    let status_text = response
+        .extensions()
+        .get::<hyper::ext::ReasonPhrase>()
+        .map(|reason| String::from_utf8_lossy(reason.as_bytes()).into_owned())
+        .unwrap_or_else(|| http_reason(status).to_owned());
+    let headers: Vec<(String, String)> = response
+        .headers()
+        .iter()
+        .map(|(name, value)| (name.as_str().to_owned(), String::from_utf8_lossy(value.as_bytes()).into_owned()))
+        .collect();
+    let url = response.url().to_string();
+    let no_body = method == reqwest::Method::HEAD || matches!(status, 204 | 205 | 304);
+    Ok(FetchResponse {
+        status,
+        status_text,
+        headers,
+        url,
+        body: if no_body { None } else { Some(Body::Network(response)) },
+        signal: request.signal,
+    })
+}
+
+/// The reason phrase of a status code (Node's `STATUS_CODES` for the usual ones).
+pub fn http_reason(status: u16) -> &'static str {
+    reqwest::StatusCode::from_u16(status).ok().and_then(|code| code.canonical_reason()).unwrap_or("")
+}
+
+/// The system error under `fetch failed`, as undici gives it.
+fn network_cause(error: &reqwest::Error, url: &str) -> Failure {
+    let parsed = url::Url::parse(url).ok();
+    let host = parsed.as_ref().and_then(|url| url.host_str().map(str::to_owned)).unwrap_or_default();
+    let bare_host = host.trim_start_matches('[').trim_end_matches(']').to_owned();
+    let port = parsed.as_ref().and_then(url::Url::port_or_known_default).unwrap_or_default();
+    let text = format!("{error:?}");
+    let io_code = io_error_code(error);
+    if error.is_timeout() || text.contains("ConnectTimeout") || (error.is_connect() && text.contains("timed out")) {
+        return Failure {
+            code: Some(crate::Code::Text("UND_ERR_CONNECT_TIMEOUT".to_owned())),
+            ..Failure::of(
+                "ConnectTimeoutError",
+                "ConnectTimeoutError",
+                format!("Connect Timeout Error (attempted address: {bare_host}:{port}, timeout: 10000ms)"),
+            )
+        };
+    }
+    if error.is_connect() && (text.contains("dns error") || text.contains("failed to lookup")) {
+        return Failure::system("ENOTFOUND", format!("getaddrinfo ENOTFOUND {bare_host}"));
+    }
+    if let Some(code) = io_code.as_deref() {
+        let syscall = if error.is_connect() { "connect" } else { "read" };
+        let message = if syscall == "connect" {
+            format!("{syscall} {code} {bare_host}:{port}")
+        } else {
+            format!("{syscall} {code}")
+        };
+        return Failure::system(code, message);
+    }
+    if text.contains("certificate") || text.contains("Certificate") || text.contains("InvalidCertificate") {
+        let code = if text.contains("Expired") {
+            "CERT_HAS_EXPIRED"
+        } else if text.contains("NotValidForName") {
+            "ERR_TLS_CERT_ALTNAME_INVALID"
+        } else if text.contains("UnknownIssuer") && text.contains("self") {
+            "DEPTH_ZERO_SELF_SIGNED_CERT"
+        } else {
+            "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+        };
+        let message = match code {
+            "CERT_HAS_EXPIRED" => "certificate has expired".to_owned(),
+            "ERR_TLS_CERT_ALTNAME_INVALID" => format!("Hostname/IP does not match certificate's altnames: Host: {bare_host}."),
+            "DEPTH_ZERO_SELF_SIGNED_CERT" => "self-signed certificate".to_owned(),
+            _ => "unable to verify the first certificate".to_owned(),
+        };
+        return Failure::system(code, message);
+    }
+    if text.contains("Parse") || text.contains("parse") || text.contains("invalid HTTP") {
+        return Failure {
+            code: Some(crate::Code::Text("HPE_INVALID_CONSTANT".to_owned())),
+            ..Failure::of("HTTPParserError", "HTTPParserError", "Expected HTTP/")
+        };
+    }
+    if error.is_redirect() {
+        return Failure::error("redirect count exceeded");
+    }
+    Failure {
+        code: Some(crate::Code::Text("UND_ERR_SOCKET".to_owned())),
+        ..Failure::of("SocketError", "SocketError", "other side closed")
+    }
+}
+
+/// The errno name of the I/O error under a request error (`ECONNREFUSED`, `ECONNRESET`, `EHOSTUNREACH`, ...).
+fn io_error_code(error: &reqwest::Error) -> Option<String> {
+    let mut source: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
+    while let Some(current) = source {
+        if let Some(io) = current.downcast_ref::<std::io::Error>() {
+            if let Some(code) = io.raw_os_error() {
+                return Some(errno_name(code));
+            }
+            return match io.kind() {
+                std::io::ErrorKind::ConnectionRefused => Some("ECONNREFUSED".to_owned()),
+                std::io::ErrorKind::ConnectionReset => Some("ECONNRESET".to_owned()),
+                std::io::ErrorKind::TimedOut => Some("ETIMEDOUT".to_owned()),
+                std::io::ErrorKind::HostUnreachable => Some("EHOSTUNREACH".to_owned()),
+                std::io::ErrorKind::NetworkUnreachable => Some("ENETUNREACH".to_owned()),
+                std::io::ErrorKind::PermissionDenied => Some("EACCES".to_owned()),
+                _ => None,
+            };
+        }
+        source = current.source();
+    }
+    None
+}
+
+#[cfg(unix)]
+fn errno_name(code: i32) -> String {
+    format!("{:?}", nix::errno::Errno::from_raw(code))
+}
+
+#[cfg(not(unix))]
+fn errno_name(code: i32) -> String {
+    format!("E{code}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn refused_connections_fail_like_node() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
+        let port = listener.local_addr().expect("address").port();
+        drop(listener);
+        let failure = NodeFetch.fetch(FetchRequest::get(&format!("http://127.0.0.1:{port}/mcp"))).await.expect_err("refused");
+        assert_eq!(failure.class, "TypeError");
+        assert_eq!(failure.message, "fetch failed");
+        let cause = failure.cause.expect("cause");
+        assert_eq!(cause.text_code(), Some("ECONNREFUSED"));
+        assert_eq!(cause.message, format!("connect ECONNREFUSED 127.0.0.1:{port}"));
+    }
+
+    #[test]
+    fn json_errors_read_like_v8() {
+        let error = serde_json::from_str::<serde_json::Value>("<html>").expect_err("not JSON");
+        assert_eq!(json_syntax_text("<html>", &error), "Unexpected token '<', \"<html>\" is not valid JSON");
+        assert_eq!(json_syntax_text("", &error), "Unexpected end of JSON input");
+    }
+}

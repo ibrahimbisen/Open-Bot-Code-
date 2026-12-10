@@ -221,6 +221,40 @@ impl JsRecord {
     }
 }
 
+/// `String(number)`: integers without a fraction, the shortest round-trip digits, and the exponent form below 1e-6
+/// and from 1e21 on (`1e-7`, `1.5e+21`).
+pub fn number_text(number: f64) -> String {
+    if number.is_nan() {
+        return "NaN".to_owned();
+    }
+    if number.is_infinite() {
+        return if number > 0.0 { "Infinity" } else { "-Infinity" }.to_owned();
+    }
+    if number == 0.0 {
+        return "0".to_owned();
+    }
+    let magnitude = number.abs();
+    if !(1e-6..1e21).contains(&magnitude) {
+        let text = format!("{number:e}");
+        return match text.split_once('e') {
+            Some((digits, exponent)) if !exponent.starts_with('-') => format!("{digits}e+{exponent}"),
+            _ => text,
+        };
+    }
+    format!("{number}")
+}
+
+/// `String(value)` of a JSON number.
+pub fn json_number_text(number: &serde_json::Number) -> String {
+    if let Some(value) = number.as_i64() {
+        return value.to_string();
+    }
+    if let Some(value) = number.as_u64() {
+        return number_text(value as f64);
+    }
+    number_text(number.as_f64().unwrap_or(f64::NAN))
+}
+
 /// `Array.prototype.sort()` of strings: UTF-16 code unit order.
 pub fn js_sort(values: &mut [String]) {
     values.sort_by(|left, right| left.encode_utf16().cmp(right.encode_utf16()));
@@ -249,6 +283,17 @@ mod tests {
         record.set("b", "5");
         record.set("01", "6");
         assert_eq!(record.entries(), [("2", "4"), ("10", "2"), ("b", "5"), ("a", "3"), ("01", "6")]);
+    }
+
+    #[test]
+    fn numbers_like_javascript() {
+        assert_eq!(number_text(1e21), "1e+21");
+        assert_eq!(number_text(1.5e21), "1.5e+21");
+        assert_eq!(number_text(1e-7), "1e-7");
+        assert_eq!(number_text(0.000001), "0.000001");
+        assert_eq!(number_text(2.5), "2.5");
+        assert_eq!(number_text(-3.0), "-3");
+        assert_eq!(number_text(-0.0), "0");
     }
 
     #[test]

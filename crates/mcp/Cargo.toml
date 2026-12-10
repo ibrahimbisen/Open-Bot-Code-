@@ -19,6 +19,19 @@ codebot-runtime = { path = "../runtime" }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 # WHATWG URLs (`new URL(...)`).
 url = "2"
+# Node's `fetch` for the HTTP servers, the OAuth endpoints and the relay (as provider-admin: rustls on ring, the
+# platform's certificate check, the webpki roots when it is not available).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+webpki-roots = "1"
+bytes = "1"
+# `hyper::ext::ReasonPhrase` (the server's own status text, Node's `statusText`).
+hyper = "1"
+futures-util = "0.3"
+tokio-util = "0.7"
+base64 = "0.22"
+rand = "0.9"
 tokio = { version = "1", features = ["rt", "macros", "sync", "time", "process", "io-util", "net", "fs"] }
 regex = "1"
 sha2 = "0.10"
@@ -26,7 +39,7 @@ tracing = "0.1"
 
 # `access(path, X_OK)` of the command lookup, without `unsafe`.
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.30", features = ["fs"] }
+nix = { version = "0.30", features = ["fs", "signal"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util", "net", "fs"] }
