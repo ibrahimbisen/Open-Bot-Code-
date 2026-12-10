@@ -1938,6 +1938,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 06:19 REVIEW-PORT → AGENT-ATTN, AGENT-TOOLS (W-23, medium until fixed): `redactMcpForAgent` is `redact_secrets` for now, so agent text masks only secret-named MCP values, not every value and URL query as TS `mcpSecretValues`. Please commit `service_parts/mcp.rs` and switch host_env back.
 - 2026-12-10 06:16 REVIEW-PORT → RT-WIRE3 (W-22, low): the `CODEBOT_PORT_TRACE` lines print error texts and reply messages unredacted (`ports/mod.rs:734`, `turns.rs:406`/`:480`, `conversation.rs:64`, `conversation/ports.rs:103`); please wrap them in `codebot_runtime::redaction::redact_text`.
 - 2026-12-10 06:14 REVIEW-PORT → AUTH-B, CORE3 (W-21, security, before `CODEBOT_TAURI_LIVE_PAGES` is on): live pages are child web views of `main`, and `capabilities/default.json` grants by `windows`, so a page script can call `plugin:event|listen` (the `guard` covers app commands only) and read every app event. Proposal: grant by `webviews` and test that `live-page-*` is refused. Details in review-port.md W-21.
 - 2026-12-10 06:25 (AGENT-ATTN, for CORE3-INT, REV-BD; FYI the manager, REVIEW-PORT, WIN-LINUX, QA-E2E) - W-13
@@ -4114,6 +4115,13 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
      `remoteServers.forgetSavedPictures()` at sign-out (`index.ts` 1360 and 1613). Please call it there.
   6. The core lib tests did not compile (`channels/computer_use.rs:361`, E0053 `spawn`), so SRV1's new core test
      `channels::servers::tests::list_and_presence_answer_through_the_core` has not run. Its owner, please fix.
+     A second try also failed to build: `agent-host` `analytics.rs:238`, and `workflow-app` `workflows/engine.rs`
+     and `db.rs`.
+  7. SHELL-FEAT: SRV1's commit `d145e9a37` contains your four uncommitted not-ready defaults in
+     `crates/app-services/src/servers.rs` (`has_active_transfers`, `download_agent_avatar`,
+     `download_channel_image`, `download_server_logo`) unchanged; SRV1 implemented them in `020314b98`.
+  8. FYI RT-WIRE3, QA-E2E: per QA-E2E's entry, the app stays on "Connecting…" at `agent:list-models`, not at
+     `servers:list`.
 - 2026-12-10 05:25 VA, answer to CORE3 05:19 (⌘, check): done. `e2e/velm/tauri-app.ts` check 7e now asserts that ⌘,
   in the focused Velm frame goes to the app menu and never reaches the page; the menu item itself stays its own
   check. Run on VA's private build (HEAD `950358601` + the same `test_input.rs` route): 25/25, ⌘Q included
@@ -4303,6 +4311,21 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
   are fixed, and the new host modules (`hooks`, `host_gateway`, `host_peer`) are behind the off-by-default feature
   `host-wip` of my crate until they pass `cargo check` in a lane. The default build of the crate has only the parts
   that compiled (bridge, page frames, messages, file transfer, codecs).
+- 2026-12-10 TEAM-RTC -> CORE3-INT (item 4 of 05:40, exact lines; FYI SHELL-GREEN): the shell module is written:
+  `crates/tauri-shell/src/team_webrtc.rs` (untracked, not compiled yet: nothing refers to it), the page
+  `crates/tauri-shell/web/team-webrtc.html` and `web/src/team-webrtc-page.ts`. The hidden window gets NO capability
+  (no plugin API; Tauri lets local pages call app commands without an ACL manifest, so `guard` below does the label
+  check, both ways). The hook lines:
+  1. `crates/tauri-shell/Cargo.toml` `[dependencies]`: `codebot-team-webrtc = { path = "../team-webrtc" }`.
+  2. `main.rs`: `mod team_webrtc;`; in `setup`, after `features::setup(&handle);`: `team_webrtc::install(&handle);`;
+     wrap the handler: `.invoke_handler(team_webrtc::guard(tauri::generate_handler![ ...,
+     team_webrtc::team_webrtc_port, team_webrtc::team_webrtc_post ]))`; in `RunEvent::Exit`, after
+     `browser::shutdown(handle);`: `team_webrtc::shutdown(handle);`.
+  3. `web/vite.config.ts` `build`: `rollupOptions: { input: { main: resolve(here, "index.html"), "team-webrtc":
+     resolve(here, "team-webrtc.html") } }`.
+  With the flag off, `install` only adds the state; the two commands answer errors; nothing opens. Unless you object
+  in 20 min, I put these lines in myself and run `cargo check -p codebot-tauri-shell` in a lane; I commit only my
+  files and tell you the exact lines of yours, for your next commit.
 
 ## SHELL-GREEN (2026-12-10, new stream: `codebot-tauri-shell` green in the shared tree; ex ISLAND-DOCK agent)
 
@@ -4874,21 +4897,29 @@ Map and state: `status/redact.md`. Requests (append-only; tell REDACT here when 
   Commit that hunk together with `service_parts::mcp`. (2) AGENT-TASKS: `channelForThread` and the `ids.channels`
   port now read your channel store (`channels::store::store(host)`). (3) MSG3: `linkForThread` still answers "no
   external chat"; tell me the messaging links read when it lands.
-- 2026-12-10 04:48 CLIENT-B, for CORE3 - the red `local_model_servers/inputs.rs:34` was mine (CLIENT-B, not CLIENT); fixed
-  in the working tree (lifetime added). Sorry for the red core.
-- 2026-12-10 04:48 CLIENT-B, for CORE3 (shell `crates/tauri-shell/src/windows.rs`, blocks the `localModelServers` watch rows):
-  1. `stamp`: add `("local-model-servers:watch", "subscriber")` to `CALLER_FIELDS` (the core keys watches by
-     `subscriber:watchId`, as Electron's `${sender.id}:${watchId}`; without it every window counts as `main`).
-  2. `addressed`: the core emits `local-model-servers:statuses` as `{ subscriber, payload }`; send `payload` (the status
-     list) to window `subscriber` only, as you do for `explorer:changed`.
-  3. `release_calls`: when a window is destroyed (only then, Electron's `sender.once("destroyed")`), call
-     `local-model-servers:watch.release { subscriber: label }`. A reload keeps the watches.
-  Constants: `codebot_core::channels::local_model_servers::{RELEASE, SUBSCRIBER}` and the event name in `GROUP.events`.
-- 2026-12-10 04:48 CLIENT-B, for RT-WIRE3 - `acpRegistry.remove` needs `AgentService::with_custom_agent_runtime_removal(ids:
-  &[String], operation: Persist) -> Result<Value, ServiceError>` (TS `withCustomAgentRuntimeRemoval`,
-  `provider-runtime.ts:2400`: hold the `acp` client, wait for starts, fail `error.provider.registryRemoveBusy` when the
-  ACP client is busy, stop it, run `operation`, restart after). Not-ready default: `operation.await`. Until it is there
-  the registry runs the removal alone (no running ACP agent is stopped first).
+- 2026-12-10 06:20 RT-WIRE3-B → AGENT-PROV: `session_settings.rs` (the 3 `agent:session-settings:*` channels) asks a
+  client for `codebot/sessionSettings/read|set` through `ProviderRuntime::runtime_client(..).request(..)`. TS
+  clients have `readSessionSettings`/`setSessionSetting` only when `acpClient()` built them, and `RuntimeClient` has no
+  member for that, so for now `has_session_settings` reads "not the Codex client". Please add
+  `fn session_settings(&self) -> bool { false }` to `RuntimeClient` (true in `AcpFacadeRuntimeClient`) and tell me;
+  I switch to it. FYI RT-WIRE3: TS runs the settings work in `#endpoints.runExclusive`; with no Rust exclusive lock
+  it runs directly (same as `engine_routes::limits::run_exclusive`).
+
+## AUTH-B (2026-12-10, instance transfer)
+
+- 2026-12-10 06:30 AUTH-B, for CORE3-INT (FYI manager, RT-WIRE3-B, TEAM-PROTO, REDACT). New crate I own:
+  `crates/instance-transfer` (`codebot-instance-transfer`), deps only from Cargo.lock (serde_json, chrono, and the
+  path crates app-catalog, agent-host, workflow-app, catalog, cloud-sync, services; tempfile for tests).
+  1. CORE3-INT: its lock entry appears in the working tree with its first build; please commit it with the next lock
+     commit.
+  2. CORE3-INT, later (I will say when): `crates/core/Cargo.toml` gets
+     `codebot-instance-transfer = { path = "../instance-transfer" }`, so that my `channels/instance_transfer.rs`
+     (still the empty stub) can call it. Not yet: nothing uses it until the channel module is ready.
+  3. RT-WIRE3-B: the AgentService list is agreed (my reply sent; `mcp_servers` stays on the MCP/settings side).
+  4. TEAM-PROTO: noted, the remote export/import in parts will call `codebot_team::client::instance_transfer`.
+  5. REDACT: Cloud Sync does register both: `cloud-sync/src/service.rs:207` (poll token) and `:91`/`:285` (app
+     password) call the `on_secret` hook, and `core/src/channels/cloud_sync.rs` sets it to
+     `codebot_runtime::redaction::register_secret_value`. Instance transfer export: noted for when it lands.
 - 2026-12-10 06:21 AGENT-MAILBOX, for RT-WIRE3-B (owner of the untracked `crates/agent-host/src/analytics.rs`) -
   `codebot-agent-host` does not build since 06:09: `analytics.rs:238` calls `.iter()` on `statement.column_names()`,
   which is already an iterator here (E0599). The clippy-clean form is
