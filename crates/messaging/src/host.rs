@@ -544,6 +544,61 @@ impl MessagingHost {
         &self.registry
     }
 
+    /// The platform origins of direct mode (the test mode's local mock, or the platforms').
+    pub fn origins(&self) -> &DirectOrigins {
+        &self.origins
+    }
+
+    /// The vault of the direct-mode tokens.
+    pub fn vault(&self) -> Arc<dyn TokenVault> {
+        Arc::clone(&self.vault)
+    }
+
+    /// `messaging:direct.probe` for a caller in this process (the app without TypeScript): what the platform says
+    /// about the tokens; for Telegram also the chats this host's connections of the bot saw.
+    pub async fn probe_direct(
+        &self,
+        platform: Platform,
+        tokens: &DirectTokens,
+        place: Option<&str>,
+    ) -> Result<crate::direct::DirectProbe, DirectError> {
+        let mut found = probe(platform, tokens, place, &self.origins).await?;
+        if platform == Platform::Telegram
+            && let Ok(driver) = self.driver(platform)
+            && let Some(seen) = driver.telegram_seen_chats(&tokens.bot_token)
+        {
+            for place in seen {
+                if !found.places.iter().any(|p| p.id == place.id) {
+                    found.places.push(place);
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// `messaging:direct.save` for a caller in this process.
+    pub async fn save_direct(
+        &self,
+        connection_id: &str,
+        platform: Platform,
+        tokens: &DirectTokens,
+    ) -> Result<(), DirectError> {
+        check_tokens(platform, tokens)?;
+        self.vault.set(connection_id, tokens).await
+    }
+
+    /// `messaging:direct.forget` for a caller in this process. True when a token was deleted.
+    pub async fn forget_direct(&self, connection_id: &str) -> Result<bool, DirectError> {
+        self.close_connection(connection_id).await;
+        self.vault.delete(connection_id).await
+    }
+
+    /// The relay drivers of Slack, Discord and Telegram run on `ingress` (`None`: they leave the loop). For a service
+    /// loop that the app opens in this process (`codebot-messaging-app`), not through `messaging:service.open`.
+    pub fn use_relay(&self, ingress: Option<&RelayIngress>) {
+        self.set_relay_drivers(ingress);
+    }
+
     /// The Slack, Discord and Telegram relay drivers run on `ingress`; without it they leave the loop (the TypeScript
     /// service runs those connections then).
     fn set_relay_drivers(&self, ingress: Option<&RelayIngress>) {

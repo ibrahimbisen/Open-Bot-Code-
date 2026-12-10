@@ -497,6 +497,12 @@ impl MessagingService {
         self.live(connection_id).map(|live| live.snapshot())
     }
 
+    /// The adapter of a live connection, for the app's own flows (`roles` of Discord access, the post of a linked
+    /// Telegram chat).
+    pub fn live_adapter(&self, connection_id: &str) -> Option<Arc<dyn MessagingAdapter>> {
+        self.live(connection_id).map(|live| Arc::clone(&live.adapter))
+    }
+
     fn emit_lock(&self) -> MutexGuard<'_, ()> {
         self.0
             .emit_lock
