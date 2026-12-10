@@ -30,7 +30,7 @@ import {
   type ScenarioResult,
   Skipped,
 } from "./scenario";
-import { BUILT_SHELL, KEPT_SHELL, SHELL_BINARY, SHELL_PAGE_DIST } from "./shell";
+import { BUILT_SHELL, KEPT_SHELL, SHELL_BINARY, SHELL_PAGE_DIST, shellCommand } from "./shell";
 import { StepServer, TauriPage } from "./step-server";
 import {
   effectsFromLog,
@@ -220,7 +220,13 @@ function storeThere(profile: string | null): boolean | null {
 
 const frontBefore = asnOf(await lsappinfo(["front"]));
 const logFd = openSync(shellLog, "w");
-const child = spawn(SHELL_BINARY, [], { env, cwd: folders.workspace, stdio: ["ignore", logFd, logFd], detached: true });
+const command = shellCommand(SHELL_BINARY);
+const child = spawn(command.file, command.args, {
+  env,
+  cwd: folders.workspace,
+  stdio: ["ignore", logFd, logFd],
+  detached: true,
+});
 closeSync(logFd);
 const pid = child.pid ?? -1;
 const exit: { code: string | null; at: number | null } = { code: null, at: null };
@@ -232,7 +238,9 @@ child.on("error", (error) => {
   exit.code ??= `spawn error: ${error.message}`;
   exit.at ??= Date.now();
 });
-say(`started pid ${pid} (mode ${mode}${values.render ? ", render" : ""})`);
+say(
+  `started pid ${pid} (mode ${mode}${values.render ? ", render" : ""}${command.sandboxed ? ", loopback-only sandbox" : ""})`,
+);
 
 const tree: ProcessInfo[] = [];
 let shellAsn: string | null = null;

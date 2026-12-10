@@ -85,3 +85,19 @@ export function shellMarkdown(result: ShellResult): string[] {
   }
   return lines;
 }
+
+/**
+ * macOS: the shell runs under `sandbox-exec` with a profile that refuses every outbound IP connection except loopback.
+ * Some Rust HTTP clients ignore the proxy variables on purpose (`.no_proxy()`, as Node's fetch without
+ * `NODE_USE_ENV_PROXY`), so the egress proxy alone does not keep them in (run tp5: the shell downloaded bun from
+ * registry.npmjs.org). Unix sockets and the loopback stay open; children (velmd, the test Chrome) inherit it.
+ * `CODEBOT_E2E_NO_SANDBOX=1` turns it off.
+ */
+export const LOOPBACK_ONLY_PROFILE =
+  '(version 1)(allow default)(deny network-outbound (remote ip))(allow network-outbound (remote ip "localhost:*"))';
+
+export function shellCommand(binary: string): { file: string; args: string[]; sandboxed: boolean } {
+  if (process.platform === "darwin" && process.env.CODEBOT_E2E_NO_SANDBOX !== "1")
+    return { file: "/usr/bin/sandbox-exec", args: ["-p", LOOPBACK_ONLY_PROFILE, binary], sandboxed: true };
+  return { file: binary, args: [], sandboxed: false };
+}

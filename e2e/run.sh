@@ -32,6 +32,10 @@ if [ -n "${OBC:-}" ]; then
   fi
   export TMPDIR="$OBC/data/qa-e2e/$RUN_ID"
   mkdir -p "$TMPDIR"
+  # The Tauri runs use QA-E2E's own shell copy (e2e/build-shell.sh), never a cargo slot that other streams rebuild.
+  if [ -z "${CODEBOT_E2E_SHELL_BIN:-}" ] && [ -x "$REPO/.codebot-build/e2e/shell-bin/codebot-tauri-shell" ]; then
+    export CODEBOT_E2E_SHELL_BIN="$REPO/.codebot-build/e2e/shell-bin/codebot-tauri-shell"
+  fi
   # The Electron of node_modules (already unpacked by bun install); no download from GitHub.
   if [ -z "${CODEBOT_E2E_ELECTRON:-}" ] && [ -x "$REPO/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron" ]; then
     export CODEBOT_E2E_ELECTRON="$REPO/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"

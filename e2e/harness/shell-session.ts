@@ -17,6 +17,7 @@ import {
   type ShellQuit,
   type ShellResult,
   type ShellSamples,
+  shellCommand,
   shellFolder,
 } from "./shell";
 
@@ -181,7 +182,13 @@ const frontBefore = asnOf(await lsappinfo(["front"]));
 const webkitBefore = webkitPids();
 const logFd = openSync(join(folder, "shell.log"), "w");
 const spawnedAt = Date.now();
-const child = spawn(SHELL_BINARY, [], { env, cwd: workspace, stdio: ["ignore", logFd, logFd], detached: true });
+const command = shellCommand(SHELL_BINARY);
+const child = spawn(command.file, command.args, {
+  env,
+  cwd: workspace,
+  stdio: ["ignore", logFd, logFd],
+  detached: true,
+});
 closeSync(logFd);
 const pid = child.pid ?? -1;
 interface ChildState {
