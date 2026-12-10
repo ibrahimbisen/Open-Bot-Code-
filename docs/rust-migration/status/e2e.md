@@ -798,3 +798,17 @@ Diffs, ranked by user impact:
 6. `events:list-activity` for an unknown agent: Electron "Unknown agent: agent-none", Tauri "This routine no longer exists." (SRV2).
 7. `localModelServers.test` of 127.0.0.1:9: wording (CLIENT-B, `crates/mcp/src/fetch.rs:325`).
 8. Harness only, not diffs: refused-download wording (`connect ECONNRESET` vs `Request was cancelled.`), `explorer` skipped.
+
+QA-ALL follow-up (11:40 local): root causes, no app code changed.
+- Diff 2 (projects default runtime): not a service.rs bug. Tauri's `DriverFactory` (`crates/agent-host/src/providers/mod.rs`
+  ~line 257) has no Claude client yet ("nativeNotStarted"); `shell.log` shows `provider="claude" stage="initialize" ... did not
+  start` and `claude.jsonl` stays empty, so the starting choice (`model_choice.rs`) falls back to codex, which is the TS logic
+  with Claude unusable. Fix = wire the Rust Claude client into `DriverFactory` (GAPS2 / AGENT-PROV area, `crates/claude`).
+- Diff 3 (`GET /v2/remote/hosts/`): TS calls it from `RemoteServerManager.#syncWebRtcHostsOnce` (`remote-server-manager.ts:2416`,
+  `transport.listHosts()`) after sign-in, profile edit and sign-out. `crates/servers/src/manager.rs:6` says the app has no WebRTC
+  transport, so the whole host sync (`reconcileWebRtcHosts`, key handovers) is unported. `list_remote_hosts` exists in
+  `crates/account/src/central_auth/remote.rs:263`. Not a small call: a port of the host reconcile is needed (SRV2).
+- Diff 5 (Velm Tauri): the key route patch is in (`daf48d11e`); the 17:31Z velm-qa build passes "⌘Q quits in order" and
+  "⌘, goes to the app menu". Result 17/18. New fail: "search: ... velm:reveal" (the words never reach the board's find bar, 2 of
+  2 runs); it passed in the older build. The Velm bundle staged was `d43153c6a9b5-dirty`; owner VA / Velm bundle, not the shell.
+  A velm-qa build failure on `plan::answer_gap_text` was a stale fingerprint in `$OBC/target/velm-qa` (cleared; cargo check was green).
