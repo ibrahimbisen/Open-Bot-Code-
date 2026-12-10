@@ -401,3 +401,40 @@ fn base64_is_as_lenient_as_node() {
     }
     report("base64", list("base64").len(), &bad);
 }
+
+#[test]
+fn close_decisions_and_backoff_match_whatsapp_session_ts() {
+    use codebot_whatsapp::session::{CloseDecision, backoff_delay, close_decision};
+    let mut bad = Vec::new();
+    for case in list("closeDecisions") {
+        let code = case["code"].as_u64().map(|c| c as u16);
+        let ours = close_decision(
+            code,
+            case["pairing"].as_bool().unwrap(),
+            case["restartedOnce"].as_bool().unwrap(),
+            case["codeShown"].as_bool().unwrap(),
+        );
+        let name = match ours {
+            CloseDecision::Fatal => "fatal",
+            CloseDecision::Replaced => "replaced",
+            CloseDecision::Restart => "restart",
+            CloseDecision::Timeout => "timeout",
+            CloseDecision::Unreachable => "unreachable",
+            CloseDecision::Retry => "retry",
+        };
+        if name != case["out"] {
+            bad.push(format!("{case}: ours {name}"));
+        }
+    }
+    for case in list("backoffs") {
+        let ours = backoff_delay(
+            case["attempt"].as_u64().unwrap() as u32,
+            case["random"].as_f64().unwrap(),
+        )
+        .as_millis() as u64;
+        if ours != case["out"].as_u64().unwrap() {
+            bad.push(format!("{case}: ours {ours}"));
+        }
+    }
+    report("session decisions", list("closeDecisions").len(), &bad);
+}

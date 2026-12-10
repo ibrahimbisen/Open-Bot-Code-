@@ -30,6 +30,7 @@ import {
 } from "../../../../src/backend/messaging/whatsapp/whatsapp-number";
 import { whatsAppChunks, whatsAppText } from "../../../../src/backend/messaging/whatsapp/whatsapp-render";
 import { whatsAppNumberForms } from "../../../../src/backend/messaging/whatsapp/whatsapp-senders";
+import { backoffDelay, closeDecision } from "../../../../src/backend/messaging/whatsapp/whatsapp-session";
 
 const out = dirname(fileURLToPath(import.meta.url));
 const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
@@ -319,8 +320,24 @@ const base64Inputs = [
 ];
 const base64 = base64Inputs.map((input) => ({ input, out: hex(Buffer.from(input, "base64")) }));
 
+// ---------------------------------------------------------------- 7. session: close decisions and backoff
+const closeDecisions: any[] = [];
+for (const code of [null, 0, 401, 403, 408, 411, 428, 440, 500, 503, 515, 1000]) {
+  for (const pairing of [false, true]) {
+    for (const restartedOnce of [false, true]) {
+      for (const codeShown of [false, true]) {
+        closeDecisions.push({ code, pairing, restartedOnce, codeShown, out: closeDecision(code ?? undefined, pairing, restartedOnce, codeShown) });
+      }
+    }
+  }
+}
+const backoffs: any[] = [];
+for (let attempt = 0; attempt < 16; attempt++) {
+  for (const r of [0, 0.25, 0.5, 0.999999]) backoffs.push({ attempt, random: r, out: backoffDelay(attempt, () => r) });
+}
+
 writeFileSync(
   join(out, "qa-vectors.json"),
-  `${JSON.stringify({ codec, damaged, compressed, jids, encodes, unpad, participantHashes, mediaKeys, media, protoMessages, protoEdit, protoDelete, protoReact, renders, chunks, numbers, base64 })}\n`,
+  `${JSON.stringify({ codec, damaged, compressed, jids, encodes, unpad, participantHashes, mediaKeys, media, protoMessages, protoEdit, protoDelete, protoReact, renders, chunks, numbers, base64, closeDecisions, backoffs })}\n`,
 );
 console.log(`wrote qa-vectors.json: codec ${codec.length}, damaged ${damaged.length}, renders ${renders.length}`);

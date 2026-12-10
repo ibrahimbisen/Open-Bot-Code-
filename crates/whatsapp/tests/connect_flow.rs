@@ -300,7 +300,7 @@ async fn senders_requests_and_settings() {
     );
     assert_eq!(rules.groups.iter().collect::<Vec<_>>(), ["120363@g.us"]);
     assert!(rules.read_only.contains("120363@g.us"));
-    assert_eq!(connect.known_rules("unknown").own_number, true, "an unknown number is the owner's");
+    assert!(connect.known_rules("unknown").own_number, "an unknown number is the owner's");
 
     // A pairing request on a dedicated number; approving it allows the sender.
     let requested = connect.pairing(NUMBER, "4917000000000", "Eve").await.expect("a request");

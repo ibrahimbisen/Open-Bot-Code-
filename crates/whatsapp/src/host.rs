@@ -446,6 +446,16 @@ struct Conn {
     credentials: WhatsAppCredentials,
     adapter: Arc<WhatsAppAdapter>,
     transport: Option<Arc<WhatsAppTransport>>,
+    /// Held by `conn.start`, `conn.stop`, `conn.close` and the shutdown for their whole run: calls run side by side,
+    /// and one transport must not start after another call stopped or replaced it.
+    lifecycle: Arc<tokio::sync::Mutex<()>>,
+}
+
+/// The first handle or ask id of this process: random (in steps of 2^20, below 2^52 so JavaScript reads it
+/// exactly), so the ids of a core that started again do not repeat the last one's. The app may still send an old id
+/// after a restart; it then names nothing instead of another connection.
+fn first_id() -> u64 {
+    (u64::from(rand::random::<u32>()) << 20) + 1
 }
 
 /// The `whatsapp:*` methods.
@@ -503,7 +513,7 @@ impl WhatsAppHost {
             asks: Asks {
                 events: events.clone(),
                 pending: Mutex::default(),
-                next: AtomicU64::new(1),
+                next: AtomicU64::new(first_id()),
                 closed: AtomicBool::new(false),
             },
             known: Mutex::default(),
@@ -516,7 +526,7 @@ impl WhatsAppHost {
             policy,
             runtime: Mutex::new(None),
             conns: Mutex::default(),
-            next: AtomicU64::new(1),
+            next: AtomicU64::new(first_id()),
             tasks: Arc::new(Tasks::default()),
         }
     }
@@ -542,6 +552,12 @@ impl WhatsAppHost {
     fn conn<T>(&self, params: &Value, read: impl FnOnce(&Conn) -> T) -> Result<T, RpcError> {
         let handle: u64 = arg(params, "handle")?;
         self.conns().get(&handle).map(read).ok_or_else(unknown_handle)
+    }
+
+    /// Waits for the other start, stop or close of the connection, then holds its turn.
+    async fn lifecycle(&self, handle: u64) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+        let lifecycle = self.conns().get(&handle).map(|conn| Arc::clone(&conn.lifecycle))?;
+        Some(lifecycle.lock_owned().await)
     }
 
     /// One `whatsapp:*` call. The session and adapter calls are boxed: their futures are large, and this one stays
@@ -639,13 +655,21 @@ impl WhatsAppHost {
                 Ok(Value::Null)
             }
             "whatsapp:conn.stop" => {
-                if let Some(transport) = self.conn(&params, |conn| conn.transport.clone())? {
+                let handle: u64 = arg(&params, "handle")?;
+                let Some(_turn) = self.lifecycle(handle).await else {
+                    return Err(unknown_handle());
+                };
+                let transport = self.conns().get_mut(&handle).and_then(|conn| conn.transport.take());
+                if let Some(transport) = transport {
                     transport.stop().await;
                 }
                 Ok(Value::Null)
             }
             "whatsapp:conn.close" => {
                 let handle: u64 = arg(&params, "handle")?;
+                let Some(_turn) = self.lifecycle(handle).await else {
+                    return Ok(Value::Null);
+                };
                 let conn = self.conns().remove(&handle);
                 if let Some(transport) = conn.and_then(|conn| conn.transport) {
                     transport.stop().await;
@@ -687,14 +711,19 @@ impl WhatsAppHost {
         let credentials = whatsapp_credentials(&values);
         let adapter = Arc::new(WhatsAppAdapter::new(self.runtime()?, credentials.clone()));
         let handle = self.next.fetch_add(1, Ordering::Relaxed);
-        self.conns().insert(handle, Conn { connection_id, credentials, adapter, transport: None });
+        let lifecycle = Arc::default();
+        self.conns().insert(handle, Conn { connection_id, credentials, adapter, transport: None, lifecycle });
         Ok(json!({ "handle": handle }))
     }
 
+    /// `conn.start`: a new transport for the connection (one that runs is stopped first).
     async fn conn_start(&self, params: &Value) -> Result<Value, RpcError> {
         let handle: u64 = arg(params, "handle")?;
         let identity: ConnectionIdentity = arg(params, "identity")?;
         let history: Option<String> = opt_arg(params, "historyConnectionId")?;
+        let Some(_turn) = self.lifecycle(handle).await else {
+            return Err(unknown_handle());
+        };
         let (connection_id, credentials, old) = {
             let mut conns = self.conns();
             let conn = conns.get_mut(&handle).ok_or_else(unknown_handle)?;
@@ -723,7 +752,7 @@ impl WhatsAppHost {
             None => false,
         };
         if !attached {
-            // Closed while the transport was made.
+            // Closed by the shutdown while the transport was made (`conn.close` waits for this turn).
             transport.stop().await;
             return Err(unknown_handle());
         }
@@ -736,6 +765,8 @@ impl WhatsAppHost {
         self.policy.asks.close();
         let conns: Vec<Conn> = self.conns().drain().map(|(_, conn)| conn).collect();
         for conn in conns {
+            // A start that runs attached its transport already, or finds the connection gone.
+            let _turn = conn.lifecycle.lock().await;
             if let Some(transport) = conn.transport {
                 transport.stop().await;
             }
