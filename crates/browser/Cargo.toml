@@ -23,6 +23,10 @@ db = ["dep:codebot-db"]
 
 [dependencies]
 codebot-db = { path = "../db", optional = true }
+# `cookie_import.rs`: the one-time import of the Electron in-app browser's cookies (MIGRATE's reader and the Electron
+# app's key, decision D6).
+codebot-migrate = { path = "../migrate" }
+codebot-os = { path = "../os" }
 base64 = "0.23.1"
 futures-util = "0.3.34"
 rand = "0.9"
@@ -42,6 +46,8 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 # Turns on feature `db` for this crate's own tests (tests/db_stores.rs).
 codebot-browser = { path = ".", features = ["db"] }
 tokio = { version = "1.54.1", features = ["test-util", "rt-multi-thread", "macros"] }
+# tests/cookie_import.rs: an Electron cookie database made in the test.
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 # Windows only: the Job Object that ends the whole browser tree (src/jobobject.rs).
 [target.'cfg(windows)'.dependencies]

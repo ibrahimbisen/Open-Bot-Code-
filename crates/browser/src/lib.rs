@@ -10,6 +10,7 @@ pub mod cdp;
 pub mod challenge;
 pub mod computer;
 pub mod consent;
+pub mod cookie_import;
 #[cfg(feature = "db")]
 pub mod db_call;
 pub mod download;

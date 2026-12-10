@@ -2,7 +2,7 @@
 //! per line on stdout `{"id":1,"ok":true,"result":..}` or `{"id":1,"ok":false,"error":{"code","message"}}`, plus events
 //! `{"event":"browser","payload":{"kind":"tab.created",..}}`. Logs go to stderr. Method names are the same in the TS adapter.
 use crate::{
-    Res, download, err,
+    Res, cookie_import, download, err,
     input::Button,
     launch::LaunchOpts,
     profiles::{self, ProxyConnection, ProxyPlan, TabSession},
@@ -66,12 +66,22 @@ pub struct Host {
     idle_since: StdMutex<Option<tokio::time::Instant>>,
     /// `openTab` calls running now (the idle close waits for them).
     opening: std::sync::atomic::AtomicUsize,
+    /// Session cookies of a browser closed for being idle, set again in the next one (memory only, never logged).
+    kept_session_cookies: StdMutex<Vec<Value>>,
+    /// An import of the Electron browser's cookies is running (`cookie_import`).
+    importing: Arc<AtomicBool>,
 }
 
 #[derive(Default)]
 struct Control {
     sessions: Vec<ControlSession>,
     running: std::collections::HashSet<String>,
+}
+
+/// The session of `launch` (`session: {kind: "profile", profileId} | {kind: "agent", key}`), if any.
+fn session_of(p: &Value) -> Option<TabSession> {
+    let kind = p["session"]["kind"].as_str()?;
+    Some(if kind == "profile" { TabSession::Profile { profile_id: s(&p["session"], "profileId") } } else { TabSession::Agent { key: s(&p["session"], "key") } })
 }
 
 pub fn now_ms() -> u64 {
@@ -178,6 +188,8 @@ impl Host {
             idle_watch: Mutex::new(None),
             idle_since: StdMutex::new(None),
             opening: std::sync::atomic::AtomicUsize::new(0),
+            kept_session_cookies: StdMutex::new(Vec::new()),
+            importing: Arc::default(),
         })
     }
 
@@ -341,11 +353,8 @@ impl Host {
     /// The profile folder of the `launch` parameters: an explicit folder, or a tab session (`{"kind":"agent","key"}` /
     /// `{"kind":"profile","profileId"}`) under `profilesRoot`. Never a profile of the person's own browsers.
     fn profile_of(&self, p: &Value) -> Res<PathBuf> {
-        let profile = match p["session"]["kind"].as_str() {
-            Some(kind) => {
-                let sess = if kind == "profile" { TabSession::Profile { profile_id: s(&p["session"], "profileId") } } else { TabSession::Agent { key: s(&p["session"], "key") } };
-                profiles::profile_dir(&PathBuf::from(need(p, "profilesRoot")?), &sess).ok_or("The browser session id is not valid.")?
-            }
+        let profile = match session_of(p) {
+            Some(sess) => profiles::profile_dir(&PathBuf::from(need(p, "profilesRoot")?), &sess).ok_or("The browser session id is not valid.")?,
             None => PathBuf::from(need(p, "profile")?),
         };
         if download::is_personal_profile(std::env::consts::OS, &profile, &|name| std::env::var(name).ok()) {
@@ -557,6 +566,7 @@ impl Host {
         self.ext.consent.store(p["cookieBanners"] != json!(false), Ordering::Relaxed);
         self.setup_location().await?;
         self.start_watcher().await?;
+        self.restore_cookies(&p).await;
         let product = v["product"].as_str().unwrap_or("").to_string();
         let _ = self.out.send(event("browser.started", json!({"pid": b_pid, "product": product}))).await;
         Ok(json!({"product": v["product"], "protocolVersion": v["protocolVersion"]}))
@@ -1159,6 +1169,14 @@ impl Host {
         let b = self.browser.lock().await.take();
         let had = b.is_some();
         if let Some(b) = b {
+            // Chrome drops session cookies when it closes: an idle close keeps them for the next browser.
+            if reason == Some("idle") {
+                match tokio::time::timeout(Duration::from_secs(5), cookie_import::session_cookies(&b)).await {
+                    Ok(Ok(kept)) => *self.kept_session_cookies.lock().unwrap_or_else(|e| e.into_inner()) = kept,
+                    Ok(Err(e)) => eprintln!("browser: session cookies not kept over the idle close: {e}"),
+                    Err(_) => eprintln!("browser: session cookies not kept over the idle close: no answer"),
+                }
+            }
             b.close().await;
         }
         {
@@ -1176,8 +1194,46 @@ impl Host {
     /// Forget the `launch` parameters and stop the idle close (after `close`, or a launch that failed).
     async fn forget_launch(&self) {
         *self.launch_params.lock().await = None;
+        self.kept_session_cookies.lock().unwrap_or_else(|e| e.into_inner()).clear();
         if let Some(h) = self.idle_watch.lock().await.take() {
             h.abort();
+        }
+    }
+
+    /// Cookies for a browser that just started: the session cookies kept over an idle close, then (once per profile,
+    /// with `importElectronCookies`) the Electron in-app browser's cookies. The import waits at most
+    /// `COOKIE_IMPORT_WAIT` here (the key store may ask the person); after that it goes on alone and sets what is missing.
+    async fn restore_cookies(self: &Arc<Self>, p: &Value) {
+        const COOKIE_IMPORT_WAIT: Duration = Duration::from_secs(5);
+        let Some(b) = self.browser.lock().await.clone() else { return };
+        let kept = std::mem::take(&mut *self.kept_session_cookies.lock().unwrap_or_else(|e| e.into_inner()));
+        if !kept.is_empty()
+            && let Err(e) = cookie_import::set_missing(&b, kept).await
+        {
+            eprintln!("browser: session cookies not set again after the idle close: {e}");
+        }
+        let Some(user_data) = p["importElectronCookies"].as_str().filter(|d| !d.is_empty()).map(PathBuf::from) else { return };
+        let Ok(profile) = self.profile_of(p) else { return };
+        let partition = cookie_import::partition_for(session_of(p).as_ref().map(profiles::browser_tab_partition).as_deref()).to_owned();
+        if cookie_import::done(&profile) || self.importing.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let importing = self.importing.clone();
+        let mut job = tokio::spawn(async move {
+            let result = cookie_import::import(&b, user_data, partition.clone(), profile).await;
+            importing.store(false, Ordering::SeqCst);
+            // Counts only: never a cookie name or value.
+            match result {
+                Ok(c) if c.found > 0 => eprintln!(
+                    "browser: cookies of the in-app browser ({partition}): {} set, {} already there, {} expired, {} refused, {} not opened",
+                    c.set, c.kept, c.skipped, c.refused, c.not_opened
+                ),
+                Ok(_) => {}
+                Err(e) => eprintln!("browser: cookies of the in-app browser ({partition}) not imported: {e}"),
+            }
+        });
+        if tokio::time::timeout(COOKIE_IMPORT_WAIT, &mut job).await.is_err() {
+            eprintln!("browser: the cookie import goes on in the background");
         }
     }
 
