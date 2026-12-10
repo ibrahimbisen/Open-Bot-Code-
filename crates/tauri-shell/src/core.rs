@@ -148,6 +148,11 @@ impl Core {
         self.runtime.block_on(async move { velm.configure(update).await }).map_err(|problem| problem.to_string())
     }
 
+    /// The app's preference files of the data folder (`codebot_core::app_prefs`), when the core has the folder.
+    pub fn app_preferences(&self) -> Option<Arc<codebot_core::app_prefs::AppPreferences>> {
+        self.background.app.clone()
+    }
+
     /// The Velm host's state now: whether the flag is on, whether this system is supported, whether velmd runs.
     pub fn velm_snapshot(&self) -> codebot_velm_host::Snapshot {
         self.background.velm.snapshot()

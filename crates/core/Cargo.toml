@@ -32,6 +32,8 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 tracing = "0.1"
 # Data frames of the egress links travel as base64 in the line protocol (`team:egress.*`).
 base64 = "0.22"
+# The theme palette folder of the appearance preference is followed (`fs.watch` in the Electron app).
+notify = "8"
 
 [lib]
 name = "codebot_core"

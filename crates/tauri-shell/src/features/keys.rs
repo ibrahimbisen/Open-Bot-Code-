@@ -1,0 +1,495 @@
+//! ⌘Q on macOS: port of `src/main/quit-shortcut.ts` (`createQuitShortcut`) and of the part of `attachAppInput`
+//! (`src/main/main-window.ts`) that gives it the key input of the main and chat windows before the page and the menu.
+//!
+//! The Electron app quits from a main or chat window when ⌘Q is held for 1.2 s or pressed twice within 0.5 s, if the
+//! quit guard holds (always, or while agents work); else at once. While it is held the page shows a hint
+//! (`app:quit-shortcut-hint` with the working agents, `null` hides it; it hides 1.2 s after the last key). When the
+//! quit is decided the window becomes invisible and the app quits when the keys are released (or after a quiet time).
+//! A key press from elsewhere (no app window is key) reaches the menu's Quit item, which asks first while the guard
+//! holds ([`quit_key_pressed`] is its `triggeredByAccelerator`).
+//!
+//! An AppKit local event monitor is the `before-input-event` of the Tauri shell: it sees each key event of the app
+//! before the window, the web view and the menu, and can drop it.
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde_json::Value;
+
+use super::app_behavior::QuitGuard;
+
+pub const HOLD_MS: u64 = 1_200;
+pub const DOUBLE_PRESS_MS: u64 = 500;
+pub const HINT_MS: u64 = 1_200;
+pub const RELEASE_QUIET_MS: u64 = 600;
+pub const FIRST_REPEAT_QUIET_MS: u64 = 2_000;
+/// The event of the hint.
+pub const HINT_CHANNEL: &str = "app:quit-shortcut-hint";
+
+/// A key event as Electron's `Input` has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Input {
+    pub key_down: bool,
+    /// `input.key` in lower case (`"q"`, `"meta"`, ...).
+    pub key: String,
+    /// `input.code === "KeyQ"`.
+    pub code_is_q: bool,
+    pub meta: bool,
+    pub control: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub auto_repeat: bool,
+}
+
+/// `isQuitShortcut`.
+pub fn is_quit_shortcut(input: &Input) -> bool {
+    if !input.key_down || !input.meta || input.control || input.alt || input.shift {
+        return false;
+    }
+    let latin = input.key.len() == 1 && input.key.chars().all(|c| c.is_ascii_lowercase());
+    input.key == "q" || (input.code_is_q && !latin)
+}
+
+/// What the shortcut asks the app to do.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Effect {
+    /// `showHint(window, agents)`; `None` hides the hint.
+    Hint { window: String, agents: Option<Vec<Value>> },
+    /// `setOpacity(0)` and `setIgnoreMouseEvents(true)` (not for a full screen window).
+    Conceal { window: String },
+    /// `quit()`.
+    Quit,
+    /// Call [`QuitShortcut::hint_timer`] with this generation after the time.
+    HintTimer { generation: u64, after_ms: u64 },
+    /// Call [`QuitShortcut::release_timer`] with this generation after the time.
+    ReleaseTimer { generation: u64, after_ms: u64 },
+}
+
+/// The app state the shortcut reads at a key press.
+pub struct Context {
+    pub quitting: bool,
+    pub guard: QuitGuard,
+    pub working_agents: Vec<Value>,
+    pub fullscreen: bool,
+}
+
+#[derive(Clone, Debug)]
+struct Hold {
+    serial: u64,
+    window: String,
+    agents: Vec<Value>,
+    started_at: u64,
+    last_key_at: u64,
+    repeat_gap: u64,
+}
+
+/// `createQuitShortcut`'s state.
+#[derive(Default)]
+pub struct QuitShortcut {
+    last_press: Option<(String, u64)>,
+    hold: Option<Hold>,
+    serial: u64,
+    hint: Option<(String, u64)>,
+    hint_generation: u64,
+    release_generation: u64,
+    waiting_for_release: bool,
+}
+
+impl QuitShortcut {
+    fn hide_hint(&mut self, effects: &mut Vec<Effect>) {
+        self.hint_generation += 1;
+        if let Some((window, _)) = self.hint.take() {
+            effects.push(Effect::Hint { window, agents: None });
+        }
+    }
+
+    fn keep_hint(&mut self, window: &str, serial: u64, agents: &[Value], effects: &mut Vec<Effect>) {
+        if self.hint.as_ref().is_some_and(|(shown, _)| shown != window) {
+            self.hide_hint(effects);
+        }
+        if self.hint.as_ref() != Some(&(window.to_owned(), serial)) {
+            self.hint = Some((window.to_owned(), serial));
+            effects.push(Effect::Hint { window: window.to_owned(), agents: Some(agents.to_vec()) });
+        }
+        self.hint_generation += 1;
+        effects.push(Effect::HintTimer { generation: self.hint_generation, after_ms: HINT_MS });
+    }
+
+    fn finish(&mut self, effects: &mut Vec<Effect>) {
+        self.release_generation += 1;
+        self.waiting_for_release = false;
+        self.hold = None;
+        effects.push(Effect::Quit);
+    }
+
+    fn wait_for_release(&mut self, repeat_gap: u64, effects: &mut Vec<Effect>) {
+        self.release_generation += 1;
+        let quiet = if repeat_gap > 0 { RELEASE_QUIET_MS.max(repeat_gap * 2) } else { FIRST_REPEAT_QUIET_MS };
+        effects.push(Effect::ReleaseTimer { generation: self.release_generation, after_ms: quiet });
+    }
+
+    fn complete(&mut self, fullscreen: bool, effects: &mut Vec<Effect>) {
+        self.waiting_for_release = true;
+        self.hide_hint(effects);
+        let Some(hold) = self.hold.clone() else { return };
+        if !fullscreen {
+            effects.push(Effect::Conceal { window: hold.window.clone() });
+        }
+        self.wait_for_release(hold.repeat_gap, effects);
+    }
+
+    /// `handleInput`: true when the key is taken (the page and the menu do not get it).
+    pub fn handle_input(&mut self, window: &str, input: &Input, now: u64, context: &Context) -> (bool, Vec<Effect>) {
+        let mut effects = Vec::new();
+        if !is_quit_shortcut(input) {
+            if self.waiting_for_release && !input.key_down {
+                self.finish(&mut effects);
+            } else if self.hold.is_some() && (!input.key_down || input.key != "meta") {
+                self.hold = None;
+            }
+            return (false, effects);
+        }
+        if context.quitting {
+            return (true, effects);
+        }
+        if self.waiting_for_release {
+            if let Some(hold) = self.hold.as_mut() {
+                if input.auto_repeat && hold.last_key_at < now {
+                    hold.repeat_gap = now - hold.last_key_at;
+                }
+                hold.last_key_at = now;
+                let gap = hold.repeat_gap;
+                self.wait_for_release(gap, &mut effects);
+            }
+            return (true, effects);
+        }
+        if input.auto_repeat {
+            let Some(hold) = self.hold.as_mut().filter(|hold| hold.window == window) else { return (true, effects) };
+            hold.repeat_gap = now.saturating_sub(hold.last_key_at);
+            hold.last_key_at = now;
+            let (serial, agents, started_at) = (hold.serial, hold.agents.clone(), hold.started_at);
+            self.keep_hint(window, serial, &agents, &mut effects);
+            if now.saturating_sub(started_at) >= HOLD_MS {
+                self.complete(context.fullscreen, &mut effects);
+            }
+            return (true, effects);
+        }
+        let double_press = self.last_press.as_ref().is_some_and(|(last, at)| last == window && now.saturating_sub(*at) <= DOUBLE_PRESS_MS);
+        self.last_press = Some((window.to_owned(), now));
+        let choice = if double_press { QuitGuard::Never } else { context.guard };
+        let agents = if choice == QuitGuard::Never { Vec::new() } else { context.working_agents.clone() };
+        let guarded = choice.guards(agents.len());
+        self.serial += 1;
+        self.hold = Some(Hold { serial: self.serial, window: window.to_owned(), agents: agents.clone(), started_at: now, last_key_at: now, repeat_gap: 0 });
+        if guarded {
+            self.keep_hint(window, self.serial, &agents, &mut effects);
+        } else {
+            self.complete(context.fullscreen, &mut effects);
+        }
+        (true, effects)
+    }
+
+    /// `handleBlur`.
+    pub fn handle_blur(&mut self, window: &str) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        if self.hold.as_ref().is_none_or(|hold| hold.window != window) {
+            return effects;
+        }
+        if self.waiting_for_release {
+            self.finish(&mut effects);
+        } else {
+            self.hold = None;
+        }
+        effects
+    }
+
+    /// The hint timer ended (`hideHint`), unless a newer one replaced it.
+    pub fn hint_timer(&mut self, generation: u64) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        if generation == self.hint_generation {
+            self.hide_hint(&mut effects);
+        }
+        effects
+    }
+
+    /// The release timer ended (`finish`), unless a newer one replaced it.
+    pub fn release_timer(&mut self, generation: u64) -> Vec<Effect> {
+        let mut effects = Vec::new();
+        if generation == self.release_generation && self.waiting_for_release {
+            self.finish(&mut effects);
+        }
+        effects
+    }
+}
+
+/// When ⌘Q last went to the menu (milliseconds since the Unix epoch; 0: never).
+static QUIT_KEY_AT: AtomicU64 = AtomicU64::new(0);
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |time| time.as_millis() as u64)
+}
+
+/// `event.triggeredByAccelerator` of the Quit item: ⌘Q went to the menu within the last second.
+pub fn quit_key_pressed() -> bool {
+    let at = QUIT_KEY_AT.swap(0, Ordering::SeqCst);
+    at != 0 && now_ms().saturating_sub(at) <= 1_000
+}
+
+#[cfg(target_os = "macos")]
+pub use macos::{blur, install};
+
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+mod macos {
+    use std::ptr::NonNull;
+    use std::sync::Mutex;
+
+    use block2::RcBlock;
+    use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventType};
+    use tauri::{AppHandle, Manager};
+
+    use super::{Context, Effect, Input, QuitShortcut, is_quit_shortcut, now_ms};
+    use crate::shell;
+
+    static SHORTCUT: Mutex<Option<QuitShortcut>> = Mutex::new(None);
+
+    fn with_shortcut<T>(work: impl FnOnce(&mut QuitShortcut) -> T) -> T {
+        let mut guard = SHORTCUT.lock().unwrap_or_else(|e| e.into_inner());
+        work(guard.get_or_insert_with(QuitShortcut::default))
+    }
+
+    /// `kVK_Command`, `kVK_RightCommand`, the shift, option and control keys: the modifier keys as Electron names them.
+    fn modifier_key(code: u16) -> Option<(&'static str, NSEventModifierFlags)> {
+        match code {
+            54 | 55 => Some(("meta", NSEventModifierFlags::Command)),
+            56 | 60 => Some(("shift", NSEventModifierFlags::Shift)),
+            58 | 61 => Some(("alt", NSEventModifierFlags::Option)),
+            59 | 62 => Some(("control", NSEventModifierFlags::Control)),
+            _ => None,
+        }
+    }
+
+    fn input_of(event: &NSEvent) -> Option<Input> {
+        let kind = event.r#type();
+        let flags = event.modifierFlags();
+        let code = event.keyCode();
+        let (key_down, key) = if kind == NSEventType::FlagsChanged {
+            let (name, flag) = modifier_key(code)?;
+            (flags.contains(flag), name.to_owned())
+        } else {
+            let characters = event.charactersIgnoringModifiers().map(|text| text.to_string()).unwrap_or_default();
+            (kind == NSEventType::KeyDown, characters.to_lowercase())
+        };
+        Some(Input {
+            key_down,
+            key,
+            code_is_q: code == 12,
+            meta: flags.contains(NSEventModifierFlags::Command),
+            control: flags.contains(NSEventModifierFlags::Control),
+            alt: flags.contains(NSEventModifierFlags::Option),
+            shift: flags.contains(NSEventModifierFlags::Shift),
+            auto_repeat: kind != NSEventType::FlagsChanged && event.isARepeat(),
+        })
+    }
+
+    /// The main or chat window of an AppKit window.
+    fn app_window_label(app: &AppHandle, event: &NSEvent) -> Option<String> {
+        let target = event.windowNumber();
+        app.webview_windows().into_iter().find_map(|(label, window)| {
+            if !shell::is_app_window(&label) {
+                return None;
+            }
+            let ns_window = window.ns_window().ok()?;
+            let number: isize = unsafe { objc2::msg_send![&*ns_window.cast::<objc2::runtime::AnyObject>(), windowNumber] };
+            (number == target && target != 0).then_some(label)
+        })
+    }
+
+    fn context(app: &AppHandle, label: &str) -> Context {
+        Context {
+            quitting: super::super::lifecycle::quitting(app),
+            guard: app.try_state::<super::super::Started>().map_or_else(Default::default, |started| started.behavior.quit_guard()),
+            working_agents: super::super::working_agents(app),
+            fullscreen: app.get_webview_window(label).and_then(|window| window.is_fullscreen().ok()).unwrap_or(false),
+        }
+    }
+
+    fn run(app: &AppHandle, effects: Vec<Effect>) {
+        for effect in effects {
+            match effect {
+                Effect::Hint { window, agents } => {
+                    if let Some(target) = app.get_webview_window(&window) {
+                        let value = agents.map_or(serde_json::Value::Null, serde_json::Value::Array);
+                        super::super::lifecycle::send_to_window(&target, super::HINT_CHANNEL, value);
+                    }
+                }
+                Effect::Conceal { window } => {
+                    if let Some(target) = app.get_webview_window(&window) {
+                        if let Ok(ns_window) = target.ns_window() {
+                            let _: () = unsafe { objc2::msg_send![&*ns_window.cast::<objc2::runtime::AnyObject>(), setAlphaValue: 0.0f64] };
+                        }
+                        let _ = target.set_ignore_cursor_events(true);
+                    }
+                }
+                Effect::Quit => super::super::lifecycle::quit(app, "shortcut"),
+                Effect::HintTimer { generation, after_ms } => later(app, after_ms, move |shortcut| shortcut.hint_timer(generation)),
+                Effect::ReleaseTimer { generation, after_ms } => later(app, after_ms, move |shortcut| shortcut.release_timer(generation)),
+            }
+        }
+    }
+
+    fn later(app: &AppHandle, after_ms: u64, work: impl FnOnce(&mut QuitShortcut) -> Vec<Effect> + Send + 'static) {
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(after_ms));
+            let main = handle.clone();
+            let _ = handle.run_on_main_thread(move || {
+                let effects = with_shortcut(work);
+                run(&main, effects);
+            });
+        });
+    }
+
+    /// `window.on("blur")` of a main or chat window.
+    pub fn blur(app: &AppHandle, label: &str) {
+        let effects = with_shortcut(|shortcut| shortcut.handle_blur(label));
+        run(app, effects);
+    }
+
+    /// The key monitor of the app (once, at the start).
+    pub fn install(app: &AppHandle) {
+        let handle = app.clone();
+        let block = RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
+            let pointer = event.as_ptr();
+            let event = unsafe { event.as_ref() };
+            let Some(input) = input_of(event) else { return pointer };
+            match app_window_label(&handle, event) {
+                Some(label) => {
+                    let context = context(&handle, &label);
+                    let (taken, effects) = with_shortcut(|shortcut| shortcut.handle_input(&label, &input, now_ms(), &context));
+                    run(&handle, effects);
+                    if taken { std::ptr::null_mut() } else { pointer }
+                }
+                None => {
+                    if is_quit_shortcut(&input) && !input.auto_repeat {
+                        super::QUIT_KEY_AT.store(now_ms(), std::sync::atomic::Ordering::SeqCst);
+                    }
+                    pointer
+                }
+            }
+        });
+        let mask = NSEventMask::KeyDown | NSEventMask::KeyUp | NSEventMask::FlagsChanged;
+        let monitor = unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &block) };
+        // The monitor stays for the life of the app.
+        std::mem::forget(monitor);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn press(key: &str, repeat: bool) -> Input {
+        Input { key_down: true, key: key.into(), code_is_q: key == "q", meta: true, control: false, alt: false, shift: false, auto_repeat: repeat }
+    }
+
+    fn release(key: &str) -> Input {
+        Input { key_down: false, key: key.into(), code_is_q: key == "q", meta: key != "meta", control: false, alt: false, shift: false, auto_repeat: false }
+    }
+
+    fn context(guard: QuitGuard, agents: usize) -> Context {
+        Context { quitting: false, guard, working_agents: (0..agents).map(|index| json!({"id": index})).collect(), fullscreen: false }
+    }
+
+    #[test]
+    fn the_shortcut_is_command_q_alone() {
+        assert!(is_quit_shortcut(&press("q", false)));
+        assert!(is_quit_shortcut(&Input { key: "й".into(), code_is_q: true, ..press("q", false) }), "another keyboard layout");
+        assert!(!is_quit_shortcut(&Input { key: "a".into(), code_is_q: true, ..press("q", false) }), "a Latin layout moves Q");
+        assert!(!is_quit_shortcut(&Input { shift: true, ..press("q", false) }));
+        assert!(!is_quit_shortcut(&Input { meta: false, ..press("q", false) }));
+        assert!(!is_quit_shortcut(&release("q")));
+    }
+
+    #[test]
+    fn without_the_guard_the_app_quits_when_the_keys_are_released() {
+        let mut shortcut = QuitShortcut::default();
+        let (taken, effects) = shortcut.handle_input("main", &press("q", false), 1_000, &context(QuitGuard::Working, 0));
+        assert!(taken);
+        assert_eq!(effects, vec![Effect::Conceal { window: "main".into() }, Effect::ReleaseTimer { generation: 1, after_ms: 2_000 }]);
+        let (taken, effects) = shortcut.handle_input("main", &release("q"), 1_100, &context(QuitGuard::Working, 0));
+        assert!(!taken);
+        assert_eq!(effects, vec![Effect::Quit]);
+        assert!(shortcut.release_timer(1).is_empty(), "the timer after the quit does nothing");
+    }
+
+    #[test]
+    fn with_the_guard_a_hold_of_one_point_two_seconds_quits() {
+        let mut shortcut = QuitShortcut::default();
+        let guard = context(QuitGuard::Working, 2);
+        let (_, effects) = shortcut.handle_input("main", &press("q", false), 0, &guard);
+        assert_eq!(effects[0], Effect::Hint { window: "main".into(), agents: Some(vec![json!({"id": 0}), json!({"id": 1})]) });
+        assert_eq!(effects[1], Effect::HintTimer { generation: 1, after_ms: HINT_MS });
+        let (_, effects) = shortcut.handle_input("main", &press("q", true), 500, &guard);
+        assert_eq!(effects, vec![Effect::HintTimer { generation: 2, after_ms: HINT_MS }], "the hint stays, it is not sent again");
+        assert!(shortcut.hint_timer(1).is_empty(), "an older hint timer does nothing");
+        let (_, effects) = shortcut.handle_input("main", &press("q", true), 1_250, &guard);
+        assert!(effects.contains(&Effect::Hint { window: "main".into(), agents: None }), "the hint goes");
+        assert!(effects.contains(&Effect::Conceal { window: "main".into() }));
+        assert!(effects.contains(&Effect::ReleaseTimer { generation: 1, after_ms: 1_500 }), "quiet time: twice the repeat gap");
+        assert_eq!(shortcut.release_timer(1), vec![Effect::Quit]);
+    }
+
+    #[test]
+    fn with_the_guard_a_second_press_quits_and_other_keys_end_the_hold() {
+        let mut shortcut = QuitShortcut::default();
+        let guard = context(QuitGuard::Always, 0);
+        let (_, effects) = shortcut.handle_input("main", &press("q", false), 0, &guard);
+        assert_eq!(effects[0], Effect::Hint { window: "main".into(), agents: Some(vec![]) }, "always: the hint without agents");
+        assert_eq!(shortcut.handle_input("main", &release("q"), 100, &guard).1, vec![]);
+        let (_, effects) = shortcut.handle_input("main", &press("q", false), 400, &guard);
+        assert!(effects.contains(&Effect::Conceal { window: "main".into() }), "the second press within 500 ms");
+        let mut late = QuitShortcut::default();
+        late.handle_input("main", &press("q", false), 0, &guard);
+        let (_, effects) = late.handle_input("main", &press("q", false), 600, &guard);
+        assert!(!effects.contains(&Effect::Conceal { window: "main".into() }), "too late for a double press");
+        let (_, effects) = late.handle_input("main", &press("q", true), 700, &guard);
+        assert!(!effects.is_empty(), "the hold goes on");
+        late.handle_input("main", &Input { key: "w".into(), code_is_q: false, ..press("w", false) }, 800, &guard);
+        let (_, effects) = late.handle_input("main", &press("q", true), 2_000, &guard);
+        assert!(effects.is_empty(), "another key ended the hold");
+        let mut other = QuitShortcut::default();
+        other.handle_input("main", &press("q", false), 0, &guard);
+        let (_, effects) = other.handle_input("chat-a", &press("q", false), 100, &guard);
+        assert!(effects.contains(&Effect::Hint { window: "main".into(), agents: None }), "the hint moves to the other window");
+    }
+
+    #[test]
+    fn a_blur_during_the_release_wait_quits() {
+        let mut shortcut = QuitShortcut::default();
+        shortcut.handle_input("main", &press("q", false), 0, &context(QuitGuard::Never, 3));
+        assert!(shortcut.handle_blur("chat-a").is_empty());
+        assert_eq!(shortcut.handle_blur("main"), vec![Effect::Quit]);
+        let mut quitting = QuitShortcut::default();
+        let (taken, effects) = quitting.handle_input("main", &press("q", false), 0, &Context { quitting: true, ..context(QuitGuard::Never, 0) });
+        assert!(taken && effects.is_empty());
+    }
+
+    #[test]
+    fn the_electron_timing_is_the_ported_one() {
+        let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/quit-shortcut.ts")).unwrap();
+        for line in [
+            "const HOLD_MS = 1_200;",
+            "const DOUBLE_PRESS_MS = 500;",
+            "const HINT_MS = 1_200;",
+            "const RELEASE_QUIET_MS = 600;",
+            "const FIRST_REPEAT_QUIET_MS = 2_000;",
+        ] {
+            assert!(source.contains(line), "{line}");
+        }
+        let window = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/main-window.ts")).unwrap();
+        assert!(window.contains("showHint: (window, agents) => sendToRenderer(window, IPC_ENDPOINTS.app.quitShortcutHint, agents),"));
+        let contracts = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/contracts/src/ipc-endpoints.ts")).unwrap();
+        assert!(codebot_core::domain_endpoints::contract_event_channels(&contracts).contains(HINT_CHANNEL));
+    }
+}

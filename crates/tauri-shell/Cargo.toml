@@ -20,7 +20,8 @@ workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+# `devtools`: the View menu's Toggle Developer Tools in every build, as in the Electron app (features/app_menu.rs).
+tauri = { version = "2", features = ["tray-icon", "image-png", "devtools"] }
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-deep-link = "2"
 # Native file and message dialogs (Electron's dialog.*) and opening links in the system browser (shell.openExternal).
@@ -31,16 +32,22 @@ tauri-plugin-updater = { version = "2", optional = true }
 url = "2"
 # The file name of `velm_save_file` arrives percent-encoded in a header (velm_save.rs).
 percent-encoding = "2"
+# The image of the context menu's Copy Image arrives as a `data:image/png;base64,` URL (features/clipboard.rs).
+base64 = "0.22"
 codebot-bridge = { path = "../bridge" }
 codebot-core = { path = "../core" }
 codebot-workspace = { path = "../workspace" }
 codebot-catalog = { path = "../catalog" }
 codebot-os = { path = "../os" }
+# `redactText` for the main log file (features/logs.rs).
+codebot-runtime = { path = "../runtime" }
 codebot-messaging = { path = "../messaging" }
 codebot-velm-host = { path = "../velm-host" }
 # The first-run migration from the Electron app (src/migration.rs; off unless CODEBOT_TAURI_MIGRATE=1).
 codebot-migrate = { path = "../migrate" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time"] }
+# The web data profile of a data folder in the test mode: UUID v5 of its path (src/web_data.rs).
+uuid = { version = "1", features = ["v5"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"
 # The shell's log on stderr (`main.rs` `init_logging`; filter `CODEBOT_SHELL_LOG`).
@@ -52,16 +59,32 @@ serde_json = "1"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 block2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSString", "NSValue", "NSDictionary", "NSArray", "NSGeometry", "NSObject", "NSProcessInfo"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "NSWindow", "NSPanel", "NSResponder", "NSScreen", "NSEvent", "NSView", "NSHapticFeedback", "NSGraphicsContext", "NSGraphics", "NSApplication"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSString", "NSValue", "NSDictionary", "NSArray", "NSGeometry", "NSObject", "NSProcessInfo", "NSUserDefaults", "NSNotification", "NSOperation", "block2", "NSData", "NSRange"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "NSWindow", "NSPanel", "NSResponder", "NSScreen", "NSEvent", "NSView", "NSHapticFeedback", "NSGraphicsContext", "NSGraphics", "NSApplication", "NSWorkspace", "NSPasteboard", "NSImage", "NSMenu", "NSMenuItem", "NSSpellChecker"] }
+# The menu bar icon at 18 points from its @2x image (features/tray.rs); the version Tauri uses, without features.
+tray-icon = { version = "0.27", default-features = false }
+# The reply to the system's quit on the main queue (quit.rs); the version tao uses.
+dispatch2 = "0.3"
+# The app's identity for the core's notifications (features/notifications.rs); the version codebot-os uses.
+notify-rust = "4"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Devices_Display"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Devices_Display", "Win32_System_Registry", "Win32_System_Power", "Win32_System_Threading", "Win32_System_SystemServices", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell"] }
+# The stops of the WebView2 process (features/renderer_recovery.rs); the versions wry uses.
+webview2-com = "0.39"
+windows-core = "0.62"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# The context menu's edit commands (features/app_input.rs); the version wry uses.
+webkit2gtk = "3.1"
+# logind's sleep and wake signal (features/power.rs); the zbus that codebot-os uses.
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+futures-util = { version = "0.3", default-features = false }
 gtk = "0.19"
 gdkx11 = "0.19"
 x11-dl = "2.21"
 
 [dev-dependencies]
 tempfile = "3"
+# Test images for the clipboard (features/clipboard.rs); the version Tauri uses.
+png = "0.18"

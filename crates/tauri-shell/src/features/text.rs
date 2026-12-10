@@ -1,0 +1,124 @@
+//! The interface texts of the shell features (menus, tray, dialogs), in English as the catalog
+//! `packages/i18n/src/messages/en/*.ts` has them (English is the only language of the catalog). The test compares
+//! every text with the catalog.
+
+pub const STOP_ALL_AGENTS: &str = "Stop all agents";
+pub const CHECK_FOR_UPDATES: &str = "Check for Updates…";
+pub const PREFERENCES: &str = "Settings…";
+pub const ACTUAL_SIZE: &str = "Actual Size";
+pub const ZOOM_IN: &str = "Zoom In";
+pub const ZOOM_OUT: &str = "Zoom Out";
+pub const QUIT: &str = "Quit OpenBot Code";
+pub const QUIT_CONFIRM_TITLE: &str = "Quit OpenBot Code?";
+pub const QUIT_CONFIRM_BODY: &str = "Agents and routines stop until you open OpenBot Code again.";
+pub const QUIT_CONFIRM: &str = "Quit";
+pub const CLOSE_WORKING_ONE: &str = "{count} agent is still working";
+pub const CLOSE_WORKING_OTHER: &str = "{count} agents are still working";
+pub const CLOSE_WORKING_BODY: &str =
+    "If you quit OpenBot Code, the agents stop. Keep it running to let them finish. To show the window again, open OpenBot Code.";
+pub const CLOSE_KEEP_RUNNING: &str = "Keep Running";
+pub const TRAY_OPEN: &str = "Open OpenBot Code";
+pub const TRAY_QUIT: &str = "Quit OpenBot Code";
+pub const TRAY_TOOLTIP: &str = "OpenBot Code";
+pub const CANCEL: &str = "Cancel";
+pub const REMOTE_TRAY_TOOLTIP: &str = "OpenBot Code: remote control is on";
+pub const REMOTE_CONTROLLED_BY: &str = "{name} controls this computer";
+pub const REMOTE_STOP_ALL: &str = "Stop all remote control";
+pub const COPY_LINK: &str = "Copy Link";
+pub const COPY_IMAGE: &str = "Copy Image";
+pub const UNDO: &str = "Undo";
+pub const REDO: &str = "Redo";
+pub const CUT: &str = "Cut";
+pub const COPY: &str = "Copy";
+pub const PASTE: &str = "Paste";
+pub const PASTE_AND_MATCH_STYLE: &str = "Paste and Match Style";
+pub const DELETE: &str = "Delete";
+pub const SELECT_ALL: &str = "Select All";
+pub const RENDERER_STOPPED_TITLE: &str = "OpenBot Code stopped working";
+pub const RENDERER_STOPPED_BODY: &str = "The window stopped several times. Your chats are saved, and your agents keep working.";
+pub const RENDERER_STOPPED_RELOAD: &str = "Reload";
+
+/// `menu.closeWorkingTitle` with `{count}` (English plural rules: one for 1, other for the rest).
+pub fn close_working_title(count: usize) -> String {
+    let pattern = if count == 1 { CLOSE_WORKING_ONE } else { CLOSE_WORKING_OTHER };
+    pattern.replace("{count}", &count.to_string())
+}
+
+/// `remoteDesktop.host.trayControlledBy` with `{name}`.
+pub fn remote_controlled_by(name: &str) -> String {
+    REMOTE_CONTROLLED_BY.replace("{name}", name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn catalog(file: &str) -> String {
+        std::fs::read_to_string(format!("{}/../../packages/i18n/src/messages/en/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    }
+
+    #[test]
+    fn texts_match_the_english_catalog() {
+        let menu = catalog("menu.ts");
+        for (key, value) in [
+            ("menu.stopAllAgents", STOP_ALL_AGENTS),
+            ("menu.checkForUpdates", CHECK_FOR_UPDATES),
+            ("menu.preferences", PREFERENCES),
+            ("menu.actualSize", ACTUAL_SIZE),
+            ("menu.zoomIn", ZOOM_IN),
+            ("menu.zoomOut", ZOOM_OUT),
+            ("menu.quit", QUIT),
+            ("menu.quitConfirmTitle", QUIT_CONFIRM_TITLE),
+            ("menu.quitConfirmBody", QUIT_CONFIRM_BODY),
+            ("menu.quitConfirm", QUIT_CONFIRM),
+            ("menu.closeKeepRunning", CLOSE_KEEP_RUNNING),
+            ("menu.trayOpen", TRAY_OPEN),
+            ("menu.trayQuit", TRAY_QUIT),
+            ("menu.trayTooltip", TRAY_TOOLTIP),
+            ("menu.copyLink", COPY_LINK),
+            ("menu.copyImage", COPY_IMAGE),
+            ("menu.undo", UNDO),
+            ("menu.redo", REDO),
+            ("menu.cut", CUT),
+            ("menu.copy", COPY),
+            ("menu.paste", PASTE),
+            ("menu.pasteAndMatchStyle", PASTE_AND_MATCH_STYLE),
+            ("menu.delete", DELETE),
+            ("menu.selectAll", SELECT_ALL),
+        ] {
+            let line = format!("\"{key}\": {}", serde_json::to_string(value).unwrap());
+            assert!(menu.contains(&line), "{key} changed in the catalog");
+        }
+        assert!(menu.contains(&format!("\"menu.closeWorkingBody\":\n    {}", serde_json::to_string(CLOSE_WORKING_BODY).unwrap())));
+        assert!(menu.contains(&format!(
+            "\"menu.closeWorkingTitle\": {{ one: {}, other: {} }}",
+            serde_json::to_string(CLOSE_WORKING_ONE).unwrap(),
+            serde_json::to_string(CLOSE_WORKING_OTHER).unwrap()
+        )));
+        let window = catalog("window.ts");
+        for (key, value) in [
+            ("window.rendererStoppedTitle", RENDERER_STOPPED_TITLE),
+            ("window.rendererStoppedBody", RENDERER_STOPPED_BODY),
+            ("window.rendererStoppedReload", RENDERER_STOPPED_RELOAD),
+        ] {
+            assert!(window.contains(&format!("\"{key}\": {}", serde_json::to_string(value).unwrap())), "{key} changed in the catalog");
+        }
+        assert!(catalog("common.ts").contains(&format!("\"common.cancel\": {}", serde_json::to_string(CANCEL).unwrap())));
+        let remote = catalog("remoteDesktop.ts");
+        for (key, value) in [
+            ("remoteDesktop.host.trayTooltip", REMOTE_TRAY_TOOLTIP),
+            ("remoteDesktop.host.trayControlledBy", REMOTE_CONTROLLED_BY),
+            ("remoteDesktop.host.stopAll", REMOTE_STOP_ALL),
+        ] {
+            assert!(remote.contains(&format!("\"{key}\": {}", serde_json::to_string(value).unwrap())), "{key} changed");
+        }
+    }
+
+    #[test]
+    fn the_plural_and_the_name() {
+        assert_eq!(close_working_title(1), "1 agent is still working");
+        assert_eq!(close_working_title(0), "0 agents are still working");
+        assert_eq!(close_working_title(3), "3 agents are still working");
+        assert_eq!(remote_controlled_by("Ada"), "Ada controls this computer");
+    }
+}

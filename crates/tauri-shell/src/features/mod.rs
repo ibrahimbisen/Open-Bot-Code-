@@ -1,0 +1,467 @@
+//! SHELL-FEAT: the operating system features of the Electron main process (`src/main`) in the Tauri shell. The table of
+//! every feature, its TypeScript source, its Rust place and how it was checked is
+//! `docs/rust-migration/status/shell-features.md`.
+//!
+//! Two states: [`Early`] exists from the first moment (`setup` in `main.rs`): the link slot of the main window and the
+//! quit flags, so links and second launches during the first-run migration are kept. [`Started`] exists after the
+//! start (`start` in `main.rs`, behind the migration): the preference files, the window place and the tray.
+//!
+//! App channels of this module ([`handles`]): the four `take-pending` link channels and the app behaviour settings.
+pub mod app_behavior;
+pub mod app_input;
+pub mod app_menu;
+pub mod clipboard;
+pub mod deep_links;
+pub mod keys;
+pub mod lifecycle;
+pub mod logs;
+pub mod login_item;
+pub mod notifications;
+pub mod permissions;
+pub mod power;
+pub mod renderer_recovery;
+pub mod text;
+pub mod tray;
+pub mod update_feed;
+pub mod window_state;
+
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+use tauri::webview::{PageLoadEvent, PageLoadPayload};
+use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder};
+
+use crate::shell;
+
+/// `app.isPackaged`: a bundle of the Tauri CLI (its custom protocol), not `cargo run` or a test.
+pub fn packaged() -> bool {
+    !tauri::is_dev()
+}
+
+/// `readAppVariant(process.env.CODEBOT_APP_VARIANT, app.isPackaged)`.
+pub fn app_variant() -> String {
+    read_app_variant(std::env::var("CODEBOT_APP_VARIANT").ok().as_deref(), packaged())
+}
+
+pub fn read_app_variant(value: Option<&str>, packaged: bool) -> String {
+    match value {
+        Some(variant @ ("production" | "dev" | "preview")) => variant.to_owned(),
+        _ if packaged => "production".to_owned(),
+        _ => "dev".to_owned(),
+    }
+}
+
+/// The state from the first moment.
+pub struct Early {
+    links: Mutex<deep_links::Router>,
+    pub link_options: deep_links::InviteOptions,
+    pub life: lifecycle::Life,
+    /// The main page loads (`webContents.isLoadingMainFrame()`): links wait.
+    main_loading: AtomicBool,
+}
+
+/// The state of the started app.
+pub struct Started {
+    pub behavior: Arc<app_behavior::AppBehavior>,
+    pub bounds: Arc<window_state::Recorder>,
+    pub tray: tray::Tray,
+    /// The update server URL (`app-update:*`, the updater's feed).
+    pub update_feed: Arc<update_feed::UpdateFeed>,
+    /// The bounds the main window was made with (the builder and [`main_window_built`] use the same).
+    placement: Mutex<Option<window_state::Rect>>,
+}
+
+fn non_empty_env(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|value| !value.is_empty())
+}
+
+/// `setup`: the link slot (with the link of the launch arguments) and the quit flags; on macOS the `open-url` links.
+pub fn setup(app: &AppHandle) {
+    logs::start(&crate::user_data_dir(app));
+    notifications::setup(app);
+    let options = deep_links::InviteOptions::from_environment(
+        packaged(),
+        non_empty_env("CODEBOT_DEV_REMOTE_ROLE").as_deref(),
+        non_empty_env("CODEBOT_AUTH_API_URL").as_deref(),
+    );
+    let arguments: Vec<String> = std::env::args().collect();
+    app.manage(renderer_recovery::Recovery::default());
+    app.manage(Early {
+        links: Mutex::new(deep_links::Router::with_launch_arguments(&arguments, &options)),
+        link_options: options,
+        life: lifecycle::Life::default(),
+        main_loading: AtomicBool::new(false),
+    });
+    // macOS opens links with an Apple event (Electron `open-url`). Windows and Linux start a new process with the link
+    // as an argument: the launch arguments above and `on_second_instance` take those (the deep-link plugin's own event
+    // for them would bring each link twice).
+    #[cfg(target_os = "macos")]
+    {
+        use tauri_plugin_deep_link::DeepLinkExt;
+        let links = app.clone();
+        app.deep_link().on_open_url(move |event| {
+            for url in event.urls() {
+                accept_open_url(&links, url.as_str());
+            }
+        });
+        if let Ok(Some(urls)) = app.deep_link().get_current() {
+            for url in urls {
+                accept_open_url(app, url.as_str());
+            }
+        }
+    }
+}
+
+/// `app.on("open-url")`: a link that is no app link is not taken.
+#[cfg(target_os = "macos")]
+fn accept_open_url(app: &AppHandle, url: &str) {
+    let Some(early) = app.try_state::<Early>() else { return };
+    if let Some(link) = deep_links::parse_deep_link(url, &early.link_options) {
+        accept_link(app, link);
+    }
+}
+
+/// The first link of a second launch's arguments (`findDeepLink(argv)`).
+pub fn accept_arguments(app: &AppHandle, arguments: &[String]) {
+    let Some(early) = app.try_state::<Early>() else { return };
+    if let Some(link) = deep_links::find_deep_link(arguments, &early.link_options) {
+        accept_link(app, link);
+    }
+}
+
+/// `acceptDeepLink`.
+pub fn accept_link(app: &AppHandle, link: deep_links::DeepLink) {
+    let Some(early) = app.try_state::<Early>() else { return };
+    let window = app.get_webview_window(shell::MAIN_LABEL);
+    let ready = window.is_some() && !early.main_loading.load(Ordering::SeqCst);
+    let accepted = early.links.lock().unwrap_or_else(|e| e.into_inner()).accept(link, ready);
+    match accepted {
+        deep_links::Accepted::Kept => {}
+        deep_links::Accepted::Send { channel, payload } => {
+            let Some(window) = window else { return };
+            lifecycle::show_main_window(app, &window);
+            if shell::emit_to_main_window(app, channel, payload).is_ok() {
+                early.links.lock().unwrap_or_else(|e| e.into_inner()).sent();
+            }
+        }
+        deep_links::Accepted::McpAuth { .. } => {
+            tracing::warn!("an MCP sign-in link came, but the Tauri shell has no MCP sign-in service yet");
+        }
+        deep_links::Accepted::MessagingInstall { platform, .. } => {
+            tracing::warn!(platform, "an install link came, but the Tauri shell has no messaging install service yet");
+        }
+    }
+}
+
+/// `Builder::on_page_load`: the main page's load makes the link receiver not ready (`onRendererLoadStarted`).
+pub fn on_page_load(webview: &tauri::Webview, payload: &PageLoadPayload<'_>) {
+    if webview.label() != shell::MAIN_LABEL {
+        return;
+    }
+    renderer_recovery::page_load(webview.app_handle(), payload.event() == PageLoadEvent::Started);
+    let Some(early) = webview.app_handle().try_state::<Early>() else { return };
+    match payload.event() {
+        PageLoadEvent::Started => {
+            early.main_loading.store(true, Ordering::SeqCst);
+            early.links.lock().unwrap_or_else(|e| e.into_inner()).renderer_reset();
+        }
+        PageLoadEvent::Finished => early.main_loading.store(false, Ordering::SeqCst),
+    }
+}
+
+/// macOS: the web content process of a window ended (`render-process-gone`; WebKit gives no reason).
+#[cfg(target_os = "macos")]
+pub fn renderer_gone(webview: &tauri::Webview) {
+    renderer_recovery::gone(webview.app_handle(), webview.label(), renderer_recovery::Reason::Crashed);
+}
+
+/// `onRendererGone` of the main page: links wait for the next main page.
+pub fn main_renderer_reset(app: &AppHandle) {
+    if let Some(early) = app.try_state::<Early>() {
+        early.links.lock().unwrap_or_else(|e| e.into_inner()).renderer_reset();
+    }
+}
+
+/// The channels of this module.
+pub fn handles(channel: &str) -> bool {
+    deep_links::CHANNELS.contains(&channel)
+        || matches!(
+            channel,
+            app_behavior::GET_CHANNEL
+                | app_behavior::SET_CHANNEL
+                | app_input::CHANNEL
+                | update_feed::GET_CHANNEL
+                | update_feed::SET_CHANNEL
+        )
+}
+
+/// The app channels of this module. Only the main and chat windows call them (the overlay windows have no such API).
+pub async fn call(app: &AppHandle, label: &str, channel: &str, args: &[Value]) -> Result<Value, String> {
+    if !shell::is_app_window(label) {
+        return Err(format!("{channel} is not available in this window."));
+    }
+    if channel == app_input::CHANNEL {
+        return app_input::handle(app, label, args.first().unwrap_or(&Value::Null));
+    }
+    if deep_links::CHANNELS.contains(&channel) {
+        let early = app.try_state::<Early>().ok_or("The app is not ready.")?;
+        return Ok(early.links.lock().unwrap_or_else(|e| e.into_inner()).take(channel));
+    }
+    let started = app.try_state::<Started>().ok_or("The app is not ready.")?;
+    let behavior = Arc::clone(&started.behavior);
+    match channel {
+        app_behavior::GET_CHANNEL => run_blocking(move || Ok(behavior.get())).await,
+        app_behavior::SET_CHANNEL => {
+            let change = app_behavior::parse_change(args.first().unwrap_or(&Value::Null))?;
+            run_blocking(move || behavior.set(&change)).await
+        }
+        update_feed::GET_CHANNEL => Ok(started.update_feed.current().to_json()),
+        update_feed::SET_CHANNEL => {
+            let url = update_feed::parse_set_input(args.first().unwrap_or(&Value::Null))?;
+            let feed = Arc::clone(&started.update_feed);
+            run_blocking(move || feed.set_saved(url.as_deref()).map(|feed| feed.to_json())).await
+        }
+        _ => Err(format!("channel not implemented in the Rust shell: {channel}")),
+    }
+}
+
+/// File and login item work off the async workers.
+async fn run_blocking(work: impl FnOnce() -> Result<Value, String> + Send + 'static) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|error| error.to_string())?
+}
+
+/// `start`: the app behaviour settings (and the login item), the window place, the tray and the app menu. Runs before
+/// the main window opens.
+pub fn start(app: &AppHandle, user_data: &Path) {
+    let login_item = login_item::create(packaged(), &app_variant());
+    let behavior = Arc::new(app_behavior::AppBehavior::load(
+        user_data.join(app_behavior::APP_BEHAVIOR_PREFERENCE_FILE),
+        login_item,
+        app_behavior::Offers::desktop(std::env::consts::OS),
+    ));
+    let bounds = window_state::Recorder::new(user_data.join(window_state::MAIN_WINDOW_STATE_FILE));
+    bounds.restore();
+    app.manage(Started {
+        behavior: Arc::clone(&behavior),
+        bounds,
+        tray: tray::Tray::default(),
+        update_feed: Arc::new(update_feed::for_app(user_data, packaged())),
+        placement: Mutex::new(None),
+    });
+    // `refreshLoginItem` once at the start, off the main thread.
+    let refresh = Arc::clone(&behavior);
+    std::thread::spawn(move || refresh.refresh_login_item());
+    // `tray.sync(appBehavior.keepRunningInBackground)` now and after each change.
+    sync_tray(app);
+    let handle = app.clone();
+    behavior.subscribe(move || sync_tray(&handle));
+    if let Err(error) = app_menu::install(app) {
+        tracing::warn!(%error, "the app menu could not be made");
+    }
+    app.on_menu_event(|app, event| app_input::on_menu_event(app, event.id().as_ref()));
+    #[cfg(target_os = "macos")]
+    keys::install(app);
+    power::start(app);
+}
+
+fn sync_tray(app: &AppHandle) {
+    if let Some(started) = app.try_state::<Started>() {
+        started.tray.sync(app, started.behavior.keep_running_in_background());
+    }
+}
+
+/// `appBehavior.keepRunningInBackground` (false before the start).
+pub fn keep_running_in_background(app: &AppHandle) -> bool {
+    app.try_state::<Started>().is_some_and(|started| started.behavior.keep_running_in_background())
+}
+
+/// `onHiddenWhileWorking`: the tray stays while the main window was hidden with agents at work.
+pub fn set_hidden_while_working(app: &AppHandle, hidden: bool) {
+    if let Some(started) = app.try_state::<Started>() {
+        started.tray.set_hidden_while_working(app, hidden);
+    }
+}
+
+/// `workingAgents()`: the agents at work. The Tauri shell has no agent service yet (`agent:*` is not routed; the main
+/// window shows the preview mock's agents), so no agent works here; the close question and the quit guard follow the
+/// count as soon as the service answers it.
+pub fn working_agents(_app: &AppHandle) -> Vec<Value> {
+    Vec::new()
+}
+
+/// Stop all agents (`service.interruptAll()`): waits for the agent service of the Tauri shell.
+pub fn interrupt_all_agents(_app: &AppHandle) {
+    tracing::warn!("Stop all agents: the Tauri shell has no agent service yet");
+}
+
+/// The tray's "Stop all remote control" (`host.stopRemoteControl()`): waits for the remote desktop host service.
+pub fn stop_remote_control(_app: &AppHandle) {
+    tracing::warn!("Stop all remote control: the Tauri shell has no remote desktop host yet");
+}
+
+/// `updater.checkForUpdates()` of the menu.
+pub fn check_for_updates(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(native) = app.try_state::<Arc<crate::native::Native>>().map(|state| Arc::clone(state.inner())) else {
+            return;
+        };
+        if let Err(error) = crate::native::call(&app, &native, "update:check", &[]).await {
+            tracing::warn!(%error, "the update check of the menu failed");
+        }
+    });
+}
+
+/// The manifest URL of the Tauri updater in the current update feed (`updateFeed.fileUrl`), if a feed is set.
+#[cfg_attr(not(feature = "updater"), allow(dead_code))]
+pub fn update_endpoint(app: &AppHandle) -> Option<url::Url> {
+    let started = app.try_state::<Started>()?;
+    update_feed::file_url(&started.update_feed.current().url?, update_feed::TAURI_MANIFEST)
+}
+
+/// `isQuitGuarded(quitGuard(), workingAgents())` for ⌘Q.
+pub fn quit_guarded(app: &AppHandle) -> bool {
+    let Some(started) = app.try_state::<Started>() else { return false };
+    started.behavior.quit_guard().guards(working_agents(app).len())
+}
+
+/// `APP_INTERFACE_SIZES` and `DEFAULT_APP_INTERFACE_SIZE` (`packages/contracts/src/app-interface-size.ts`).
+pub const INTERFACE_SIZES: [u64; 10] = [67, 75, 80, 90, 100, 110, 125, 150, 175, 200];
+pub const DEFAULT_INTERFACE_SIZE: u64 = 100;
+
+/// `InterfaceSizeService.step`: the next size of the list (it stays at its ends), or the default. As in TypeScript an
+/// unknown size counts as index -1 (`indexOf`).
+pub fn next_interface_size(current: u64, step: app_menu::SizeStep) -> u64 {
+    let index = INTERFACE_SIZES.iter().position(|size| *size == current).map_or(-1, |index| index as i64);
+    let last = INTERFACE_SIZES.len() as i64 - 1;
+    match step {
+        app_menu::SizeStep::Default => DEFAULT_INTERFACE_SIZE,
+        app_menu::SizeStep::Larger => INTERFACE_SIZES[(index + 1).clamp(0, last) as usize],
+        app_menu::SizeStep::Smaller => INTERFACE_SIZES[(index - 1).clamp(0, last) as usize],
+    }
+}
+
+/// The View menu's size items (`interfaceSize.step`) through the app's interface size channels, once the shell
+/// serves them (`app:get-interface-size-preference`, `app:set-interface-size-preference`).
+pub fn interface_size_step(app: &AppHandle, step: app_menu::SizeStep) {
+    const GET: &str = "app:get-interface-size-preference";
+    const SET: &str = "app:set-interface-size-preference";
+    let Some(core) = app.try_state::<Arc<crate::core::Core>>().map(|state| Arc::clone(state.inner())) else { return };
+    if !core.has_method(GET) || !core.has_method(SET) {
+        tracing::warn!(step = step.name(), "the interface size: the Tauri shell does not serve its channels yet");
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        let current = core.request(GET, Value::Null).await.ok().and_then(|answer| answer.get("percent").and_then(Value::as_u64));
+        let next = next_interface_size(current.unwrap_or(DEFAULT_INTERFACE_SIZE), step);
+        if Some(next) != current
+            && let Err(error) = core.request(SET, json!({ "percent": next })).await
+        {
+            tracing::warn!(error = %error.message, "The interface size could not be saved.");
+        }
+    });
+}
+
+/// The builder of the main window: its place and size (`createWindow` with `resolveMainWindowBounds`).
+pub fn main_window_builder<'a>(app: &AppHandle, builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    let started = app.try_state::<Started>();
+    let stored = started.as_ref().and_then(|started| started.bounds.current());
+    let bounds = window_state::initial_bounds(app, stored);
+    if let Some(started) = started {
+        *started.placement.lock().unwrap_or_else(|e| e.into_inner()) = Some(bounds);
+    }
+    builder
+        .position(f64::from(bounds.x), f64::from(bounds.y))
+        .inner_size(f64::from(bounds.width), f64::from(bounds.height))
+        .min_inner_size(f64::from(window_state::MINIMUM_SIZE.width), f64::from(window_state::MINIMUM_SIZE.height))
+}
+
+/// The built main window: its exact place (Windows, Linux), its events and its menu (Windows, Linux).
+pub fn main_window_built(window: &WebviewWindow) {
+    let app = window.app_handle();
+    let placement = app.try_state::<Started>().and_then(|started| started.placement.lock().unwrap_or_else(|e| e.into_inner()).take());
+    if let Some(bounds) = placement {
+        window_state::place(window, bounds);
+    }
+    let events = window.clone();
+    window.on_window_event(move |event| lifecycle::on_main_window_event(&events, event));
+    app_menu::attach(window);
+    renderer_recovery::window_made(window);
+}
+
+/// A built chat window: its menu (Windows, Linux).
+pub fn chat_window_built(window: &WebviewWindow) {
+    app_menu::attach(window);
+    renderer_recovery::window_made(window);
+    #[cfg(target_os = "macos")]
+    {
+        let (app, label) = (window.app_handle().clone(), window.label().to_owned());
+        window.on_window_event(move |event| {
+            if matches!(event, tauri::WindowEvent::Focused(false)) {
+                keys::blur(&app, &label);
+            }
+        });
+    }
+}
+
+/// The builder of each main and chat window: the key input and context menu script (`app_input`), and no new windows
+/// from the page (`setWindowOpenHandler(() => ({ action: "deny" }))`; WebView2 would open its own popup window).
+pub fn app_window_builder<'a>(builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>) -> WebviewWindowBuilder<'a, tauri::Wry, AppHandle> {
+    builder.initialization_script(app_input::script()).on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+}
+
+/// `rememberMainWindowBounds(window.getNormalBounds())`.
+pub fn remember_window_state(window: &WebviewWindow) {
+    let app = window.app_handle();
+    let (Some(started), Some(bounds)) = (app.try_state::<Started>(), window_state::window_bounds(window)) else { return };
+    started.bounds.remember(bounds);
+}
+
+/// `flushMainWindowBounds`.
+pub fn flush_window_state(app: &AppHandle) {
+    let Some(started) = app.try_state::<Started>() else { return };
+    let bounds = app.get_webview_window(shell::MAIN_LABEL).and_then(|window| window_state::window_bounds(&window));
+    started.bounds.flush(bounds);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_app_variant_follows_electron() {
+        assert_eq!(read_app_variant(Some("preview"), true), "preview");
+        assert_eq!(read_app_variant(Some("other"), true), "production");
+        assert_eq!(read_app_variant(None, false), "dev");
+        let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/app-icon.ts")).unwrap();
+        assert!(source.contains("const APP_VARIANTS = [\"production\", \"dev\", \"preview\"] as const"));
+        assert!(source.contains("return isPackaged ? \"production\" : \"dev\";"));
+    }
+
+    #[test]
+    fn the_interface_size_steps() {
+        use app_menu::SizeStep::{Default, Larger, Smaller};
+        assert_eq!(next_interface_size(100, Larger), 110);
+        assert_eq!(next_interface_size(100, Smaller), 90);
+        assert_eq!(next_interface_size(200, Larger), 200);
+        assert_eq!(next_interface_size(67, Smaller), 67);
+        assert_eq!(next_interface_size(150, Default), 100);
+        assert_eq!(next_interface_size(101, Larger), 67, "an unknown size is index -1, as `indexOf` gives");
+        assert_eq!(next_interface_size(101, Smaller), 67);
+        let contract = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/contracts/src/app-interface-size.ts")).unwrap();
+        assert!(contract.contains("export const APP_INTERFACE_SIZES = [67, 75, 80, 90, 100, 110, 125, 150, 175, 200] as const;"));
+        assert!(contract.contains("export const DEFAULT_APP_INTERFACE_SIZE: AppInterfaceSize = 100;"));
+    }
+
+    #[test]
+    fn the_channels_of_this_module() {
+        for channel in deep_links::CHANNELS.iter().chain(&[app_behavior::GET_CHANNEL, app_behavior::SET_CHANNEL]) {
+            assert!(handles(channel), "{channel}");
+        }
+        for other in ["app:open-url", "shell:take-pending-deep-links", "servers:invite", "app:get-info"] {
+            assert!(!handles(other), "{other}");
+        }
+    }
+}

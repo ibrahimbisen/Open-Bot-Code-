@@ -62,6 +62,24 @@ pub const RENDERER_METHODS: &[&str] = &[
     "velm:new-board",
     "velm:take-pending-open",
     "velm:flush-done",
+    // `crate::app_prefs::METHODS` (a test compares them).
+    "app:get-setup-state",
+    "app:report-renderer-timing",
+    "app:get-busy-message-mode",
+    "app:get-agent-defaults",
+    "app:get-agent-memory-limit",
+    "app:get-remote-session-reuse",
+    "app:set-remote-session-reuse",
+    "app:get-language-preference",
+    "app:set-language-preference",
+    "app:get-logo-color-preference",
+    "app:set-logo-color-preference",
+    "app:get-interface-size-preference",
+    "app:set-interface-size-preference",
+    "app:get-external-link-preference",
+    "app:set-external-link-preference",
+    "app:get-appearance-preference",
+    "app:set-appearance-preference",
 ];
 
 /// Core events that are ALSO app IPC events of the renderer (`event<...>()("<channel>")` in
@@ -70,8 +88,17 @@ pub const RENDERER_METHODS: &[&str] = &[
 /// `whatsapp:host`, `whatsapp:conn`, `runtime:host.call`, `runtime:turns.changed`, `workflows:scheduler.*`,
 /// `team:egress.*`): some carry chat text, tokens of the user's bots or the bytes of a member's connection. The
 /// `velm:` events are those of `codebot_velm_host` (status, open request, flush request; never the token).
-pub const RENDERER_EVENTS: &[&str] =
-    &["explorer:changed", "velm:changed", "velm:open-requested", "velm:flush-requested"];
+pub const RENDERER_EVENTS: &[&str] = &[
+    "explorer:changed",
+    "velm:changed",
+    "velm:open-requested",
+    "velm:flush-requested",
+    // `crate::app_prefs::EVENTS`: the new value after a change.
+    "app:language-preference",
+    "app:logo-color-preference",
+    "app:interface-size-preference",
+    "app:appearance-preference",
+];
 
 /// True when the Tauri shell may pass the core event `event` to the renderer: only the names of [`RENDERER_EVENTS`].
 pub fn renderer_may_receive(event: &str) -> bool {
@@ -310,6 +337,15 @@ mod tests {
             assert!(channels.contains(*method), "{method} is not an app request channel");
             assert!(!MAIN_ONLY_PREFIXES.iter().any(|p| method.starts_with(p)), "{method} has a main-only prefix");
             assert!(renderer_may_call(method));
+        }
+    }
+
+    #[test]
+    fn the_app_preference_channels_are_renderer_channels() {
+        let allowed: Vec<&str> = RENDERER_METHODS.iter().copied().filter(|m| m.starts_with("app:")).collect();
+        assert_eq!(allowed, crate::app_prefs::METHODS);
+        for event in crate::app_prefs::EVENTS {
+            assert!(renderer_may_receive(event), "{event}");
         }
     }
 

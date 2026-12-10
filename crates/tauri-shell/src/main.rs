@@ -12,24 +12,37 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State};
 
+// `app:get-info`: the app's name, version, platform and variant, and the facts of this computer.
+mod app_info;
 // The colour sampler for the page's eyedropper (macOS).
 mod color_pick;
+// The renderer's IPC contract (generated table): kinds and server scopes of the channels.
+mod contract;
 mod core;
 mod dialogs;
 // The kinds (file or folder) of the paths of a native drop.
 mod drops;
+// SHELL-FEAT: the OS features of the Electron main process (menus, tray, links, window place, quit, permissions).
+mod features;
+// The test mode's line per renderer IPC call (channel and outcome).
+mod ipc_log;
 // The app data folder and the first-run migration from the Electron app (off unless CODEBOT_TAURI_MIGRATE=1).
 mod migration;
 mod native;
 // Dynamic Island, agent dock and Picture in Picture windows (off unless CODEBOT_TAURI_OVERLAYS=1).
 mod overlays;
 mod prefs;
+// The quit steps of Tauri's exit requests and of the system's quit on macOS (Dock, log out, shut down).
+mod quit;
 mod routes;
 mod shell;
+mod test_input;
 mod test_render;
 mod update;
 mod velm;
 mod velm_save;
+// The web data of the windows in the test mode: a store per data folder, removed at the quit when asked.
+mod web_data;
 use core::Core;
 
 static STARTED: OnceLock<Instant> = OnceLock::new();
@@ -50,10 +63,30 @@ async fn ipc_invoke(
     channel: String,
     args: Vec<Value>,
 ) -> Result<Value, String> {
-    let first = args.first().cloned().unwrap_or(Value::Null);
     if std::env::var_os("SPIKE_TRACE").is_some() {
         eprintln!("[ipc] {channel}");
     }
+    if !shell::test_mode() {
+        return dispatch(app, webview, core, native, routes, channel, args).await;
+    }
+    // Test mode: one line per call with its outcome (`ipc_log`).
+    let (window, name, started) = (webview.label().to_owned(), channel.clone(), Instant::now());
+    let result = dispatch(app, webview, core, native, routes, channel, args).await;
+    ipc_log::record(&window, &name, &result, started.elapsed());
+    result
+}
+
+/// The routes of [`ipc_invoke`], in the order given there.
+async fn dispatch(
+    app: AppHandle,
+    webview: tauri::Webview,
+    core: State<'_, Arc<Core>>,
+    native: State<'_, Arc<native::Native>>,
+    routes: State<'_, Arc<routes::Routes>>,
+    channel: String,
+    args: Vec<Value>,
+) -> Result<Value, String> {
+    let first = args.first().cloned().unwrap_or(Value::Null);
     match channel.as_str() {
         "spike:ping" => return Ok(json!({ "pong": first })),
         "spike:emit" => {
@@ -69,10 +102,12 @@ async fn ipc_invoke(
             return shell::open_chat_window(&app, &server, &agent).map(|()| Value::Null).map_err(|e| e.to_string());
         }
         "app:get-chat-windows" => return Ok(Value::Array(shell::chat_window_targets(&app))),
-        "shell:take-pending-deep-links" => {
-            return Ok(json!(app.state::<shell::DeepLinks>().take()));
-        }
+        app_info::CHANNEL => return app_info::facts(&app).map(|facts| app_info::info(&facts)),
         _ => {}
+    }
+    // Links, app behaviour settings (`features`).
+    if features::handles(&channel) {
+        return features::call(&app, webview.label(), &channel, &args).await;
     }
     // The island, dock and Picture in Picture channels (off unless CODEBOT_TAURI_OVERLAYS=1).
     if overlays::handles(&channel) {
@@ -86,9 +121,10 @@ async fn ipc_invoke(
     }
     if core.has_method(&channel) {
         velm::check_caller(&channel, webview.label())?;
-        return core.request(&channel, first).await.map_err(|e| e.message);
+        contract::require_local_server(&channel, &first)?;
+        return core.request(&channel, first).await.map_err(contract::rejection);
     }
-    Err(format!("channel not implemented in the Rust shell: {channel}"))
+    Err(format!("{}{channel}", ipc_log::NOT_IMPLEMENTED))
 }
 
 /// The effects of `routes.rs` in the running shell: the in-process core (every method, internal ones included) and
@@ -111,7 +147,7 @@ impl routes::Effects for ShellEffects<'_> {
 
 /// The app data folder: `CODEBOT_USER_DATA` (set by the caller, or by `migration::choose_user_data` from
 /// `--user-data-dir` or the Electron folder; the core reads the same), else the shell's own app data folder.
-fn user_data_dir(app: &AppHandle) -> PathBuf {
+pub(crate) fn user_data_dir(app: &AppHandle) -> PathBuf {
     match std::env::var_os("CODEBOT_USER_DATA").filter(|v| !v.is_empty()) {
         Some(dir) => PathBuf::from(dir),
         None => app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir().join("codebot-tauri-shell")),
@@ -132,7 +168,12 @@ async fn velm_save_file(
     velm_save::require_velm(&core.velm_snapshot())?;
     let file = velm_save::parse(request.headers(), request.body())?;
     let downloads = app.path().download_dir().ok();
-    let choose = |panel: dialogs::FileRequest| async move { Ok(dialogs::save(&app, &panel).await?.map(PathBuf::from)) };
+    let choose = |panel: dialogs::FileRequest| async move {
+        if let Some(answer) = test_input::save_answer(panel.file_name.as_deref()) {
+            return Ok(answer);
+        }
+        Ok(dialogs::save(&app, &panel).await?.map(PathBuf::from))
+    };
     let saved = velm_save::save(&file, downloads, choose, velm_save::write_from_command).await?;
     Ok(json!({ "saved": saved }))
 }
@@ -158,12 +199,24 @@ fn spike_report(kind: String, data: String) -> Result<Value, String> {
 fn start(handle: &AppHandle) -> tauri::Result<()> {
     let events = handle.clone();
     // Only app events of the core reach the renderer (`core::renderer_events`); internal ones stay here. They
-    // go to the main and chat windows (`velm:` events to the main window only), never to an overlay window.
+    // go to the main and chat windows (`velm:` events to the main window only), the preference events of
+    // `shell::ALL_WINDOW_EVENTS` to every window, as in Electron.
+    // The core also keeps the app's preference files of the data folder (`codebot_core::app_prefs`).
     let core = Core::start(
-        core::services_config(),
+        core::services_config().with_user_data(user_data_dir(handle)),
         core::renderer_events(move |channel, value| {
+            // A new interface size zooms the app windows (`applyInterfaceSize`) and a new appearance sets the system
+            // look (`setWindowAppearance`) before the renderers hear of it.
+            if channel == codebot_core::app_prefs::INTERFACE_SIZE_EVENT {
+                shell::apply_interface_size(&events, &value);
+            }
+            if channel == codebot_core::appearance::APPEARANCE_EVENT {
+                shell::apply_appearance(&events, &value);
+            }
             let _ = if velm::main_window_only(&channel) {
                 shell::emit_to_main_window(&events, &channel, value)
+            } else if shell::ALL_WINDOW_EVENTS.contains(&channel.as_str()) {
+                shell::emit_to_all_windows(&events, &channel, value)
             } else {
                 shell::emit_to_app_windows(&events, &channel, value)
             };
@@ -174,32 +227,32 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
     if let Err(error) = core.configure_velm(velm::configure(user_data_dir(handle), resources, cfg!(debug_assertions))) {
         tracing::warn!(%error, "velm: the app's folders were refused; the host keeps its defaults");
     }
+    // The system look of the saved appearance (`setWindowAppearance` at the start of the Electron app).
+    if let Some(preferences) = core.app_preferences() {
+        let handle = handle.clone();
+        tauri::async_runtime::spawn(async move {
+            let preference = preferences.appearance.preference().await;
+            shell::apply_appearance(&handle, &preference);
+        });
+    }
     handle.manage(core);
     handle.manage(velm::ExitGate::default());
     handle.manage(native::Native::new(handle));
     handle.manage(Arc::new(routes::Routes::new(user_data_dir(handle), std::env::consts::OS)));
     // macOS gets the scheme from the bundle (tauri.conf.json plugins.deep-link); Windows and Linux register it
-    // at run time. Debug runs register too so `codebot://` links reach `cargo run`.
+    // at run time. As Electron's `setAsDefaultProtocolClient`: Linux always (debug runs too, so `codebot://` links
+    // reach `cargo run`), Windows only when packaged (a debug run must not take the installed app's links). Never in
+    // the test mode.
     #[cfg(any(target_os = "linux", windows))]
-    {
+    if (cfg!(target_os = "linux") || features::packaged()) && !shell::test_mode() {
         use tauri_plugin_deep_link::DeepLinkExt;
-        let _ = handle.deep_link().register_all();
-    }
-    {
-        use tauri_plugin_deep_link::DeepLinkExt;
-        let links = handle.clone();
-        handle
-            .deep_link()
-            .on_open_url(move |event| shell::accept_deep_links(&links, event.urls().iter().map(ToString::to_string)));
-        if let Ok(Some(urls)) = handle.deep_link().get_current() {
-            shell::accept_deep_links(handle, urls.iter().map(ToString::to_string));
+        if handle.deep_link().register_all().is_err() {
+            tracing::warn!("Unable to register the codebot:// scheme. Invitation links will not open CodeBot.");
         }
     }
-    // Test mode (`CODEBOT_SHELL_TEST`, `shell::test_mode`): no tray icon, hidden windows (Dock icon: below).
-    shell::accept_deep_links(handle, std::env::args().skip(1));
-    if !shell::test_mode() {
-        shell::install_tray(handle)?;
-    }
+    // The app behaviour settings, the window place, the tray (never in the test mode) and the app menu; the links
+    // were taken in `setup` (`features::setup`).
+    features::start(handle, &user_data_dir(handle));
     shell::open_main_window(handle)?;
     // The overlay windows (off unless CODEBOT_TAURI_OVERLAYS=1).
     overlays::setup(handle, user_data_dir(handle));
@@ -218,10 +271,14 @@ fn start(handle: &AppHandle) -> tauri::Result<()> {
 }
 
 /// The log of the shell and its in-process core on stderr. Filter: `CODEBOT_SHELL_LOG` (`RUST_LOG` syntax), default
-/// `info`.
+/// `info`. The same events also go to the main log file once `features::setup` starts it (`features::logs`).
 fn init_logging() {
+    use tracing_subscriber::Layer as _;
+    use tracing_subscriber::layer::SubscriberExt as _;
+    use tracing_subscriber::util::SubscriberInitExt as _;
     let filter = tracing_subscriber::EnvFilter::try_from_env("CODEBOT_SHELL_LOG").unwrap_or_else(|_| "info".into());
-    let _ = tracing_subscriber::fmt().with_writer(std::io::stderr).with_env_filter(filter).try_init();
+    let stderr = tracing_subscriber::fmt::layer().with_writer(std::io::stderr).with_filter(filter);
+    let _ = tracing_subscriber::registry().with(stderr).with(features::logs::layer()).try_init();
 }
 
 fn main() {
@@ -239,14 +296,10 @@ fn main() {
         builder = builder.activate_ignoring_other_apps(false);
     }
     // Single instance must be the first plugin. A second launch (or a codebot:// click on Windows/Linux, which
-    // starts a new process) hands its arguments to the running one, which shows the main window.
+    // starts a new process) hands its arguments to the running one: its link, then the main window (Electron
+    // `second-instance`, `features::lifecycle`).
     builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-        shell::accept_deep_links(app, argv);
-        if shell::started(app) {
-            let _ = shell::open_main_window(app);
-        } else {
-            migration::present_progress(app);
-        }
+        features::lifecycle::on_second_instance(app, &argv);
     }));
     builder = builder.plugin(tauri_plugin_deep_link::init());
     builder = builder.plugin(tauri_plugin_dialog::init());
@@ -254,15 +307,22 @@ fn main() {
     // A dock window whose web content process ended reopens (Electron `render-process-gone`).
     #[cfg(target_os = "macos")]
     {
-        builder = builder.on_web_content_process_terminate(overlays::renderer_gone);
+        builder = builder.on_web_content_process_terminate(|webview| {
+            features::renderer_gone(webview);
+            overlays::renderer_gone(webview);
+        });
     }
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut app = builder
         .on_window_event(drops::on_window_event)
+        // The link receiver of the main page (`features`) and the web permissions of the pages (Electron's session
+        // permission handler).
+        .on_page_load(features::on_page_load)
+        .on_permission_request(features::permissions::on_permission_request)
         .setup(move |app| {
             let handle = app.handle().clone();
-            // Deep links that come while the first-run migration runs wait here for the renderer.
-            app.manage(shell::DeepLinks::default());
+            // The link slot and the quit flags: links that come while the first-run migration runs wait there.
+            features::setup(&handle);
             app.manage(drops::LastDrops::default());
             if let Some((dir, source)) = &chosen {
                 tracing::info!(?dir, ?source, "app data folder");
@@ -277,6 +337,10 @@ fn main() {
             velm_save_file,
             spike_report,
             test_render::shell_test_snapshot,
+            test_input::shell_test_input,
+            test_input::shell_test_processes,
+            test_input::shell_test_menu,
+            test_input::shell_test_window,
             drops::shell_drop_path_kinds,
             color_pick::shell_pick_color,
             migration::migration_renderer_backdrop,
@@ -291,22 +355,18 @@ fn main() {
         app.set_activation_policy(tauri::ActivationPolicy::Accessory);
         app.set_dock_visibility(false);
     }
+    // The system's quit on macOS (the Dock's Quit, log out, restart, shut down) and the stop signals (SIGTERM, SIGINT,
+    // SIGHUP) run the same quit steps.
+    #[cfg(target_os = "macos")]
+    quit::install_system_quit(app.handle());
+    quit::quit_on_signals(app.handle());
     app.run(|handle, event| match event {
-        // While velmd runs, the first exit waits for its ordered stop: the Velm page pushes its edits first (it
-        // answers the flush while its window is still there), then velmd stops; then the app exits for real.
+        // The quit steps (`quit::requested`): macOS keeps running without windows; any other exit is the quit (window
+        // place saved, windows hidden). While velmd runs, the first exit waits for its ordered stop (the Velm page
+        // pushes its edits first, then velmd stops); then the app exits for real.
         tauri::RunEvent::ExitRequested { code, api, .. } => {
-            let (Some(core), Some(gate)) = (handle.try_state::<Arc<Core>>(), handle.try_state::<velm::ExitGate>()) else {
-                return;
-            };
-            if gate.hold(core.velm_active(), code) {
+            if quit::requested(handle, code, move |handle| handle.exit(code.unwrap_or(0))) != quit::Answer::Now {
                 api.prevent_exit();
-                let core = Arc::clone(core.inner());
-                let handle = handle.clone();
-                let flush = handle.get_webview_window(shell::MAIN_LABEL).is_some();
-                tauri::async_runtime::spawn(async move {
-                    core.stop_velm(flush).await;
-                    handle.exit(code.unwrap_or(0));
-                });
             }
         }
         tauri::RunEvent::Exit => {
@@ -315,7 +375,12 @@ fn main() {
             if let Some(core) = handle.try_state::<Arc<Core>>() {
                 core.shutdown();
             }
+            // The window place, and the relaunch that a second launch during the quit asked for.
+            features::lifecycle::on_exit(handle);
         }
+        // The Dock icon (Electron `activate`): the main window comes back.
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Reopen { .. } => features::lifecycle::on_reopen(handle),
         _ => {}
     });
 }

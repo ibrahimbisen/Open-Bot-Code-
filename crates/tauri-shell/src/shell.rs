@@ -1,34 +1,20 @@
-//! Shell-side OS pieces that the `codebot-os` crate leaves to the windowing shell: windows (main, chat), tray,
-//! deep links (`codebot://`, the scheme the Electron app registers) and single instance.
+//! Shell-side OS pieces that the `codebot-os` crate leaves to the windowing shell: windows (main, chat) and the app
+//! events. The tray, the links (`codebot://`), the second launch and the main window's place and close are in
+//! `features` (SHELL-FEAT).
 //! Sizes and options mirror `src/main/main-window.ts` (main 1200x820 min 960x640; chat 560x760 min 380x480; macOS
 //! hidden title bar with the traffic lights inset 12,13 from `window-buttons.ts`).
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 use serde_json::{Value, json};
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, EventTarget, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-pub const DEEP_LINK_SCHEME: &str = "codebot";
 pub const MAIN_LABEL: &str = "main";
 /// The start of every chat window's label ([`chat_label`]).
 pub const CHAT_PREFIX: &str = "chat-";
 /// The Tauri event that carries the app's IPC events (`{channel, value}`; `ipcRenderer.on` in `web/src/electron-shim.ts`).
 pub const IPC_EVENT: &str = "codebot://ipc";
-const TRAY_ICON: &[u8] = include_bytes!("../icons/icon.png");
-
-/// Links that arrived before the renderer was ready (cold start from a link). The renderer takes them with
-/// `shell:take-pending-deep-links`; live links are also emitted as the `shell:deep-link` event.
-#[derive(Default)]
-pub struct DeepLinks(Mutex<Vec<String>>);
-
-impl DeepLinks {
-    pub fn take(&self) -> Vec<String> {
-        std::mem::take(&mut *self.0.lock().unwrap())
-    }
-}
 
 /// The switch of the shell's test mode.
 pub const TEST_MODE_ENV: &str = "CODEBOT_SHELL_TEST";
@@ -93,6 +79,10 @@ fn builder<'a>(app: &'a AppHandle, label: &str, query: &str) -> WebviewWindowBui
     // throttling, and puts the window in the window list after `build`, invisible.
     let builder = if test_mode() { builder.visible(false).focused(false) } else { builder };
     let builder = crate::test_render::builder_options(builder);
+    // Test mode: the web data store of the data folder (`web_data`).
+    let builder = crate::web_data::apply(app, builder);
+    // The key input and the context menu of the app windows (`features::app_input`).
+    let builder = crate::features::app_window_builder(builder);
     #[cfg(target_os = "macos")]
     let builder = builder
         .title_bar_style(tauri::TitleBarStyle::Overlay)
@@ -106,7 +96,8 @@ pub fn open_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         present(&window);
         return Ok(window);
     }
-    let builder = builder(app, MAIN_LABEL, "").title("OpenBot Code").inner_size(1200.0, 820.0).min_inner_size(960.0, 640.0);
+    // Its place and size: the saved bounds back on their display, else 1200x820 on the pointer's display (`features`).
+    let builder = crate::features::main_window_builder(app, builder(app, MAIN_LABEL, "").title("OpenBot Code"));
     // Test mode: the `SPIKE_EVAL_FILE` script runs when the main page has finished loading.
     let script = std::env::var_os("SPIKE_EVAL_FILE").filter(|_| test_mode()).map(PathBuf::from);
     let builder = match script {
@@ -128,6 +119,8 @@ pub fn open_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     };
     let window = builder.build()?;
     crate::test_render::order_in(&window);
+    crate::features::main_window_built(&window);
+    apply_saved_interface_size(app, &window);
     Ok(window)
 }
 
@@ -148,12 +141,22 @@ fn present(window: &WebviewWindow) {
 
 /// Same key rule as `chatWindowKey` in main-window.ts: one window per server and agent. Returns the window label.
 pub fn chat_label(server_id: &str, agent_id: &str) -> String {
-    let clean = |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect::<String>();
+    let clean =
+        |s: &str| s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect::<String>();
     format!("{CHAT_PREFIX}{}-{}", clean(server_id), clean(agent_id))
 }
 
 fn encode(value: &str) -> String {
-    value.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+    value
+        .bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect()
 }
 
 pub fn open_chat_window(app: &AppHandle, server_id: &str, agent_id: &str) -> tauri::Result<()> {
@@ -169,6 +172,8 @@ pub fn open_chat_window(app: &AppHandle, server_id: &str, agent_id: &str) -> tau
         .min_inner_size(380.0, 480.0)
         .build()?;
     crate::test_render::order_in(&window);
+    crate::features::chat_window_built(&window);
+    apply_saved_interface_size(app, &window);
     announce_chat_windows(app);
     let handle = app.clone();
     window.on_window_event(move |event| {
@@ -206,6 +211,44 @@ pub fn is_app_window(label: &str) -> bool {
     label == MAIN_LABEL || label.starts_with(CHAT_PREFIX)
 }
 
+/// The zoom of an interface size (`interfaceSize.zoomFactor`: the percent of an `app:interface-size-preference` value
+/// over 100), or `None` for another value.
+pub fn interface_zoom(preference: &Value) -> Option<f64> {
+    preference.get("percent").and_then(Value::as_f64).filter(|percent| *percent > 0.0).map(|percent| percent / 100.0)
+}
+
+/// `applyInterfaceSize`: the main and chat windows show the app at the zoom of the interface size (Electron's
+/// narrower zoom of the main window on tiling Linux desktops, `desktopLayoutZoomFactor`, is not ported).
+pub fn apply_interface_size(app: &AppHandle, preference: &Value) {
+    let Some(zoom) = interface_zoom(preference) else { return };
+    for (label, window) in app.webview_windows() {
+        if is_app_window(&label)
+            && let Err(error) = window.set_zoom(zoom)
+        {
+            tracing::warn!(%error, label, "the interface size was not applied");
+        }
+    }
+}
+
+/// The zoom of the saved interface size for a new app window (Electron sets it when the window loads its page).
+fn apply_saved_interface_size(app: &AppHandle, window: &WebviewWindow) {
+    let Some(preferences) =
+        app.try_state::<std::sync::Arc<crate::core::Core>>().and_then(|core| core.app_preferences())
+    else {
+        return;
+    };
+    match preferences.interface_size.get() {
+        Ok(preference) => {
+            if let Some(zoom) = interface_zoom(&preference).filter(|zoom| *zoom != 1.0)
+                && let Err(error) = window.set_zoom(zoom)
+            {
+                tracing::warn!(%error, "the interface size was not applied");
+            }
+        }
+        Err(error) => tracing::warn!(%error, "the interface size cannot be read"),
+    }
+}
+
 /// The filter of [`emit_to_app_windows`]. Tauri gives it the target of each listener, not the window: the shim listens
 /// with its own webview label (`EventTarget::AnyLabel`), so every labelled target is checked (a filter on
 /// `EventTarget::WebviewWindow` alone would reach no shim). A listener without a target (`EventTarget::Any`) gets
@@ -225,63 +268,127 @@ pub fn emit_to_app_windows<R: Runtime>(app: &impl Emitter<R>, channel: &str, val
     app.emit_filter(IPC_EVENT, json!({ "channel": channel, "value": value }), listens_in_app_window)
 }
 
+/// The preference events that `src/main/index.ts` sends to every window (`BrowserWindow.getAllWindows()`), the
+/// overlay windows too: the island, the dock and Picture in Picture follow the language, the logo color and the
+/// appearance. A test reads the list from `index.ts`.
+pub const ALL_WINDOW_EVENTS: [&str; 6] = [
+    "app:approval-automation",
+    "app:agent-memory-limit",
+    "app:language-preference",
+    "app:logo-color-preference",
+    "app:appearance-preference",
+    "app:interface-size-preference",
+];
+
+/// Sends the app event `channel` to every window.
+pub fn emit_to_all_windows<R: Runtime>(app: &impl Emitter<R>, channel: &str, value: Value) -> tauri::Result<()> {
+    app.emit(IPC_EVENT, json!({ "channel": channel, "value": value }))
+}
+
+/// `setWindowAppearance` (`src/main/window-appearance.ts`): the system look of the app's windows (`nativeTheme.
+/// themeSource`) follows the appearance only with the window glass on (the scheme of the shown palette, else the
+/// appearance); else it follows the system. `None` for a value that is not an appearance preference.
+pub fn native_theme(preference: &Value) -> Option<Option<tauri::Theme>> {
+    let appearance = preference.get("appearance")?.as_str()?;
+    if preference.get("transparentWindow") != Some(&Value::Bool(true)) {
+        return Some(None);
+    }
+    let shown = preference.get("palette").and_then(Value::as_str);
+    let scheme = preference
+        .get("palettes")
+        .and_then(Value::as_array)
+        .and_then(|palettes| {
+            palettes.iter().find(|palette| shown.is_some() && palette.get("id").and_then(Value::as_str) == shown)
+        })
+        .and_then(|palette| palette.get("scheme"))
+        .and_then(Value::as_str)
+        .unwrap_or(appearance);
+    Some(match scheme {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    })
+}
+
+/// Applies [`native_theme`] to the app.
+pub fn apply_appearance(app: &AppHandle, preference: &Value) {
+    if let Some(theme) = native_theme(preference) {
+        app.set_theme(theme);
+    }
+}
+
 /// Sends the app event `channel` to the main window only.
 pub fn emit_to_main_window<R: Runtime>(app: &impl Emitter<R>, channel: &str, value: Value) -> tauri::Result<()> {
     app.emit_to(MAIN_LABEL, IPC_EVENT, json!({ "channel": channel, "value": value }))
 }
 
-pub fn install_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "tray-open", "Open OpenBot Code", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "tray-quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &quit])?;
-    TrayIconBuilder::with_id("main")
-        .icon(tauri::image::Image::from_bytes(TRAY_ICON)?)
-        .tooltip("OpenBot Code")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id.as_ref() {
-            "tray-open" => {
-                let _ = open_main_window(app);
-            }
-            "tray-quit" => app.exit(0),
-            _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                let _ = open_main_window(tray.app_handle());
-            }
-        })
-        .build(app)?;
-    Ok(())
-}
-
-/// Called with the URLs of a second launch, a deep-link open event, or the first launch arguments.
-pub fn accept_deep_links(app: &AppHandle, urls: impl IntoIterator<Item = String>) {
-    let prefix = format!("{DEEP_LINK_SCHEME}:");
-    let links: Vec<String> = urls.into_iter().filter(|u| u.starts_with(&prefix)).collect();
-    if links.is_empty() {
-        return;
-    }
-    if app.get_webview_window(MAIN_LABEL).is_none() {
-        // Cold start: nobody listens yet. The renderer takes these once with `shell:take-pending-deep-links`.
-        if let Some(store) = app.try_state::<DeepLinks>() {
-            store.0.lock().unwrap().extend(links);
-        }
-    } else {
-        // The main window handles links (Electron sends its link events to the main window only).
-        for url in &links {
-            let _ = emit_to_main_window(app, "shell:deep-link", json!({ "url": url }));
-        }
-    }
-    // While the first-run migration runs, the start opens the main window itself.
-    if started(app) {
-        let _ = open_main_window(app);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_preference_events_go_to_every_window_as_in_electron() {
+        let index = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/index.ts")).unwrap();
+        let endpoints = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packages/contracts/src/ipc-endpoints.ts"
+        ))
+        .unwrap();
+        let mut all_windows = Vec::new();
+        for (line_number, line) in index.lines().enumerate() {
+            let Some(name) = line.split("IPC_ENDPOINTS.app.").nth(1).and_then(|rest| rest.split(',').next()) else {
+                continue;
+            };
+            let previous = index.lines().nth(line_number - 1).unwrap();
+            if !(line.contains("sendToRenderer(window,") && previous.contains("BrowserWindow.getAllWindows()")) {
+                continue;
+            }
+            let declaration =
+                endpoints.lines().find(|entry| entry.trim_start().starts_with(&format!("{name}: event<"))).unwrap();
+            let channel = declaration.rsplit("(\"").next().unwrap().split('"').next().unwrap();
+            all_windows.push(channel.to_owned());
+        }
+        all_windows.sort();
+        let mut ours = ALL_WINDOW_EVENTS.map(str::to_owned).to_vec();
+        ours.sort();
+        assert_eq!(all_windows, ours);
+    }
+
+    #[test]
+    fn the_native_theme_follows_the_appearance_only_with_the_glass() {
+        let palettes = json!([
+            { "id": "night", "scheme": "dark" },
+            { "id": "day", "scheme": "light" },
+        ]);
+        let preference = |appearance: &str, glass: bool, palette: Value| json!({ "appearance": appearance, "transparentWindow": glass, "palette": palette, "palettes": palettes });
+        assert_eq!(native_theme(&preference("dark", false, json!("night"))), Some(None));
+        assert_eq!(native_theme(&preference("dark", true, Value::Null)), Some(Some(tauri::Theme::Dark)));
+        assert_eq!(native_theme(&preference("light", true, Value::Null)), Some(Some(tauri::Theme::Light)));
+        assert_eq!(native_theme(&preference("system", true, Value::Null)), Some(None));
+        assert_eq!(native_theme(&preference("dark", true, json!("day"))), Some(Some(tauri::Theme::Light)));
+        assert_eq!(native_theme(&preference("system", true, json!("night"))), Some(Some(tauri::Theme::Dark)));
+        assert_eq!(native_theme(&preference("light", true, json!("gone"))), Some(Some(tauri::Theme::Light)));
+        assert_eq!(native_theme(&json!({ "percent": 100 })), None);
+        let source =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/window-appearance.ts"))
+                .unwrap();
+        assert!(
+            source.contains("const appearance = selectedThemePalette(preference)?.scheme ?? preference.appearance;")
+        );
+        assert!(source.contains("nativeTheme.themeSource = preference.transparentWindow ? appearance : \"system\";"));
+    }
+
+    #[test]
+    fn the_zoom_of_an_interface_size_is_its_percent_over_100() {
+        assert_eq!(interface_zoom(&json!({ "percent": 125 })), Some(1.25));
+        assert_eq!(interface_zoom(&json!({ "percent": 67 })), Some(0.67));
+        assert_eq!(interface_zoom(&json!({ "percent": 0 })), None);
+        assert_eq!(interface_zoom(&json!({ "size": 100 })), None);
+        let source =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/interface-size-service.ts"))
+                .unwrap();
+        assert!(source.contains("return this.#preference.percent / 100;"));
+    }
 
     #[test]
     fn the_test_mode_is_off_unless_switched_on() {

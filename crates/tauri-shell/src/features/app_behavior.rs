@@ -1,0 +1,373 @@
+//! The app behaviour settings: port of `src/main/app-behavior-service.ts` (launch at login, keep running in the
+//! background, keep the computer awake, the quit guard) and `parseAppBehaviorPreferenceChange`
+//! (`src/main/ipc/app-inputs.ts`). Channels `app:get-behavior-preference` and `app:set-behavior-preference`.
+//!
+//! The file is the Electron app's own (`codebot-app-behavior-preference-v1.json`). On macOS "keep running in the
+//! background" is the menu bar switch: it is on by default and stored as `menuBar`. The keep-awake switches do not
+//! exist on Linux, the quit guard only on macOS; a switch that does not exist reads `null` and a change to it is
+//! ignored.
+use serde_json::{Value, json};
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use super::login_item::LoginItem;
+
+/// `APP_BEHAVIOR_PREFERENCE_FILE` in `src/main/application-services.ts`.
+pub const APP_BEHAVIOR_PREFERENCE_FILE: &str = "codebot-app-behavior-preference-v1.json";
+pub const GET_CHANNEL: &str = "app:get-behavior-preference";
+pub const SET_CHANNEL: &str = "app:set-behavior-preference";
+/// `parseAppBehaviorPreferenceChange`'s message.
+pub const CHANGE_REQUIRED: &str = "The app behavior setting is required.";
+
+/// `QUIT_GUARDS` and `DEFAULT_QUIT_GUARD` (`packages/contracts/src/ipc-app-behavior.ts`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum QuitGuard {
+    #[default]
+    Working,
+    Always,
+    Never,
+}
+
+impl QuitGuard {
+    pub fn parse(value: &Value) -> Option<Self> {
+        match value.as_str()? {
+            "working" => Some(Self::Working),
+            "always" => Some(Self::Always),
+            "never" => Some(Self::Never),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Working => "working",
+            Self::Always => "always",
+            Self::Never => "never",
+        }
+    }
+
+    /// `isQuitGuarded`.
+    pub fn guards(self, working_agents: usize) -> bool {
+        self == Self::Always || (self == Self::Working && working_agents > 0)
+    }
+}
+
+/// What this platform offers (`offersBackground`, `menuBar`, `offersKeepAwake`, `offersQuitGuard`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Offers {
+    pub background: bool,
+    pub menu_bar: bool,
+    pub keep_awake: bool,
+    pub quit_guard: bool,
+}
+
+impl Offers {
+    /// The desktop app (not a server, not the local server child): `platform` is `std::env::consts::OS`.
+    pub fn desktop(platform: &str) -> Self {
+        Self { background: true, menu_bar: platform == "macos", keep_awake: platform != "linux", quit_guard: platform == "macos" }
+    }
+}
+
+/// `AppBehaviorPreferenceChange`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Change {
+    pub launch_at_login: Option<bool>,
+    pub keep_running_in_background: Option<bool>,
+    pub keep_awake: Option<bool>,
+    pub keep_awake_on_battery: Option<bool>,
+    pub quit_guard: Option<QuitGuard>,
+}
+
+/// `parseAppBehaviorPreferenceChange`.
+pub fn parse_change(input: &Value) -> Result<Change, String> {
+    let fail = || CHANGE_REQUIRED.to_owned();
+    let record = input.as_object().ok_or_else(fail)?;
+    let switch = |key: &str| -> Result<Option<bool>, String> {
+        match record.get(key) {
+            None => Ok(None),
+            Some(Value::Bool(value)) => Ok(Some(*value)),
+            Some(_) => Err(fail()),
+        }
+    };
+    let mut change = Change {
+        launch_at_login: switch("launchAtLogin")?,
+        keep_running_in_background: switch("keepRunningInBackground")?,
+        keep_awake: switch("keepAwake")?,
+        keep_awake_on_battery: switch("keepAwakeOnBattery")?,
+        quit_guard: None,
+    };
+    if let Some(value) = record.get("quitGuard") {
+        change.quit_guard = Some(QuitGuard::parse(value).ok_or_else(fail)?);
+    }
+    if change == Change::default() {
+        return Err(fail());
+    }
+    Ok(change)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Values {
+    keep_running_in_background: bool,
+    keep_awake: bool,
+    keep_awake_on_battery: bool,
+    quit_guard: QuitGuard,
+}
+
+/// The read rules of `load`: version 1; on macOS `menuBar` (on unless `false`), else `keepRunningInBackground === true`.
+fn decode(text: &str, menu_bar: bool) -> Option<Values> {
+    let parsed: Value = serde_json::from_str(text).ok()?;
+    if parsed.get("version") != Some(&json!(1)) {
+        return None;
+    }
+    let flag = |key: &str| parsed.get(key) == Some(&Value::Bool(true));
+    Some(Values {
+        keep_running_in_background: if menu_bar { parsed.get("menuBar") != Some(&Value::Bool(false)) } else { flag("keepRunningInBackground") },
+        keep_awake: flag("keepAwake"),
+        keep_awake_on_battery: flag("keepAwakeOnBattery"),
+        quit_guard: parsed.get("quitGuard").and_then(QuitGuard::parse).unwrap_or_default(),
+    })
+}
+
+type Listener = Box<dyn Fn() + Send + Sync>;
+
+/// `AppBehaviorService`.
+pub struct AppBehavior {
+    path: PathBuf,
+    login_item: Option<Box<dyn LoginItem>>,
+    offers: Offers,
+    values: Mutex<Values>,
+    writes: Mutex<()>,
+    listeners: Mutex<Vec<Listener>>,
+}
+
+impl AppBehavior {
+    /// The service with its file read (`load`). A missing file or bad JSON keeps the defaults.
+    pub fn load(path: PathBuf, login_item: Option<Box<dyn LoginItem>>, offers: Offers) -> Self {
+        let mut values = Values {
+            keep_running_in_background: offers.menu_bar,
+            keep_awake: false,
+            keep_awake_on_battery: false,
+            quit_guard: QuitGuard::default(),
+        };
+        match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                if let Some(loaded) = decode(&text, offers.menu_bar) {
+                    values = loaded;
+                } else if serde_json::from_str::<Value>(&text).is_ok() {
+                    tracing::debug!("the app behavior file has another version; the defaults stay");
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => tracing::error!(%error, "The app behavior settings could not be read."),
+        }
+        Self { path, login_item, offers, values: Mutex::new(values), writes: Mutex::new(()), listeners: Mutex::new(Vec::new()) }
+    }
+
+    fn values(&self) -> Values {
+        *self.values.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn keep_running_in_background(&self) -> bool {
+        self.offers.background && self.values().keep_running_in_background
+    }
+
+    pub fn keep_awake(&self) -> bool {
+        self.offers.keep_awake && self.values().keep_awake
+    }
+
+    pub fn keep_awake_on_battery(&self) -> bool {
+        self.offers.keep_awake && self.values().keep_awake_on_battery
+    }
+
+    pub fn quit_guard(&self) -> QuitGuard {
+        if self.offers.quit_guard { self.values().quit_guard } else { QuitGuard::default() }
+    }
+
+    /// `get`: the `AppBehaviorPreference` the renderer reads.
+    pub fn get(&self) -> Value {
+        let values = self.values();
+        let launch_at_login = self.login_item.as_ref().and_then(|item| {
+            item.read().map_err(|error| tracing::warn!(%error, "The login item could not be read.")).ok()
+        });
+        json!({
+            "launchAtLogin": launch_at_login,
+            "keepRunningInBackground": self.offers.background.then_some(values.keep_running_in_background),
+            "keepAwake": self.offers.keep_awake.then_some(values.keep_awake),
+            "keepAwakeOnBattery": self.offers.keep_awake.then_some(values.keep_awake_on_battery),
+            "quitGuard": self.offers.quit_guard.then_some(values.quit_guard.name()),
+        })
+    }
+
+    /// `set`: the login item first, then the file, then the listeners; answers `get()`.
+    pub fn set(&self, change: &Change) -> Result<Value, String> {
+        let _one_at_a_time = self.writes.lock().unwrap_or_else(|e| e.into_inner());
+        if let (Some(enabled), Some(item)) = (change.launch_at_login, &self.login_item) {
+            item.write(enabled)?;
+        }
+        let keep_running = change.keep_running_in_background.filter(|_| self.offers.background);
+        let keep_awake = change.keep_awake.filter(|_| self.offers.keep_awake);
+        let on_battery = change.keep_awake_on_battery.filter(|_| self.offers.keep_awake);
+        let quit_guard = change.quit_guard.filter(|_| self.offers.quit_guard);
+        if keep_running.is_some() || keep_awake.is_some() || on_battery.is_some() || quit_guard.is_some() {
+            let current = self.values();
+            let next = Values {
+                keep_running_in_background: keep_running.unwrap_or(current.keep_running_in_background),
+                keep_awake: keep_awake.unwrap_or(current.keep_awake),
+                keep_awake_on_battery: on_battery.unwrap_or(current.keep_awake_on_battery),
+                quit_guard: quit_guard.unwrap_or(current.quit_guard),
+            };
+            let running_key = if self.offers.menu_bar { "menuBar" } else { "keepRunningInBackground" };
+            let file = json!({
+                "version": 1,
+                running_key: next.keep_running_in_background,
+                "keepAwake": next.keep_awake,
+                "keepAwakeOnBattery": next.keep_awake_on_battery,
+                "quitGuard": next.quit_guard.name(),
+            });
+            crate::prefs::write_json_atomically(&self.path, &file).map_err(|error| error.to_string())?;
+            *self.values.lock().unwrap_or_else(|e| e.into_inner()) = next;
+            for listener in self.listeners.lock().unwrap_or_else(|e| e.into_inner()).iter() {
+                listener();
+            }
+        }
+        Ok(self.get())
+    }
+
+    /// `refreshLoginItem`: once at the start (the Linux autostart file follows a moved program).
+    pub fn refresh_login_item(&self) {
+        if let Some(item) = &self.login_item {
+            let _one_at_a_time = self.writes.lock().unwrap_or_else(|e| e.into_inner());
+            if let Err(error) = item.refresh() {
+                tracing::warn!(%error, "The login item could not be refreshed.");
+            }
+        }
+    }
+
+    /// `subscribe`: called after each saved change of the file values.
+    pub fn subscribe(&self, listener: impl Fn() + Send + Sync + 'static) {
+        self.listeners.lock().unwrap_or_else(|e| e.into_inner()).push(Box::new(listener));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    struct FakeLogin(Arc<AtomicBool>, bool);
+
+    impl LoginItem for FakeLogin {
+        fn read(&self) -> Result<bool, String> {
+            if self.1 { Err("broken".into()) } else { Ok(self.0.load(Ordering::SeqCst)) }
+        }
+        fn write(&self, enabled: bool) -> Result<(), String> {
+            if self.1 {
+                return Err("The login item could not be written.".into());
+            }
+            self.0.store(enabled, Ordering::SeqCst);
+            Ok(())
+        }
+        fn refresh(&self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn changes_are_parsed_like_the_ipc_input() {
+        assert_eq!(parse_change(&json!({"keepAwake": true})).unwrap(), Change { keep_awake: Some(true), ..Change::default() });
+        assert_eq!(
+            parse_change(&json!({"quitGuard": "always", "launchAtLogin": false})).unwrap(),
+            Change { quit_guard: Some(QuitGuard::Always), launch_at_login: Some(false), ..Change::default() }
+        );
+        for refused in [json!(null), json!([]), json!({}), json!({"keepAwake": 1}), json!({"quitGuard": "sometimes"}), json!({"other": true})] {
+            assert_eq!(parse_change(&refused), Err(CHANGE_REQUIRED.to_owned()), "{refused}");
+        }
+    }
+
+    #[test]
+    fn macos_keeps_the_menu_bar_switch() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(APP_BEHAVIOR_PREFERENCE_FILE);
+        let login = Arc::new(AtomicBool::new(false));
+        let behavior = AppBehavior::load(path.clone(), Some(Box::new(FakeLogin(login.clone(), false))), Offers::desktop("macos"));
+        assert_eq!(
+            behavior.get(),
+            json!({"launchAtLogin": false, "keepRunningInBackground": true, "keepAwake": false, "keepAwakeOnBattery": false, "quitGuard": "working"})
+        );
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = calls.clone();
+        behavior.subscribe(move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+        });
+        behavior.set(&Change { launch_at_login: Some(true), ..Change::default() }).unwrap();
+        assert!(login.load(Ordering::SeqCst));
+        assert_eq!(calls.load(Ordering::SeqCst), 0, "the login item alone does not touch the file");
+        assert!(!path.exists());
+        let saved = behavior.set(&Change { keep_running_in_background: Some(false), quit_guard: Some(QuitGuard::Never), ..Change::default() }).unwrap();
+        assert_eq!(saved["keepRunningInBackground"], json!(false));
+        assert_eq!(saved["quitGuard"], json!("never"));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        let file: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(file, json!({"version": 1, "menuBar": false, "keepAwake": false, "keepAwakeOnBattery": false, "quitGuard": "never"}));
+        let again = AppBehavior::load(path, None, Offers::desktop("macos"));
+        assert!(!again.keep_running_in_background());
+        assert_eq!(again.quit_guard(), QuitGuard::Never);
+        assert_eq!(again.get()["launchAtLogin"], Value::Null, "no login item in a development run");
+    }
+
+    #[test]
+    fn linux_has_no_keep_awake_and_no_quit_guard() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(APP_BEHAVIOR_PREFERENCE_FILE);
+        std::fs::write(&path, r#"{"version":1,"keepRunningInBackground":true,"keepAwake":true,"quitGuard":"always","menuBar":false}"#).unwrap();
+        let behavior = AppBehavior::load(path.clone(), None, Offers::desktop("linux"));
+        assert!(behavior.keep_running_in_background());
+        assert!(!behavior.keep_awake(), "no keep-awake switch on Linux");
+        assert_eq!(behavior.quit_guard(), QuitGuard::Working);
+        assert_eq!(
+            behavior.get(),
+            json!({"launchAtLogin": null, "keepRunningInBackground": true, "keepAwake": null, "keepAwakeOnBattery": null, "quitGuard": null})
+        );
+        let unchanged = behavior.set(&Change { keep_awake: Some(true), quit_guard: Some(QuitGuard::Never), ..Change::default() }).unwrap();
+        assert_eq!(unchanged["keepAwake"], Value::Null);
+        let file: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(file["menuBar"], json!(false), "an ignored change does not write");
+        behavior.set(&Change { keep_running_in_background: Some(false), ..Change::default() }).unwrap();
+        let file: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(file, json!({"version": 1, "keepRunningInBackground": false, "keepAwake": true, "keepAwakeOnBattery": false, "quitGuard": "always"}));
+    }
+
+    #[test]
+    fn windows_defaults_and_a_failing_login_item() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(APP_BEHAVIOR_PREFERENCE_FILE);
+        std::fs::write(&path, "{broken").unwrap();
+        let behavior = AppBehavior::load(path, Some(Box::new(FakeLogin(Arc::new(AtomicBool::new(false)), true))), Offers::desktop("windows"));
+        assert!(!behavior.keep_running_in_background(), "off by default outside macOS");
+        assert_eq!(behavior.get()["launchAtLogin"], Value::Null, "a read failure is null");
+        assert_eq!(behavior.get()["keepAwake"], json!(false));
+        let failed = behavior.set(&Change { launch_at_login: Some(true), keep_awake: Some(true), ..Change::default() });
+        assert_eq!(failed, Err("The login item could not be written.".to_owned()));
+        assert!(!behavior.keep_awake(), "nothing else changes when the login item fails");
+    }
+
+    #[test]
+    fn the_quit_guard_rule() {
+        assert!(QuitGuard::Always.guards(0));
+        assert!(QuitGuard::Working.guards(2));
+        assert!(!QuitGuard::Working.guards(0));
+        assert!(!QuitGuard::Never.guards(5));
+    }
+
+    #[test]
+    fn the_names_are_the_electron_ones() {
+        let services = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/application-services.ts")).unwrap();
+        assert!(services.contains(&format!("const APP_BEHAVIOR_PREFERENCE_FILE = \"{APP_BEHAVIOR_PREFERENCE_FILE}\";")));
+        let inputs = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/ipc/app-inputs.ts")).unwrap();
+        assert!(inputs.contains(&format!("const message = \"{CHANGE_REQUIRED}\";")));
+        let contract = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/contracts/src/ipc-endpoints.ts")).unwrap();
+        let requests = codebot_core::domain_endpoints::contract_request_channels(&contract);
+        assert!(requests.contains(GET_CHANNEL) && requests.contains(SET_CHANNEL));
+    }
+}

@@ -489,28 +489,3 @@ pub fn report(ns_window: *mut c_void) -> Value {
         "frame": from_cocoa(window.frame(), primary_height(mtm)).to_json(),
     })
 }
-
-// TEMP-DIAG (ISLAND-DOCK): log every Objective-C exception with the Rust stack before it is thrown.
-pub fn log_exceptions() {
-    unsafe extern "C" {
-        fn objc_setExceptionPreprocessor(
-            preprocessor: extern "C" fn(*mut AnyObject) -> *mut AnyObject,
-        ) -> *mut c_void;
-    }
-    extern "C" fn preprocess(exception: *mut AnyObject) -> *mut AnyObject {
-        // SAFETY: the runtime passes a live NSException.
-        unsafe {
-            if let Some(exception) = exception.as_ref() {
-                let name: Option<Retained<NSString>> = msg_send![exception, name];
-                let reason: Option<Retained<NSString>> = msg_send![exception, reason];
-                eprintln!("[objc-exception] {:?}: {:?}", name.map(|n| n.to_string()), reason.map(|r| r.to_string()));
-                eprintln!("{}", std::backtrace::Backtrace::force_capture());
-            }
-        }
-        exception
-    }
-    // SAFETY: installs a plain C function.
-    unsafe {
-        objc_setExceptionPreprocessor(preprocess);
-    }
-}

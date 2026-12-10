@@ -68,11 +68,12 @@ pub struct Preference {
 }
 
 impl Default for Preference {
-    /// Same defaults as `update-preference-store.ts`: download in the background, ask before installing.
+    /// Same defaults as `update-preference-store.ts` (`DEFAULT_PREFERENCE`): download in the background, allow remote
+    /// updates, ask before installing.
     fn default() -> Self {
         Self {
             auto_download: true,
-            allow_remote_updates: false,
+            allow_remote_updates: true,
             auto_install: false,
         }
     }
@@ -253,24 +254,36 @@ impl<B: Backend> Updates<B> {
 }
 
 /// Reads the saved preference. A missing or broken file gives the defaults (the same as a first start).
+/// `UPDATE_PREFERENCE_FILE` of `update-preference-store.ts` (in the data folder).
+pub const PREFERENCE_FILE: &str = "codebot-update-preference-v1.json";
+
+/// `readUpdatePreference`: the default unless the file has `version: 1` and a boolean `autoDownload`; a field that is
+/// not a boolean takes its default.
 pub fn read_preference(path: &std::path::Path) -> Preference {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    let defaults = Preference::default();
+    let Some(value) = std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()) else {
+        return defaults;
+    };
+    let (Some(1), Some(auto_download)) = (value.get("version").and_then(Value::as_u64), value.get("autoDownload").and_then(Value::as_bool)) else {
+        return defaults;
+    };
+    Preference {
+        auto_download,
+        allow_remote_updates: value.get("allowRemoteUpdates").and_then(Value::as_bool).unwrap_or(defaults.allow_remote_updates),
+        auto_install: value.get("autoInstall").and_then(Value::as_bool).unwrap_or(defaults.auto_install),
+    }
 }
 
-/// Saves the preference through a temporary file, so a crash never leaves half a file.
+/// `writeUpdatePreference`: `{ version: 1, ...preference }` through a temporary file (`writePreferenceFile`).
 pub fn write_preference(path: &std::path::Path, preference: &Preference) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    let temporary = path.with_extension("json.tmp");
-    std::fs::write(
-        &temporary,
-        serde_json::to_vec_pretty(preference).map_err(std::io::Error::other)?,
-    )?;
-    std::fs::rename(&temporary, path)
+    let mut value = serde_json::to_value(preference).map_err(std::io::Error::other)?;
+    if let Some(object) = value.as_object_mut() {
+        object.insert("version".into(), Value::from(1));
+    }
+    crate::prefs::write_json_atomically(path, &value)
 }
 
 /// The backend this build uses: `tauri-plugin-updater` with the feature `updater`, none without it.
@@ -294,16 +307,32 @@ impl Backend for ShellBackend {
     }
 }
 
-/// Starts the updater when this build has it and the environment names a feed and a public key:
-/// `CODEBOT_TAURI_UPDATER=1`, `CODEBOT_UPDATE_URL` (https folder) and `CODEBOT_UPDATER_PUBKEY` (minisign public key).
+/// Starts the updater when this build has it and a public key: `CODEBOT_UPDATER_PUBKEY` at run time, else the key of
+/// the build (`CODEBOT_UPDATER_PUBKEY` when it was built, else `plugins.updater.pubkey` of the config, see
+/// `tauri.updater.conf.json`). It is on in a packaged app with a key of the build (as `electron-updater` in a packaged
+/// app); `CODEBOT_TAURI_UPDATER` turns it on (`1`, `true`, `on`) or off (`0`, `false`, `off`). The feed is read at
+/// each check (`features::update_feed`: the Settings URL, `CODEBOT_UPDATE_URL`, then the build's feed), plus
+/// `tauri-latest.json`.
 #[cfg(feature = "updater")]
 pub fn shell_backend(app: &tauri::AppHandle) -> Option<ShellBackend> {
-    let on = std::env::var("CODEBOT_TAURI_UPDATER")
-        .is_ok_and(|v| matches!(v.trim().to_lowercase().as_str(), "1" | "true" | "on"));
-    let feed = feed_endpoint(&std::env::var("CODEBOT_UPDATE_URL").ok()?)?;
+    let config_key = app
+        .config()
+        .plugins
+        .0
+        .get("updater")
+        .and_then(|updater| updater.get("pubkey"))
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let built_in = option_env!("CODEBOT_UPDATER_PUBKEY").map(str::to_owned).or(config_key).filter(|key| !key.trim().is_empty());
     let pubkey = std::env::var("CODEBOT_UPDATER_PUBKEY")
         .ok()
-        .filter(|key| !key.trim().is_empty())?;
+        .filter(|key| !key.trim().is_empty())
+        .or_else(|| built_in.clone())?;
+    let on = updater_switch(
+        std::env::var("CODEBOT_TAURI_UPDATER").ok().as_deref(),
+        crate::features::packaged(),
+        built_in.is_some(),
+    );
     if !on {
         return None;
     }
@@ -313,7 +342,17 @@ pub fn shell_backend(app: &tauri::AppHandle) -> Option<ShellBackend> {
             .build(),
     )
     .ok()?;
-    Some(tauri_backend::TauriBackend::new(app.clone(), feed, pubkey))
+    Some(tauri_backend::TauriBackend::new(app.clone(), pubkey))
+}
+
+/// `CODEBOT_TAURI_UPDATER` when it is a known switch value, else on only in a packaged app with a key of the build.
+#[cfg_attr(not(feature = "updater"), allow(dead_code))]
+pub fn updater_switch(value: Option<&str>, packaged: bool, built_in_key: bool) -> bool {
+    match value.map(|value| value.trim().to_lowercase()).as_deref() {
+        Some("1" | "true" | "on") => true,
+        Some("0" | "false" | "off") => false,
+        _ => packaged && built_in_key,
+    }
 }
 
 #[cfg(not(feature = "updater"))]
@@ -330,17 +369,15 @@ mod tauri_backend {
     /// `tauri-plugin-updater`: checks the feed, downloads (the signature is checked by the plugin) and installs.
     pub struct TauriBackend {
         app: tauri::AppHandle,
-        feed: url::Url,
         pubkey: String,
         found: Mutex<Option<Update>>,
         bytes: Mutex<Option<Vec<u8>>>,
     }
 
     impl TauriBackend {
-        pub fn new(app: tauri::AppHandle, feed: url::Url, pubkey: String) -> Self {
+        pub fn new(app: tauri::AppHandle, pubkey: String) -> Self {
             Self {
                 app,
-                feed,
                 pubkey,
                 found: Mutex::new(None),
                 bytes: Mutex::new(None),
@@ -350,10 +387,12 @@ mod tauri_backend {
 
     impl Backend for TauriBackend {
         async fn check(&self) -> Result<Option<String>, String> {
+            let feed = crate::features::update_endpoint(&self.app)
+                .ok_or(crate::features::update_feed::NO_SERVER)?;
             let updater = self
                 .app
                 .updater_builder()
-                .endpoints(vec![self.feed.clone()])
+                .endpoints(vec![feed])
                 .map_err(|e| e.to_string())?
                 .pubkey(self.pubkey.clone())
                 .build()
@@ -400,8 +439,9 @@ mod tauri_backend {
 }
 
 /// The feed of the Tauri updater: the folder URL of `CODEBOT_UPDATE_URL` plus `tauri-latest.json`. Only https folder
-/// URLs without credentials, query or fragment are accepted (the same rule as `validUpdateFeedUrl` in the Electron build).
-#[cfg_attr(not(feature = "updater"), allow(dead_code))]
+/// URLs without credentials, query or fragment are accepted. The updater now takes its feed from
+/// `features::update_feed` (the full `validUpdateFeedUrl` rule: Settings URL, environment, build).
+#[allow(dead_code)]
 pub fn feed_endpoint(folder_url: &str) -> Option<url::Url> {
     let text = folder_url.trim();
     let folder = if text.ends_with('/') {
@@ -647,7 +687,7 @@ mod tests {
             updates.preference(),
             Preference {
                 auto_download: true,
-                allow_remote_updates: false,
+                allow_remote_updates: true,
                 auto_install: false
             }
         );
@@ -657,13 +697,13 @@ mod tests {
             changed,
             Preference {
                 auto_download: false,
-                allow_remote_updates: false,
+                allow_remote_updates: true,
                 auto_install: true
             }
         );
         assert_eq!(
             serde_json::to_value(changed).unwrap(),
-            json!({ "autoDownload": false, "allowRemoteUpdates": false, "autoInstall": true })
+            json!({ "autoDownload": false, "allowRemoteUpdates": true, "autoInstall": true })
         );
     }
 
@@ -679,9 +719,28 @@ mod tests {
         };
         write_preference(&file, &changed).unwrap();
         assert_eq!(read_preference(&file), changed);
+        let stored: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(stored, json!({ "version": 1, "autoDownload": false, "allowRemoteUpdates": true, "autoInstall": true }));
+        std::fs::write(&file, r#"{ "version": 1, "autoDownload": false, "autoInstall": "yes" }"#).unwrap();
+        assert_eq!(read_preference(&file), Preference { auto_download: false, ..Preference::default() });
+        std::fs::write(&file, r#"{ "version": 2, "autoDownload": false }"#).unwrap();
+        assert_eq!(read_preference(&file), Preference::default());
         std::fs::write(&file, "{ not json").unwrap();
         assert_eq!(read_preference(&file), Preference::default());
+        let store = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/update-preference-store.ts")).unwrap();
+        assert!(store.contains("const DEFAULT_PREFERENCE: UpdatePreference = { autoDownload: true, allowRemoteUpdates: true, autoInstall: false };"));
+        assert!(store.contains(&format!("export const UPDATE_PREFERENCE_FILE = \"{PREFERENCE_FILE}\";")));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_updater_is_on_in_a_packaged_app_with_a_key() {
+        assert!(updater_switch(None, true, true));
+        assert!(!updater_switch(None, true, false));
+        assert!(!updater_switch(None, false, true));
+        assert!(updater_switch(Some(" On "), false, false));
+        assert!(!updater_switch(Some("0"), true, true));
+        assert!(updater_switch(Some("maybe"), true, true));
     }
 
     #[test]

@@ -96,6 +96,12 @@ pub fn handles(channel: &str) -> bool {
     enabled() && CHANNELS.contains(&channel)
 }
 
+/// `dynamicIsland.available` (`app:get-info`, `app_info.rs`): the overlays are on and this system has a window kind
+/// above other apps (`windowKind !== null`).
+pub fn island_available() -> bool {
+    enabled() && window_kind().is_some()
+}
+
 /// `aboveAppsWindowKind`: an NSPanel on macOS, a tool window on Windows, an X11 window on Linux (none on Wayland).
 fn window_kind() -> Option<WindowKind> {
     if cfg!(target_os = "macos") {
@@ -284,8 +290,6 @@ pub fn setup(app: &AppHandle, user_data: PathBuf) {
     if !enabled() {
         return;
     }
-    #[cfg(target_os = "macos")]
-    macos::log_exceptions(); // TEMP-DIAG
     let kind = window_kind();
     let mut island = Island::new(
         kind,

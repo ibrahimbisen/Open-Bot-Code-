@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { normalizeMessage } from "../../../../packages/user-errors/src/reference";
+import { errorReference, normalizeMessage } from "../../../../packages/user-errors/src/reference";
 import { ipcRenderer, remoteMethodError } from "./electron-shim";
 
 type EventCallback = (event: { payload: unknown }) => void;
@@ -53,6 +53,20 @@ describe("the Electron shim of the Tauri shell", () => {
     expect(remoteMethodError("a:b", new Error("x")).message).toBe("Error invoking remote method 'a:b': Error: x");
     expect(remoteMethodError("a:b", { code: 1 }).message).toBe(
       "Error invoking remote method 'a:b': Error: {\"code\":1}",
+    );
+  });
+
+  it("keeps the reference of an error, as Electron's withReference sends it", async () => {
+    installTauri(() => Promise.reject("Error[ref:errno/EACCES]: permission denied, open '/x'"));
+    const error = await ipcRenderer.invoke("explorer:write", {}).catch((e: unknown) => e);
+    if (!(error instanceof Error)) throw new Error("the shim must reject with an Error");
+    expect(error.message).toBe(
+      "Error invoking remote method 'explorer:write': Error[ref:errno/EACCES]: permission denied, open '/x'",
+    );
+    expect(errorReference(error)).toBe("errno/EACCES");
+    expect(normalizeMessage(error)).toBe("permission denied, open '/x'");
+    expect(remoteMethodError("a:b", "Error[ref:bad ref]: x").message).toBe(
+      "Error invoking remote method 'a:b': Error: Error[ref:bad ref]: x",
     );
   });
 

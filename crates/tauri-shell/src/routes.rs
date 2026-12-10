@@ -41,6 +41,8 @@ pub mod text {
     pub const NOTIFICATION_WELCOME: &str = "OpenBot Code will tell you here when an agent needs you.";
     pub const NOTIFICATIONS_UNSUPPORTED: &str = "This system does not support desktop notifications.";
     pub const NOTIFICATION_SETTINGS_MISSING: &str = "This system has no notification settings page.";
+    pub const EXPLORER_CLIENT_UNSUPPORTED: &str = "This OpenBot Code version cannot show the files of a server.";
+    pub const REMOTE_SERVER_NOT_FOUND: &str = "Remote server not found.";
 }
 
 pub fn handles(channel: &str) -> bool {
@@ -218,11 +220,15 @@ mod tests {
         let catalog = |file: &str| std::fs::read_to_string(root.join(file)).unwrap();
         let notification = catalog("notification.ts");
         let errors = catalog("error/app.ts");
+        let explorer = catalog("error/explorer.ts");
+        let remote = catalog("error/remote.ts");
         for (source, key, value) in [
             (&notification, "notification.test", text::NOTIFICATION_TEST),
             (&notification, "notification.welcome", text::NOTIFICATION_WELCOME),
             (&errors, "error.app.notificationsUnsupported", text::NOTIFICATIONS_UNSUPPORTED),
             (&errors, "error.app.notificationSettingsMissing", text::NOTIFICATION_SETTINGS_MISSING),
+            (&explorer, "error.explorer.clientUnsupported", text::EXPLORER_CLIENT_UNSUPPORTED),
+            (&remote, "error.remote.serverNotFound", text::REMOTE_SERVER_NOT_FOUND),
         ] {
             assert!(source.contains(&format!("\"{key}\": {}", serde_json::to_string(value).unwrap())), "{key} changed");
         }

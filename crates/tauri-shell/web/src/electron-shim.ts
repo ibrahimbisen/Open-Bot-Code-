@@ -72,10 +72,15 @@ async function invokeVelmSaveFile(input: unknown): Promise<VelmFileSaved> {
   return answer;
 }
 
+/** The name of an error with a reference at the start of the shell's text (`contract::rejection` in the shell). */
+const REFERENCE_CARRIER = /^Error\[ref:[^\]\s]{1,64}\]: /u;
+
 /**
  * The rejection Electron gives for a failed `ipcRenderer.invoke`: an `Error` whose text carries the channel and the
- * handler's message. Tauri rejects with the plain string the command returned; renderer code reads `error.message`
- * and strips this prefix (packages/user-errors MESSAGE_PREFIX), so the shim gives the same shape.
+ * handler's error as `<name>: <message>`. Tauri rejects with the plain string the command returned; renderer code reads
+ * `error.message` and strips this prefix (packages/user-errors MESSAGE_PREFIX), so the shim gives the same shape. The
+ * shell sends an error with a reference as `Error[ref:<reference>]: <message>` (Electron's `withReference` name), so
+ * that text keeps its own name; every other text gets the name `Error`.
  */
 export function remoteMethodError(channel: string, error: unknown): Error {
   const message =
@@ -84,7 +89,8 @@ export function remoteMethodError(channel: string, error: unknown): Error {
       : typeof error === "string"
         ? error
         : (JSON.stringify(error) ?? String(error));
-  return new Error(`Error invoking remote method '${channel}': Error: ${message}`);
+  const text = REFERENCE_CARRIER.test(message) ? message : `Error: ${message}`;
+  return new Error(`Error invoking remote method '${channel}': ${text}`);
 }
 
 export const ipcRenderer = {

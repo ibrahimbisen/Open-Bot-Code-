@@ -11,6 +11,8 @@
 //!   `messaging:*`: see `db_endpoints`, `domain_endpoints`, `routine_scheduler`, `messaging_endpoints`.
 //! - `whatsapp:*` -> codebot-whatsapp (`codebot_whatsapp::host`: the Rust WhatsApp connector of the TypeScript
 //!   messaging service; idle until `whatsapp:init`, main process only).
+//! - `app:*` (the app's preference files, the setup state, the renderer timing) -> `app_prefs`, only with an app data
+//!   folder in the config (the Tauri shell; the Electron app serves these channels itself).
 //! - `velm:*` -> codebot-velm-host (Velm's board server `velmd` as a supervised child; off unless `CODEBOT_VELM=1`,
 //!   macOS and Windows only); `velm:tools.*` -> codebot-velm-tools (the agents' board tools, main process only).
 //!
@@ -24,24 +26,36 @@ use codebot_whatsapp::host::WhatsAppHost;
 use codebot_workspace::handlers::{Workspace, WorkspaceConfig};
 
 pub mod app_config;
+pub mod app_prefs;
+pub mod appearance;
 pub mod db_endpoints;
 pub mod domain_endpoints;
 pub mod egress_endpoints;
 pub mod messaging_endpoints;
 pub mod routine_scheduler;
 use serde_json::Value;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 /// What differs between hosts. Everything else (which services, which method names) is the same.
 pub struct ServicesConfig {
     pub workspace: WorkspaceConfig,
+    /// The app data folder of an app that has no TypeScript main process (the Tauri shell): the core then serves the
+    /// app's preference files itself (`app_prefs`). `None` for the sidecar of the Electron app.
+    pub user_data: Option<PathBuf>,
 }
 
 impl ServicesConfig {
     /// Every agent scope resolves to the same folders (a test setting).
     pub fn with_shared_folders(folders: Vec<String>) -> Self {
         let source: codebot_workspace::handlers::FolderSource = Arc::new(move |_agent| Some(folders.clone()));
-        Self { workspace: WorkspaceConfig { folders: Some(source), ..WorkspaceConfig::default() } }
+        Self { workspace: WorkspaceConfig { folders: Some(source), ..WorkspaceConfig::default() }, user_data: None }
+    }
+
+    /// The same with the app data folder (see [`ServicesConfig::user_data`]).
+    pub fn with_user_data(mut self, folder: PathBuf) -> Self {
+        self.user_data = Some(folder);
+        self
     }
 
     /// Folders for each agent come from the app data folder named by `CODEBOT_USER_DATA` (read only; use a copy).
@@ -52,7 +66,7 @@ impl ServicesConfig {
         if let Some(dir) = app_config::user_data_from_env() {
             workspace.folders = Some(app_config::folder_source(dir));
         }
-        Self { workspace }
+        Self { workspace, user_data: None }
     }
 }
 
@@ -77,6 +91,9 @@ pub struct Background {
     /// The Velm host (`velm:*`): it supervises velmd. The Tauri shell also gives it the app's folders
     /// ([`VelmHost::configure`]); the Electron app does that with `velm:configure`.
     pub velm: Arc<VelmHost>,
+    /// The app's preference files (`app:*`), when the core knows the app data folder ([`ServicesConfig::user_data`]).
+    /// The palette folder of the appearance preference is followed until the shutdown.
+    pub app: Option<Arc<app_prefs::AppPreferences>>,
 }
 
 impl Background {
@@ -89,7 +106,10 @@ impl Background {
     /// and it watches the parent process). The app normally stopped it before, with `velm:stop` (the page pushes its
     /// edits first); then this returns at once.
     pub async fn shutdown(self) {
-        let Self { workspace, routines, messaging, whatsapp, egress, velm } = self;
+        let Self { workspace, routines, messaging, whatsapp, egress, velm, app } = self;
+        if let Some(app) = app {
+            app.stop();
+        }
         let others = async move {
             routines.stop().await;
             egress.close_all();
@@ -135,7 +155,14 @@ impl Services {
         // The agents' board tools (`velm:tools.list`, `velm:tools.call`; on the same switch) and the locator that gives
         // every tool call of this process, also the runtime's tool router, the velmd of this host.
         codebot_velm_tools::rpc::register(&mut registry, &velm);
-        Self { registry, background: Background { workspace, routines, messaging, whatsapp, egress, velm } }
+        // The app's preference files, for an app without a TypeScript main process (the Tauri shell).
+        let app = config.user_data.map(|folder| {
+            let preferences = Arc::new(app_prefs::AppPreferences::new(folder));
+            app_prefs::register(&mut registry, &preferences);
+            preferences.start();
+            preferences
+        });
+        Self { registry, background: Background { workspace, routines, messaging, whatsapp, egress, velm, app } }
     }
 }
 

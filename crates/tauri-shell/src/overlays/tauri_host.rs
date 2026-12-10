@@ -372,7 +372,8 @@ impl Host for TauriHost<'_> {
         let pip = spec.surface == Surface::PictureInPicture;
         let loads = self.app.clone();
         let label = spec.label.clone();
-        let mut builder = WebviewWindowBuilder::new(self.app, &spec.label, url)
+        // Test mode: the web data store of the data folder, as for the main window (`web_data`).
+        let mut builder = crate::web_data::apply(self.app, WebviewWindowBuilder::new(self.app, &spec.label, url))
             .title(if pip { pip::TITLE } else { "OpenBot Code" })
             .decorations(false)
             .resizable(pip)

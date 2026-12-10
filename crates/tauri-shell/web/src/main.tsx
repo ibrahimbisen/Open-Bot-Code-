@@ -2,14 +2,19 @@
 // ?mode=bridge: real src/preload/index.ts bundled with the Tauri electron shim; calls go to Rust `ipc_invoke`.
 // ?mode=explorer: the mock app, but window.codebot.explorer is the real preload group, so the Files panel lists real
 // files through Tauri `ipc_invoke` -> in-process codebot-workspace. Everything else stays mocked.
+// ?mode=app: the real renderer entry (src/renderer/src/index.tsx) on the real preload over the shim, with no mock.
+// Every call goes to Rust `ipc_invoke`; a channel that the shell does not answer yet rejects (see
+// docs/rust-migration/status/tauri-ipc.md).
 // ?mode=compat: WKWebView probe table. All modes report to Rust `spike_report` for measurement.
 import { render } from "@solidjs/web";
 
 import { installDropPaths } from "./drop-paths";
 import { installEyeDropper } from "./eye-dropper";
+import { handOverFirst } from "./mock-handover";
 // Overlay windows (Dynamic Island, agent dock, Picture in Picture) when the shell has them on.
 import { overlayGroups, useOverlayGroups } from "./overlays/groups";
 import { isOverlaySurface, startOverlaySurface } from "./overlays/surface";
+import { useVelmGroup, velmGroup } from "./velm-group";
 import { markWebKitEngine } from "./webkit-engine";
 import { installImeKeyNormalization } from "./webkit-keys";
 import { installScrollFloor } from "./webkit-scroll-floor";
@@ -39,11 +44,12 @@ async function startMock(realExplorer = false) {
     import("../../../../src/renderer/src/logo-color"),
     import("../../../../src/renderer/src/styles.css"),
   ]);
-  // The renderer reads window.codebot during start-up; the playground replaces this mock with its own.
+  // The renderer reads window.codebot during start-up; the playground takes over this same mock.
   const { App } = await import("../../../../src/renderer/src/App");
   const { createMockCodeBot } = await import("../../../../src/renderer/src/preview/mock-codebot");
   // The real island, dock and Picture in Picture groups (null while the shell has them off).
   const overlays = await overlayGroups();
+  const velm = await velmGroup();
   let explorer: typeof window.codebot.explorer | undefined;
   if (realExplorer) {
     await import("../../../../src/preload/index");
@@ -53,9 +59,11 @@ async function startMock(realExplorer = false) {
     const mock = createMockCodeBot(options);
     if (explorer) mock.api.explorer = explorer;
     if (overlays) useOverlayGroups(mock.api, overlays);
+    if (velm) useVelmGroup(mock.api, velm);
     return mock;
   };
-  window.codebot = createMock().api;
+  const mocks = handOverFirst(createMock);
+  window.codebot = mocks.first.api;
   const [{ installPointerFocusGuard }, { syncWindowZoom }, { startActionSounds }, { startRendererTiming }] =
     await Promise.all([
       import("@codebot/ui/pointer-focus"),
@@ -74,13 +82,18 @@ async function startMock(realExplorer = false) {
   render(
     () => (
       <WindowBackdropBubbles>
-        <CodeBotPlayground
-          dependencies={realExplorer || overlays ? { createMock, renderApp: () => <App /> } : undefined}
-        />
+        <CodeBotPlayground dependencies={{ createMock: mocks.next, renderApp: () => <App /> }} />
       </WindowBackdropBubbles>
     ),
     root,
   );
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  await report("first-paint", { ms: performance.now(), mode });
+}
+
+async function startApp() {
+  await import("../../../../src/preload/index");
+  await import("../../../../src/renderer/src/index");
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   await report("first-paint", { ms: performance.now(), mode });
 }
@@ -144,6 +157,7 @@ async function startCompat() {
 const starters = {
   mock: () => startMock(),
   explorer: () => startMock(true),
+  app: startApp,
   bridge: startBridge,
   compat: startCompat,
 } as const;

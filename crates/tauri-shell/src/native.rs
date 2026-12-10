@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
 use crate::update::{self, Preference, ShellBackend, Updates};
@@ -72,11 +72,8 @@ pub struct Native {
 
 impl Native {
     pub fn new(app: &AppHandle) -> Arc<Self> {
-        let preference_file = app
-            .path()
-            .app_data_dir()
-            .unwrap_or_else(|_| std::env::temp_dir())
-            .join("update-preference.json");
+        // The Electron file in the data folder (`UPDATE_PREFERENCE_FILE`), so the setting carries over.
+        let preference_file = crate::user_data_dir(app).join(update::PREFERENCE_FILE);
         let emitter = app.clone();
         let updates = Updates::new(
             &app.package_info().version.to_string(),

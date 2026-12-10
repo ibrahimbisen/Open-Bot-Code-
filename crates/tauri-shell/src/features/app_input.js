@@ -1,0 +1,219 @@
+(() => {
+  if (window.top !== window || Object.prototype.hasOwnProperty.call(window, "__codebotAppInput")) return;
+  Object.defineProperty(window, "__codebotAppInput", { value: true });
+  const mac = __CODEBOT_MAC__;
+  const trusted = (event) => event.isTrusted;
+  const send = (value) => {
+    const internals = window.__TAURI_INTERNALS__;
+    if (!internals) return;
+    Promise.resolve(internals.invoke("ipc_invoke", { channel: "shell:app-input", args: [value] })).catch(() => undefined);
+  };
+  const inputOf = (event) => ({
+    type: event.type === "keydown" ? "keyDown" : "keyUp",
+    key: event.key ?? "",
+    control: event.ctrlKey,
+    meta: event.metaKey,
+    alt: event.altKey,
+    shift: event.shiftKey,
+  });
+  const isToggleDevToolsShortcut = (input) => {
+    if (input.type !== "keyDown") return false;
+    const key = input.key.toLowerCase();
+    if (key === "f12") return !input.control && !input.meta && !input.alt && !input.shift;
+    return key === "i" && (input.control || input.meta) && input.alt !== input.shift;
+  };
+  const interfaceSizeShortcut = (input) => {
+    if (input.type !== "keyDown" || input.alt) return null;
+    if (!(mac ? input.meta && !input.control : input.control && !input.meta)) return null;
+    if (input.key === "=" || input.key === "+") return "larger";
+    if (input.key === "-") return "smaller";
+    return input.key === "0" ? "default" : null;
+  };
+  const isSelectAllShortcut = (input) =>
+    input.type === "keyDown" &&
+    input.key.toLowerCase() === "a" &&
+    (input.control || input.meta) &&
+    !input.alt &&
+    !input.shift;
+  const selectAll = (input) => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
+      active.select();
+      return;
+    }
+    if (active instanceof HTMLCanvasElement) {
+      const key = { key: "a", code: "KeyA", ctrlKey: input.control, metaKey: input.meta, bubbles: true };
+      active.dispatchEvent(new KeyboardEvent("keydown", key));
+      return;
+    }
+    if (!(active instanceof HTMLElement) || !active.isContentEditable) return;
+    const range = document.createRange();
+    range.selectNodeContents(active);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  };
+  let inspectElementModifierPressed = false;
+  const take = (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  const onKey = (event) => {
+    if (!trusted(event)) return;
+    const input = inputOf(event);
+    if (input.key.toLowerCase() === "shift") inspectElementModifierPressed = input.type === "keyDown";
+    if (isToggleDevToolsShortcut(input)) {
+      take(event);
+      send({ kind: "devtools" });
+      return;
+    }
+    const step = interfaceSizeShortcut(input);
+    if (step) {
+      take(event);
+      send({ kind: "interface-size", step });
+      return;
+    }
+    if (isSelectAllShortcut(input)) {
+      take(event);
+      selectAll(input);
+    }
+  };
+  window.addEventListener("keydown", onKey, true);
+  window.addEventListener("keyup", onKey, true);
+  window.addEventListener("blur", () => {
+    inspectElementModifierPressed = false;
+  });
+  const TEXT_INPUTS = new Set(["", "text", "search", "url", "tel", "email", "password", "number"]);
+  const elementOf = (event) => {
+    const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+    const first = path.find((node) => node instanceof Element) ?? event.target;
+    return first instanceof Element ? first : null;
+  };
+  const editableOf = (element) => {
+    if (!element) return null;
+    if (element instanceof HTMLTextAreaElement) return element.readOnly || element.disabled ? null : element;
+    if (element instanceof HTMLInputElement) {
+      const type = (element.getAttribute("type") ?? "").toLowerCase();
+      return TEXT_INPUTS.has(type) && !element.readOnly && !element.disabled ? element : null;
+    }
+    return element instanceof HTMLElement && element.isContentEditable ? element : null;
+  };
+  const selectedText = (editable) => {
+    if (editable instanceof HTMLInputElement || editable instanceof HTMLTextAreaElement) {
+      try {
+        const start = editable.selectionStart ?? 0;
+        const end = editable.selectionEnd ?? 0;
+        return editable.value.slice(start, end);
+      } catch {
+        return "";
+      }
+    }
+    return window.getSelection()?.toString() ?? "";
+  };
+  const enabled = (command, fallback) => {
+    try {
+      return document.queryCommandSupported(command) ? document.queryCommandEnabled(command) : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  let contextImage = null;
+  const paramsOf = (event) => {
+    const element = elementOf(event);
+    const editable = editableOf(element);
+    const link = element?.closest("a[href], area[href]") ?? null;
+    const image = element instanceof HTMLImageElement ? element : null;
+    const selectionText = selectedText(editable);
+    const hasSelection = selectionText.length > 0;
+    contextImage = image;
+    return {
+      selectionText,
+      isEditable: editable !== null,
+      spellcheck:
+        editable instanceof HTMLElement
+          ? (editable.spellcheck ?? editable.closest("[spellcheck]")?.getAttribute("spellcheck") !== "false")
+          : false,
+      linkURL: link && "href" in link ? String(link.href) : "",
+      mediaType: image ? "image" : "none",
+      hasImageContents: image !== null && image.complete && image.naturalWidth > 0,
+      editFlags: {
+        canUndo: editable !== null && enabled("undo", true),
+        canRedo: editable !== null && enabled("redo", true),
+        canCut: editable !== null && hasSelection,
+        canCopy: hasSelection,
+        canPaste: editable !== null,
+        canDelete: editable !== null && hasSelection,
+        canSelectAll: editable !== null,
+      },
+    };
+  };
+  let pending = null;
+  const showLater = (menu) => {
+    if (menu.scheduled) return;
+    menu.scheduled = true;
+    menu.suppress();
+    setTimeout(() => {
+      if (pending === menu) pending = null;
+      if (!menu.pagePrevented) send({ kind: "context-menu", params: menu.params });
+    }, 0);
+  };
+  window.addEventListener(
+    "contextmenu",
+    (event) => {
+      pending = null;
+      if (!trusted(event) || inspectElementModifierPressed) return;
+      const native = {
+        preventDefault: event.preventDefault,
+        stopPropagation: event.stopPropagation,
+        stopImmediatePropagation: event.stopImmediatePropagation,
+      };
+      const menu = {
+        event,
+        params: paramsOf(event),
+        pagePrevented: false,
+        scheduled: false,
+        suppress: () => native.preventDefault.call(event),
+      };
+      pending = menu;
+      const patch = (name, work) =>
+        Object.defineProperty(event, name, {
+          configurable: true,
+          value() {
+            work();
+            return native[name].call(event);
+          },
+        });
+      patch("preventDefault", () => {
+        menu.pagePrevented = true;
+      });
+      patch("stopPropagation", () => showLater(menu));
+      patch("stopImmediatePropagation", () => showLater(menu));
+    },
+    true,
+  );
+  window.addEventListener("contextmenu", (event) => {
+    const menu = pending;
+    if (!menu || menu.event !== event || menu.pagePrevented) return;
+    showLater(menu);
+  });
+  Object.defineProperty(window, "__codebotCopyContextImage", {
+    value() {
+      const image = contextImage;
+      if (!image || !image.complete || image.naturalWidth === 0) return;
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.getContext("2d")?.drawImage(image, 0, 0);
+        send({ kind: "context-image", data: canvas.toDataURL("image/png") });
+      } catch {
+        send({ kind: "context-image", data: null });
+      }
+    },
+  });
+  Object.defineProperty(window, "__codebotReplaceMisspelling", {
+    value(word) {
+      document.execCommand("insertText", false, String(word));
+    },
+  });
+})();

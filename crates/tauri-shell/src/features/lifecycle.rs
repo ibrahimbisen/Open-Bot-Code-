@@ -1,0 +1,456 @@
+//! The life of the app and its main window: port of the app and window events of `src/main/index.ts`
+//! (`second-instance`, `activate`, `window-all-closed`, `before-quit`, `quitFor`, `reopenMainWindow`, the relaunch of a
+//! second launch during the quit) and `src/main/main-window.ts` (the `close` and `closed` handlers of the main window,
+//! `confirmCloseWhileWorking`, `showMainWindow`, `hideWindowsForQuit`) with `src/main/main-window-state.ts`
+//! (`presentMainWindow`, `secondLaunchResponse`).
+//!
+//! As in Electron:
+//! - closing the main window hides it on macOS, and everywhere while "keep running in the background" is on; on Windows
+//!   and Linux the app quits when the main window has closed, and first asks while agents work;
+//! - the Dock icon (macOS `activate`, Tauri `RunEvent::Reopen`) shows the main window, or opens it again;
+//! - macOS keeps the app running without windows;
+//! - a second launch shows the main window; during the quit it starts the app again after the exit, with its link;
+//! - the quit saves the main window's place and hides every window first; then no window shows again.
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde_json::Value;
+use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+use super::{deep_links, text};
+use crate::shell;
+
+/// `secondLaunchResponse`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SecondLaunch {
+    Present,
+    Reopen,
+    Relaunch,
+    Ignore,
+}
+
+/// `secondLaunchResponse`: nothing while the session ends; a relaunch during the quit; else show or reopen the window.
+pub fn second_launch_response(session_ending: bool, quitting: bool, has_main_window: bool, started: bool) -> SecondLaunch {
+    if session_ending {
+        SecondLaunch::Ignore
+    } else if quitting {
+        SecondLaunch::Relaunch
+    } else if has_main_window {
+        SecondLaunch::Present
+    } else if started {
+        SecondLaunch::Reopen
+    } else {
+        SecondLaunch::Ignore
+    }
+}
+
+/// What a close of the main window does (`window.on("close")`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CloseAction {
+    /// Windows and Linux, agents work, no background run: ask first (`confirmCloseWhileWorking`).
+    AskWhileWorking,
+    /// macOS, or the background run: hide the window.
+    Hide,
+    /// The window closes.
+    Close,
+}
+
+pub fn close_action(macos: bool, keep_running_in_background: bool, quitting: bool, close_confirmed: bool, working_agents: usize) -> CloseAction {
+    if !macos && !keep_running_in_background && !quitting && !close_confirmed && working_agents > 0 {
+        CloseAction::AskWhileWorking
+    } else if (macos || keep_running_in_background) && !quitting {
+        CloseAction::Hide
+    } else {
+        CloseAction::Close
+    }
+}
+
+/// The arguments of the relaunch (`relaunchApp`): the own arguments without links, then the link of the second launch.
+pub fn relaunch_arguments(own: &[String], second: &[String], options: &deep_links::InviteOptions) -> Vec<String> {
+    let link = |value: &String| deep_links::parse_deep_link(value, options).is_some();
+    let mut arguments: Vec<String> = own.iter().filter(|value| !link(value)).cloned().collect();
+    if let Some(found) = second.iter().find(|value| link(value)) {
+        arguments.push(found.clone());
+    }
+    arguments
+}
+
+/// The quit and window flags of the main process (`isQuitting`, `windowsKeptHidden`, `closeConfirmed`, the open
+/// confirmations, `hiddenWhileWorking`, `relaunchRequested`).
+#[derive(Default)]
+pub struct Life {
+    quitting: AtomicBool,
+    kept_hidden: AtomicBool,
+    close_confirmed: AtomicBool,
+    close_confirmation_open: AtomicBool,
+    quit_confirmation_open: AtomicBool,
+    relaunch: Mutex<Option<Vec<String>>>,
+}
+
+impl Life {
+    pub fn quitting(&self) -> bool {
+        self.quitting.load(Ordering::SeqCst)
+    }
+
+    pub fn kept_hidden(&self) -> bool {
+        self.kept_hidden.load(Ordering::SeqCst)
+    }
+
+    /// `relaunchRequested`: only the first request counts.
+    pub fn request_relaunch(&self, arguments: Vec<String>) -> bool {
+        let mut relaunch = self.relaunch.lock().unwrap_or_else(|e| e.into_inner());
+        if relaunch.is_some() {
+            return false;
+        }
+        *relaunch = Some(arguments);
+        true
+    }
+
+    fn take_relaunch(&self) -> Option<Vec<String>> {
+        self.relaunch.lock().unwrap_or_else(|e| e.into_inner()).take()
+    }
+}
+
+fn life(app: &AppHandle) -> Option<tauri::State<'_, super::Early>> {
+    app.try_state::<super::Early>()
+}
+
+/// True when the app quits (`isQuitting`).
+pub fn quitting(app: &AppHandle) -> bool {
+    life(app).is_some_and(|early| early.life.quitting())
+}
+
+/// `showMainWindow`: not after the quit started; macOS shows the app first; a minimized window comes back. The test
+/// mode (`shell::test_mode`) never shows or focuses a window.
+pub fn show_main_window(app: &AppHandle, window: &WebviewWindow) {
+    if life(app).is_some_and(|early| early.life.kept_hidden()) || shell::test_mode() {
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
+    if window.is_minimized().unwrap_or(false) {
+        let _ = window.unminimize();
+        if wayland_windows() {
+            let _ = window.hide();
+        }
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
+    super::set_hidden_while_working(app, false);
+    super::renderer_recovery::shown(app);
+}
+
+/// `process.platform === "linux" && !usesX11Windows()`.
+fn wayland_windows() -> bool {
+    cfg!(target_os = "linux")
+        && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty())
+        && std::env::var("GDK_BACKEND").map_or(true, |backend| !backend.split(',').next().unwrap_or("").eq_ignore_ascii_case("x11"))
+}
+
+/// `reopenMainWindow`: the main window (made again when it was closed), shown.
+pub fn reopen_main_window(app: &AppHandle) {
+    match shell::open_main_window(app) {
+        Ok(window) => show_main_window(app, &window),
+        Err(error) => tracing::error!(%error, "Unable to open the main window"),
+    }
+}
+
+/// `app.on("activate")` (`RunEvent::Reopen`, the Dock icon): after the start, show the main window or open it again.
+#[cfg(target_os = "macos")]
+pub fn on_reopen(app: &AppHandle) {
+    if !shell::started(app) {
+        return;
+    }
+    match app.get_webview_window(shell::MAIN_LABEL) {
+        Some(window) => show_main_window(app, &window),
+        None => reopen_main_window(app),
+    }
+}
+
+/// `app.on("second-instance")`: its link first, then the window (or the relaunch during the quit).
+pub fn on_second_instance(app: &AppHandle, argv: &[String]) {
+    super::accept_arguments(app, argv);
+    if !shell::started(app) {
+        // The first-run migration runs (`openStartRecovery.present()` in Electron).
+        crate::migration::present_progress(app);
+        return;
+    }
+    let Some(early) = life(app) else { return };
+    let window = app.get_webview_window(shell::MAIN_LABEL);
+    match second_launch_response(false, early.life.quitting(), window.is_some(), true) {
+        SecondLaunch::Present => {
+            if let Some(window) = window {
+                show_main_window(app, &window);
+            }
+        }
+        SecondLaunch::Reopen => reopen_main_window(app),
+        SecondLaunch::Relaunch => {
+            let own: Vec<String> = std::env::args().skip(1).collect();
+            let second: Vec<String> = argv.iter().skip(1).cloned().collect();
+            if early.life.request_relaunch(relaunch_arguments(&own, &second, &early.link_options)) {
+                tracing::info!("a second launch came during the quit: the app starts again after the exit");
+            }
+        }
+        SecondLaunch::Ignore => {}
+    }
+}
+
+/// `quitFor(reason)` and `prepareForShutdown`: the quit flag, the window place saved, every window hidden, then the
+/// exit (the Velm exit gate of `main.rs` can hold it).
+pub fn quit(app: &AppHandle, reason: &str) {
+    tracing::info!(reason, "quit");
+    begin_quit(app);
+    app.exit(0);
+}
+
+fn begin_quit(app: &AppHandle) {
+    if let Some(early) = life(app) {
+        early.life.quitting.store(true, Ordering::SeqCst);
+    }
+    super::flush_window_state(app);
+    hide_windows_for_quit(app);
+}
+
+/// `hideWindowsForQuit`.
+fn hide_windows_for_quit(app: &AppHandle) {
+    if let Some(early) = life(app) {
+        early.life.kept_hidden.store(true, Ordering::SeqCst);
+    }
+    for window in app.webview_windows().values() {
+        let _ = window.hide();
+    }
+}
+
+/// `RunEvent::ExitRequested`: true when the exit must not happen. Without a code the last window has closed: macOS
+/// keeps running (`window-all-closed` quits only elsewhere). Any other exit is the quit.
+pub fn on_exit_requested(app: &AppHandle, code: Option<i32>) -> bool {
+    if code.is_none() && cfg!(target_os = "macos") && !quitting(app) {
+        return true;
+    }
+    if code.is_none() {
+        tracing::info!(reason = "window_all_closed", "quit");
+    }
+    begin_quit(app);
+    false
+}
+
+/// `RunEvent::Exit`: the window place is saved, and a relaunch asked by a second launch during the quit starts the app
+/// again (`app.relaunch`). The single instance lock is given up first, so the new process takes it.
+pub fn on_exit(app: &AppHandle) {
+    super::flush_window_state(app);
+    super::power::stop(app);
+    let Some(arguments) = life(app).and_then(|early| early.life.take_relaunch()) else { return };
+    tauri_plugin_single_instance::destroy(app);
+    match tauri::process::current_binary(&app.env()) {
+        Ok(program) => {
+            if let Err(error) = std::process::Command::new(program).args(arguments).spawn() {
+                tracing::error!(%error, "the relaunch did not start");
+            }
+        }
+        Err(error) => tracing::error!(%error, "the relaunch has no program path"),
+    }
+}
+
+/// The window events of the main window (`close`, `closed`, `move`, `resize`, `show`).
+pub fn on_main_window_event(window: &WebviewWindow, event: &WindowEvent) {
+    let app = window.app_handle();
+    match event {
+        WindowEvent::CloseRequested { api, .. } => {
+            let Some(early) = life(app) else { return };
+            let action = close_action(
+                cfg!(target_os = "macos"),
+                super::keep_running_in_background(app),
+                early.life.quitting(),
+                early.life.close_confirmed.load(Ordering::SeqCst),
+                super::working_agents(app).len(),
+            );
+            match action {
+                CloseAction::AskWhileWorking => {
+                    api.prevent_close();
+                    if !early.life.close_confirmation_open.swap(true, Ordering::SeqCst) {
+                        confirm_close_while_working(window.clone());
+                    }
+                }
+                CloseAction::Hide => {
+                    super::remember_window_state(window);
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+                CloseAction::Close => super::remember_window_state(window),
+            }
+        }
+        WindowEvent::Destroyed => {
+            // `webContents.once("destroyed", onRendererGone)`: links wait for the next main page.
+            super::main_renderer_reset(app);
+            for (label, chat) in app.webview_windows() {
+                if label.starts_with(shell::CHAT_PREFIX) {
+                    let _ = chat.close();
+                }
+            }
+            // `attachQuitOnMainWindowClose`: off macOS the app quits with its main window.
+            if !cfg!(target_os = "macos") && !quitting(app) {
+                quit(app, "main_window_closed");
+            }
+        }
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) => super::remember_window_state(window),
+        WindowEvent::Focused(true) => {
+            super::set_hidden_while_working(app, false);
+            super::renderer_recovery::shown(app);
+        }
+        #[cfg(target_os = "macos")]
+        WindowEvent::Focused(false) => super::keys::blur(app, window.label()),
+        _ => {}
+    }
+}
+
+/// `confirmCloseWhileWorking`: Keep Running hides the window (the tray stays while it is hidden), Quit closes it.
+fn confirm_close_while_working(window: WebviewWindow) {
+    let app = window.app_handle().clone();
+    let count = super::working_agents(&app).len();
+    let message = text::close_working_title(count);
+    let buttons = [text::CLOSE_KEEP_RUNNING, text::QUIT_CONFIRM, text::CANCEL];
+    let (handle, target) = (app.clone(), window.clone());
+    ask(&app, MessageDialogKind::Info, Some(&target), &message, text::CLOSE_WORKING_BODY, &buttons, 2, move |response| {
+        let app = handle;
+        if let Some(early) = life(&app) {
+            early.life.close_confirmation_open.store(false, Ordering::SeqCst);
+            match response {
+                0 => {
+                    super::remember_window_state(&window);
+                    super::set_hidden_while_working(&app, true);
+                    let _ = window.hide();
+                }
+                1 => {
+                    early.life.close_confirmed.store(true, Ordering::SeqCst);
+                    let _ = window.close();
+                }
+                _ => {}
+            }
+        }
+    });
+}
+
+/// `macQuitItem` for ⌘Q (`triggeredByAccelerator`): with the quit guard on, ask first (one dialog at a time, never
+/// after the quit started).
+pub fn confirm_quit_from_shortcut(app: &AppHandle) {
+    let Some(early) = life(app) else { return };
+    if early.life.kept_hidden() || early.life.quit_confirmation_open.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let handle = app.clone();
+    let buttons = [text::QUIT_CONFIRM, text::CANCEL];
+    ask(app, MessageDialogKind::Info, None, text::QUIT_CONFIRM_TITLE, text::QUIT_CONFIRM_BODY, &buttons, 1, move |response| {
+        if let Some(early) = life(&handle) {
+            early.life.quit_confirmation_open.store(false, Ordering::SeqCst);
+        }
+        if response == 0 {
+            quit(&handle, "shortcut");
+        }
+    });
+}
+
+/// `dialog.showMessageBox` with its `type` (`kind`), `message`, `detail`, buttons (the first is the default) and
+/// `cancelId`. macOS shows the message in bold and the detail under it (NSAlert); the other systems show both in the
+/// text. `parent`: a sheet on that window; else a dialog of the app.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn ask(
+    app: &AppHandle,
+    kind: MessageDialogKind,
+    parent: Option<&WebviewWindow>,
+    message: &str,
+    detail: &str,
+    buttons: &[&str],
+    cancel_index: usize,
+    answer: impl FnOnce(usize) + Send + 'static,
+) {
+    let (title, body) = if cfg!(target_os = "macos") {
+        (Some(message.to_owned()), detail.to_owned())
+    } else {
+        (None, format!("{message}\n\n{detail}"))
+    };
+    let request = crate::dialogs::MessageRequest {
+        kind,
+        title,
+        text: body,
+        buttons: buttons.iter().map(|label| (*label).to_owned()).collect(),
+        cancel_index,
+    };
+    let plugin_buttons = match buttons {
+        [first, second] => MessageDialogButtons::OkCancelCustom((*first).into(), (*second).into()),
+        [first, second, third, ..] => MessageDialogButtons::YesNoCancelCustom((*first).into(), (*second).into(), (*third).into()),
+        [only] => MessageDialogButtons::OkCustom((*only).into()),
+        [] => MessageDialogButtons::Ok,
+    };
+    let mut dialog = app.dialog().message(request.text.clone()).kind(request.kind).buttons(plugin_buttons);
+    if let Some(title) = &request.title {
+        dialog = dialog.title(title);
+    }
+    if let Some(window) = parent {
+        dialog = dialog.parent(window);
+    }
+    dialog.show_with_result(move |result| answer(crate::dialogs::response_index(&request, &result)));
+}
+
+/// The renderer event of the menu: to `window` (one window, like `sendToRenderer`).
+pub fn send_to_window(window: &WebviewWindow, channel: &str, value: Value) {
+    use tauri::Emitter;
+    let _ = window.emit_to(window.label(), shell::IPC_EVENT, serde_json::json!({ "channel": channel, "value": value }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_second_launch_follows_electron() {
+        assert_eq!(second_launch_response(true, true, true, true), SecondLaunch::Ignore);
+        assert_eq!(second_launch_response(false, true, true, true), SecondLaunch::Relaunch);
+        assert_eq!(second_launch_response(false, false, true, false), SecondLaunch::Present);
+        assert_eq!(second_launch_response(false, false, false, true), SecondLaunch::Reopen);
+        assert_eq!(second_launch_response(false, false, false, false), SecondLaunch::Ignore);
+    }
+
+    #[test]
+    fn closing_the_main_window() {
+        assert_eq!(close_action(true, false, false, false, 3), CloseAction::Hide, "macOS hides, it never asks");
+        assert_eq!(close_action(true, false, true, false, 0), CloseAction::Close, "the quit closes");
+        assert_eq!(close_action(false, false, false, false, 0), CloseAction::Close);
+        assert_eq!(close_action(false, false, false, false, 2), CloseAction::AskWhileWorking);
+        assert_eq!(close_action(false, false, false, true, 2), CloseAction::Close, "after Quit in the question");
+        assert_eq!(close_action(false, true, false, false, 2), CloseAction::Hide, "the background run hides");
+        assert_eq!(close_action(false, true, true, false, 2), CloseAction::Close);
+    }
+
+    #[test]
+    fn the_relaunch_takes_the_link_of_the_second_launch() {
+        let options = deep_links::InviteOptions::default();
+        let own = vec!["--flag".to_owned(), "codebot://plugins/old-plugin".to_owned()];
+        let second = vec!["--other".to_owned(), "https://codebot.example/plugins/new-plugin".to_owned()];
+        assert_eq!(
+            relaunch_arguments(&own, &second, &options),
+            vec!["--flag".to_owned(), "https://codebot.example/plugins/new-plugin".to_owned()]
+        );
+        assert_eq!(relaunch_arguments(&own, &[], &options), vec!["--flag".to_owned()]);
+        let life = Life::default();
+        assert!(life.request_relaunch(vec![]));
+        assert!(!life.request_relaunch(vec!["x".into()]), "only the first relaunch counts");
+        assert_eq!(life.take_relaunch(), Some(vec![]));
+    }
+
+    #[test]
+    fn the_electron_rules_are_the_ported_ones() {
+        let read = |file: &str| std::fs::read_to_string(format!("{}/../../src/main/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let state = read("main-window-state.ts");
+        assert!(state.contains(
+            "  if (state.sessionEnding) return \"ignore\";\n  if (state.quitting) return \"relaunch\";\n  if (state.hasMainWindow) return \"present\";\n  return state.started ? \"reopen\" : \"ignore\";"
+        ));
+        let window = read("main-window.ts");
+        assert!(window.contains("        process.platform !== \"darwin\" &&\n        !keepRunningInBackground() &&\n        !isQuitting() &&\n        !closeConfirmed &&\n        workingAgents().length > 0"));
+        assert!(window.contains("if ((process.platform === \"darwin\" || keepRunningInBackground()) && !isQuitting()) {"));
+        assert!(window.contains("buttons: [translate(\"menu.closeKeepRunning\"), translate(\"menu.quitConfirm\"), translate(\"common.cancel\")],\n        defaultId: 0,\n        cancelId: 2,"));
+        assert!(window.contains("buttons: [translate(\"menu.quitConfirm\"), translate(\"common.cancel\")],\n          defaultId: 0,\n          cancelId: 1,"));
+        let index = read("index.ts");
+        assert!(index.contains("app.on(\"window-all-closed\", () => {\n  if (process.platform !== \"darwin\") app.quit();\n});"));
+    }
+}
