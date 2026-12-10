@@ -450,7 +450,6 @@ pub fn runtime_handover_busy(host: &Arc<AgentHost>, agent_id: &str) -> bool {
     let Ok(store) = host.store() else { return false };
     let active = store.database().with(|db| {
         codebot_db::conversation_queries::read_active_turn_id(db.connection(), agent_id, Some(&thread_id))
-            .map_err(Into::into)
     });
     matches!(active, Ok(Some(_)))
 }
