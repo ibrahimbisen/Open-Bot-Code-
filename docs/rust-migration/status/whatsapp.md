@@ -8,7 +8,7 @@ Crate `crates/whatsapp` (lib `codebot_whatsapp`). App switch: `CODEBOT_RUST_WHAT
   - The app layer (WA2): events, chats, archive, transport, adapter (with the lazy open), driver, runtime and connect, against the `codebot_messaging` traits. The inbound conversion is checked against 48 cases recorded from the real `whatsAppInbound`.
   - The tasks follow D7 (owned, cancelled, joined): socket, client, session, runtime, transport, archive, connect, host.
   - The app switch: with the flag on, the TypeScript `MessagingService` and `WhatsAppConnect` keep their logic and the pairing UI, but the WhatsApp runtime and driver they get are proxies: stores, sessions, adapters and transports run in the Rust core (`whatsapp:*` methods, `crates/whatsapp/src/host.rs`). Flag off: the TypeScript connector runs as before; nothing of this is created.
-- BLOCKED (not mine): the core does not register the `whatsapp:*` methods yet (owner of `crates/core`, see Requests). Until it does, the flag must stay off: with it on, every WhatsApp call fails (`METHOD_NOT_FOUND`) and linking ends as `unavailable`.
+- The core registers `whatsapp:*` (`crates/core/src/lib.rs`, with the history store of the messaging host; `crates/core/tests/whatsapp_wire.rs` checks the names over the line protocol and keeps them out of the renderer). So the flag works end to end in the main process; it stays off by default.
 - NOT verified: anything against the real WhatsApp servers. All tests are local. The checklist below is the first real check.
 
 ## Phase 1: the TS connector and the Rust options
@@ -45,15 +45,7 @@ Crate `crates/whatsapp` (lib `codebot_whatsapp`). App switch: `CODEBOT_RUST_WHAT
 - `crates/whatsapp/src/host.rs` (`WhatsAppHost`): one `WhatsAppRuntime` per folder; its policy asks TS (5 s, then the last known rules); its observer mirrors every open store (`opened`, `session` with the state of each change or a QR code, `closed`; in the order of the opens and closes). `conn.start`, `conn.stop`, `conn.close` and the shutdown take turns per connection (calls run side by side; no transport starts after another call stopped or replaced it). Errors: `-32020` with `data.code` (`not_ready`, `other_root`, `unreadable`, `locked`, `not_open`, `not_connected`, `refused`, `failed`); `ADAPTER_FAILED` and `UNKNOWN_HANDLE` as `messaging:*`.
 
 ## Requests to other owners
-- Core (`crates/core`): register the host, else the switch cannot work. In `crates/core/Cargo.toml`: `codebot-whatsapp = { path = "../whatsapp" }`. In `register_with`, after the messaging host:
-  ```rust
-  let history = std::env::var_os("CODEBOT_USER_DATA").filter(|v| !v.is_empty()).map(|dir| {
-      Arc::new(messaging_endpoints::LazyHistory::new(PathBuf::from(dir))) as Arc<dyn MessagingHistoryStore>
-  });
-  let (whatsapp, whatsapp_events) = codebot_whatsapp::host::app_host(history);
-  codebot_whatsapp::host::register(&mut registry, Arc::clone(&whatsapp), whatsapp_events);
-  ```
-  and keep `whatsapp` in `Background`, whose `shutdown` awaits `whatsapp.shutdown()`. With `history`, the archive writes WhatsApp messages to the messaging history of `codebot.db` through `DbHistoryStore`, as the direct-mode host does.
+- Done by the core owner: the host is registered in `register_with` (`app_host(history)` with the messaging host's history store, `register`), and `Background::shutdown` awaits `whatsapp.shutdown()`.
 - MSG3 (`crates/messaging`): `DriverOptions` has no `is_current` (TS `isCurrent`). The TS proxy checks it; the Rust `WhatsAppAdapter` cannot until it exists. Needed only when the Rust service runs WhatsApp connections itself (`MessagingHost::register_driver(WhatsAppDriver, WhatsAppConnect)`), which also needs the WhatsApp connect flow in the Rust service.
 - Done by MSG3: `AdapterError::WhatsAppRefused { code }` and `WhatsAppPartlySent`.
 
@@ -62,7 +54,7 @@ Crate `crates/whatsapp` (lib `codebot_whatsapp`). App switch: `CODEBOT_RUST_WHAT
 - Not covered by any public vector (only by recordings of the TS, so a misreading shared with Baileys would not show; the real phone test checks them): WhatsApp's change to Noise (the client's first message has no payload and does not hash one; `noise_state_matches_typescript`), the binary node format and token tables, the Signal message framing and MAC truncation, XEdDSA signing (random nonce), the info strings of the media keys, the pairing HMAC and signature prefixes, and the shapes of the server's iq answers.
 
 ## Real phone test (for the user, later)
-Before: a test phone with WhatsApp, a second phone (contact), a test group with both. The core must register the host (Requests). Start the app with `CODEBOT_RUST_CORE=1 CODEBOT_RUST_WHATSAPP=1`.
+Before: a test phone with WhatsApp, a second phone (contact), a test group with both. Start the app with `CODEBOT_RUST_CORE=1 CODEBOT_RUST_WHATSAPP=1`.
 1. Link with the QR code (Settings, WhatsApp): the code shows, the phone accepts, the state becomes linked with the masked number, the welcome arrives in the own chat. Unlink on the phone and link again: works, the old store is replaced.
 2. Link with the phone code: enter the number, type the 8-character code on the phone: linked as above.
 3. Own number: write to yourself; the agent answers in the own chat.

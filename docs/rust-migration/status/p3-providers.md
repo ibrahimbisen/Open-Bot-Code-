@@ -194,3 +194,21 @@ Flags `CODEBOT_RUST_PROVIDERS` and `CODEBOT_RUST_ACP_FACADE` stay off by default
 - Differences that stay, on purpose: the background replay failure diagnostic names the cause (`RequestError: Internal error: disk busy`); TS logs only `ProviderClientOperationError`. A `session/list` answer that is not a list counts as "no change"; TS ends the watcher with a defect.
 - Not ported (the facade never gets these flavors, or they need parts that are not ported): stop grace abandon (10 s after a cancel the agent ignores) and the reopen after it (`needsResume`), tool loop abandon, `lostTurns` (Hermes), resend of a prompt cancelled before it started, `leaveOutFailedMcpServer`, `eventReplies`, wake turns, own reply catching and self wakes (Antigravity), subagent folding.
 - Conformance (recorded from the TS client by `tests/ts/record-acp-session.ts` with the new agent `tests/ts/background-acp-agent.cjs`): `tests/acp_kimi.rs` replays `ts-session-background-{task,interrupt,replay-error}` and `ts-session-stale-session-{reopened,again,resume-fails,no-resume}`. The player answers `session/list` itself (the number of polls depends on time), maps request ids, and compares every other wire line, every event and every answer. Times in the test: poll 50 ms, quiet 3 s.
+- Also in this run: the Claude bridge factory no longer has the `fallback`/`shouldFallback` options (see `p3-claude.md`).
+- Other streams changed this crate in this run, and the tests below include their changes: REV-RT reads agent and CLI lines like `JSON.parse` (a lone UTF-16 surrogate escape becomes U+FFFD) with `codebot-line-json` in `rpc.rs`, `pipe.rs` and `provider-host.rs`.
+
+Tests (eighth run, after the resume):
+```
+export CARGO_TARGET_DIR=$HOME/Developer/.cargo-target-obc PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$HOME/.bun/bin:$PATH
+L=~/Developer/heavy-lock.sh
+$L cargo test -p codebot-providers -p codebot-claude --offline   # providers 104 passed (acp_kimi 7, acp_session 43), claude 58 passed
+$L cargo clippy -p codebot-providers -p codebot-claude --offline --all-targets   # no warning in these two crates
+$L cargo build -p codebot-providers -p codebot-claude --bins --offline
+export CODEBOT_PROVIDER_HOST_BIN=$CARGO_TARGET_DIR/debug/provider-host CODEBOT_CLAUDE_HOST_BIN=$CARGO_TARGET_DIR/debug/claude-host CODEBOT_CLAUDE_PROBE_BIN=$CARGO_TARGET_DIR/debug/claude-probe
+$L node node_modules/vitest/vitest.mjs run src/main/rust-bridge/{providers,providers-login,routing,claude-env,claude-history,claude-host,claude-sessions,claude-slash,claude-spawn}.test.ts   # 9 files, 66 passed, 1 skipped (CLAUDE_LIVE=1 only); bun on PATH runs the end-to-end case
+$L node node_modules/typescript/bin/tsc -p tsconfig.rust-bridge.json --noEmit   # no error in providers.ts, claude.ts or their tests
+```
+`acp_kimi` also passed 5 runs in a row. Re-record a fixture: `bun crates/providers/tests/ts/record-acp-session.ts <name>` (the seven names above).
+
+## Verdict (eighth run, replaces the sixth run verdict)
+You can switch both flags on in dev for custom ACP agents (provider `acp`): generic, omp, hermes, kimi (now with background task turns and stale session recovery) and kiro-cli. They match the TS client in the recorded traces and in the end-to-end run, and the app teardown stops the shared host (`stopRustBridge`). Built-in providers that have their own flavors (Kimi, OpenCode, Antigravity, Cline and others) still use the TS client. The parts listed as not ported matter only for them. These small differences remain: `servesModel` refuses the turn before the config writes (TS refuses after them), the background replay failure diagnostic names the cause, and a `session/list` answer that is not a list is ignored.

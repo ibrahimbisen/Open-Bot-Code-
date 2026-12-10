@@ -74,7 +74,7 @@ the copy current; `VELM_TOOLS_WRITE_DEFINITIONS=1` rewrites it; a test checks sc
 - Feature `host` (core only): codebot-velm-host, codebot-bridge, tokio.
 
 ## Tests
-- Unit (63 with `host`): Markdown round trips, geometry, layouts, filing, widgets (table, chart, kanban, mind map),
+- Unit (65 with `host`): Markdown round trips, geometry, layouts, filing, widgets (table, chart, kanban, mind map),
   colours, shapes, argument checks and error texts, schemas = fields read (and in `TOOL_NAMES` order), the TS copy is
   current, the switch matches velm-host's, the live client's load vectors, picture budget and sizing, PNG shrink,
   `paths` (new files only, never in velmd's or the native app's folder, also through a link), loopback-only

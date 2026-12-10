@@ -19,7 +19,10 @@ Reference code: `crates/bridge/src/runtime.rs` and `crates/bridge/src/server.rs`
    (`stop_on_signal`); the signals are caught before `$/ready` is sent.
 2. Cancel running requests (they answer `CANCELLED`).
 3. Wait for request tasks, with a time limit. Abort the rest.
-4. Drop the output queue and flush the writer.
+4. Close the output queue, write the messages that are in it and flush (time limit). A service can keep the
+   `EventSink` of a call (the runtime link, messaging, WhatsApp), so the writer does not wait for every sender to go:
+   from now on `EventSink::emit` returns false. Test: `crates/bridge/tests/server.rs`
+   `shutdown_does_not_wait_for_a_kept_event_sink`.
 5. Arm the watchdog (8 s, exit code 70), then run the sidecar's cleanup (3 s limit: watchers, child processes).
 6. `Supervisor::shutdown`: stop services in reverse order of start.
 7. `process::exit` (0; 1 when stdin could not be read). Each way of stopping takes the same steps. Tests:

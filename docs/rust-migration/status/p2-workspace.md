@@ -27,8 +27,9 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
 - Channel folders (this round): `channel_folders::channel_member_folders(&Connection)`, port of
   `ChannelStore.memberFolders` (same SQL, folder list checks, archived rule, member ids). Recorder
   `crates/workspace/tools/record-channel-folders.ts` runs the real `ChannelStore` on the migration 18 schema and writes
-  `crates/workspace/tests/fixtures/channel-folders.json` (6 cases); `tests/channel_folders.rs` replays them. Core still
-  has to call it in `app_config::load_agent_folders` (request to CORE3 in `integration-health.md`).
+  `crates/workspace/tests/fixtures/channel-folders.json` (6 cases); `tests/channel_folders.rs` replays them. Core
+  calls it in `app_config::load_agent_folders` (CORE3, test `channel_folders_come_after_the_agents_own_folders`), so
+  the sidecar and the Tauri shell give the explorer the same scope as `explorerScopeFolders`.
 - Older lifecycle API `workspace:local-server.start|stop|send|status` and `workspace:port.free|open` (`local_server.rs`):
   tested, kept for the Tauri shell, which has no TS `LocalServers`; no Electron caller.
 - Project file map (`file_map.rs`, `workspace:file-map.refresh|build`): ported from a newer app version. This branch
@@ -50,9 +51,8 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
 
 ## Group routing
 - `explorer`: routed inside its service (`withRustExplorer`), real traffic.
-- `localServers`: routed inside its service (the process layer above), real traffic when a server is created. Request
-  to CORE3: add it to `SERVICE_ROUTED_GROUPS` (until then each `local-servers:*` call first gets METHOD_NOT_FOUND
-  from core, then runs in TS; behaviour is the same).
+- `localServers`: routed inside its service (the process layer above), real traffic when a server is created. It is
+  in `SERVICE_ROUTED_GROUPS` (CORE3), so its IPC channels are never sent to core one by one.
 - `agentFolders`, `channelFolders`: not routed. Their handlers read and change agent and channel records through the
   TS `AgentService` and `ChannelService` (and open dialogs); core has no write path for those records, and a Rust write
   would leave the TS caches stale. Their read side for the explorer scope is the channel folder module above.
@@ -73,11 +73,11 @@ Owner: WS (wave 2). Flags, all off by default: `CODEBOT_RUST_WORKSPACE`, and wit
   it shows today are in messaging and other streams' qa tests).
 
 ## Next (ordered)
-1. CORE3: channel folders in `app_config`, `localServers` in `SERVICE_ROUTED_GROUPS` (see integration-health.md).
-2. Windows local server processes: the child reads control lines from fd 3; add an extra pipe to `children.rs` (or a
-   control pipe the child opens), then drop the `win32` exception in `rustLocalServerSpawn`.
-3. Electron dev smoke with `CODEBOT_RUST_GROUPS=explorer,localServers`: create, restart and delete a local server.
-4. Windows/Linux runs (symlink, rename retry, watcher paths, git kill) have never run on those systems.
+1. Windows local server processes: the child reads its control lines from fd 3 there. Rust's `Command` cannot hand a
+   child an fd above 2 on Windows (Node does it with the C runtime's `lpReserved2` handle table, which needs unsafe
+   Win32 calls, and this crate denies `unsafe_code`), so either the child gets another control channel (a change in
+   `src/main/index.ts`, not this stream) or Windows keeps the Node spawn, as now.
+2. Windows/Linux runs (symlink, rename retry, watcher paths, git kill) have never run on those systems.
 
 ## Open problems
 - Name sort approximates `Intl.Collator` (punctuation < digits < letters, Latin-1 accents folded); other scripts can

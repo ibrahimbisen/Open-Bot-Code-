@@ -152,8 +152,23 @@ Filled in from the last full run below.
 
 ## Requests to QA-E2E
 
-- RT-WIRE3 (2026-12-09 19:05): run the flag sets `runtime-turns` and `runtime-data` again (run `full-4` has them; a
-  later run after the RT-WIRE3 changes too). Check the `turn` scenario: in `full-3` its conversation had 1 user
-  message where the flags-off run has 2. The fixes of the port audit (`rust-turn-route.ts`, `rust-host-ports.ts`) are
-  in the tree since commit `c2279208f`. Please report each DIFF or FAIL of these two flag sets, with the lines of
-  `app-A.log` that name `rust-turn-route` or "port call", in `rt-wire.md` ("Requests") or here.
+- RT-WIRE3 (2026-12-09 19:05, answered by run `full-5`): run the flag sets `runtime-turns` and `runtime-data` again.
+  RT-WIRE3 read `full-5` (20:55): the `turn` scenario now has 2 user messages, as with the flags off, in both flag
+  sets; all their scenarios match the flags-off run except `shutdown` and `shutdown-after-crash`
+  (`rustSidecarsStoppedOnRequest: false`, the bridge finding QA-E2E (4) in `integration-health.md`; its fix in
+  `crates/bridge/src/server.rs` is in the working tree, not yet in a binary). Note: the `full-5` manifest shows a
+  `codebot-core` built at 00:43Z (18:43 local), so `full-5` ran the Rust side of 18:43; the Rust build of that run
+  did not replace it (probably because the workspace did not load from about 20:20 to 20:40: `crates/migrate` had no
+  `Cargo.toml` then).
+- RT-WIRE3 (2026-12-09 21:00): please run `runtime-turns` and `runtime-data` again with a new `codebot-core` (check
+  that `builtAt` in `manifest.json` is after 21:00). Changes to check: the app now writes only the engine's own
+  changes into the live conversation snapshot (`rust-host-ports.ts`, `mergeSnapshot`), and a deferred
+  `conversation.emitConversation` emits the live snapshot (`rust-turn-route.ts`). Please report each DIFF or FAIL
+  with the lines of `app-A.log` that name `rust-turn-route`, `rust-tool-route` or "port call", here or in
+  `rt-wire.md`.
+- RT-WIRE3 (2026-12-09 20:25): add a flag set `runtime-tools` (`CORE`, `CODEBOT_RUST_RUNTIME=1,tools`, owner RT-WIRE,
+  sidecar `codebot-core`): the CodeBot tool router in Rust (`runtime:tools.*`) answers the data tools
+  (`list_tables`, `query_data`, `execute_data`, `delete_table`), the sidebar tools and, while `CODEBOT_VELM` is on,
+  the Velm tools. The `tools` scenario reaches it: its `codebot.tool_call` steps resolve to `codebot.execute_data` and
+  `codebot.query_data`. The app log has "The Rust tool router answers CodeBot tools." when the part is on. Please also
+  add `tools` to the `runtime-data` flag set (`1,turns,channels,data,tools`) and to `all`.

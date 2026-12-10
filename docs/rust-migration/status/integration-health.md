@@ -12,6 +12,64 @@ Add a line here (stream, what, where the details are). CORE3 checks this section
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
+- 2026-12-09 TAURI-COMPAT (renderer compat sweep; details in `tauri-compat.md`). **A test mode that renders, plus a
+  snapshot command**, so the e2e harness can walk every screen of the real shell without a visible window. Today the
+  test-mode window is hidden, so WebKit stops `requestAnimationFrame` at once and suspends the page about 8 s after load
+  (e2e/perf saw it): Monaco, dockview and every rAF-driven view never paint, and nothing can be driven after 8 s.
+  All of it verified on this Mac (macOS 27) in a WKWebView test host (`e2e/webkit/wk-runner.swift`): with the steps
+  below rAF runs at full rate, `document.visibilityState` is `"visible"`, nothing shows on screen and nothing takes
+  the focus. Please, only when `CODEBOT_SHELL_TEST=1` and `CODEBOT_SHELL_TEST_RENDER=1` (both off by default):
+  1. Builder (`shell.rs` `builder`): `.background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)`
+     (wry sets `WKPreferences.inactiveSchedulingPolicy = none`, macOS 14+).
+  2. After `build()`, macOS: the NSWindow gets `setAlphaValue(0.0)`, `setIgnoresMouseEvents(true)`, then
+     `orderBack(None)` (ordered in, so WebKit counts it as visible, but invisible, click-through, never key, no
+     activation; keep `visible(false)` out of the builder in this mode). On its WKWebView (`with_webview` ->
+     `inner()`): if it `respondsToSelector:` `_setWindowOcclusionDetectionEnabled:`, send it `NO` (private WebKit SPI;
+     without it the window behind other windows counts as occluded and rAF stops again).
+  3. A command `shell_test_snapshot { name }`: refuses unless both switches are on; `name` only `[A-Za-z0-9._-]`, at
+     most 120 chars; WKWebView `takeSnapshotWithConfiguration:` (a `WKSnapshotConfiguration` with
+     `afterScreenUpdates = YES`) -> `NSImage` -> `CGImage` -> `NSBitmapImageRep` PNG -> `<SPIKE_REPORT_DIR>/<name>.png`;
+     answers `{file, width, height}`. Windows and Linux may answer "unsupported" for now (WebView2 `CapturePreview`,
+     `webkit_web_view_get_snapshot` later).
+  The page side (walk script, Chromium twin, layout and pixel compare) is ready in `e2e/webkit/` and uses
+  `__TAURI__.core.invoke("shell_test_snapshot", {name})` when it runs inside the shell.
+  Also note: a binary built with `--features tauri/custom-protocol` (e2e/perf `build.sh`) is not a dev build, so
+  tauri-codegen does not embed `Info.plist`; without `NSMicrophoneUsageDescription` WKWebView hides
+  `navigator.mediaDevices` (verified: `undefined` without the plist, an object with it), so voice input cannot work in
+  such a binary. Bundled `.app`s are fine. Use dev builds (or a bundle) for any test that needs the microphone.
+- 2026-12-09 ISLAND-DOCK (Dynamic Island, agent dock, browser Picture in Picture; details in `island-dock.md`). All off
+  unless `CODEBOT_TAURI_OVERLAYS=1`. Please:
+  1. Take over the wiring lines that are already in (each marked `ISLAND-DOCK`): `crates/tauri-shell/src/main.rs`
+     `mod overlays;`, the dispatch `if overlays::handles(&channel) { return overlays::call(&app, webview.label(),
+     &channel, &args).await; }` before `native::handles`, `overlays::setup(&handle, user_data_dir(&handle));` after
+     `open_main_window`, `overlays::before_start(..)` at the start of `main` (Linux: GDK_BACKEND=x11 before GTK when
+     the XWayland marker is there), and `overlays::shutdown(handle);` first in `RunEvent::Exit`;
+     `crates/tauri-shell/Cargo.toml` target dependencies (objc2 0.6, block2 0.6, objc2-foundation/objc2-app-kit 0.3;
+     windows 0.61; gtk/gdkx11 0.19, x11-dl 2.21, all already in Cargo.lock); `crates/tauri-shell/web/src/main.tsx`
+     (overlay groups in `createMock`, `?surface=` start); new `crates/tauri-shell/capabilities/overlays.json`
+     (windows `island-*`, `dock-*`, `pip-*`).
+  2. Send app events only to the windows that listen: `main.rs` `events.emit("codebot://ipc", ..)`, `native.rs`
+     (`update:event`, `update:preference-event`), `shell.rs` (`app:chat-windows`, `shell:deep-link`) broadcast to every
+     web view, so each island, dock and Picture in Picture window gets every agent event too (Electron sends them to
+     the main and chat windows only). For example `emit_filter("codebot://ipc", message, |target| matches!(target,
+     EventTarget::WebviewWindow { label } if label == "main" || label.starts_with("chat-")))`. The overlays send their
+     own events with `emit_to`.
+  3. When the agent service is in the core: connect `Overlays::agent_action` (`src/overlays/mod.rs`), the one place
+     for the island's critical actions (`performDynamicIslandCriticalAction`) and the dock's send/start-thread
+     (`sendMessage` in `application-services.ts`). Until then they fail with `error.app.notReady`, as Electron does
+     before its services start.
+- 2026-12-09 QA-E2E (4) `codebot-core` does not end on `shutdown` while a service keeps the client's event sink.
+  Seen at every quit in e2e run `full-4` with the flag sets `runtime`, `runtime-turns`, `runtime-data`, `messaging`,
+  `whatsapp` and `all` (`core`, `db-areas`, `team`, `services`, `workspace`: no): 2 s after the quit the app logs "The
+  Rust sidecar did not exit after shutdown, sending SIGTERM.", 1 s later the core logs "the output did not flush in
+  time" and "shutting down reason=Requested". Each quit takes 3.1 s instead of 0.1 s, and the services' cleanup runs
+  only after the SIGTERM (the client sends SIGKILL 2 s after it). Cause, read in the tree (not tested): `serve`
+  (`crates/bridge/src/server.rs`, shutdown step 4) drops `out_tx` and waits up to `shutdown_grace` (3 s) for the
+  writer task, which ends only when every sender is gone; clones of `call.events` stay in services:
+  `crates/runtime/src/rpc.rs:70,95` (`link.attach(BridgeSink(call.events.clone()))`),
+  `crates/core/src/messaging_endpoints.rs:145`, `crates/whatsapp/src/host.rs:499`, and the OS launcher in
+  `crates/core/src/lib.rs:195`. Possible fixes: the writer ends on a token after it has written what is queued, or
+  `EventSink` keeps a `WeakSender`. The e2e `shutdown` scenario checks this now (`rustSidecarsStoppedOnRequest`).
 - 2026-12-09 QA-E2E (3) shell test mode, the start still activates the app: `main.rs` sets
   `ActivationPolicy::Accessory` in `setup`, but Tauri 2.13 runs `setup` at `RunEvent::Ready` (`app.rs`
   `make_run_event_loop_callback`), after tao 0.38 `app_state.rs` `launched()` has applied the default Regular policy
@@ -51,6 +109,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
      string rejection (`velm-session.test.tsx` "tells Velm why a save failed..."). The renderer side and its tests are in
      `src/renderer/src/features/velm/` (`velm-session.test.tsx` "saves each of the five export formats...").
   Until this is in, a Tauri export ends in Velm's "Could not save X: ..." (no longer the false "Exported").
+  REV-VOBC 20:40: served by CORE3 (`crates/tauri-shell/src/velm_save.rs`, `core-shell.md`); checked against the
+  renderer: the shim's rejection ("Error invoking remote method 'velm:save-file': Error: EACCES: ...") gives the same
+  permission sentence as Electron (`velm-session.test.tsx`). Only the run in the real WKWebView app is left (QA-VELM).
 - 2026-12-09 SVC2: **register the Bitwarden host methods with an event sink.** `codebot_services::bw_host::METHODS`
   (8 names, `services:bw.host.load`, `status`, `connect`, `connectWithApiKey`, `disconnect`, `dispose`, `loginsFor`,
   `secretFor`) are not in `dispatch::METHODS`, because they send events. Please register them like `register_os`:
@@ -188,6 +249,18 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-09 20:50 (QA-E2E) - Rust browser pages (`CODEBOT_RUST_BROWSER=1`, `CODEBOT_RUST_BROWSER_PAGES=1`): a
+  hosted tab never shows its page title. e2e scenario `browser`, flag sets `browser` and `all`, runs `full-3`,
+  `full-4` and `full-5`: `browser.open` of a local page (`<title>Open Bot Code E2E page</title>`, `focus: false`); the
+  page is fetched, but for 60 s `browser.listTabs` gives `{"title":"127.0.0.1:<port>/page.html","loading":false,
+  "hosted":true,"shown":false}` (Chrome's placeholder title from before the title is parsed). Flags off: the title
+  is there at once. A hosted tab takes its title only from the host's `tab.created`/`tab.updated` events
+  (`src/backend/browser-host.ts` `rustHostEvent`, `#hostedInfo`), and the host sends `tab.updated` only for
+  `Target.targetInfoChanged` (`crates/browser/src/tab.rs` `pump`), so no event with the document title reaches the
+  app. The host's own snapshot reads `document.title` (`host.rs`), so the title is there to read, for example on
+  the page's load event. Owner: p4-core (S3 browser). The agent tool `codebot_browser.open` (`tools` scenario) gets
+  the right title in the same runs: it reads the page itself.
+
 - 2026-12-09 19:20 (SVC2) - `crates/bridge/src/framing.rs:121` does not compile since 18:56 (E0765, unterminated
   byte string: `input.extend_from_slice(b""}` with real line breaks after it; the escapes of `b"\"}\nnext\n"` look
   lost in an edit). Every crate that depends on `codebot-bridge` fails to build (also `codebot-catalog`, so
@@ -208,6 +281,9 @@ request with tests, and moves it to "Served" with the files it changed and the t
   and `workspace/src/local_server.rs` (ready and working lines). Each has a lone-surrogate test. Also edited:
   `workflows/src/local_time.rs` (era year for years < 1, as Intl prints) because `runtime::delivery::local_time` now
   re-exports the V8-checked workflows version; the runtime uses the `codebot-workflows` dependency RT-NET2 added.
+  20:40 also in `codebot-workflows` (for REV-WT): `jsdate.rs` stops at a NUL as V8 does, and `zone.rs` builds ICU's
+  `SystemV/*DT` zones as TZif (standard time before 1902, the 1974/1975 dates); new `tests/ts/record-system-v.cjs` and
+  `tests/fixtures/system-v.json`, test `zone.rs` `system_v_zones_match_icu_over_their_history`.
 
 - 2026-12-09 18:50 (CAT) - A `worker_threads` Worker in the Electron main process does not start when the app runs
   under the e2e harness (`--inspect-brk` with an attached session, and Playwright over CDP). The Worker inherits
@@ -227,6 +303,13 @@ request with tests, and moves it to "Served" with the files it changed and the t
   `await`ed); a call that times out stops that helper (the next call gets a new one, `db:init` replayed), a second
   time-out stops the helper for good (`HELPER_TIMED_OUT`). Reply lines end at "\n" only (QA-WT #4, also in
   `browser.ts`). Test: `src/main/rust-bridge/db-sync.test.ts`.
+  QA-E2E (20:55): checked in the app. The 60 s waits of `full-3` came from the harness (its workers inherited
+  `--inspect-brk`; the harness now starts them without it). The new flag sets `catalog-inspect` and `db-areas-inspect`
+  keep the inherited `--inspect-brk`, so they test the app's own fix. Run `full-4` (app built 19:06: `catalog-sync.ts`
+  18:23, `db-sync.ts` 18:51) and run `full-5` (app built 20:33, with REV-BD's 19:29 `db-sync.ts`): `catalog`,
+  `catalog-inspect`, `db-areas` and `db-areas-inspect` are `safe` (every scenario as flags off), the `skills`
+  scenario takes 35 to 190 ms, every start 1.3 to 8 s (other flag sets the same), and the Rust helpers ran
+  (`catalog-probe`; `codebot-core` and `codebot-main-db`). Details in `e2e.md`.
 
 - 2026-12-09 17:50 (CAT) - SIGTERM and Ctrl+C do not stop the sidecars that use `codebot_bridge::sidecar::run`
   (`codebot-core`, `claude-host`, `catalog-probe`). `run` starts `cancel_on_signal` through `spawn_service`, which
@@ -282,6 +365,10 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Resolved
 
+- 2026-12-09 20:41 - The workspace loads again: `crates/migrate` (`codebot-migrate`, Electron to Tauri first-run
+  migration, D6) got its `Cargo.toml`. From 20:30 to 20:41 every `cargo` command failed ("failed to load manifest for
+  workspace member `crates/migrate`"). Cargo.lock gains only the `codebot-migrate` entry; all its dependencies were in
+  the lock already (CORE3 checked).
 - 2026-12-09 17:49 - `codebot-runtime` test target `turn_lifecycle` compiles again (open since 15:38).
 - 2026-12-09 17:39 - `codebot-team` (lib) did not compile for some minutes (`codebot_workflows` was used before
   `crates/team/Cargo.toml` had the dependency); the owner's next save fixed it.

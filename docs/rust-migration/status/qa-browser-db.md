@@ -177,7 +177,7 @@ was deleted and the `it.fails` / `#[ignore]` dropped.
 | 1, 6 | A request line with a lone surrogate escape (`\ud83d`) is read again with U+FFFD in its place (what `node:sqlite` stores); a line that still cannot be parsed is answered with an error carrying its `id` (db `INVALID_PARAMS`, browser `BAD_REQUEST`); bytes that are not UTF-8 no longer end the reader | `crates/db/src/line_json.rs` (also used by the agent db host, `protocol.rs`), `crates/browser/src/line_json.rs`, both `main` loops |
 | 2 | Requests carry ids; the worker hands each caller only the reply with its own id and drops late replies | `src/main/rust-bridge/db-sync.ts` |
 | 3 | Replies cross from the worker through a `MessageChannel` (`receiveMessageOnPort`), not the 16 MiB shared buffer: no size limit | `db-sync.ts` |
-| 4 | Supervised restart: a helper that dies is started again on the next call and gets the last `db:init` again; at most 5 restarts a minute, then `HELPER_GONE` and a warning in the log | `db-sync.ts`, `db-startup.ts` |
+| 4 | Supervised restart: a helper that dies is started again on the next call and gets the last `db:init` again; at most 5 restarts a minute, then `HELPER_GONE` and a warning in the log. Later (CAT's e2e finding): the worker starts with `execArgv: []`, a call waits at most 5 s for it, `db:init` is awaited without blocking the thread, a timed-out call stops that helper (the next call gets a new one) and a second time-out stops it for good | `db-sync.ts`, `db-startup.ts` |
 | 5 | Error replies carry the SQLite extended code (`errcode`); TS throws `RustSqliteError` (`code` `ERR_SQLITE_ERROR`, `errcode`), so `DeltaBuffer` keeps the delta for retry as on the TS path | `crates/db/src/endpoints.rs` (`sqlite_code`), `main_db.rs`, `db-sync.ts` |
 | 7 | Calls after the host died are rejected at once (`EXITED`); with `restart: true` (the app's host) a dead host is replaced (3 a minute), its browser process group is ended, the last `launch` runs again, and listeners get `exited` (`reason: "host"`) | `src/main/rust-bridge/browser.ts`, `browser-signals.ts` |
 | 8 | Hosted snapshot and page status scrub title and URL (and every other snapshot string) with the tab's card scrub, as the TS engine does | `src/backend/browser-rust-pages.ts` (`scrubbedSnapshot`) |
@@ -186,8 +186,9 @@ was deleted and the `it.fails` / `#[ignore]` dropped.
 | 11 | `codebot_lowercase` and the query lowercasing follow the ICU special casing rules of the caller's locale (Turkish/Azeri dotted and dotless i, Lithuanian dot above, final sigma); TS probes its default locale and sends `caseLocale` with each request | `crates/db/src/case.rs`, `store.rs`, `conversation_queries.rs`, `main_db.rs`, `db-sync.ts` |
 
 Test change (bug 2): the test sent both calls with a 3 s delay and a 2 s timeout, so the second call could never get
-its own reply in time. The second call now answers after 1.5 s (inside its budget), after the late reply of the first
-arrives; it asserts that the first call times out and the second gets `{ echo: "fast" }`.
+its own reply in time. The second call now answers after 1.5 s (inside its budget); it asserts that the first call
+times out and the second gets `{ echo: "fast" }`. Since the worker fix the timed-out helper is stopped, so the second
+call goes to a new helper and the late reply never comes (ids still guard against it).
 
 ## Checked and judged solid
 

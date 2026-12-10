@@ -1,6 +1,8 @@
 # RT-NET status: network tools in the Rust tool router (crates/runtime)
 
-All code is in `crates/runtime/src/tools/net/`. It is a library only. Nothing calls it yet: no rpc endpoint and no TS call site use it. So nothing changes while every `CODEBOT_RUST_*` flag is off. No new dependencies in the runtime crate (RT-NET2 added `jiff` to `codebot-workflows`, see below).
+All code is in `crates/runtime/src/tools/net/`. It is a library only. Nothing calls it yet: no rpc endpoint and no TS call site use it. So nothing changes while every `CODEBOT_RUST_*` flag is off. New dependencies:
+- RT-NET2 added one path dependency to the runtime crate: `codebot-workflows`, for its `jsdate` port of V8's `Date.parse` (QA-RT bug #8).
+- RT-NET2 also added `jiff` to `codebot-workflows` (see the time zone section).
 
 **How conformance is checked.** `tools/record-net-tools.ts` (run with bun) drives the real `CodeBotToolRouter.handle`. Its fakes are strict Proxies that throw on any member they do not define, and every side effect is logged. The recorder also runs the real `messaging-tools.ts` parsers and the `contracts/feedback.ts` helpers. Its output is `tests/fixtures/net-tools.json`, about 3.7 MB. `tests/net_tools.rs` replays it in three ways:
 - Every router scenario runs through `NetRouter` on fakes built from the same state.
@@ -92,7 +94,7 @@ The `NetRouter` outcomes (with `suggest_marketplace_app`) stay as in item 1 of t
 - `BrowserAttention`: use `RegistryAttention::new(cell, vault_cards)`.
   - `AttentionCell` is the wiring's lock around the RT-A2 `AttentionRegistry` and its `AttentionPorts`.
   - `VaultCards` is `vaultItems.cardSecret` and `cardFillApproved`. Pass `None` when the app has no Vault.
-  - Some code drives the registry outside these calls: the answers (`respond_to_browser_takeover`, `respond_to_browser_secret`, `respond_to_approval`), the timers (`advance_to`), `cancel_request`, and every clear, release and expiry step (`clear_*`, `release_for_user_message`, `close_detached_for_user_message`, `expire_detached`, `cancel_takeovers_for_missing_tabs`). After each of these steps, hand `registry.take_takeover_results()` to `RegistryAttention::deliver_takeover_results`. Hand `registry.take_decisions()` to `RegistryAttention::deliver_decisions`, and give the same decisions to the other approval waiters (`NetRouterHost::await_tool_approval`). Decisions that do not belong to a card fill are ignored there.
+  - Some code drives the registry outside these calls: the answers (`respond_to_browser_takeover`, `respond_to_browser_secret`, `respond_to_approval`), the timers (`advance_to`), `cancel_request`, and every clear, release and expiry step (`clear_*`, `release_for_user_message`, `close_detached_for_user_message`, `expire_detached`, `cancel_takeovers_for_missing_tabs`). After each of these steps, hand `registry.take_takeover_results()` to `RegistryAttention::deliver_takeover_results`. Hand `registry.take_decisions()` to `RegistryAttention::deliver_decisions`, and give the same decisions to the other approval waiters (`McpHost::await_tool_approval` and `FeedbackHost::await_tool_approval`). Decisions that do not belong to a card fill are ignored there.
 - RT-A2 `AttentionPorts::parse_browser_tool_call` and `repair_browser_tool_input`: use `browser::schema::parse_browser_tool_call_json` and `repair_browser_tool_input_json`.
 - `ClientBrowser`: the team protocol (`clientBrowser.tabs(memberId)` and `call(memberId, chrome, agent, command)`). Failure codes go to `ClientFailureCode::parse`. Pass `None` when the app has no team client.
 - `MarketplaceHost`:

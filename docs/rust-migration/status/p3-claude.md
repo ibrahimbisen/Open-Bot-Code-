@@ -78,3 +78,8 @@ export CODEBOT_CLAUDE_HOST_BIN=$CARGO_TARGET_DIR/debug/claude-host CODEBOT_CLAUD
 $L node node_modules/vitest/vitest.mjs run src/main/rust-bridge/claude-sessions.test.ts src/main/rust-bridge/claude-slash.test.ts src/main/rust-bridge/claude-spawn.test.ts src/main/rust-bridge/claude-host.test.ts
 ```
 
+
+After the resume (same run):
+- Clippy (Rust 1.97) found 7 warnings in this crate: `collapsible_if` with let chains (`history.rs`, `slash.rs`), `collapsible_match` (`slash.rs`), `filter_next` and `while_let_loop` (`sessions.rs`). They are fixed, and the behaviour does not change. `cargo clippy -p codebot-claude --offline --all-targets` now shows no warning in the crate.
+- Other streams changed this crate in this run, and the tests pass with their changes. REV-RT reads CLI and transcript lines like `JSON.parse` (`protocol.rs`, `sessions.rs` `json_line`, `client.rs`, `slash.rs`). The sidecar stream added `tests/sidecar_signals.rs`.
+- Tests: `cargo test -p codebot-claude --offline` = 58 passed (lib 20, guard 5, history 2, live 1, process 8, replay 13, sdk_sessions 2, sidecar_signals 2, slash 5). `cargo check -p codebot-claude --offline --target x86_64-pc-windows-msvc` is clean. The bridge vitest run is in `p3-providers.md` (eighth run).

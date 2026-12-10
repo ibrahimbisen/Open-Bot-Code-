@@ -1,4 +1,4 @@
-# RT-WIRE status: the Rust agent runtime wired into the app (RT-WIRE, RT-WIRE2)
+# RT-WIRE status: the Rust agent runtime wired into the app (RT-WIRE, RT-WIRE2, RT-WIRE3)
 
 The Rust turn engine can own turns in the running app. It is behind `CODEBOT_RUST_RUNTIME`, which takes a comma
 list of parts. All parts are off by default. With the flag off, nothing changes: AgentService builds the TypeScript
@@ -10,8 +10,9 @@ list of parts. All parts are off by default. With the flag off, nothing changes:
 | `turns` | The Rust turn engine runs new turns (also turns on `1`). |
 | `channels` | With `turns`: channel turns and messaging-lane turns also run on the Rust turn engine. |
 | `data` | The engines read the conversation, session and usage tables from the sidecar's own app database. |
+| `tools` | The CodeBot tool router in Rust answers the sidebar tools, the data tools and (while `CODEBOT_VELM` is on) the Velm tools. Independent of `turns`. |
 
-Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
+Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data,tools`.
 
 ## Done
 
@@ -29,7 +30,7 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
   - `runtime:turns.*`: the turn loop, with `interruptTurnsOf`, `settleOrphanedTurn`, `dropTurn`, finish checks,
     `probe` and `stats`. A fired timer sends `runtime:turns.changed`.
   - `runtime:boot.*`: boot recovery.
-  - `runtime:threads.*`: thread rotation and handoff.
+  - `runtime:threads.*`: the whole `ThreadLifecycle` of RT-C3 (see "Thread contract" below).
   - `runtime:drain.*`: the whole `DrainScheduler` of RT-C2 (see below).
   - `runtime:data.init`, `runtime:data.status`: the data ports.
   - `runtime:host.reply`, `runtime:host.detach`, `runtime:host.status`.
@@ -53,6 +54,54 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
 - Start errors cross the port as the JSON text `{kind, message, providerName?, method?, code?, data?}`, as RT-C2
   asked (`StartError::of` in `drain_scheduler/start.rs`).
 - TypeScript: `runtime.drain.call(method: DrainMethod, params)` and `runtime.onDrainChanged(listener)`.
+
+### Thread contract (`runtime:threads.*`, RT-C3)
+- `runtime:threads.init {config}` sets the lifecycle `Config`. `runtime:threads.<method> {params}` runs
+  `ThreadLifecycle::call` for each of the 38 methods of the contract (`rt-c.md`, "The `threads.*` port contract"). The
+  reply has the error JSON and its `defect` mark. `runtime:threads.stats` gives the counters.
+- Boot recovery, the thread lifecycle and the drain scheduler run under one engine lock (`AgentEngine`), because they
+  share state (the pending handoffs, `#unreadableHistory`, the orphan reads).
+- `runtime:drain.init {nativePlan?, nativeThreads?}`: with `nativeThreads: true`, the `threads.*` ports of the drain
+  scheduler run on that same lifecycle (`port_params`), not on the app. The reply says what is on:
+  `{nativePlan, nativeThreads}`.
+- TypeScript: `runtime.threads.init(config)`, `runtime.threads.call(method, params)` (the `ThreadMethod` union) and
+  `runtime.threads.stats()`. The app does not call them yet (see "Decision" below).
+- Wire test: `tests/host_wire_threads.rs`.
+
+### CodeBot tool router in Rust (`runtime:tools.*`, part `tools`, RT-WIRE3)
+- `host_ports/tools.rs` (`ToolsEngine`). Endpoints:
+  - `runtime:tools.list` → `{tools}`: the tools that Rust answers. The app sends only these to Rust.
+  - `runtime:tools.call {id, call, agentId, gate, sidebar, tables}` → `{outcome, answer? | message?, remembered,
+    hostCalls}`. `outcome` is `answer`, `notHandled`, `error` or `cancelled`. `remembered` lists the
+    `#rememberToolFailure(threadId, tool, answer)` calls, in order; the app runs them before it answers the provider.
+  - `runtime:tools.cancel {id}` → a boolean. A cancel that comes before its call is kept (at most 256).
+  - `runtime:tools.stats` → `{calls, answered, notHandled, errors, cancelled, portFailures, hostCalls, running}`.
+- Order: the network router (`NetRouter`: `VelmTools` with a `VelmGuard` over host ports) first, then the sync
+  `Router` (`SidebarTools`, then `DataTools`, the order of the TypeScript chain).
+- Threads: each call runs on its own blocking thread; the network router runs there under `Handle::block_on`. A port
+  sends its host call as a runtime task and waits on a std channel (a nested `block_on` would panic). Tool calls take
+  no engine lock, so they run in parallel with each other and with the engines.
+- Ports (scope `tools`): `conversation.agentForThread` (only for a thread other than the call's), `hooks.redactMcp`,
+  `hooks.redactMcpForAgent`, `logging.redactText`, `velm.fromRemoteMember`, `velm.visibleToMembers`,
+  `velm.externalOrChannel`, `sidebar.getSnapshot`, `sidebar.mutate`, `ids.agents`, `ids.channels`, `tables.list`,
+  `tables.query`, `tables.execute`, `tables.remove`. The table ports answer `{ok, value}` or `{ok: false, message}`.
+- A port whose trait method cannot report a failure (the router hosts, the Velm guard, the sidebar snapshot, the
+  ids) keeps the failure. Then every later port of the call fails at once without a host call (nothing is written
+  after it), and the call ends with the error "Error: The app could not answer the tool port X. ...". The Velm guard
+  refuses while it has no answer.
+- TypeScript:
+  - `runtime.ts`: `runtime.tools.list|call|cancel|stats`. A tool call has its own time limit
+    (`TOOL_CALL_TIMEOUT_MS`, 300 s), because a data query can take long.
+  - `rust-tool-route.ts` (`RustToolRoute`): the `HostPortServer` of scope `tools`, `owns(tool)`, `call(params,
+    signal)` (an abort sends `runtime:tools.cancel`). When the sidecar is lost, the route stops; after a restart it
+    reads the list again.
+  - `codebot-tool-router.ts`: with the part on, a tool that Rust owns goes to the route after the TypeScript gates
+    (deferred-tool resolution, advanced features, history tools). `notHandled` (and a closed route) goes on to the
+    TypeScript chain. `error` becomes the same JSON-RPC error as an escaping TypeScript failure.
+  - `agent-service.ts` gives the router the runtime and closes the route in `dispose`.
+- Tests: `host_ports::tools` units (list, answers, remembered failures, escaping errors, unknown sender, sidebar
+  order, a lost read stops the write, Velm guard order and fail-closed, early cancel), `tests/host_wire_tools.rs`
+  (the real bridge server; parallel calls), `rust-tool-route.test.ts`, `runtime.test.ts`.
 
 ### Data ports run in Rust (`host_ports/data.rs`, part `data`)
 - Core gives the runtime its `MainDb` (`crates/core`: `domain_endpoints::register_runtime(registry, main_db)`).
@@ -177,16 +226,20 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
 ## Tests (how to run)
 - Rust, each through the heavy lock:
   - `cargo test -p codebot-runtime --features rpc --offline --lib -- host_ports velm`: the reverse-call units, the
-    data units and the Velm units.
+    data units, the tool router units and the Velm units.
   - `--test host_wire`: whole recorded turns through `runtime:turns.*` on the real bridge server, with a fake app.
   - `--test host_wire_drain`: the 45 start-delivery scenarios of `tests/fixtures/start-delivery.json` through
     `runtime:drain.*` (5444 port calls, 8 timer fires, 35 start errors). The app must get the recorded calls in order,
     and the final snapshots must be equal. A second test lets a real 15 s retry timer fire on tokio (it takes 15 s).
   - `--test host_wire_data`: reads from a real database before and after `runtime:data.init`, and with the area off.
+  - `--test host_wire_threads`: the `runtime:threads.*` contract and the drain's `nativeThreads` ports.
+  - `--test host_wire_tools`: `runtime:tools.*` on the real bridge server with a fake app (parallel calls, a refusal
+    that is remembered, an unknown section, a zod error, a tool that is not Rust's, a cancel, the stats).
+  - `--test qa_host_wire`: the QA replays of the reverse calls.
   - `--test velm_catalog`: the Velm catalog for each switch position (in child processes), the place and the schemas.
   - `cargo test -p codebot-core --offline --test runtime_data_wire --test velm_tools_wire --test registry`.
 - Vitest (Node 24 first on `PATH`): `node_modules/.bin/vitest run src/backend/agent/rust-turn-route.test.ts
-  src/backend/agent/rust-host-ports.test.ts src/main/rust-bridge/runtime.test.ts
+  src/backend/agent/rust-host-ports.test.ts src/backend/agent/rust-tool-route.test.ts src/main/rust-bridge/runtime.test.ts
   src/backend/agent/velm-tool-guard.test.ts src/backend/agent/velm-catalog.test.ts
   src/main/rust-bridge/runtime-catalog-data.test.ts src/main/rust-bridge/qa-runtime-turn-route.test.ts`.
 - Lint: `node_modules/.bin/biome check --max-diagnostics=300 <the files above and their sources>`.
@@ -207,16 +260,40 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
   this stream stopped its queued jobs. Run the vitest and tsc commands above, then the two smoke runs, when the disk
   has space again.
 
-## Decision: no part-by-part TypeScript switch for boot, threads and drain
-These three engines have endpoints and wire tests, but the app does not call them yet. A switch for one of them alone
-is not safe:
-- TypeScript callers use the drain scheduler, boot recovery and the thread lifecycle synchronously. Examples:
-  `mayDrain`, the drain hook `orphanedDeliveryRecovery` that reads `boot.hasOrphanedOwnChatDelivery`, and the pending
-  handoffs that thread start and resume read. An engine request is asynchronous, and the engine calls back into the
-  app during the request. A synchronous bridge would deadlock.
-- The three share state (`#unreadableHistory`, the pending handoffs, the orphan reads). If only one moves, two copies
-  of that state can disagree.
-- The safe step is one route for all three, after the TypeScript callers are asynchronous. See "Next".
+## Decision: no part-by-part TypeScript switch for boot, threads and drain (RT-WIRE3 inventory)
+These three engines have endpoints and wire tests (`host_wire_drain`, `host_wire_threads`), but the app does not call
+them yet. RT-WIRE3 checked both ways that the brief allows, and did neither in this stream:
+- **A synchronous path.** An engine request is asynchronous, and during the request the engine calls back into the
+  app (`runtime:host.call`). The app answers these calls on the Electron main thread. A synchronous wait on that
+  thread would stop the answers, so the request could never end (a deadlock). A worker thread with `Atomics.wait`
+  would need the app's whole dependency table in that worker. So there is no correct synchronous path.
+- **Asynchronous callers.** The synchronous TypeScript calls (2026-12-09 20:40, without tests):
+  - Drain scheduler: `scheduleDrain` (32 calls in `agent-service.ts`, 7 in `queue-controls.ts`, 1 each in
+    `codebot-tool-router.ts`, `agent-removal.ts` and `agent-interrupt-tool.ts`), `scheduleDrains` (5),
+    `retrySlotWaiters` (3), `ownChatHold` (3), `taskHold` (2, one in the `AgentTasks` hook `hold`), `modelForTurn`
+    (2, and 1 in `queue-controls.ts`), `messagingTurnActive`, `holdsSessionSettings`, `hasStartingDeliveries`,
+    `channelTurnLimit`, `channelTurnFull`, `awaitsEndpointReload` and `forgetAgent`. `scheduleDrain(s)` and
+    `retrySlotWaiters` give no answer, so they can become messages in order. The others give an answer that the
+    caller uses at once (for example a hold in a `sendMessage` or a model in a steer).
+  - Thread lifecycle: `mainContextBusy` (4), `endThreadContext` (4), `refreshAllAgentRuntimes` (2), `rotatesSession`,
+    `rotateProviderSession`, `releaseIdleSession`, `releaseDeletedSession`, `refreshAgentRuntime`, `readWorkSteps`,
+    `saveWorkSteps`, `capturedWorkSteps`, `mainRunsBackgroundWork`, `loadSessionForCompaction`,
+    `dropRefusedProviderSession`, `closeRoutineThread` and `dispose` in `agent-service.ts`; `threadParams` in
+    `boot-recovery.ts`; `releaseAgentSessions` in `agent-removal.ts`; `get`, `set`, `delete` and `clear` in
+    `thread-file-history.ts`; `providerContextBusy` (2) and `runtimeRefreshPending` in `session-settings.ts`.
+  - Boot recovery: `hasOrphanedOwnChatDelivery` (2, one in the drain hook `orphanedDeliveryRecovery`),
+    `recoverPersistedTurns`, `reconcileUnresolvedDeliveries`, `orphanDeliveriesOfAgent`, `orphanDeliveriesOf`,
+    `compactThreadEvents` and `backfillProviderHistory`.
+  - The three share state (the pending handoffs, `#unreadableHistory`, the orphan reads), so they must move together
+    under the one engine lock that the sidecar already has (`AgentEngine`).
+  - Most callers are in `agent-service.ts` and in the files of other streams. Each one that reads an answer must
+    become an Effect that waits for the engine, and the code after it must not see a state that changed while it
+    waited. That is a change of the agent service's ordering, so it needs its own owner, the QA replays and an e2e
+    run. It is not a part of this wiring stream.
+- The Task 1 services (the waits service, the usage gate runner, the compaction runner, the memory store and review,
+  mailbox sync, the attention registry and the queue controls) have the same problem: the turn loop, the drain
+  scheduler and the agent service call them synchronously, and they edit the same live objects (for example mailbox
+  sync edits the live conversation snapshot). They can move only after the callers above.
 
 ## Open problems
 - **Writes before a give-up:** if the turn loop answers `unsupported` after a port call that writes, the TypeScript
@@ -229,10 +306,18 @@ is not safe:
   the app calls those engines (see "Next"), their scopes need the same adapters. The recorders write a left-out
   argument, a function and a set in ways that the engines replay as they are (`plain` in `tools/record-*.ts`).
 - **Data part:** only reads move. A database error or an area that is off sends the read back to the app port.
+- **Tool router, small differences from the TypeScript:**
+  - For a failure that escapes (`outcome: "error"`), the app reports the error text that Rust gives. For the data
+    tools this text has the prefix "Error: " (`ToolError::display_text`), so the `emitError` message has it too. The
+    JSON-RPC answer to the provider is the same.
+  - The TypeScript writes the warning "An CodeBot tool failed." to the app log for a failed sidebar or data tool. The
+    Rust path writes no such log line; the provider still gets the same failure text.
+  - The Rust router has only the Velm, sidebar and data tools. The other `codebot` tools stay in the app (request to
+    RT-NET below).
 
 ## Next (not done)
-1. Boot, threads and drain: make the synchronous TypeScript callers asynchronous. Then add one route for the three
-   (a new part, for example `drain`). The app side of the drain scope must then also answer the module-function ports
+1. Boot, threads and drain: make the synchronous TypeScript callers asynchronous (the list is in "Decision" above).
+   Then add one route for the three (a new part, for example `drain`). The app side of the drain scope must then also answer the module-function ports
    of RT-C2 (`workspace.*`, `sessionSettings.sessionSettingsOverrides`, `projectContext.chatRuntimeOverride`,
    `projectProviderUse.block`, `personAccounts.accountBlock`, `crypto.randomUUID`,
    `deliveryContent.deliveryPromptInput`, `userErrors.classifyUserError`, `i18n.*`, `store.sharedRoot`,
@@ -242,13 +327,13 @@ is not safe:
    memory store and review, mailbox sync, the attention registry (approvals, takeovers, vault) and the queue controls
    (`steer`), and the RT-A2 ports (`TurnContext`, `memoryContext`, `instructionsFileUpdate`, `routineLocalTime`,
    ui-blocks).
-3. Tools router: a `runtime:tools.call` that asks `NetRouter` first, then the sync `Router`, then the TypeScript. The
-   NetRouter host traits have synchronous methods inside an async router. Give them their own current-thread runtime
-   in `spawn_blocking`, and wait for host calls on a std channel (a nested `block_on` panics). Put
-   `VelmTools::new(guard)` into the handlers, with a `VelmGuard` over the conversation runtime.
+3. More tools in the Rust router: see the request to RT-NET below.
 
 ## Requests to other streams
-- RT-NET: when `runtime:tools.call` exists, add `VelmTools` to the `NetRouter` handlers (item 3 above).
+- RT-NET: `runtime:tools.call` exists (`host_ports/tools.rs`), with `VelmTools` in its `NetRouter`. Please add your
+  other `NetHandler`s (web, MCP, feedback, messaging, marketplace, browser) to `ToolsEngine::net_handlers`, each with
+  its host trait over `CallHost::port` (scope `tools`), and add their ports to `rust-tool-route.ts` (`RustToolPorts`).
+  The tests: `host_ports::tools` units and `tests/host_wire_tools.rs`.
 - RT-NET: two tests in your files fail in the shared tree (2026-12-09 17:33, while you edit them):
   `tools::net::browser::client::tests::member_keys_are_the_first_eight_hex_digits` and
   `tests/browser_tools.rs` `router_scenarios_match_the_typescript` (36 of 164 scenarios: `suggest_marketplace_app`

@@ -62,9 +62,12 @@ the system database on purpose. `qa_havana_follows_the_system_database` checks t
   read in the system zone, a date alone in UTC). `util::iso` writes `+010000` / `-000001` years like `toISOString`.
   Tests: `qa_bug_9_narrow_date_parsers_never_give_a_wrong_value`, `qa_bug_9_turn_loop_parsers_equal_v8_for_every_spelling`
   (replaces the "as it is today" test) and the new `tests/date_parse.rs`: recorder `tools/record-date-parse.mjs`
-  (Node 24, the real `routineLocalTime` from `delivery-content.ts`), fixture `tests/fixtures/date-parse.json`: 386
+  (Node 24, the real `routineLocalTime` from `delivery-content.ts`), fixture `tests/fixtures/date-parse.json`: 397
   `Date.parse` texts in UTC, Asia/Kolkata and America/New_York (fractions, leap seconds, month 13, `24:00`, offsets,
-  expanded years, RFC and legacy forms), 17 `toISOString` values and 1874 `routineLocalTime` cases.
+  expanded years, RFC and legacy forms, NUL), 17 `toISOString` values and 2202 `routineLocalTime` cases. The table
+  found two more differences in `codebot-workflows`, fixed: V8 stops reading a date at a NUL (`jsdate.rs`), and ICU's
+  `SystemV/*DT` zones have standard time before 1902 and other 1974/1975 dates (`zone.rs` `system_v_zone`, checked
+  against `crates/workflows/tests/fixtures/system-v.json`, every change 1890 to 2040 recorded from Node 24).
 - #3, #4, #10 (low): `delivery/local_time.rs` now re-exports `codebot_workflows::local_time::{parse_date,
   routine_local_time}`, which reads dates with the V8 `Date.parse` port and zones with the ICU zone list
   (`codebot_workflows::zone`: U+2212 offsets accepted, `posixrules`/`Factory`/`localtime` refused, instants past

@@ -52,7 +52,8 @@ iframe, the embed handshake, and the actions that open a board from other parts 
 - Handshake (`velm-frame.ts`, `velm-embed-protocol.ts`): a message is read only when `event.source` is the
   iframe's window, `event.origin === location.origin`, the origin is not `"null"`, and `protocol === 1`. Every
   field is checked; unknown types are dropped. Posts use the exact own origin, never `"*"`.
-  - `velm:hello` -> `velm:init {token, apiBase, theme, colors, font, clock}` (every hello is answered). `clock` is
+  - `velm:hello` -> `velm:init {token, apiBase, theme, colors, font, clock, locale, files}` (every hello is answered;
+    `clock`, `locale` and `files` only as below). `clock` is
     `"12"` or `"24"`: the app's own clock (`useText().format.hour12`: on macOS the system's 12/24-hour switch through
     the app's hour cycle, elsewhere the default of the app's locale). Left out when unknown, so Velm follows its
     language. Velm shows it in History (`<html data-velm-clock>`, VG).
@@ -78,13 +79,37 @@ iframe, the embed handshake, and the actions that open a board from other parts 
     trailing dot, not a Windows device name, at most 200 characters, never cut inside an emoji), the type is a bare
     MIME type, the bytes an `ArrayBuffer` of at most 512 MiB; then `velm:save-file` over IPC (`{name, mime, bytes}`
     -> `{saved}`), one save at a time, and `velm:file-saved {id, saved, error?}` back: `saved: false` without
-    `error` when the person cancelled; with `error` (one line, at most 300 characters, in the app's words through
-    `userErrorMessage`, for example the permission sentence for EACCES) when the write failed or the file was
-    unusable; Velm then says "Could not save X: <error>." Every request with a usable id is answered, so Velm never
+    `error` when the person cancelled; with `error` (one line, at most 300 characters) when the write failed or the
+    file was unusable. The reason is short, so the board's "Could not save X: <error>." reads well: EACCES/EPERM
+    "permission denied: OpenBot Code may not write to that folder", ENOSPC "the disk is full", EROFS "that folder is
+    read-only", ENOENT "that folder no longer exists", an unreadable file "OpenBot Code could not read the file";
+    another plain reason from the host is passed on (`userErrorMessage`), and anything technical becomes "the file
+    could not be written". Every request with a usable id is answered, so Velm never
     waits. Electron: `src/main/velm-save-file.ts` shows the save
     panel on the main window (Downloads, the file's name, one filter for its type: PNG image, PDF document, SVG image,
     CSV files, Velm board backup), writes a temporary file beside the target and renames it, so a failed write
-    leaves no half file and keeps the old one. Main frame of the main window only. Tauri: CORE3's request.
+    leaves no half file and keeps the old one. Main frame of the main window only. Tauri: CORE3 landed the shell
+    side (`crates/tauri-shell/src/velm_save.rs`, the shim's raw-bytes `velm_save_file`): the same panel, filters and
+    whole-file write, errors in Node's words, so the renderer gives the same sentences on both paths.
+  - Presentation (Velm protocol section 9): `velm:presentation {active: true}` puts the Velm surface (the iframe's
+    box) in the top layer as a manual popover, so the board fills the whole window over OBC's chrome (no reparenting,
+    so the iframe does not reload; `-webkit-app-region: no-drag`, so a click at the top reaches the board), and
+    focus goes to the board. `{active: false}` gives the window back. OBC sends `velm:end-presentation` (and drops
+    the fill at once) on Escape in the app page and when the tab is hidden, before `velm:visibility {visible:false}`;
+    a presentation that starts while the tab is hidden is ended at once. A reload or a cover ends the fill too.
+    The window does not go full screen: Electron refuses the `fullscreen` permission (`renderer-permissions.ts`).
+  - Locale: OBC has its own app language setting (`AppLanguage` in `packages/contracts/src/app-language.ts`:
+    `system` by default, or one of `en ar de es fr he it ja ko nl pl pt ru tr zh`; stored by the main process
+    `language-service.ts`, read and followed live through `app:get-language-preference` and
+    `app:language-preference` in `src/renderer/src/i18n-context.tsx`). So this case applies: every `velm:init` and
+    `velm:set-theme` carries `locale` when the setting is a language, and a change of it sends `velm:set-theme`
+    (also a new `velm:init` after a velmd restart carries it). The tag is the system's own tag when it is of the same
+    language (so `zh` on a `zh-Hant-TW` system sends `zh-Hant-TW`), else the bare language (`ja`)
+    (`velmLocale` in `velm-embed-protocol.ts`; only a tag Velm accepts is sent). With `system`, the default, `locale`
+    is left out, so Velm reads Han by `navigator.language`, the system's language. Note: the app's UI text has only
+    the English catalog today, but the setting is the user's choice of language, so Velm follows it.
+  - Not sent: `settings: "host"` (request 7a: Velm keeps its own Settings dialog until OBC's settings page has a
+    Velm section).
 - States (each designed with the OBC tokens, in light and dark):
   - Starting: spinner and "Starting Velm" (shows after a short delay, so a fast start does not flash).
   - Velm is not available: no Velm bundle under `/velm/`, a Velm page with another protocol version, no `velm`
@@ -172,6 +197,13 @@ iframe, the embed handshake, and the actions that open a board from other parts 
    menu accelerator claims one of these before the page sees it, please either pass it to the focused Velm
    frame or map it to `velm:run-command` while the Velm tab is in front. Checked here only against a test
    host (`web/tests/vp_view.e2e.mjs` in the Velm repo), not against OBC.
+   REV-VOBC (20:40): (b) done (see "Page", Presentation). (d) was already done. (a) open, for the owner of
+   `src/renderer/src/features/settings/` with REV-VOBC: a "Velm" tab in `settings-tabs.ts` fed by the running
+   page's `velm:settings` (the values exist only while the Velm page runs, since velmd's token is the page's), and
+   `app.openSettings` at that tab on `velm:open-settings`; until then OBC leaves `settings: "host"` out, so Velm's
+   own Settings dialog keeps working. (c) OBC has no Velm menu, so there is nothing to map yet. (e) OBC's renderer
+   shortcuts never see keys typed in the Velm frame (key events do not leave an iframe); the one menu accelerator
+   that overlaps is `CommandOrControl+,` (Preferences) in `src/main/main-window.ts`, not checked in the real app.
 
 ## Not verified yet (needs the real app; no builds on this computer)
 - Chromium Local Network Access (Electron 45): if a fetch from the `codebot-app://app` iframe to
@@ -182,9 +214,12 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   origin, so this is likely fine). The renderer shows "Velm is not available" for an opaque origin.
 - The Tauri electron shim must forward the three `velm:*` events and allow the `velm:*` methods (VC's requests
   to CORE2).
-- File exports in Tauri: QA-VELM found that wry cancels every download from the iframe (QA-2). The host save below
-  fixes it once CORE3 wires the shell side (integration-health.md, "Requests to CORE3"); until then a Tauri export
-  ends in Velm's "Could not save X: ..." instead of the false "Exported".
+- File exports in Tauri: QA-VELM found that wry cancels every download from the iframe (QA-2). The host save fixes
+  it; CORE3's shell side is tested in Rust, but a save through the real WKWebView app is not run yet (QA-VELM's
+  `qa_wkwebview.mjs` `tauri`/`vd`/`export`).
+- Presentation: the top-layer fill is tested in jsdom with a stand-in `showPopover`; not seen in the real app.
+  Also not checked: whether OBC's `CommandOrControl+,` menu item (`src/main/main-window.ts`) takes ⌘, before a
+  focused Velm frame sees it (request 7e).
 
 ## Security notes
 - The token travels only in `velm:init` by `postMessage` to the exact own origin. It is never in a URL, in storage
@@ -211,14 +246,19 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   `velm-actions.dom.test.ts` (open and new board, failure, hidden cases), `scripts/stage-velm-web.test.ts` (what
   is copied, manifest, refusals, clean).
 - REV-VOBC added: the clock in `velm:init` and `velm:set-theme` (also when only the clock changes, and left out when
-  unknown), flush before a reload and before a velmd stop while the page shows an error, the busy reload button,
+  unknown), the locale (`velmLocale` for each case, only valid tags sent, sent at start, on a change, after a velmd
+  restart, left out for `system`), flush before a reload and before a velmd stop while the page shows an error, the busy reload button,
   and the host save (QA-2): decoding and name cleaning (`velm-embed-protocol.test.ts`), the bridge's answers and
   origin checks (`velm-frame.dom.test.ts`), all five formats through the session, the `error` of a failed save
-  (Electron-style and Tauri-style rejections, a full disk, a bug, an unreadable file) and none on a cancel, one save at a time,
+  (Electron's and the Tauri shim's rejections, a shell refusal, a plain string, a full disk, a read-only disk, a
+  missing folder, a technical errno, a bug, an unreadable file) and none on a cancel, a success with no `error`, one save at a time,
   no `files` without a save call (`velm-session.test.tsx`), the port (`velm-port.test.ts`); Electron:
   `src/main/velm-save-file.test.ts` (five formats written byte for byte to a real temp folder, cancel, replace, a
   folder without write permission rejects with EACCES and stays empty, a failed write keeps the old file and leaves no
   partial file, the Electron panel), `src/main/ipc/velm-handlers.test.ts`
-  (five formats routed, bad names, types and sizes refused, main window only), `src/preload/velm-decoding.test.ts`.
+  (five formats routed, bad names, types and sizes refused, main window only), `src/preload/velm-decoding.test.ts`;
+  presentation: decoding (`velm-embed-protocol.test.ts`), relay and `velm:end-presentation` (`velm-frame.dom.test.ts`),
+  the fill and its end on Escape, on hiding (before the visibility message) and for a start while hidden
+  (`velm-session.test.tsx`), the top layer and the focus (`VelmPageView.test.tsx`).
 - Run: `bun run test:desktop -- src/renderer/src/features/velm scripts/stage-velm-web.test.ts` (Node 24 first on
   PATH). Last run: see the end of this file.

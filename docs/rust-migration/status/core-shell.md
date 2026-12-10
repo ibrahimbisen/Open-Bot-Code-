@@ -62,6 +62,25 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   the real binary with exit 0 within 5 s. The Windows code is compiled (`cargo check --target x86_64-pc-windows-msvc
   -p codebot-bridge`), not run.
 
+### Bridge: shutdown with kept event sinks (QA-E2E 4)
+- Before: `serve` step 4 dropped its sender and waited (up to the 3 s grace) for the writer, which ended only when
+  every sender was gone. Services keep the `EventSink` of a call (the runtime link, messaging, WhatsApp, the OS
+  launcher, Bitwarden), so each quit of `codebot-core` took 3 s and the app sent SIGTERM first.
+- Now: step 4 tells the writer to close (`close_output`). `write_loop` closes the queue (`Receiver::close`: a waiting
+  or later `send` fails, so `EventSink::emit` returns false), writes what is already in it, flushes and ends. The
+  grace is now only a limit for a client that does not read.
+- Tests: `crates/bridge/tests/server.rs` `shutdown_does_not_wait_for_a_kept_event_sink` (30 s grace, the server ends
+  within 5 s, the reply is written, the output ends, the kept sink is refused) and
+  `a_service_that_streams_events_stops_with_the_server` (every event that `emit` accepted is written whole, then the
+  service's loop ends).
+
+### Bridge: conformance stub
+- The workspace fixtures (`tests/conformance/fixtures/ws-*.json`) have equal requests with other answers (the same
+  `explorer:git-status` of `${ROOT}` before and after `git init`). The stubs answered the first fixture each time, so
+  `fixtures_replay_through_the_server` failed on 5 fixtures. Now equal requests get the answers of their fixtures in
+  file order, then the last one again: `crates/bridge/src/stub.rs` (also `codebot-core --stub-fixtures`) and
+  `tests/conformance/replay.ts` `stubTransport` (the vitest `src/main/rust-bridge/conformance.test.ts`).
+
 ### velm-host (owned by CORE3 for the start race)
 - A start waits until the app gives its folders (first `velm:configure`), unless `CODEBOT_USER_DATA` or
   `CODEBOT_VELM_DATA_DIR` names the folder. While it waits, the state is `starting` with the problem
@@ -108,6 +127,18 @@ CORE3 serves the requests in `integration-health.md` (all served on 2026-12-09, 
   `emit_to` for another window, so before this a chat window also got the main window's Velm events and drops.
   Tests: `electron-shim.dom.test.ts` "listens with its own webview as the target..." and "does not listen at all when
   the webview label is missing", `drop-paths.dom.test.ts` "takes only the drops of its own window...".
+
+- App events go to the main and chat windows only (ISLAND-DOCK 2, Electron's `appWindows()`):
+  `shell::emit_to_app_windows` (the core's app events, `update:event`, `update:preference-event`, `spike:event`) and
+  `shell::emit_to_main_window` (`velm:*`, `app:chat-windows`, `shell:deep-link`, which Electron sends to the main
+  window only). The island, dock and Picture in Picture windows get only their own events. Tauri gives the filter the
+  target of each listener, not the window; the shim's target is `EventTarget::AnyLabel`, so the filter
+  (`shell::listens_in_app_window`) checks every labelled target. Test:
+  `shell::tests::app_events_reach_the_main_and_chat_windows_only`.
+- Overlay wiring (ISLAND-DOCK 1, taken over): `main.rs` (`mod overlays`, the channel dispatch, `setup`,
+  `before_start`, `shutdown`), the target dependencies in `Cargo.toml`, `web/src/main.tsx`, `capabilities/overlays.json`.
+  Off unless `CODEBOT_TAURI_OVERLAYS=1`. Open: the island's critical actions and the dock's messages
+  (`Overlays::agent_action`) wait for the agent service in the shell (`agent:*` is still the preview mock).
 
 ### Electron app (Velm)
 - IPC group `velm` (contracts `packages/contracts/src/ipc-velm.ts`, preload decoders `src/preload/velm-decoding.ts`,
@@ -342,5 +373,5 @@ export PATH=/Users/omerbisen/Developer/tools/node-v24.24.0-darwin-arm64/bin:$PAT
 ```
 
 ## Commits
-The manager committed the tree at 17:44 and 18:55 (WIP checkpoint commits). CORE3's later changes are not committed (the
-permission layer denies `git commit`). New files are staged with explicit paths. No co-author trailer.
+The manager committed the tree at 17:44, 18:55, 19:25 and 19:36 (WIP checkpoint commits). CORE3's later changes are
+not committed (the permission layer denies `git commit`). New files are staged with explicit paths. No co-author trailer.

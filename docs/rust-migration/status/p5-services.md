@@ -46,9 +46,10 @@ surface with the same English text as the TypeScript code.
   `BitwardenConnectorService` runs in Rust: the session key and the stored API key stay in the Rust process. Call
   site: `BitwardenConnectorService` with the `host.rust` option (`application-services.ts`). It goes to Rust at
   `load()` when the connection gives events, Rust has the cipher key and `services:bw.host.load` answers; else it
-  runs in TypeScript as before. **The core does not register these methods yet** (they send events; request to
-  CORE3 in `integration-health.md`), so in the app the TypeScript service runs until then. `services-probe` serves
-  them for the tests.
+  runs in TypeScript as before. The core registers these methods with their events (CORE3,
+  `register_bitwarden` in `crates/core/src/domain_endpoints.rs`: each call on a blocking thread, the events of a call
+  before its reply), so with the flag on the app runs the service in Rust. `services-probe` serves the same methods
+  for the tests.
 
 ### The secret cipher (SVC2, `crates/os/src/safe_storage*`, `crates/services/src/secret_cipher.rs`)
 - `codebot_os::safe_storage` is Electron 45's sync `safeStorage` byte for byte: macOS "v10" (Keychain password,
@@ -154,6 +155,10 @@ surface with the same English text as the TypeScript code.
     status events, log lines, CLI runs (arguments, secrets, environment names), record files and CLI data must be
     the same. Also on Rust alone: the idle time, a core restart (new host, new status) and a core failure (the
     service goes on in TypeScript with the record file and CLI data that Rust made), and no key (TypeScript).
+    One case runs the Rust twin in the real `codebot-core` sidecar through `RustBridgeClient` (the app's
+    connection) with Electron's key off: API key connect, reads, a failed read and the unlock after it, disconnect.
+    Both twins seal the record with the app's key file (`obk1`), so the core reads no Keychain item; the key file
+    warning (`secret-storage` logger) must also be the same.
   - vitest `services-client.test.ts`: the key question is asked again only after a call that did not reach Rust.
 
 Results of the last run (after the last code change): `cargo test -p codebot-services`: 20 unit, 7 behaviour,
