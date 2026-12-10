@@ -1,29 +1,26 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { EventEmitter } from "node:events";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
-import { Effect } from "effect";
+import { EventEmitter } from "node:events";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import type { AgentSessionSettingsSnapshot, AgentSessionSettingValue, McpServerConfig } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
 import { redactText } from "@codebot/logging";
-import type { AgentSessionSettingsSnapshot, AgentSessionSettingValue, McpServerConfig } from "@codebot/contracts/ipc";
-import { type AcpHistoryPersistence, type AcpProviderOptions, AcpAgentClient, isDynamicToolNamespace } from "../../backend/acp-client";
-import { visibleDynamicTools, withCatalogTools, withChannelTools } from "../../backend/agent/tool-catalog";
-import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "../../backend/local-mcp-bridge";
-import { PendingServerRequests } from "../../backend/pending-server-requests";
-import type { ImageFitter } from "../../backend/agent/image-reader";
-import { DEVIN_ACP_FLAVOR, KIMI_ACP_FLAVOR, customAgentFlavor } from "../../backend/acp-flavor";
+import { Effect } from "effect";
+import {
+  AcpAgentClient,
+  type AcpHistoryPersistence,
+  type AcpProviderOptions,
+  isDynamicToolNamespace,
+} from "../../backend/acp-client";
 import type { InProcessAgent, InProcessHooks } from "../../backend/acp-connection";
+import type { AcpFlavor } from "../../backend/acp-flavor";
+import { customAgentFlavor, DEVIN_ACP_FLAVOR, KIMI_ACP_FLAVOR } from "../../backend/acp-flavor";
+import { OPENCODE_ACP_FLAVOR } from "../../backend/acp-flavor-opencode";
+import type { ImageFitter } from "../../backend/agent/image-reader";
+import { visibleDynamicTools, withCatalogTools, withChannelTools } from "../../backend/agent/tool-catalog";
 import type { TurnContext } from "../../backend/agent/turn-context";
 import type { AgentClient, AgentProvider, DiagnosticOrigin } from "../../backend/agent-client";
-import { runCauseEffect } from "../../backend/effect-boundary";
-import { acpMcpServerName, acpMcpServers, agentMcpServers, computerUseParam, mcpAgentParam, usableMcpServers } from "../../backend/mcp-provider-shapes";
-import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "../../backend/cli";
-import { createProviderTemp } from "../../backend/provider-temp";
-import type { ProviderHistoryConsumer, ProviderHistoryFragment, ProviderHistoryRequest } from "../../backend/provider-history";
-import type { AcpFlavor } from "../../backend/acp-flavor";
-import type { ThreadItem } from "../../backend/protocol";
 import {
   AgentProcessExitError,
   ProviderSessionBusyError,
@@ -31,8 +28,37 @@ import {
   ProviderTurnActiveError,
   RequestTimeoutError,
 } from "../../backend/agent-client";
-import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder, RpcError } from "../../backend/protocol";
+import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "../../backend/cli";
+import { runCauseEffect } from "../../backend/effect-boundary";
+import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "../../backend/local-mcp-bridge";
+import type { McpToolArguments } from "../../backend/mcp-probe";
+import {
+  type AcpMcpServer,
+  acpMcpServerName,
+  acpMcpServers,
+  agentMcpServers,
+  computerUseParam,
+  mcpAgentParam,
+  usableMcpServers,
+} from "../../backend/mcp-provider-shapes";
+import type { RelayedMcpToolOutcome } from "../../backend/mcp-stdio-relay";
+import { PendingServerRequests } from "../../backend/pending-server-requests";
+import type {
+  AppServerNotification,
+  AppServerRequest,
+  RequestId,
+  ResponseDecoder,
+  RpcError,
+  ThreadItem,
+} from "../../backend/protocol";
 import { ProviderClientOperationError } from "../../backend/provider-client-effects";
+import type {
+  ProviderHistoryConsumer,
+  ProviderHistoryFragment,
+  ProviderHistoryRequest,
+} from "../../backend/provider-history";
+import { createProviderTemp } from "../../backend/provider-temp";
+import { type RelayedServers, StdioRelayPool } from "./stdio-relays";
 
 /** Off by default. Set CODEBOT_RUST_PROVIDERS=1 to use the Rust provider clients (crate codebot-providers). */
 export function rustProvidersEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -46,7 +72,9 @@ export function resolveProviderProbeBinary(env: NodeJS.ProcessEnv = process.env)
   const candidates = [
     // Packaged app: scripts/stage-rust-binaries.ts ships the binaries in <resources>/bin.
     ...(process.resourcesPath ? [join(process.resourcesPath, "bin", name)] : []),
-    ...(env.CARGO_TARGET_DIR ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)] : []),
+    ...(env.CARGO_TARGET_DIR
+      ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)]
+      : []),
     join(process.cwd(), "target", "release", name),
     join(process.cwd(), "target", "debug", name),
   ];
@@ -99,7 +127,9 @@ export function resolveProviderHostBinary(env: NodeJS.ProcessEnv = process.env):
   if (env.CODEBOT_PROVIDER_HOST_BIN) return env.CODEBOT_PROVIDER_HOST_BIN;
   const name = process.platform === "win32" ? "provider-host.exe" : "provider-host";
   const candidates = [
-    ...(env.CARGO_TARGET_DIR ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)] : []),
+    ...(env.CARGO_TARGET_DIR
+      ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)]
+      : []),
     join(process.cwd(), "target", "release", name),
     join(process.cwd(), "target", "debug", name),
   ];
@@ -252,9 +282,12 @@ export interface RustCodexOptions {
 
 function hostFailure(error: HostError, method: string, provider: string): ProviderClientOperationError {
   if (error.timeout) return new ProviderClientOperationError({ cause: new RequestTimeoutError(provider, method) });
-  if (error.kind === "sessionBusy") return new ProviderClientOperationError({ cause: new ProviderSessionBusyError(provider) });
-  if (error.kind === "turnActive") return new ProviderClientOperationError({ cause: new ProviderTurnActiveError(provider) });
-  if (error.kind === "exit") return new ProviderClientOperationError({ cause: new AgentProcessExitError(error.message) });
+  if (error.kind === "sessionBusy")
+    return new ProviderClientOperationError({ cause: new ProviderSessionBusyError(provider) });
+  if (error.kind === "turnActive")
+    return new ProviderClientOperationError({ cause: new ProviderTurnActiveError(provider) });
+  if (error.kind === "exit")
+    return new ProviderClientOperationError({ cause: new AgentProcessExitError(error.message) });
   return new ProviderClientOperationError({ cause: new Error(error.message) });
 }
 
@@ -467,7 +500,9 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
     );
 
   /** Model list through the Rust port of the model catalog (`crates/providers/src/models.rs`). */
-  readonly models = (provider: string): Effect.Effect<{ models: unknown[]; listed: number }, ProviderClientOperationError> =>
+  readonly models = (
+    provider: string,
+  ): Effect.Effect<{ models: unknown[]; listed: number }, ProviderClientOperationError> =>
     this.#simple("models", { provider }).pipe(Effect.map((value) => value as { models: unknown[]; listed: number }));
 
   #simple(op: string, params: Record<string, unknown>): Effect.Effect<unknown, ProviderClientOperationError> {
@@ -476,7 +511,8 @@ export class RustCodexClient extends EventEmitter<RustClientEvents> implements P
         await this.#opened;
         return await this.#host.call(op, { client: this.#name, ...params });
       },
-      catch: (cause) => (isHostError(cause) ? hostFailure(cause, op, "Codex") : new ProviderClientOperationError({ cause })),
+      catch: (cause) =>
+        isHostError(cause) ? hostFailure(cause, op, "Codex") : new ProviderClientOperationError({ cause }),
     });
   }
 
@@ -589,7 +625,14 @@ void ProviderStoppedError;
 // pipe (supervision, process-group kill, redacted stderr, crash explanation).
 // ---------------------------------------------------------------------------------------------
 
-const SIGNAL_NAMES: Record<number, string> = { 1: "SIGHUP", 2: "SIGINT", 6: "SIGABRT", 9: "SIGKILL", 11: "SIGSEGV", 15: "SIGTERM" };
+const SIGNAL_NAMES: Record<number, string> = {
+  1: "SIGHUP",
+  2: "SIGINT",
+  6: "SIGABRT",
+  9: "SIGKILL",
+  11: "SIGSEGV",
+  15: "SIGTERM",
+};
 
 let pipeCounter = 0;
 
@@ -704,7 +747,9 @@ export function rustAcpFacadeEnabled(env: NodeJS.ProcessEnv = process.env): bool
 function facadeFlavorKey(flavor: AcpProviderOptions["flavor"]): string {
   if (flavor === DEVIN_ACP_FLAVOR) return "devin";
   if (flavor === KIMI_ACP_FLAVOR) return "kimi";
-  for (const command of ["omp", "hermes", "kimi", "kiro-cli"]) if (flavor === customAgentFlavor(command)) return `custom:${command}`;
+  if (flavor === OPENCODE_ACP_FLAVOR) return "opencode";
+  for (const command of ["omp", "hermes", "kimi", "kiro-cli"])
+    if (flavor === customAgentFlavor(command)) return `custom:${command}`;
   return "custom";
 }
 
@@ -729,6 +774,15 @@ export interface RustKimiAccount {
 /** What only some built-in providers give the facade (see `createRustAcpFacadeClient`). */
 export interface RustFacadeExtras {
   kimi?: { python: boolean; agentEnvironment: () => Readonly<Record<string, string>> | undefined } | undefined;
+  /** The built-in OpenCode provider: Rust reads its Go usage and its key checks (`opencode_usage`). */
+  opencode?: RustOpenCodeAccount | undefined;
+}
+
+/** The built-in OpenCode provider's account readers in the host (`OpenCodeAccount`): the app's agent environment and
+ * saved key of now (`context.agentEnvironment()`, `context.apiKey("opencode")`). */
+export interface RustOpenCodeAccount {
+  agentEnvironment: () => Readonly<Record<string, string>> | undefined;
+  apiKey: () => string | null;
 }
 
 export interface RustAcpFacadeOptions extends RustAcpLaunch {
@@ -740,7 +794,14 @@ export interface RustAcpFacadeOptions extends RustAcpLaunch {
   discoveryCwd: string;
   requestTimeoutMs: number;
   /** The agent's MCP servers in ACP form for one thread (`agentId`, `computerUse` of the thread request; `bridgeCount` own servers follow). */
-  mcpServers?: (thread: { agentId: string | null; computerUse: boolean; bridgeCount: number }) => Promise<readonly unknown[]>;
+  mcpServers?: (thread: {
+    agentId: string | null;
+    computerUse: boolean;
+    bridgeCount: number;
+    cwd: string;
+  }) => Promise<readonly AcpMcpServer[]>;
+  /** Flavor `relayStdioMcpServers`: the stdio servers of `mcpServers` go to the agent through TS relays (`StdioRelayPool`). */
+  stdioRelays?: StdioRelayPool | undefined;
   turnStallMs?: number;
   allowNoModels?: boolean;
   noModelsWhenSignedOut?: boolean;
@@ -754,7 +815,12 @@ export interface RustAcpFacadeOptions extends RustAcpLaunch {
   /** The agent's flavor object (flags the app reads from the client: compaction, provisional answers, MCP naming). */
   flavorFlags?: Pick<
     AcpFlavor,
-    "contextCompaction" | "compactsItself" | "streamAnswerBeforePromptReturns" | "promptOpenForBackgroundTasks" | "mcpToolsFixedAtStart" | "mcpServerName"
+    | "contextCompaction"
+    | "compactsItself"
+    | "streamAnswerBeforePromptReturns"
+    | "promptOpenForBackgroundTasks"
+    | "mcpToolsFixedAtStart"
+    | "mcpServerName"
   >;
   /** Private temp folder of the agent process (created at start, removed at stop or exit). */
   privateTemp?: AcpProviderOptions["privateTemp"];
@@ -765,6 +831,9 @@ export interface RustAcpFacadeOptions extends RustAcpLaunch {
   /** Replaces secrets in diagnostics that the provider options name. */
   redactValues?: (() => readonly string[]) | undefined;
   kimi?: RustKimiAccount | undefined;
+  opencode?: RustOpenCodeAccount | undefined;
+  /** `modelName` of the provider options: the shown name of each listed model. */
+  modelName?: ((id: string, name: string) => string) | undefined;
   /** `profileGeneration`: a client for tool-less profile turns; the host cancels every permission request. */
   profileGeneration?: boolean | undefined;
 }
@@ -797,6 +866,8 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   readonly #aborts = new Map<string, AbortController>();
   readonly #bridge = new LocalMcpBridge();
   readonly #bridgeSessions = new Map<string, LocalMcpSession>();
+  /** The stdio relays of each open thread (`stdioRelays`). */
+  readonly #relays = new Map<string, RelayedServers>();
   readonly #bridgeRequests = new Set<string>();
   readonly #toolRequests = new PendingServerRequests((request) => {
     this.#bridgeRequests.add(String(request.id));
@@ -848,7 +919,9 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   readonly mcpToolsFixedAtStart = (): boolean => this.#options.flavorFlags?.mcpToolsFixedAtStart === true;
   readonly catalogAsMcpTools = (): boolean => this.#options.catalogAsMcpTools === true;
   readonly sessionMcpServerName = (config: McpServerConfig, _cwd: string): string => {
-    const own = [...this.#bridgeSessions.values()].flatMap((session) => session.servers.map((server) => String((server as { name?: unknown }).name)));
+    const own = [...this.#bridgeSessions.values()].flatMap((session) =>
+      session.servers.map((server) => String((server as { name?: unknown }).name)),
+    );
     return acpMcpServerName(config, own, this.#options.flavorFlags?.mcpServerName);
   };
   /** `canReleaseProcess`: no thread is open, or the agent can open the sessions again. */
@@ -874,17 +947,26 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     });
   }
   /** `readUsageText`: a private session of the agent answers the usage prompt; the text is redacted like the TS client does. */
-  readonly readUsageText = (_model: string, prompt: string): Effect.Effect<string | null, ProviderClientOperationError> =>
+  readonly readUsageText = (
+    _model: string,
+    prompt: string,
+  ): Effect.Effect<string | null, ProviderClientOperationError> =>
     Effect.tryPromise({
       try: async () => {
         if (!this.#running) throw new Error("ACP client is not running.");
         await this.#opened;
-        const answer = await this.#host.call("request", { client: this.#name, method: "codebot/usageText", params: { prompt } });
+        const answer = await this.#host.call("request", {
+          client: this.#name,
+          method: "codebot/usageText",
+          params: { prompt },
+        });
         const text = isRecord(answer) && typeof answer.text === "string" ? redactText(answer.text).trim() : "";
         return text === "" ? null : text;
       },
       catch: (cause) =>
-        isHostError(cause) ? hostFailure(cause, "usage prompt", this.#options.label) : new ProviderClientOperationError({ cause }),
+        isHostError(cause)
+          ? hostFailure(cause, "usage prompt", this.#options.label)
+          : new ProviderClientOperationError({ cause }),
     });
   releaseQuietBackgroundThreads(): Effect.Effect<void, ProviderClientOperationError> {
     return Effect.void;
@@ -893,7 +975,10 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     return this.#openingTurns.has(threadId) || this.#activeTurns.get(threadId) === turnId;
   }
   markTurnsStoppedForShutdown(): void {
-    if (this.#running) void this.#host.call("request", { client: this.#name, method: "codebot/markStopped", params: {} }).catch(() => undefined);
+    if (this.#running)
+      void this.#host
+        .call("request", { client: this.#name, method: "codebot/markStopped", params: {} })
+        .catch(() => undefined);
   }
 
   /** `releaseThread`: the app is done with the thread; its turn context, bridge session and ACP session end. */
@@ -914,6 +999,34 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     this.#bridgeSessions.get(threadId)?.close();
     this.#bridgeSessions.delete(threadId);
     this.#computerUse.delete(threadId);
+    this.#closeRelays(threadId);
+  }
+
+  #closeRelays(threadId: string): void {
+    const relays = this.#relays.get(threadId);
+    this.#relays.delete(threadId);
+    if (relays) Effect.runFork(relays.close);
+  }
+
+  /** `callRelayedMcpTool`: a tool of a relayed stdio server, called by the app (see `acp-client.ts`). */
+  callRelayedMcpTool(
+    externalThreadId: string,
+    config: McpServerConfig,
+    tool: string,
+    args: McpToolArguments,
+  ): Effect.Effect<RelayedMcpToolOutcome | null> {
+    return this.#relayFor(externalThreadId, config)?.callTool(tool, args) ?? Effect.succeed(null);
+  }
+
+  relaysMcpServer(externalThreadId: string, config: McpServerConfig): boolean {
+    return this.#relayFor(externalThreadId, config) !== undefined;
+  }
+
+  #relayFor(threadId: string, config: McpServerConfig) {
+    const relays = this.#relays.get(threadId);
+    if (!relays || relays.byName.size === 0) return undefined;
+    // The same names as `mcpServers` gave the host (`acpMcpServers` with no own names).
+    return relays.byName.get(acpMcpServerName(config, [], this.#options.flavorFlags?.mcpServerName));
   }
 
   start(): void {
@@ -922,10 +1035,14 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     let launch: RustAcpLaunch;
     try {
       launch = this.#options.launch?.() ?? this.#options;
-      this.#temp = this.#options.privateTemp ? createProviderTemp({ ...this.#options.privateTemp, provider: this.#options.provider }) : null;
+      this.#temp = this.#options.privateTemp
+        ? createProviderTemp({ ...this.#options.privateTemp, provider: this.#options.provider })
+        : null;
     } catch (error) {
       this.#running = false;
-      queueMicrotask(() => this.emit("exit", new AgentProcessExitError(error instanceof Error ? error.message : String(error))));
+      queueMicrotask(() =>
+        this.emit("exit", new AgentProcessExitError(error instanceof Error ? error.message : String(error))),
+      );
       return;
     }
     this.#host.subscribe(this.#name, (event) => this.#deliver(event));
@@ -948,7 +1065,23 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         signInMessage: this.#options.signInMessage ?? "",
         ...(this.#options.turnStallMs === undefined ? {} : { turnStallMs: this.#options.turnStallMs }),
         ...(launch.lostTurnsCommand ? { lostTurnsCommand: launch.lostTurnsCommand } : {}),
-        ...(kimi ? { kimi: { python: kimi.python, signInCheck: kimi.signInCheck, agentEnvironment: { ...kimi.agentEnvironment() } } } : {}),
+        ...(kimi
+          ? {
+              kimi: {
+                python: kimi.python,
+                signInCheck: kimi.signInCheck,
+                agentEnvironment: { ...kimi.agentEnvironment() },
+              },
+            }
+          : {}),
+        ...(this.#options.opencode
+          ? {
+              opencode: {
+                agentEnvironment: { ...this.#options.opencode.agentEnvironment() },
+                apiKey: this.#options.opencode.apiKey(),
+              },
+            }
+          : {}),
         profileGeneration: this.#options.profileGeneration === true,
         timeoutMs: this.#options.requestTimeoutMs,
       })
@@ -984,6 +1117,7 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     for (const session of this.#bridgeSessions.values()) session.close();
     this.#bridgeSessions.clear();
     this.#computerUse.clear();
+    for (const threadId of [...this.#relays.keys()]) this.#closeRelays(threadId);
     void runCauseEffect(this.#bridge.close()).catch(() => undefined);
   }
 
@@ -996,7 +1130,8 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     Effect.tryPromise({
       try: async () => {
         await this.#opened;
-        const turnThread = method === "turn/start" && isRecord(params) && typeof params.threadId === "string" ? params.threadId : null;
+        const turnThread =
+          method === "turn/start" && isRecord(params) && typeof params.threadId === "string" ? params.threadId : null;
         if (turnThread !== null) this.#openingTurns.set(turnThread, (this.#openingTurns.get(turnThread) ?? 0) + 1);
         try {
           if (turnThread !== null) await this.#requireServedModel(turnThread);
@@ -1016,7 +1151,7 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
           await prepared.done(result);
           if (turnThread !== null) this.#noteStartedTurn(turnThread, result);
           if (method === "initialize" || method === "model/list") await this.#readCapabilities();
-          return decoder(result);
+          return decoder(method === "model/list" ? this.#namedModels(result) : result);
         } finally {
           if (turnThread !== null) {
             const left = (this.#openingTurns.get(turnThread) ?? 1) - 1;
@@ -1031,13 +1166,38 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
           : new ProviderClientOperationError({ cause }),
     });
 
-  /** The Kimi readers in the host read the app's agent environment of now, as `context.agentEnvironment()` does in TS. */
+  /** `modelName`: the listed models get the provider's shown names (`AcpAgentClient.#listModels`). */
+  #namedModels(result: unknown): unknown {
+    const modelName = this.#options.modelName;
+    if (!modelName || !isRecord(result) || !Array.isArray(result.data)) return result;
+    return {
+      ...result,
+      data: result.data.map((model: unknown) =>
+        isRecord(model) && typeof model.model === "string"
+          ? {
+              ...model,
+              displayName: modelName(
+                model.model,
+                typeof model.displayName === "string" ? model.displayName : model.model,
+              ),
+            }
+          : model,
+      ),
+    };
+  }
+
+  /** The Kimi and OpenCode readers in the host read the app's agent environment (and OpenCode's saved key) of now,
+   * as `context.agentEnvironment()` and `context.apiKey()` do in TS. */
   #withAgentEnvironment(params: unknown): unknown {
     const kimi = this.#options.kimi;
-    if (!kimi) return params;
-    const codebotAgentEnvironment = { ...kimi.agentEnvironment() };
-    if (isRecord(params)) return { ...params, codebotAgentEnvironment };
-    return params === undefined || params === null ? { codebotAgentEnvironment } : params;
+    const opencode = this.#options.opencode;
+    if (!kimi && !opencode) return params;
+    const extra = {
+      codebotAgentEnvironment: { ...(kimi ?? opencode)?.agentEnvironment() },
+      ...(opencode ? { codebotOpenCodeKey: opencode.apiKey() } : {}),
+    };
+    if (isRecord(params)) return { ...params, ...extra };
+    return params === undefined || params === null ? extra : params;
   }
 
   /**
@@ -1066,13 +1226,17 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   async #requireServedModel(threadId: string): Promise<void> {
     const serves = this.#options.servesModel;
     if (!serves) return;
-    const answer = await this.#host.call("request", { client: this.#name, method: "codebot/currentModel", params: { threadId } }).catch(() => null);
+    const answer = await this.#host
+      .call("request", { client: this.#name, method: "codebot/currentModel", params: { threadId } })
+      .catch(() => null);
     const model = isRecord(answer) && typeof answer.model === "string" ? answer.model : null;
     if (model && !serves(model)) throw new Error(sourceText("error.agent.endpointRemoved"));
   }
 
   /** `readSessionSettings`. */
-  readonly readSessionSettings = (threadId: string): Effect.Effect<AgentSessionSettingsSnapshot, ProviderClientOperationError> =>
+  readonly readSessionSettings = (
+    threadId: string,
+  ): Effect.Effect<AgentSessionSettingsSnapshot, ProviderClientOperationError> =>
     this.request("codebot/sessionSettings/read", { threadId }, (value) => value as AgentSessionSettingsSnapshot);
 
   /** `setSessionSetting`. */
@@ -1081,7 +1245,11 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     configId: string,
     value: AgentSessionSettingValue,
   ): Effect.Effect<AgentSessionSettingsSnapshot, ProviderClientOperationError> =>
-    this.request("codebot/sessionSettings/set", { threadId, configId, value }, (result) => result as AgentSessionSettingsSnapshot);
+    this.request(
+      "codebot/sessionSettings/set",
+      { threadId, configId, value },
+      (result) => result as AgentSessionSettingsSnapshot,
+    );
 
   /**
    * What the Rust facade needs besides the app's params: MCP servers of the thread, the app's own bridge servers
@@ -1093,7 +1261,8 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   ): Promise<{ params: unknown; done: (result: unknown) => Promise<void>; failed: () => void }> {
     const plain = { params, done: async () => undefined, failed: () => undefined };
     if (!isRecord(params)) return plain;
-    if (method === "turn/start" || method === "turn/steer") return { ...plain, params: this.#withPreparedImages(params) };
+    if (method === "turn/start" || method === "turn/steer")
+      return { ...plain, params: this.#withPreparedImages(params) };
     const history = method === "codebot/historyFragments";
     if (method !== "thread/start" && method !== "thread/resume" && !history) return plain;
     const listed = (Array.isArray(params.dynamicTools) ? params.dynamicTools : []).filter(isDynamicToolNamespace);
@@ -1103,7 +1272,12 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
       : given;
     const requestedId = typeof params.threadId === "string" ? params.threadId : null;
     const computerUse = computerUseParam(params);
-    if (requestedId !== null && this.#bridgeSessions.has(requestedId) && this.#computerUse.get(requestedId) !== computerUse && !this.#activeTurns.has(requestedId)) {
+    if (
+      requestedId !== null &&
+      this.#bridgeSessions.has(requestedId) &&
+      this.#computerUse.get(requestedId) !== computerUse &&
+      !this.#activeTurns.has(requestedId)
+    ) {
       // The host closes an idle thread whose computer use changed; its bridge session goes with it.
       this.#closeThreadBridge(requestedId);
     }
@@ -1124,17 +1298,32 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     }
     const session = kept ?? created;
     const bridgeServers = session ? session.servers : [];
-    const codebotMcpServers = this.#options.mcpServers
+    const threadCwd = typeof params.cwd === "string" ? params.cwd : this.#options.discoveryCwd;
+    const configured = this.#options.mcpServers
       ? await this.#options.mcpServers({
           agentId: mcpAgentParam(params),
           computerUse: computerUseParam(params),
           bridgeCount: bridgeServers.length,
+          cwd: threadCwd,
         })
       : undefined;
+    const pool = this.#options.stdioRelays;
+    let relayed: RelayedServers | null = null;
+    if (pool && configured && configured.length > 0) {
+      try {
+        relayed = await runCauseEffect(pool.relay(configured, threadCwd));
+      } catch (error) {
+        created?.close();
+        throw error;
+      }
+    }
+    const codebotMcpServers = relayed ? relayed.servers : configured;
     const file = params.instructionsFile;
     // The app's `redactText` runs here; the host only escapes the tags (`acp_context`).
     const instructionsFile =
-      isRecord(file) && typeof file.text === "string" ? { instructionsFile: { ...file, text: redactText(file.text) } } : {};
+      isRecord(file) && typeof file.text === "string"
+        ? { instructionsFile: { ...file, text: redactText(file.text) } }
+        : {};
     const keeps = params.persistSession !== false;
     return {
       params: {
@@ -1155,7 +1344,14 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
             : null;
         if (id === null) {
           if (history) created?.close();
+          if (relayed) Effect.runFork(relayed.close);
           return;
+        }
+        if (relayed) {
+          // The new set holds its relays first, so a relay the old set shares stays up.
+          const old = this.#relays.get(id);
+          this.#relays.set(id, relayed);
+          if (old) Effect.runFork(old.close);
         }
         threadId = id;
         this.#openThreads.add(id);
@@ -1166,7 +1362,10 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
           this.#bridgeSessions.set(id, created);
         }
       },
-      failed: () => created?.close(),
+      failed: () => {
+        created?.close();
+        if (relayed) Effect.runFork(relayed.close);
+      },
     };
   }
 
@@ -1178,8 +1377,11 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
       try {
         if (statSync(item.path).size <= IMAGE_FIT_BYTES) return item;
         const fitted = fit(readFileSync(item.path));
-        const match = fitted && typeof fitted === "object" ? /^data:([^;,]+);base64,(.*)$/su.exec(fitted.dataUrl) : null;
-        return match?.[1] && match[2] ? { type: "preparedImage", path: item.path, mimeType: match[1], data: match[2] } : item;
+        const match =
+          fitted && typeof fitted === "object" ? /^data:([^;,]+);base64,(.*)$/su.exec(fitted.dataUrl) : null;
+        return match?.[1] && match[2]
+          ? { type: "preparedImage", path: item.path, mimeType: match[1], data: match[2] }
+          : item;
       } catch {
         return item;
       }
@@ -1196,14 +1398,20 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   ) {
     const own = this.#activeTurns.get(call.threadId) === call.turnId;
     const report = (phase: "start" | "end") =>
-      own ? this.#host.call("request", { client: this.#name, method: "codebot/toolCall", params: { threadId: call.threadId, turnId: call.turnId, phase } }).catch(() => undefined) : undefined;
+      own
+        ? this.#host
+            .call("request", {
+              client: this.#name,
+              method: "codebot/toolCall",
+              params: { threadId: call.threadId, turnId: call.turnId, phase },
+            })
+            .catch(() => undefined)
+        : undefined;
     void report("start");
-    return this.#toolRequests
-      .call("item/tool/call", call, signal, detachAfterMs, undefined, subagent)
-      .pipe(
-        Effect.ensuring(Effect.sync(() => void report("end"))),
-        Effect.map((result) => result as never),
-      );
+    return this.#toolRequests.call("item/tool/call", call, signal, detachAfterMs, undefined, subagent).pipe(
+      Effect.ensuring(Effect.sync(() => void report("end"))),
+      Effect.map((result) => result as never),
+    );
   }
 
   notify(): void {
@@ -1241,7 +1449,8 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   /** `history.append` of the finished turn (the host sends `codebot/historyTurn` before `turn/completed`). */
   async #saveTurn(params: unknown): Promise<void> {
     const append = this.#options.history?.append;
-    if (!append || !isRecord(params) || typeof params.threadId !== "string" || typeof params.turnId !== "string") return;
+    if (!append || !isRecord(params) || typeof params.threadId !== "string" || typeof params.turnId !== "string")
+      return;
     if (this.#keepsHistory.get(params.threadId) === false) return;
     const fragment = {
       turnId: params.turnId,
@@ -1260,7 +1469,8 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
 
   #redact(text: string): string {
     let result = redactText(text);
-    for (const value of this.#options.redactValues?.() ?? []) if (value.length >= 4) result = result.split(value).join("[redacted]");
+    for (const value of this.#options.redactValues?.() ?? [])
+      if (value.length >= 4) result = result.split(value).join("[redacted]");
     return result;
   }
 
@@ -1272,11 +1482,19 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
           await this.#saveTurn(params);
           return;
         }
-        if (event.method === "turn/completed" && isRecord(params) && isRecord(params.turn) && typeof params.threadId === "string") {
+        if (
+          event.method === "turn/completed" &&
+          isRecord(params) &&
+          isRecord(params.turn) &&
+          typeof params.threadId === "string"
+        ) {
           const key = `${params.threadId}:${String(params.turn.id)}`;
           if (this.#unsaved.delete(key)) {
             this.#activeTurns.delete(params.threadId);
-            this.emit("notification", { method: "turn/completed", params: { ...params, turn: { ...params.turn, status: "failed" } } });
+            this.emit("notification", {
+              method: "turn/completed",
+              params: { ...params, turn: { ...params.turn, status: "failed" } },
+            });
             return;
           }
         }
@@ -1285,7 +1503,8 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
             this.#activeTurns.set(params.threadId, String(params.turn.id));
           if (event.method === "turn/completed" && isRecord(params.turn) && typeof params.threadId === "string") {
             this.#finishedTurns.add(`${params.threadId}:${String(params.turn.id)}`);
-            if (this.#finishedTurns.size > 64) this.#finishedTurns.delete(this.#finishedTurns.values().next().value as string);
+            if (this.#finishedTurns.size > 64)
+              this.#finishedTurns.delete(this.#finishedTurns.values().next().value as string);
             this.#activeTurns.delete(params.threadId);
           }
         }
@@ -1360,7 +1579,11 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         return;
       }
       const cwd = request.cwd;
-      yield* self.request("initialize", { clientInfo: { name: "codebot", title: "CodeBot", version: "0.1.0" } }, (value) => value);
+      yield* self.request(
+        "initialize",
+        { clientInfo: { name: "codebot", title: "CodeBot", version: "0.1.0" } },
+        (value) => value,
+      );
       const replay = yield* self
         .request(
           "codebot/historyFragments",
@@ -1369,16 +1592,21 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         )
         .pipe(
           Effect.catchIf(
-            (error) => /ACP session not found/u.test(String(error.cause instanceof Error ? error.cause.message : error.cause)),
+            (error) =>
+              /ACP session not found/u.test(String(error.cause instanceof Error ? error.cause.message : error.cause)),
             () => Effect.succeed({ fragments: null }),
           ),
         );
-      const fragments = isRecord(replay) && Array.isArray(replay.fragments) ? (replay.fragments as ProviderHistoryFragment[]) : null;
+      const fragments =
+        isRecord(replay) && Array.isArray(replay.fragments) ? (replay.fragments as ProviderHistoryFragment[]) : null;
       if (fragments === null) {
         if (stored && durableReplay) yield* readStored(request);
         return;
       }
-      const sink = durableReplay && append ? (fragment: ProviderHistoryFragment) => append(request.threadId, fragment).pipe(Effect.as(true)) : consume;
+      const sink =
+        durableReplay && append
+          ? (fragment: ProviderHistoryFragment) => append(request.threadId, fragment).pipe(Effect.as(true))
+          : consume;
       for (const fragment of fragments) if (!(yield* sink(fragment))) break;
       const hasUpdates = isRecord(replay) && replay.hasUpdates === true;
       if (durableReplay && (!request.providerOnly || hasUpdates)) {
@@ -1401,27 +1629,53 @@ export function createRustAcpFacadeClient(
   extras: RustFacadeExtras = {},
 ): RustAcpFacadeClient | null {
   if (options.inProcessAgent || options.mediaGeneration) return null;
-  // A stdio relay of the app's MCP servers (OpenCode, Antigravity) lives in the TS client.
-  if (options.flavor.relayStdioMcpServers) return null;
   const flavor = options.flavor;
   const flavorKey = facadeFlavorKey(flavor);
+  const opencode =
+    extras.opencode && options.provider === "opencode" && flavorKey === "opencode" ? extras.opencode : undefined;
+  // The stdio relays of the app's MCP servers stay in TS (`StdioRelayPool`); only OpenCode is checked on the facade.
+  if (flavor.relayStdioMcpServers && !opencode) return null;
   const watchesBackground = flavor.unsentBackgroundTurns || flavor.unsentTaskTurns;
-  if ((watchesBackground && flavorKey !== "custom:kimi" && flavorKey !== "kimi") || flavor.wakesAfterPromptEnds || flavor.selfWakeTools) return null;
-  if (flavor.sdkHarness || flavor.approvedEditSweep || flavor.childSessionUpdates || flavor.restartNoticeOnReload) return null;
+  if (
+    (watchesBackground && flavorKey !== "custom:kimi" && flavorKey !== "kimi" && !opencode) ||
+    flavor.wakesAfterPromptEnds ||
+    flavor.selfWakeTools
+  )
+    return null;
+  if (
+    flavor.sdkHarness ||
+    flavor.approvedEditSweep ||
+    (flavor.childSessionUpdates && !opencode) ||
+    flavor.restartNoticeOnReload
+  )
+    return null;
   const kimi =
     extras.kimi && options.provider === "kimi" && flavorKey === "kimi"
-      ? { python: extras.kimi.python, signInCheck: options.savedSignInCheck !== undefined, agentEnvironment: extras.kimi.agentEnvironment }
+      ? {
+          python: extras.kimi.python,
+          signInCheck: options.savedSignInCheck !== undefined,
+          agentEnvironment: extras.kimi.agentEnvironment,
+        }
       : undefined;
   // Provider specific sign-in and account code runs in the TS client against its own connection.
   if (options.authenticate || options.readAccount) return null;
-  if ((options.readRateLimits || options.savedSignInCheck) && !kimi) return null;
-  if (options.savedKeyRefusedMessage || options.authBlockedMessage || options.additionalModels || options.modelName) return null;
-  if (options.encodesModelIds || options.customEndpoint) return null;
+  if ((options.readRateLimits && !kimi && !opencode) || (options.savedSignInCheck && !kimi)) return null;
+  if (
+    options.savedKeyRefusedMessage ||
+    options.authBlockedMessage ||
+    options.additionalModels ||
+    (options.modelName && !opencode)
+  )
+    return null;
+  // `customEndpoint` of OpenCode is handled only without custom endpoints (`RustOpenCodeAccount` callers check).
+  if (options.encodesModelIds || (options.customEndpoint && !opencode)) return null;
   // Same launch steps as the TS connection, at each start: launcher rewrite, then confinement and `extraEnv`.
   const launch = (): RustAcpLaunch => {
     const direct = cliSpawnTarget(cli.executable, options.argv);
     const target = options.confine ? options.confine(direct) : direct;
-    const discard = flavor.lostTurns ? cliSpawnTarget(cli.executable, flavor.lostTurns.discard(LOST_TURNS_SESSION)) : null;
+    const discard = flavor.lostTurns
+      ? cliSpawnTarget(cli.executable, flavor.lostTurns.discard(LOST_TURNS_SESSION))
+      : null;
     const discardTarget = discard && options.confine ? options.confine(discard) : discard;
     return {
       executable: target.command,
@@ -1443,6 +1697,8 @@ export function createRustAcpFacadeClient(
     ...launch(),
     launch,
     kimi,
+    opencode,
+    modelName: opencode ? options.modelName : undefined,
     profileGeneration: options.profileGeneration === true,
     privateTemp: options.privateTemp,
     servesModel: options.servesModel,
@@ -1461,14 +1717,43 @@ export function createRustAcpFacadeClient(
     catalogAsMcpTools: options.flavor.catalogAsMcpTools === true,
     fitImage: options.fitImage,
     mcpServersPerDirectory: options.flavor.mcpServersPerDirectory === true,
+    stdioRelays:
+      flavor.relayStdioMcpServers === true || (flavor.relayStdioMcpServers === "unconfined" && !options.confine)
+        ? new StdioRelayPool({
+            label: options.label ?? options.provider,
+            perDirectory: flavor.mcpServersPerDirectory === true,
+            environment: () => {
+              const values: Record<string, string> = {};
+              for (const [key, value] of Object.entries(process.env)) if (value !== undefined) values[key] = value;
+              return Object.assign(values, cliPathEnvironment(cli), options.env, options.extraEnv?.());
+            },
+            // `#reportFailedMcpServer`: the saved name of the server (the facade gives no own names to `acpMcpServers`).
+            reportFailed: (_cwd, name, detail) => {
+              const configured = options
+                .mcpServers?.()
+                .find((config) => acpMcpServerName(config, [], flavor.mcpServerName) === name);
+              options.reportMcpDrops?.(options.provider, [
+                { name: configured?.name ?? name, reason: "failed_to_start", detail },
+              ]);
+            },
+          })
+        : undefined,
     mcpServers: async ({ agentId, computerUse, bridgeCount }) => {
       const configs = options.mcpServers?.(agentId) ?? [];
       if (configs.length === 0) return [];
       const usable = await runCauseEffect(
-        usableMcpServers(agentMcpServers(configs, computerUse), options.mcpToolRuntimes?.(), options.mcpEndpoint, agentId),
+        usableMcpServers(
+          agentMcpServers(configs, computerUse),
+          options.mcpToolRuntimes?.(),
+          options.mcpEndpoint,
+          agentId,
+        ),
       );
       const limit = Math.max(0, (options.flavor.mcpServerLimit ?? Number.POSITIVE_INFINITY) - bridgeCount);
-      const handoff = acpMcpServers(usable, [], options.flavor.mcpServerName, options.flavor.relayStdioMcpServers === true, limit);
+      const relaysStdio =
+        options.flavor.relayStdioMcpServers === true ||
+        (options.flavor.relayStdioMcpServers === "unconfined" && !options.confine);
+      const handoff = acpMcpServers(usable, [], options.flavor.mcpServerName, relaysStdio, limit);
       options.reportMcpDrops?.(options.provider, handoff.dropped);
       return handoff.servers;
     },

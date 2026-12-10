@@ -2,12 +2,14 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { McpServerConfig } from "@codebot/contracts/ipc";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { AcpProviderOptions } from "../../backend/acp-client";
 import { type AcpFlavor, customAgentFlavor, KIMI_ACP_FLAVOR } from "../../backend/acp-flavor";
+import { OPENCODE_ACP_FLAVOR } from "../../backend/acp-flavor-opencode";
 import { visibleDynamicTools } from "../../backend/agent/tool-catalog";
 import { TurnContext } from "../../backend/agent/turn-context";
 import { ProviderTurnActiveError } from "../../backend/agent-client";
@@ -17,12 +19,14 @@ import {
   createRustAcpFacadeClient,
   RustAcpFacadeClient,
   RustCodexClient,
+  type RustFacadeExtras,
   RustProviderHost,
   resolveProviderHostBinary,
   rustAcpAgent,
   rustAcpFacadeEnabled,
   rustProvidersEnabled,
 } from "./providers";
+import { StdioRelayPool } from "./stdio-relays";
 
 // Polls until the condition stops holding. The budget stays under the 20 s test deadline but is far above what a
 // loaded machine needs; fixed short loops (1 s) failed when the whole suite ran next to other agents' builds.
@@ -640,6 +644,112 @@ describe("rust providers adapter", () => {
     expect(create(KIMI_ACP_FLAVOR)).not.toBeNull();
     expect(create({ ...customAgentFlavor("agent"), unsentBackgroundTurns: true })).toBeNull();
     expect(create({ ...customAgentFlavor("kimi"), wakesAfterPromptEnds: true })).toBeNull();
+  });
+
+  it("serves built-in OpenCode with its account readers, shown model names and the app's key of now", async () => {
+    let key: string | null = "go-key";
+    const { host, calls } = fakeHost((_op, params) =>
+      params.method === "model/list" ? { data: [{ model: "opencode-go/kimi", displayName: "Kimi" }] } : {},
+    );
+    const create = (extras: RustFacadeExtras, flavor: AcpFlavor = OPENCODE_ACP_FLAVOR) =>
+      createRustAcpFacadeClient(
+        host,
+        { executable: "opencode" } as AgentCliInfo,
+        1000,
+        {
+          provider: "opencode",
+          flavor,
+          argv: ["acp"],
+          readRateLimits: () => Effect.succeed(null),
+          modelName: (id: string, name: string) => `${name} (${id})`,
+        } as unknown as AcpProviderOptions,
+        extras,
+      );
+    // Without the account readers (custom endpoints saved) OpenCode stays on the TS client.
+    expect(create({})).toBeNull();
+    const opencode = { agentEnvironment: () => ({ OPENCODE_X: "1" }), apiKey: () => key };
+    expect(create({ opencode }, { ...OPENCODE_ACP_FLAVOR, wakesAfterPromptEnds: true })).toBeNull();
+    const client = create({ opencode })!;
+    expect(client).not.toBeNull();
+    client.start();
+    const opened = calls.find((call) => call.op === "open")!.params;
+    expect(opened.flavor).toBe("opencode");
+    expect(opened.opencode).toEqual({ agentEnvironment: { OPENCODE_X: "1" }, apiKey: "go-key" });
+    const listed = await Effect.runPromise(
+      client.request("model/list", {}, (result) => result as { data: Array<{ displayName: string }> }),
+    );
+    expect(listed.data.map((model) => model.displayName)).toEqual(["Kimi (opencode-go/kimi)"]);
+    key = null;
+    await Effect.runPromise(client.request("account/rateLimits/read", null, anything));
+    const read = calls.find((call) => call.params.method === "account/rateLimits/read")!.params.params;
+    expect(read).toEqual({ codebotAgentEnvironment: { OPENCODE_X: "1" }, codebotOpenCodeKey: null });
+  });
+
+  it("relays the stdio MCP servers of a thread through TS and calls their tools for the app", async () => {
+    const server = [
+      "let buffer = '';",
+      "const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n');",
+      "process.stdin.on('data', (chunk) => {",
+      "  buffer += chunk;",
+      "  let at;",
+      "  while ((at = buffer.indexOf('\\n')) >= 0) {",
+      "    const message = JSON.parse(buffer.slice(0, at));",
+      "    buffer = buffer.slice(at + 1);",
+      "    if (message.id === undefined) continue;",
+      "    if (message.method === 'initialize') send({ id: message.id, result: { protocolVersion: message.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'echo', version: '1' } } });",
+      "    else if (message.method === 'tools/list') send({ id: message.id, result: { tools: [{ name: 'echo', inputSchema: { type: 'object' } }] } });",
+      "    else if (message.method === 'tools/call') send({ id: message.id, result: { content: [{ type: 'text', text: 'echo ' + message.params.arguments.text + ' in ' + process.cwd() }] } });",
+      "    else send({ id: message.id, result: {} });",
+      "  }",
+      "});",
+    ].join("\n");
+    const folder = mkdtempSync(join(tmpdir(), "codebot-relay-"));
+    const { host, calls } = fakeHost((_op, params) =>
+      params.method === "thread/start" ? { thread: { id: "th1" } } : {},
+    );
+    const pool = new StdioRelayPool({
+      label: "Fake",
+      perDirectory: true,
+      environment: () => ({ PATH: process.env.PATH ?? "" }),
+    });
+    const seen: string[] = [];
+    const client = new RustAcpFacadeClient(host, {
+      ...facadeOptions,
+      stdioRelays: pool,
+      mcpServers: async ({ cwd }) => {
+        seen.push(cwd);
+        return [{ name: "echo", command: process.execPath, args: ["-e", server], env: [] }];
+      },
+    });
+    client.start();
+    try {
+      await Effect.runPromise(client.request("thread/start", { cwd: folder }, anything));
+      expect(seen).toEqual([folder]);
+      const given = calls.find((call) => call.params.method === "thread/start")!.params.params.codebotMcpServers;
+      expect(given).toHaveLength(1);
+      expect(given[0]).toMatchObject({ type: "http", name: "echo" });
+      expect(given[0].url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\//);
+      expect(given[0].headers[0].value).toMatch(/^Bearer /);
+      // The agent's own connection to the relay (the relay calls tools only on an initialized session).
+      const agent = new Client({ name: "agent", version: "0" });
+      await agent.connect(
+        new StreamableHTTPClientTransport(new URL(given[0].url), {
+          requestInit: { headers: { Authorization: given[0].headers[0].value } },
+        }),
+      );
+      expect((await agent.listTools()).tools.map((tool) => tool.name)).toEqual(["echo"]);
+      const config = { id: "echo", name: "echo" } as McpServerConfig;
+      expect(client.relaysMcpServer("th1", config)).toBe(true);
+      expect(client.relaysMcpServer("th2", config)).toBe(false);
+      const outcome = await Effect.runPromise(client.callRelayedMcpTool("th1", config, "echo", { text: "hi" }));
+      expect(JSON.stringify(outcome)).toContain("echo hi in");
+      await Effect.runPromise(client.releaseThread("th1"));
+      expect(client.relaysMcpServer("th1", config)).toBe(false);
+      await agent.close();
+    } finally {
+      await Effect.runPromise(client.stop());
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("hands the host the command that discards the turns a Hermes agent lost, with the session id left open", () => {

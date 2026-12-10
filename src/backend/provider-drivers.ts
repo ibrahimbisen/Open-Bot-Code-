@@ -16,6 +16,15 @@ import {
 } from "@codebot/contracts/ipc";
 import { sourceText } from "@codebot/i18n/source";
 import { Effect } from "effect";
+import {
+  createRustAcpClient,
+  createRustAcpFacadeClient,
+  RustCodexClient,
+  type RustFacadeExtras,
+  rustAcpFacadeEnabled,
+  rustProvidersEnabled,
+  sharedProviderHost,
+} from "../main/rust-bridge/providers";
 import { AcpAgentClient, type AcpHistoryPersistence, type AcpProviderOptions } from "./acp-client";
 import {
   CLINE_ACP_FLAVOR,
@@ -45,15 +54,6 @@ import type { AgentClient } from "./agent-client";
 import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken } from "./antigravity-token-import";
 import { readAntigravityEmail, readAntigravityQuota, readAntigravityValidationLink } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
-import {
-  createRustAcpClient,
-  createRustAcpFacadeClient,
-  RustCodexClient,
-  type RustFacadeExtras,
-  rustAcpFacadeEnabled,
-  rustProvidersEnabled,
-  sharedProviderHost,
-} from "../main/rust-bridge/providers";
 import { ClaudeAgentClient } from "./claude-client";
 import {
   type AgentCliInfo,
@@ -697,8 +697,16 @@ function piProfileClient(
 }
 
 /** Builds an ACP client. With CODEBOT_RUST_PROVIDERS the agent process runs in the Rust provider host. */
-function acpClient(cli: AgentCliInfo, timeout: number, options: AcpProviderOptions, rust: RustFacadeExtras = {}): AcpAgentClient {
-  if (rustAcpFacadeEnabled() && (options.provider === "acp" || options.provider === "kimi")) {
+function acpClient(
+  cli: AgentCliInfo,
+  timeout: number,
+  options: AcpProviderOptions,
+  rust: RustFacadeExtras = {},
+): AcpAgentClient {
+  if (
+    rustAcpFacadeEnabled() &&
+    (options.provider === "acp" || options.provider === "kimi" || options.provider === "opencode")
+  ) {
     const facade = createRustAcpFacadeClient(sharedProviderHost(), cli, timeout, options, rust);
     // The facade serves the turn path only (see RustAcpFacadeClient); it has the same call surface.
     if (facade) return facade as unknown as AcpAgentClient;
@@ -964,71 +972,86 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, timeout, context, confinement) => {
       const server = context.openCodeServer?.() ?? null;
       if (server) return openCodeRemoteClient(cli, timeout, context, server, confinement !== undefined);
-      return acpClient(cli, timeout, {
-        provider: "opencode",
-        flavor: OPENCODE_ACP_FLAVOR,
-        argv: ["acp"],
-        env: {},
-        ...(confinement ? { confine: (target) => confineSpawnTarget(target, confinement, openCodeStatePaths()) } : {}),
-        extraEnv: () => {
-          const agentEnvironment = context.agentEnvironment?.();
-          return {
-            ...agentEnvironment,
-            ...opencodeEnv(cli),
-            ...openCodeWindowsShellEnv({ ...process.env, ...cliPathEnvironment(cli), ...agentEnvironment }),
-            ...openCodeAgentDefaultsEnv(
-              context.providerStateDirectory,
-              { ...process.env, ...agentEnvironment },
-              cli.version,
-              confinement ? "confined" : "provider-asks",
+      return acpClient(
+        cli,
+        timeout,
+        {
+          provider: "opencode",
+          flavor: OPENCODE_ACP_FLAVOR,
+          argv: ["acp"],
+          env: {},
+          ...(confinement
+            ? { confine: (target) => confineSpawnTarget(target, confinement, openCodeStatePaths()) }
+            : {}),
+          extraEnv: () => {
+            const agentEnvironment = context.agentEnvironment?.();
+            return {
+              ...agentEnvironment,
+              ...opencodeEnv(cli),
+              ...openCodeWindowsShellEnv({ ...process.env, ...cliPathEnvironment(cli), ...agentEnvironment }),
+              ...openCodeAgentDefaultsEnv(
+                context.providerStateDirectory,
+                { ...process.env, ...agentEnvironment },
+                cli.version,
+                confinement ? "confined" : "provider-asks",
+              ),
+              ...openCodeConfigEnv(OPENCODE_AGENT_CONFIG, openCodeEndpoints(context), context.apiKey("opencode")),
+              ...clearedInheritedOpenCodeKeyEnv(context.apiKey("opencode")),
+              ...(confinement ? OPENCODE_CONFINED_ENV : {}),
+            };
+          },
+          signInMessage: openCodeSignInMessage(openCodeEndpoints(context)().length),
+          modelName: (id, name) => openCodeModelName(id, name, openCodeEndpoints(context)),
+          customEndpoint: (modelId) => {
+            const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
+            const contextWindow = endpoint?.models.find(
+              (model) => composedCustomModelId(endpoint.id, model.id) === modelId,
+            )?.contextWindow;
+            return endpoint
+              ? {
+                  name: endpoint.name,
+                  hasCredentials: Boolean(endpoint.apiKey) || endpoint.headers.length > 0,
+                  stallMs: CUSTOM_ENDPOINT_SILENCE_MS,
+                  ...(contextWindow === undefined ? {} : { contextWindow }),
+                }
+              : null;
+          },
+          savedKey: (modelId) =>
+            Boolean(context.apiKey("opencode")) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
+          providerKeyStored: (provider) =>
+            Effect.runSync(hasOpenCodeProviderKey(provider, { ...process.env, ...context.agentEnvironment?.() })),
+          providerRefusalStatus: (sessionId) =>
+            Effect.runSync(readOpenCodeRefusalStatus(sessionId, { ...process.env, ...context.agentEnvironment?.() })),
+          savedKeyShadowed: () => {
+            const ownKey = Effect.runSync(
+              readOpenCodeStoredKey(OPENCODE_GO_PROVIDER, { ...process.env, ...context.agentEnvironment?.() }),
+            );
+            return ownKey !== null && ownKey !== context.apiKey("opencode");
+          },
+          servesModel: context.servesModel,
+          mcpServers: context.mcpServers,
+          fitImage: context.fitImage,
+          reportMcpDrops: context.reportMcpDrops,
+          mcpToolRuntimes: context.mcpToolRuntimes,
+          mcpEndpoint: context.mcpEndpoint,
+          readRateLimits: () =>
+            readOpenCodeGoUsage(context.apiKey("opencode")).pipe(
+              Effect.mapError((failure) => providerFailure(failure.cause)),
             ),
-            ...openCodeConfigEnv(OPENCODE_AGENT_CONFIG, openCodeEndpoints(context), context.apiKey("opencode")),
-            ...clearedInheritedOpenCodeKeyEnv(context.apiKey("opencode")),
-            ...(confinement ? OPENCODE_CONFINED_ENV : {}),
-          };
+          steer: steerAcpSession,
+          steers: acpSessionSteers,
+          history: context.history?.("opencode"),
         },
-        signInMessage: openCodeSignInMessage(openCodeEndpoints(context)().length),
-        modelName: (id, name) => openCodeModelName(id, name, openCodeEndpoints(context)),
-        customEndpoint: (modelId) => {
-          const endpoint = customProviderOfModel(modelId, openCodeEndpoints(context)());
-          const contextWindow = endpoint?.models.find(
-            (model) => composedCustomModelId(endpoint.id, model.id) === modelId,
-          )?.contextWindow;
-          return endpoint
-            ? {
-                name: endpoint.name,
-                hasCredentials: Boolean(endpoint.apiKey) || endpoint.headers.length > 0,
-                stallMs: CUSTOM_ENDPOINT_SILENCE_MS,
-                ...(contextWindow === undefined ? {} : { contextWindow }),
-              }
-            : null;
-        },
-        savedKey: (modelId) =>
-          Boolean(context.apiKey("opencode")) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
-        providerKeyStored: (provider) =>
-          Effect.runSync(hasOpenCodeProviderKey(provider, { ...process.env, ...context.agentEnvironment?.() })),
-        providerRefusalStatus: (sessionId) =>
-          Effect.runSync(readOpenCodeRefusalStatus(sessionId, { ...process.env, ...context.agentEnvironment?.() })),
-        savedKeyShadowed: () => {
-          const ownKey = Effect.runSync(
-            readOpenCodeStoredKey(OPENCODE_GO_PROVIDER, { ...process.env, ...context.agentEnvironment?.() }),
-          );
-          return ownKey !== null && ownKey !== context.apiKey("opencode");
-        },
-        servesModel: context.servesModel,
-        mcpServers: context.mcpServers,
-        fitImage: context.fitImage,
-        reportMcpDrops: context.reportMcpDrops,
-        mcpToolRuntimes: context.mcpToolRuntimes,
-        mcpEndpoint: context.mcpEndpoint,
-        readRateLimits: () =>
-          readOpenCodeGoUsage(context.apiKey("opencode")).pipe(
-            Effect.mapError((failure) => providerFailure(failure.cause)),
-          ),
-        steer: steerAcpSession,
-        steers: acpSessionSteers,
-        history: context.history?.("opencode"),
-      });
+        // The Rust facade reads the Go usage and the key checks itself; custom endpoints stay on the TS client.
+        openCodeEndpoints(context)().length === 0
+          ? {
+              opencode: {
+                agentEnvironment: () => context.agentEnvironment?.(),
+                apiKey: () => context.apiKey("opencode"),
+              },
+            }
+          : {},
+      );
     },
     createProfileClient: (cli, timeout, context) => {
       const server = context.openCodeServer?.() ?? null;
@@ -1258,39 +1281,44 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     signOut: { argv: ["logout"], env: () => ({ ...KIMI_ENV }), timeoutMs: 30_000 },
     resolveCli: resolveKimiCli,
     createClient: (cli, timeout, context, confinement) =>
-      acpClient(cli, timeout, {
-        provider: "kimi",
-        flavor: KIMI_ACP_FLAVOR,
-        argv: ["acp"],
-        env: { ...KIMI_ENV },
-        ...(confinement
-          ? {
-              confine: (target) =>
-                confineWithState(
-                  target,
-                  confinement,
-                  isPythonKimiCli(cli) ? kimiStatePaths : kimiCodeStatePaths,
-                  context.agentEnvironment?.(),
-                ),
-            }
-          : {}),
-        extraEnv: () => kimiProcessEnv(cli, context.agentEnvironment?.()),
-        signInMessage: sourceText("error.provider.kimiSignIn"),
-        servesModel: context.servesModel,
-        mcpServers: context.mcpServers,
-        fitImage: context.fitImage,
-        reportMcpDrops: context.reportMcpDrops,
-        mcpToolRuntimes: context.mcpToolRuntimes,
-        mcpEndpoint: context.mcpEndpoint,
-        history: context.history?.("kimi"),
-        readRateLimits: () =>
-          readKimiUsage(isPythonKimiCli(cli), { ...process.env, ...context.agentEnvironment?.() }).pipe(
-            Effect.mapError((failure) => providerFailure(failure.cause)),
-          ),
-        ...(isPythonKimiCli(cli)
-          ? { savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })) }
-          : {}),
-      }, { kimi: { python: isPythonKimiCli(cli), agentEnvironment: () => context.agentEnvironment?.() } }),
+      acpClient(
+        cli,
+        timeout,
+        {
+          provider: "kimi",
+          flavor: KIMI_ACP_FLAVOR,
+          argv: ["acp"],
+          env: { ...KIMI_ENV },
+          ...(confinement
+            ? {
+                confine: (target) =>
+                  confineWithState(
+                    target,
+                    confinement,
+                    isPythonKimiCli(cli) ? kimiStatePaths : kimiCodeStatePaths,
+                    context.agentEnvironment?.(),
+                  ),
+              }
+            : {}),
+          extraEnv: () => kimiProcessEnv(cli, context.agentEnvironment?.()),
+          signInMessage: sourceText("error.provider.kimiSignIn"),
+          servesModel: context.servesModel,
+          mcpServers: context.mcpServers,
+          fitImage: context.fitImage,
+          reportMcpDrops: context.reportMcpDrops,
+          mcpToolRuntimes: context.mcpToolRuntimes,
+          mcpEndpoint: context.mcpEndpoint,
+          history: context.history?.("kimi"),
+          readRateLimits: () =>
+            readKimiUsage(isPythonKimiCli(cli), { ...process.env, ...context.agentEnvironment?.() }).pipe(
+              Effect.mapError((failure) => providerFailure(failure.cause)),
+            ),
+          ...(isPythonKimiCli(cli)
+            ? { savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })) }
+            : {}),
+        },
+        { kimi: { python: isPythonKimiCli(cli), agentEnvironment: () => context.agentEnvironment?.() } },
+      ),
     createProfileClient: (cli, timeout, context) =>
       acpClient(cli, timeout, {
         provider: "kimi",
