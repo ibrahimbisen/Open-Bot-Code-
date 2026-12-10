@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import { IPC_ENDPOINTS, type VelmSaveFileInput, velmOffStatus } from "@codebot/contracts/ipc";
+import { referenceCarrierName } from "@codebot/user-errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RustVelmCalls } from "../rust-bridge";
 import { velmIpcHandlers } from "./velm-handlers";
@@ -170,7 +171,10 @@ describe("velm IPC handlers", () => {
     expect(await call("velm:save-file", EXPORTS[0])).toEqual({ saved: false });
     const denied = Object.assign(new Error("EACCES: permission denied, open '/Locked/Plan.png'"), { code: "EACCES" });
     saveFile.mockRejectedValueOnce(denied);
-    await expect(async () => call("velm:save-file", EXPORTS[0])).rejects.toBe(denied);
+    const failure = await (async () => call("velm:save-file", EXPORTS[0]))().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).toMatchObject({ name: referenceCarrierName("errno/EACCES"), message: denied.message });
+    expect(failure instanceof Error ? failure.cause : null).toBe(denied);
   });
 
   it("refuse a file to save that names a folder, has no usable name or type, or is too large", () => {

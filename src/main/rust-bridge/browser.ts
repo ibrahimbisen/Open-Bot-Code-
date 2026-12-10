@@ -651,7 +651,9 @@ export class RustBrowserHost {
     if (REMEMBERED_CALLS.has(method)) this.#remembered.set(method, { ...params });
     if (this.#child === null) {
       if (this.#closed) return Promise.reject(new BrowserHostError("EXITED", "codebot-browser-host is closed"));
-      const local = parkedAnswer(method);
+      // Without a launch the host refuses `tabs` and `downloads` ("not launched"): it is started to give that answer.
+      const unlaunched = this.#launched === null && (method === "tabs" || method === "downloads");
+      const local = unlaunched ? undefined : parkedAnswer(method);
       if (local !== undefined) {
         if (method === "close") this.#launched = null;
         // biome-ignore lint/nursery/noUnsafeTypeAssertion: the same shape the host answers for this method

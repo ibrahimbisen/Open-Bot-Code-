@@ -70,6 +70,7 @@ function fakeTs(values: Record<string, unknown> = {}) {
       get: (target, key: string) => {
         if (key in target) return (target as Record<string, unknown>)[key];
         if (key === "then") return undefined;
+        if (key === "afterEarlierEvents") return (run: () => void) => run();
         return (...args: unknown[]) => {
           calls.push({ method: key, args });
           if (effects.has(key)) return Effect.void;

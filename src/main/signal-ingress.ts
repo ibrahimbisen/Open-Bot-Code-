@@ -353,12 +353,16 @@ export class SignalIngress implements MessagingIngress {
     if (!this.#unheld()) this.#run(this.#open());
   }
 
-  /** Lets go of the core's ingress: its holds there are released, and its state is not followed any more. */
+  /**
+   * Lets go of the core's ingress: its holds there are released, and its state is not followed any more. The time
+   * GitHub has been without its route there stays here, for the socket that takes the holds next.
+   */
   #detach(): void {
     const core = this.#core;
     this.#core = null;
     for (const drop of this.#following.splice(0)) drop();
     if (!core) return;
+    if (this.#githubHolders > 0) this.#githubLostAt ??= core.githubLostSince();
     for (const hold of this.#shared) {
       const release = hold.release;
       hold.release = null;
@@ -425,7 +429,12 @@ export class SignalIngress implements MessagingIngress {
 
   acquireGitHub(): () => void {
     this.#githubHolders += 1;
-    const shared = this.#share((core) => core.acquireGitHub());
+    // The core's ingress takes over the time GitHub has been without its route here (its socket reports it).
+    const shared = this.#share((core) => {
+      const lostAt = this.#githubLostAt;
+      this.#githubLostAt = null;
+      return core.acquireGitHub(lostAt);
+    });
     if (this.#mode === "own") {
       if (this.#held() === 0 && this.#webhookHolders === 0 && this.#githubHolders === 1) this.#run(this.#open());
       else if (this.#githubHolders === 1) this.reconnect();

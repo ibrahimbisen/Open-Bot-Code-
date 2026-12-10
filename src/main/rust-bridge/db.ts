@@ -2,11 +2,11 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import type {
   AgentDatabaseHostMessage,
   AgentDatabaseHostProcess,
 } from "../../backend/agent-data/agent-database-protocol";
+import { onJsonLines } from "./json-lines";
 
 /** Off by default. Set CODEBOT_RUST_DB=1 to run the shared-data host as the Rust binary `codebot-db-host`. */
 export function rustDatabaseHostEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -40,7 +40,8 @@ export function spawnRustAgentDatabaseHost(binary = resolveRustDatabaseHostBinar
     output = (output + chunk.toString()).slice(-OUTPUT_TAIL_CHARS);
   });
   child.stdin.on("error", () => {});
-  createInterface({ input: child.stdout }).on("line", (line) => {
+  // Not node:readline: it also ends a line at U+2028/U+2029, which serde_json writes raw (a stored row's text).
+  onJsonLines(child.stdout, (line) => {
     let message: AgentDatabaseHostMessage;
     try {
       message = JSON.parse(line);

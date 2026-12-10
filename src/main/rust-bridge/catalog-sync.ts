@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 import { RustBridgeBusyError, RustBridgeRpcError, RustBridgeTimeoutError, RustBridgeUnavailableError } from "./client";
+import { JSON_LINES_WORKER_SOURCE } from "./json-lines";
 
 const BUFFER_BYTES = 16 * 1024 * 1024;
 const HEADER_BYTES = 16;
@@ -14,7 +15,8 @@ const STOPPED = 2;
 const WORKER_SOURCE = `
 const { parentPort, workerData } = require("node:worker_threads");
 const { spawn } = require("node:child_process");
-const { createInterface } = require("node:readline");
+// Lines end at "\\n" only (node:readline would also end one at U+2028/U+2029, which serde_json writes raw).
+${JSON_LINES_WORKER_SOURCE}
 const control = new Int32Array(workerData.shared, 0, 3);
 const data = new Uint8Array(workerData.shared, ${HEADER_BYTES});
 function setState(state) {
@@ -35,7 +37,7 @@ let waiting = null;
 let dead = null;
 const child = spawn(workerData.binary, [], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true, env: process.env });
 child.stdin.on("error", () => {});
-createInterface({ input: child.stdout }).on("line", (line) => {
+onJsonLines(child.stdout, (line) => {
   let message;
   try { message = JSON.parse(line); } catch { return; }
   if (message.event === "$/ready") { if (!dead) setState(${READY}); return; }

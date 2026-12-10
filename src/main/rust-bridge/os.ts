@@ -1,7 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
+import { onJsonLines } from "./json-lines";
 
 /** Off by default. Set CODEBOT_RUST_OS=1 to route OS services (secrets, notifications, idle, launcher, resource) to `codebot-os-host`. */
 export function rustOsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -15,7 +15,9 @@ export function resolveOsHostBinary(env: NodeJS.ProcessEnv = process.env): strin
   const resources = (process as { resourcesPath?: string }).resourcesPath;
   const candidates = [
     ...(resources ? [join(resources, "bin", name)] : []),
-    ...(env.CARGO_TARGET_DIR ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)] : []),
+    ...(env.CARGO_TARGET_DIR
+      ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)]
+      : []),
     join(process.cwd(), "target", "release", name),
     join(process.cwd(), "target", "debug", name),
   ];
@@ -79,7 +81,8 @@ export class RustOsHost {
     this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     this.#child.stdin.on("error", () => {});
     this.#child.stderr.on("data", () => {});
-    createInterface({ input: this.#child.stdout }).on("line", (line) => {
+    // Not node:readline: it also ends a line at U+2028/U+2029, which serde_json writes raw (a process command line).
+    onJsonLines(this.#child.stdout, (line) => {
       let message: Reply & { event?: string; payload?: OsLauncherEvent };
       try {
         message = JSON.parse(line);

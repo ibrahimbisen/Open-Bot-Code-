@@ -211,6 +211,12 @@ interface Hold {
  * calls, the Discord ones and the reconnects wait for the answers of the holds sent before them (the core runs
  * requests in parallel). A reconnect also closes the socket at once there: until the core answered it (with the
  * state after it), the webhook and GitHub routes are not ready.
+ *
+ * The time without GitHub events: the core's ingress tells the app's handler how long its GitHub route was down
+ * (`ingressGithubOffline`), from the time its socket lost it. A core that restarts forgets that time, and so does one
+ * that never had it (the app's own socket lost the route before it handed its holds over): this ingress keeps the
+ * time the route went down (from the core's events, or when the core's ingress closes) while GitHub is held, and
+ * hands it to the core's ingress with the GitHub holds (`lostAt`), which tells the handler once its route is ready.
  */
 export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
   let snapshot = CLOSED;
@@ -235,6 +241,9 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
   let acquired: Promise<void> = Promise.resolve();
   /** The state the listeners heard last. */
   let reported: IngressState = CLOSED.state;
+  /** Since when the GitHub route is down while held (ms since the epoch); the core's ingress tells the handler. */
+  let githubLostAt: number | null = null;
+  const githubHeld = () => [...holds].some((hold) => hold.kind === "github");
 
   const ids = (value: readonly string[] | null) => (value ? new Set(value) : null);
 
@@ -248,6 +257,8 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
 
   /** Keeps a snapshot and tells the listeners what changed, in the order the TypeScript ingress did. */
   const take = (next: Snapshot, change: string) => {
+    if (next.githubReady) githubLostAt = null;
+    else if (snapshot.githubReady && githubHeld()) githubLostAt ??= Date.now();
     snapshot = next;
     if (change === "ready") {
       for (const listener of [...linkedListeners.slack]) listener(ids(next.slackRoutes));
@@ -279,7 +290,12 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
     hold.id = null;
     pending += 1;
     report();
-    const what = hold.kind === "webhooks" || hold.kind === "github" ? { route: hold.kind } : { platform: hold.kind };
+    const what =
+      hold.kind === "github"
+        ? { route: "github", ...(githubLostAt === null ? {} : { lostAt: githubLostAt }) }
+        : hold.kind === "webhooks"
+          ? { route: "webhooks" }
+          : { platform: hold.kind };
     const answered = request<unknown>("messaging:service.ingressAcquire", what).then(
       (answer) => {
         if (at !== generation) return;
@@ -340,6 +356,8 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
       if (hold.released) return;
       hold.released = true;
       holds.delete(hold);
+      // As the TypeScript ingress: with the last GitHub hold, the time without GitHub is not anyone's any more.
+      if (kind === "github" && !githubHeld()) githubLostAt = null;
       if (hold.id !== null) release(hold.id);
     };
   };
@@ -350,7 +368,11 @@ export function rustRelayIngress(request: RelayRequest): RustRelayIngress {
   const ingress: RustRelayIngress = {
     acquire: (platform) => acquire(platform),
     acquireWebhooks: () => acquire("webhooks"),
-    acquireGitHub: () => acquire("github"),
+    acquireGitHub(lostAt) {
+      if (typeof lostAt === "number") githubLostAt = githubLostAt === null ? lostAt : Math.min(githubLostAt, lostAt);
+      return acquire("github");
+    },
+    githubLostSince: () => githubLostAt ?? (snapshot.githubReady && githubHeld() ? Date.now() : null),
     webhookReady: () => settled() && snapshot.webhookReady,
     githubReady: () => settled() && snapshot.githubReady,
     state: () => reported,

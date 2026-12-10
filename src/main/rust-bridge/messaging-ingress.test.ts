@@ -386,7 +386,9 @@ describe("rustRelayIngress", () => {
     // An answer older than the events that came meanwhile changes nothing.
     ingress.reconnect();
     ingress.apply({ type: "ingress", change: "state", version: 10, snapshot: ready });
-    await vi.waitFor(() => expect(core.methods().filter((m) => m === "messaging:service.ingressReconnect")).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(core.methods().filter((m) => m === "messaging:service.ingressReconnect")).toHaveLength(2),
+    );
     await settle();
     expect(ingress.state()).toBe("online");
     expect([ingress.webhookReady(), ingress.githubReady()]).toEqual([true, true]);

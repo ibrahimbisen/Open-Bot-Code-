@@ -68,7 +68,7 @@ describe("renderer permissions", () => {
       canRequestRendererPermission(
         "fullscreen",
         { requestingUrl: "codebot-app://app/index.html", isMainFrame: true },
-        developmentUrl,
+        "",
       ),
     ).toBe(true);
     expect(

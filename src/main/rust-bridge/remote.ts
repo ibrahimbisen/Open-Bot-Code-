@@ -1,7 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
+import { onJsonLines } from "./json-lines";
 
 /** Off by default. Set CODEBOT_RUST_REMOTE=1 to route Computer Use and remote desktop launching to `codebot-remote-host`. */
 export function rustRemoteEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -179,7 +179,8 @@ export class RustRemoteHost {
     this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     this.#child.stdin.on("error", () => {});
     this.#child.stderr.on("data", () => {});
-    createInterface({ input: this.#child.stdout }).on("line", (line) => {
+    // Not node:readline: it also ends a line at U+2028/U+2029, which serde_json writes raw (a window title, a path).
+    onJsonLines(this.#child.stdout, (line) => {
       let message: Reply & { event?: string; payload?: RemoteProcessEvent };
       try {
         message = JSON.parse(line);
