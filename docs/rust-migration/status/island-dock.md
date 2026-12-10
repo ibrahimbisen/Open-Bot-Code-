@@ -152,6 +152,7 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 | Page and hover controls (two web views) | one web view: page plus a 30 pt controls layer (`surface.ts`) | done (`pip-hover.png`: dock and close buttons) |
 | Hover poll 150 ms toggles `browser-pip-window-hover` | same | done (unit) |
 | `open`, `close`, `dock`, `hide`, `browser:picture-in-picture-event` (bounds, docked, hidden) | same | done (unit, run) |
+| `browser.setPictureInPictureWindow(window)` on open, `null` on close, dock, hide and `closed` | `Host::set_picture_in_picture_target` -> `browser::set_picture_in_picture_window` | done (unit `the_browser_page_follows_the_window`) |
 | Live view (`view=live`, `clipboard=1`) | same query | done (unit) |
 
 ### Windows and Linux
@@ -165,6 +166,8 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 | Windows/Linux `setShape` | `SetWindowRgn` / XFixes `ShapeInput` | compiled |
 | Linux X11: `type: "dock"` (`splash` for the dock on Hyprland), focusable then not, `setVisibleOnAllWorkspaces` on show, `forceActivateX11Window` | `linux.rs` (GDK type hint, stick, `_NET_ACTIVE_WINDOW` source 2) | compiled (see Gaps) |
 | Linux Wayland: no island and dock (`dynamicIslandUnavailable`); XWayland markers restart under X11 | `window_kind() = None`; markers and `GDK_BACKEND=x11` before GTK starts | compiled (see Gaps) |
+| `aboveAppsScreenSupport` in `app:get-info` (`no-compositor` on X11 without a compositing manager outside XWayland, `restart` for a packaged Wayland app with an X display, else `unsupported`) | `overlays::above_apps_support` (`above_apps_support_from`, `linux::x11_compositor_running`: owner of `_NET_WM_CM_S<screen>`, asked once) | done (unit, every Electron case); Linux compiled |
+| `setAboveAppsXWayland`: `restart` writes the marker, relaunches and quits; else `keepAboveAppsXWayland` (marker only on XWayland) | `linux::set_xwayland(.., support)`, `restart_on_xwayland` (`Life::request_relaunch` + `lifecycle::quit`) | compiled (see Gaps: the default data folder) |
 
 ## Memory: windows made when needed, closed when not
 
@@ -257,6 +260,11 @@ the wait is over (120 s in the app).
   text comes from the catalog key, test `the_texts_are_the_catalog_texts`).
 - Picture in Picture follows the system light or dark appearance, not a custom app theme palette.
 - Renderer crash reopen: macOS only (Tauri has no web process event on Windows and Linux).
+- Linux `restart` (XWayland): the marker is read at start only from `CODEBOT_USER_DATA` (`main.rs` passes nothing
+  else to `before_start`). A packaged app without it keeps its data in Tauri's `app_data_dir`, so its relaunch comes
+  back on Wayland until CORE3 passes that folder (request in `integration-health.md`, 2026-12-10 04:00).
+- Picture in Picture of a remote server's browser (`view=live`): the shell has no remote route yet, so `open` always
+  opens the local page.
 - Windows and Linux: compiled and clippy-checked, not run. Linux under Wayland has no island or dock (as Electron);
   under X11 the window types and input shapes are untested on a real desktop.
 - A reclaimed window costs one page load the next time it shows (a few hundred ms in a debug build).

@@ -132,6 +132,63 @@ fn window_kind() -> Option<WindowKind> {
     }
 }
 
+/// The facts of `aboveAppsScreenSupport` (Linux): the windows of the app are X11 windows (`usesX11Windows`), the
+/// session is a Wayland one (`onXWayland` with X11 windows), the app is packaged, the session has an X display for
+/// XWayland, and GTK picked Wayland by itself (`chromiumChoosesWayland`: `GDK_BACKEND` was not set by the user).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub struct AboveAppsFacts {
+    pub x11: bool,
+    pub wayland_session: bool,
+    pub packaged: bool,
+    pub x_display: bool,
+    pub backend_chosen_by_gtk: bool,
+}
+
+/// `aboveAppsScreenSupport`: what the island and dock settings say about the windows above other apps on Linux.
+/// `None` when they work. With X11 windows: `no-compositor` when no compositing manager runs (outside XWayland), as
+/// the transparent windows would be black. With Wayland windows: `restart` when a start on XWayland gives them (a
+/// packaged app with an X display that GTK did not pick by itself), else `unsupported`. `compositor` is asked only when
+/// needed.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn above_apps_support_from(facts: AboveAppsFacts, compositor: impl FnOnce() -> bool) -> Option<&'static str> {
+    if facts.x11 {
+        return if facts.wayland_session || compositor() { None } else { Some("no-compositor") };
+    }
+    if facts.packaged && facts.x_display && facts.backend_chosen_by_gtk { Some("restart") } else { Some("unsupported") }
+}
+
+/// `aboveAppsSupport` of `app:get-info` for this system: Linux only.
+pub fn above_apps_support() -> Option<&'static str> {
+    #[cfg(target_os = "linux")]
+    {
+        let set = |name: &str| std::env::var_os(name).is_some_and(|value| !value.is_empty());
+        let facts = AboveAppsFacts {
+            x11: linux::x11_session(),
+            wayland_session: set("WAYLAND_DISPLAY") || std::env::var("XDG_SESSION_TYPE").is_ok_and(|value| value == "wayland"),
+            packaged: crate::features::packaged(),
+            x_display: set("DISPLAY"),
+            backend_chosen_by_gtk: !set("GDK_BACKEND"),
+        };
+        above_apps_support_from(facts, linux::x11_compositor_running)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+/// `setAboveAppsXWayland` with `restart`: `relaunchApp(app, process.argv.slice(1))` and `app.quit()`. The marker file
+/// makes the next start use XWayland (`before_start`).
+#[cfg(target_os = "linux")]
+fn restart_on_xwayland(app: &AppHandle, feature: &str) {
+    tracing::info!("The {feature} shows above other apps, so CodeBot starts again on XWayland.");
+    if let Some(early) = app.try_state::<crate::features::Early>() {
+        early.life.request_relaunch(std::env::args().skip(1).collect());
+    }
+    crate::features::lifecycle::quit(app, "quit");
+}
+
 /// `readAppVariant`: `CODEBOT_APP_VARIANT`, else `dev` for a debug build and `production` for a release build.
 fn app_variant() -> String {
     match std::env::var("CODEBOT_APP_VARIANT") {
@@ -221,7 +278,7 @@ impl Controllers {
                     tracing::warn!(%error, "The Dynamic Island did not turn off.");
                 }
                 #[cfg(target_os = "linux")]
-                let _ = linux::set_xwayland(&self.user_data, "dynamic-island", false);
+                let _ = linux::set_xwayland(&self.user_data, "dynamic-island", false, None);
             }
             Event::Timer(timer) => self.timer(host, timer),
         }
@@ -277,6 +334,8 @@ pub struct Overlays {
     state: Mutex<State>,
     jobs: Mutex<VecDeque<Job>>,
     in_flight: Mutex<Waiters>,
+    /// The thread of the event loop ([`setup`] runs there).
+    main_thread: std::thread::ThreadId,
 }
 
 /// Runs a window event on the main thread (no-op while the overlays are off).
@@ -305,6 +364,9 @@ fn reclaim_ms_for_test() -> Option<u64> {
 /// Starts the overlays when the flag is on: reads the island preference (the same file as the Electron app) and opens
 /// the islands. Called once from the shell's `setup`.
 pub fn setup(app: &AppHandle, user_data: PathBuf) {
+    // GTK's backend, asked here on the main thread, so that IPC threads (`app:get-info`) read the same answer.
+    #[cfg(target_os = "linux")]
+    linux::x11_session();
     if !enabled() {
         return;
     }
@@ -341,6 +403,7 @@ pub fn setup(app: &AppHandle, user_data: PathBuf) {
         }),
         jobs: Mutex::new(VecDeque::new()),
         in_flight: Mutex::new(HashMap::new()),
+        main_thread: std::thread::current().id(),
     });
     app.manage(Arc::clone(&overlays));
     overlays.run(Box::new(|controllers, host| {
@@ -349,15 +412,33 @@ pub fn setup(app: &AppHandle, user_data: PathBuf) {
     }));
 }
 
-/// The shell is quitting: the windows close (teardown of the Electron controllers).
+/// The longest wait of [`shutdown`] off the main thread for the windows to close.
+const SHUTDOWN_WAIT: Duration = Duration::from_secs(3);
+
+/// The shell is quitting: the windows close (teardown of the Electron controllers) and the native state of the
+/// windows goes (the pointer forwarding, which keeps its windows alive). When this returns, the overlay windows are
+/// destroyed, so that the test mode can remove the web data store (`web_data::drop_store`): on the main thread at
+/// once, from another thread after the main thread has run the job (at most [`SHUTDOWN_WAIT`]).
 pub fn shutdown(app: &AppHandle) {
-    if let Some(overlays) = app.try_state::<Arc<Overlays>>() {
-        Arc::clone(overlays.inner()).run(Box::new(|controllers, host| {
-            controllers.pip.close(host);
-            controllers.browser_dock.destroy(host);
-            controllers.dock.destroy(host);
-            controllers.island.destroy(host);
-        }));
+    let Some(overlays) = app.try_state::<Arc<Overlays>>() else { return };
+    let overlays = Arc::clone(overlays.inner());
+    let (done, finished) = std::sync::mpsc::channel::<()>();
+    let job: Job = Box::new(move |controllers, host| {
+        controllers.pip.close(host);
+        controllers.browser_dock.destroy(host);
+        controllers.dock.destroy(host);
+        controllers.island.destroy(host);
+        host.release_native();
+        let _ = done.send(());
+    });
+    if std::thread::current().id() == overlays.main_thread {
+        overlays.jobs.lock().unwrap_or_else(|error| error.into_inner()).push_back(job);
+        overlays.drain();
+        return;
+    }
+    overlays.run(job);
+    if finished.recv_timeout(SHUTDOWN_WAIT).is_err() {
+        tracing::warn!("The overlay windows did not close in time for the quit.");
     }
 }
 
@@ -529,7 +610,7 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
                 let effect = match (saved.enabled, was_enabled) {
                     (true, true) => Ok(()),
                     (true, false) => linux::keep_xwayland(&overlays.user_data, "dynamic-island"),
-                    (false, _) => linux::set_xwayland(&overlays.user_data, "dynamic-island", false),
+                    (false, _) => linux::set_xwayland(&overlays.user_data, "dynamic-island", false, None).map(|_| ()),
                 };
                 if let Err(error) = effect {
                     tracing::warn!(%error, "Dynamic Island XWayland marker");
@@ -563,11 +644,11 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
                 .await?
         }
         "dynamic-island:perform-action" => {
-            let action = contract::island_action(&input)?;
             let from_island = overlays.ask(move |controllers, _| controllers.island.is_island(&sender)).await?;
             if !from_island {
                 return Err(rejected_island(island_name));
             }
+            let action = contract::island_action(&input)?;
             if action.critical() {
                 return overlays.island_critical(action).await.map(null);
             }
@@ -597,24 +678,24 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
                 .await?
         }
         "dynamic-island:set-interactive" => {
-            let state = contract::island_interactive(&input)?;
             overlays
                 .ask(move |controllers, host| {
                     if !controllers.island.is_island(&sender) {
                         return Err(rejected_island(island_name));
                     }
+                    let state = contract::island_interactive(&input)?;
                     controllers.island.set_interactive(host, &sender, state);
                     Ok(Value::Null)
                 })
                 .await?
         }
         "dynamic-island:set-input-region" => {
-            let rects = contract::input_region(&input, "Dynamic Island")?;
             overlays
                 .ask(move |controllers, host| {
                     if !controllers.island.is_island(&sender) {
                         return Err(rejected_island(island_name));
                     }
+                    let rects = contract::input_region(&input, "Dynamic Island")?;
                     controllers.island.set_input_region(host, &sender, rects);
                     Ok(Value::Null)
                 })
@@ -627,7 +708,12 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
             }
             let enabled = contract::xwayland(&input, if island { "Dynamic Island" } else { "Agent dock" })?;
             #[cfg(target_os = "linux")]
-            linux::set_xwayland(&overlays.user_data, if island { "dynamic-island" } else { "agent-dock" }, enabled)?;
+            {
+                let feature = if island { "dynamic-island" } else { "agent-dock" };
+                if linux::set_xwayland(&overlays.user_data, feature, enabled, above_apps_support())? {
+                    restart_on_xwayland(app, feature);
+                }
+            }
             let _ = enabled;
             Ok(Value::Null)
         }
@@ -651,32 +737,40 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
                 .await?
         }
         "agent-dock:perform-action" => {
-            let action = contract::dock_action(&input)?;
             let check = sender.clone();
             if !overlays.ask(move |controllers, _| controllers.dock.is_dock(&check)).await? {
                 return Err(rejected_dock(dock_name));
             }
+            let action = contract::dock_action(&input)?;
             if matches!(action.kind.as_str(), "send" | "start-thread") {
                 return overlays.dock_send(action).await.map(null);
             }
             overlays.ask(move |controllers, host| controllers.dock.route_action(host, &sender, &action)).await?.map(null)
         }
         "agent-dock:set-interactive" => {
-            let state = contract::dock_interactive(&input)?;
-            dock_call(&overlays, sender, move |controllers, host, label| controllers.dock.set_interactive(host, label, state)).await
+            dock_call(&overlays, sender, input, contract::dock_interactive, |controllers, host, label, state| {
+                controllers.dock.set_interactive(host, label, state);
+            })
+            .await
         }
         "agent-dock:set-input-region" => {
-            let rects = contract::input_region(&input, "Agent dock")?;
-            dock_call(&overlays, sender, move |controllers, host, label| controllers.dock.set_input_region(host, label, rects))
-                .await
+            let parse = |input: &Value| contract::input_region(input, "Agent dock");
+            dock_call(&overlays, sender, input, parse, |controllers, host, label, rects| {
+                controllers.dock.set_input_region(host, label, rects);
+            })
+            .await
         }
         "agent-dock:set-extent" => {
-            let extent = contract::dock_extent(&input)?;
-            dock_call(&overlays, sender, move |controllers, host, label| controllers.dock.set_extent(host, label, extent)).await
+            dock_call(&overlays, sender, input, contract::dock_extent, |controllers, host, label, extent| {
+                controllers.dock.set_extent(host, label, extent);
+            })
+            .await
         }
         "agent-dock:drag" => {
-            let phase = contract::drag_phase(&input)?;
-            dock_call(&overlays, sender, move |controllers, host, label| controllers.dock.drag(host, label, phase)).await
+            dock_call(&overlays, sender, input, contract::drag_phase, |controllers, host, label, phase| {
+                controllers.dock.drag(host, label, phase);
+            })
+            .await
         }
         "agent-dock:list-displays" => {
             if !from_main {
@@ -795,17 +889,21 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
     }
 }
 
-async fn dock_call(
+/// A call of the dock window on its own window: the sender is checked first, then the input (`authorizedHandler`).
+async fn dock_call<T>(
     overlays: &Arc<Overlays>,
     sender: String,
-    job: impl FnOnce(&mut Controllers, &TauriHost<'_>, &str) + Send + 'static,
+    input: Value,
+    parse: impl FnOnce(&Value) -> Result<T, String> + Send + 'static,
+    job: impl FnOnce(&mut Controllers, &TauriHost<'_>, &str, T) + Send + 'static,
 ) -> Result<Value, String> {
     overlays
         .ask(move |controllers, host| {
             if !controllers.dock.is_dock(&sender) {
                 return Err(rejected_dock("agent dock window"));
             }
-            job(controllers, host, &sender);
+            let value = parse(&input)?;
+            job(controllers, host, &sender, value);
             Ok(Value::Null)
         })
         .await?
@@ -860,6 +958,38 @@ mod tests {
         ] {
             assert!(CHANNELS.contains(&channel), "{channel}");
         }
+    }
+
+    /// `aboveAppsScreenSupport` (src/main/linux-wayland-output.ts), case by case.
+    #[test]
+    fn the_above_apps_support_follows_the_electron_rules() {
+        let x11 = AboveAppsFacts { x11: true, wayland_session: false, packaged: true, x_display: true, backend_chosen_by_gtk: true };
+        assert_eq!(above_apps_support_from(x11, || true), None, "X11 with a compositor");
+        assert_eq!(above_apps_support_from(x11, || false), Some("no-compositor"), "X11 without a compositor");
+        let xwayland = AboveAppsFacts { wayland_session: true, ..x11 };
+        assert_eq!(
+            above_apps_support_from(xwayland, || panic!("XWayland always composites: not asked")),
+            None,
+            "XWayland"
+        );
+        let wayland = AboveAppsFacts { x11: false, wayland_session: true, ..x11 };
+        assert_eq!(above_apps_support_from(wayland, || panic!("not asked")), Some("restart"));
+        assert_eq!(above_apps_support_from(AboveAppsFacts { packaged: false, ..wayland }, || true), Some("unsupported"));
+        assert_eq!(above_apps_support_from(AboveAppsFacts { x_display: false, ..wayland }, || true), Some("unsupported"));
+        assert_eq!(
+            above_apps_support_from(AboveAppsFacts { backend_chosen_by_gtk: false, ..wayland }, || true),
+            Some("unsupported"),
+            "the user forced Wayland (Electron: an --ozone-platform argument)"
+        );
+        if !cfg!(target_os = "linux") {
+            assert_eq!(above_apps_support(), None);
+        }
+        // The values are those of the contract (`AboveAppsSupport`).
+        let contract = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/contracts/src/ipc-agent-dock.ts")).unwrap();
+        assert!(contract.contains(r#"export type AboveAppsSupport = "restart" | "unsupported" | "no-compositor";"#));
+        let electron = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/main/linux-wayland-output.ts")).unwrap();
+        assert!(electron.contains(r#"if (usesX11Windows()) return onXWayland() || x11CompositorRunning() ? undefined : "no-compositor";"#));
+        assert!(electron.contains(r#"return app.isPackaged && process.env.DISPLAY && chromiumChoosesWayland() ? "restart" : "unsupported";"#));
     }
 
     #[test]

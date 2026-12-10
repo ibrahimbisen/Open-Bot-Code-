@@ -102,6 +102,8 @@ pub trait Host {
     fn follow_main_window(&self, label: &str);
     fn haptic(&self);
     fn schedule(&self, delay_ms: u64, timer: Timer);
+    /// `browser.setPictureInPictureWindow`: the browser's page shows in this Picture in Picture window, or in none.
+    fn set_picture_in_picture_target(&self, label: Option<&str>);
 }
 
 pub const MAIN_LABEL: &str = "main";
@@ -312,6 +314,9 @@ pub mod fake {
         }
         fn schedule(&self, delay_ms: u64, timer: Timer) {
             self.timers.borrow_mut().push((delay_ms, timer));
+        }
+        fn set_picture_in_picture_target(&self, label: Option<&str>) {
+            self.log.borrow_mut().push(format!("pip-target {}", label.unwrap_or("none")));
         }
     }
 }

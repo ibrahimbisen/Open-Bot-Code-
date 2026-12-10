@@ -34,6 +34,7 @@ pub struct HostData {
     loaded: HashSet<String>,
     followed: HashSet<String>,
     surfaces: HashMap<String, Surface>,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     last_haptic: Option<Instant>,
     gate: PointerGate,
     gate_polling: bool,
@@ -61,6 +62,7 @@ impl HostData {
 pub struct TauriHost<'a> {
     pub app: &'a AppHandle,
     pub data: &'a RefCell<HostData>,
+    #[cfg_attr(windows, allow(dead_code))]
     pub kind: Option<WindowKind>,
 }
 
@@ -87,6 +89,12 @@ pub fn trusted_url(url: &tauri::Url) -> bool {
 }
 
 impl TauriHost<'_> {
+    /// The quit ([`super::shutdown`]): the native state that keeps windows alive goes.
+    pub fn release_native(&self) {
+        #[cfg(target_os = "macos")]
+        super::macos::release_all();
+    }
+
     fn window(&self, label: &str) -> Option<WebviewWindow> {
         self.app.get_webview_window(label)
     }
@@ -428,6 +436,10 @@ impl Host for TauriHost<'_> {
             follow_appearance(self.app, &window, &spec.label);
         }
         Ok(())
+    }
+
+    fn set_picture_in_picture_target(&self, label: Option<&str>) {
+        crate::browser::set_picture_in_picture_window(self.app, label);
     }
 
     fn close(&self, label: &str) {

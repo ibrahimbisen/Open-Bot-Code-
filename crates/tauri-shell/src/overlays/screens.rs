@@ -116,6 +116,7 @@ pub fn signature(displays: &[Display]) -> String {
 }
 
 /// Built-in panels on Linux: the connector names of laptop panels (Electron's `IsInternalDisplay` on X11).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn linux_internal_name(name: &str) -> bool {
     ["eDP", "LVDS", "DSI"].iter().any(|prefix| name.starts_with(prefix))
 }

@@ -10,7 +10,8 @@
 //!   always use the GPU; WebKitGTK does not when `WEBKIT_DISABLE_COMPOSITING_MODE` or `LIBGL_ALWAYS_SOFTWARE` is set.
 //! - `hourCycle` (macOS): `AppleICUForce24HourTime` gives `h23`, else `AppleICUForce12HourTime` gives `h12`
 //!   (`systemHourCycle`).
-//! - `aboveAppsSupport` (Linux): `aboveAppsScreenSupport` is not ported yet (`overlays`), so it is not given.
+//! - `aboveAppsSupport` (Linux): `aboveAppsScreenSupport` (`overlays::above_apps_support`): `no-compositor` for X11
+//!   without a compositing manager, `restart` or `unsupported` for Wayland windows.
 //! - `dynamicIslandUnavailable`: the island windows are turned off with `CODEBOT_TAURI_OVERLAYS=0` or the system has
 //!   no window kind above other apps.
 use serde_json::{Value, json};
@@ -109,7 +110,7 @@ pub fn facts(app: &AppHandle) -> Result<Facts, String> {
         variant: crate::features::app_variant(),
         software_rendering: software_rendering(std::env::consts::OS, |name| std::env::var(name).ok()),
         hour_cycle: system_hour_cycle(),
-        above_apps_support: None,
+        above_apps_support: crate::overlays::above_apps_support(),
         dynamic_island_available: crate::overlays::island_available(),
     })
 }

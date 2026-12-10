@@ -7,6 +7,7 @@
 #![allow(unsafe_code)]
 
 use std::path::Path;
+use std::sync::OnceLock;
 
 use gtk::glib::object::Cast;
 use gtk::prelude::{GtkWindowExt, WidgetExt};
@@ -20,9 +21,62 @@ const SHAPE_INPUT: i32 = 2;
 const EWMH_SOURCE_PAGER_OR_TOOL: i64 = 2;
 const XWAYLAND_FILES: [(&str, &str); 2] = [("agent-dock", "agent-dock-xwayland"), ("dynamic-island", "dynamic-island-xwayland")];
 
-/// `usesX11Windows`: GTK runs on X11 (also XWayland).
+static X11_SESSION: OnceLock<bool> = OnceLock::new();
+
+/// `usesX11Windows`: GTK runs on X11 (also XWayland). GDK answers on the main thread once GTK has started (the shell's
+/// `setup` asks there first); before that, or on another thread (an IPC call), GTK's own backend choice is read from
+/// the environment ([`x11_backend_from_env`]).
 pub fn x11_session() -> bool {
-    gtk::gdk::Display::default().is_some_and(|display| display.downcast::<gdkx11::X11Display>().is_ok())
+    if let Some(x11) = X11_SESSION.get() {
+        return *x11;
+    }
+    if !gtk::is_initialized_main_thread() {
+        return x11_backend_from_env(&|name| std::env::var(name).ok());
+    }
+    let x11 = gtk::gdk::Display::default().is_some_and(|display| display.downcast::<gdkx11::X11Display>().is_ok());
+    *X11_SESSION.get_or_init(|| x11)
+}
+
+/// GTK's backend choice: the first backend of `GDK_BACKEND`, else Wayland when the session has a Wayland display,
+/// else X11 when it has an X display.
+pub fn x11_backend_from_env(variable: &dyn Fn(&str) -> Option<String>) -> bool {
+    let set = |name: &str| variable(name).is_some_and(|value| !value.trim().is_empty());
+    match variable("GDK_BACKEND").as_deref().map(|value| value.split(',').next().unwrap_or("").trim().to_ascii_lowercase()) {
+        Some(backend) if backend == "x11" => true,
+        Some(backend) if !backend.is_empty() && backend != "*" => false,
+        _ => !set("WAYLAND_DISPLAY") && set("DISPLAY"),
+    }
+}
+
+/// `x11CompositorRunning`: a compositing manager owns `_NET_WM_CM_S<screen>`. Asked once; yes when X11 cannot be
+/// asked (as Electron).
+pub fn x11_compositor_running() -> bool {
+    static RUNNING: OnceLock<bool> = OnceLock::new();
+    *RUNNING.get_or_init(ask_x11_for_compositor)
+}
+
+fn ask_x11_for_compositor() -> bool {
+    let Ok(xlib) = Xlib::open() else {
+        tracing::warn!("Unable to load Xlib for the dock windows.");
+        return true;
+    };
+    // SAFETY: an own connection to the default X display, closed before the return.
+    unsafe {
+        let display = (xlib.XOpenDisplay)(std::ptr::null());
+        if display.is_null() {
+            return true;
+        }
+        let screen = (xlib.XDefaultScreen)(display);
+        let owner = match std::ffi::CString::new(format!("_NET_WM_CM_S{screen}")) {
+            Ok(name) => {
+                let selection = (xlib.XInternAtom)(display, name.as_ptr(), 0);
+                (xlib.XGetSelectionOwner)(display, selection) != 0
+            }
+            Err(_) => true,
+        };
+        (xlib.XCloseDisplay)(display);
+        owner
+    }
 }
 
 fn x11_parts(window: &gtk::ApplicationWindow) -> Option<(*mut xlib::Display, xlib::Window)> {
@@ -123,25 +177,32 @@ fn on_wayland() -> bool {
         || std::env::var("XDG_SESSION_TYPE").is_ok_and(|value| value == "wayland")
 }
 
-/// `setAboveAppsXWayland`: the marker file of the feature. On Wayland with XWayland the change applies at the next
-/// start ([`prefer_x11_for_overlays`]).
-pub fn set_xwayland(user_data: &Path, feature: &str, enabled: bool) -> Result<(), String> {
-    let Some(file) = xwayland_file(user_data, feature) else { return Ok(()) };
+/// `onXWayland`: X11 windows in a Wayland session.
+pub fn on_xwayland() -> bool {
+    x11_session() && on_wayland()
+}
+
+/// `setAboveAppsXWayland`: off removes the marker file of the feature. On writes it and answers true when the app
+/// must start again on XWayland (`aboveAppsScreenSupport() === "restart"`); else it only keeps the marker while the app
+/// already runs on XWayland ([`keep_xwayland`]).
+pub fn set_xwayland(user_data: &Path, feature: &str, enabled: bool, support: Option<&str>) -> Result<bool, String> {
+    let Some(file) = xwayland_file(user_data, feature) else { return Ok(false) };
     if !enabled {
         return match std::fs::remove_file(&file) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.to_string()),
-            _ => Ok(()),
+            _ => Ok(false),
         };
     }
-    if !on_wayland() && !x11_session() {
-        return Ok(());
+    if support != Some("restart") {
+        return keep_xwayland(user_data, feature).map(|()| false);
     }
-    std::fs::write(&file, b"").map_err(|error| error.to_string())
+    std::fs::write(&file, b"").map_err(|error| error.to_string())?;
+    Ok(true)
 }
 
 /// `keepAboveAppsXWayland`: keeps the marker while the app already runs on XWayland.
 pub fn keep_xwayland(user_data: &Path, feature: &str) -> Result<(), String> {
-    if !(on_wayland() && x11_session()) {
+    if !on_xwayland() {
         return Ok(());
     }
     let Some(file) = xwayland_file(user_data, feature) else { return Ok(()) };

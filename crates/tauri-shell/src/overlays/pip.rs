@@ -105,6 +105,7 @@ impl PictureInPicture {
             }
             return Err(error);
         }
+        host.set_picture_in_picture_target(Some(&label));
         Ok(bounds.to_json())
     }
 
@@ -169,6 +170,7 @@ impl PictureInPicture {
         self.stop_hover();
         self.label = None;
         self.loaded = false;
+        host.set_picture_in_picture_target(None);
         if !self.closing {
             self.emit(host, json!({ "type": "hide" }));
         }
@@ -190,6 +192,7 @@ impl PictureInPicture {
         let Some(label) = self.live_label(host) else { return };
         self.closing = true;
         self.stop_hover();
+        host.set_picture_in_picture_target(None);
         host.close(&label);
         self.label = None;
         self.loaded = false;
@@ -199,6 +202,7 @@ impl PictureInPicture {
         if let Some(label) = self.live_label(host) {
             self.closing = true;
             self.stop_hover();
+            host.set_picture_in_picture_target(None);
             host.close(&label);
             self.label = None;
             self.loaded = false;
@@ -332,6 +336,45 @@ mod tests {
             ],
             "close sends nothing; a window closed by the system is hidden"
         );
+    }
+
+    /// `setPictureInPictureWindow`: the window on open, none on close, dock, hide and a close by the system.
+    #[test]
+    fn the_browser_page_follows_the_window() {
+        let host = host();
+        let mut pip = PictureInPicture::new();
+        let targets = |host: &FakeHost| -> Vec<String> {
+            host.log.borrow().iter().filter(|line| line.starts_with("pip-target")).cloned().collect()
+        };
+        pip.open(&host, None, None).unwrap();
+        pip.open(&host, None, None).unwrap();
+        assert_eq!(targets(&host), vec!["pip-target pip-1"], "an open window keeps the target");
+        pip.dock(&host);
+        pip.on_closed(&host, LABEL);
+        pip.open(&host, None, None).unwrap();
+        pip.hide(&host);
+        pip.open(&host, None, None).unwrap();
+        pip.close(&host);
+        pip.open(&host, None, None).unwrap();
+        host.close("pip-4");
+        pip.on_closed(&host, "pip-4");
+        assert_eq!(
+            targets(&host),
+            vec![
+                "pip-target pip-1",
+                "pip-target none",
+                "pip-target pip-2",
+                "pip-target none",
+                "pip-target pip-3",
+                "pip-target none",
+                "pip-target pip-4",
+                "pip-target none",
+            ]
+        );
+        *host.fail_open.borrow_mut() = true;
+        host.log.borrow_mut().clear();
+        assert!(pip.open(&host, None, None).is_err());
+        assert!(targets(&host).is_empty(), "a failed open sets no target");
     }
 
     #[test]

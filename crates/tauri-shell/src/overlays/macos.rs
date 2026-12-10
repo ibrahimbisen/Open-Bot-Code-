@@ -213,6 +213,18 @@ pub fn forget(ns_window: *mut c_void) {
     FORWARDED.with(|targets| targets.borrow_mut().retain(|target| Retained::as_ptr(&target.window).cast::<c_void>() != ns_window.cast_const()));
 }
 
+/// The quit: no window is forwarded to any more (the entries keep their windows alive, and with them the web views
+/// and their data store), and the event monitors go.
+pub fn release_all() {
+    FORWARDED.with(|targets| targets.borrow_mut().clear());
+    KEY_ALLOWED.with(|keys| keys.borrow_mut().clear());
+    for monitor in MONITORS.with(|monitors| std::mem::take(&mut *monitors.borrow_mut())) {
+        // SAFETY: a monitor that `addGlobalMonitorForEventsMatchingMask:` or `addLocalMonitorForEventsMatchingMask:`
+        // gave, removed once.
+        unsafe { NSEvent::removeMonitor(&monitor) };
+    }
+}
+
 fn restore_class(ns_window: *mut c_void) {
     let Some(own) = OWN_CLASS.with(|classes| classes.borrow_mut().remove(&(ns_window as usize))) else { return };
     if main_thread().is_err() {
