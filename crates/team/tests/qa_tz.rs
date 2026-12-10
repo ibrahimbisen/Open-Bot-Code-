@@ -2,7 +2,7 @@
 //! with node 20; Electron 45.3.0 (Node 24.22.2, V8 15.6, ICU 78.2, tzdata 2026e) and Node 24.24 differ from it in the
 //! ECMA-402 offset time zones only: `new Intl.DateTimeFormat("en", { timeZone: "+01:00" })` works there. The team
 //! codecs drop a message time zone the check refuses (`v4_adapter.rs` `message_timezone`) and refuse analytics ranges
-//! ("Invalid analytics time zone.", `ipc.rs`).
+//! ("Invalid analytics time zone.", `ipc.rs`). QA bug #2, fixed during the QA run: these are regression tests now.
 use codebot_team::tz::is_valid_time_zone;
 
 #[test]
