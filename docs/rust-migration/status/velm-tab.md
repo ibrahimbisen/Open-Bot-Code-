@@ -463,13 +463,18 @@ Passes with the variable unset and set.
 0. **Before it can start:** the shell compiles for Windows (CORE3: `crash_note.rs:112` needs `Win32_System_IO`,
    `icons/icon.ico`), and is a GUI program (`windows_subsystem = "windows"`, else a console window opens;
    `win-linux.md` 136). Then clippy `codebot-tauri-shell` for Windows again, which covers the Velm glue.
-1. **Build.**
-   - Velm at `b578528` or later: `scripts/build-web.sh` in Git Bash.
-   - Here: `bun scripts/stage-velm-web.ts --source <velm>/web/dist --require` and `bun scripts/stage-rust-binaries.ts
-     --build --velm-dir <velm> --tauri --require` (`--build` builds every helper and velmd, release profile; without
-     it `--require` fails on any helper not built yet).
-   - Then `cargo tauri build --config tauri.release.conf.json --config tauri.velm.conf.json`, and start with
-     `CODEBOT_VELM=1`.
+1. **Build.** The Windows steps of `rust-shell-package.yml` up to `cargo tauri build` (line 96), with three Velm
+   additions. The Tauri bundle ships no helper from `build/rust-bin`: its only `externalBin` is velmd.
+   - Velm at `b578528` or later: `scripts/build-web.sh` in Git Bash, then `cargo build --release --locked -p velmd`.
+   - Before the Vite build (line 67; `tauri.conf.json` has no `beforeBuildCommand`, so the page must be built
+     first): `bun scripts/stage-velm-web.ts --source <velm>/web/dist --require`.
+   - The voice runtime as the workflow stages it (lines 83-87): the release config bundles
+     `.codebot-build/tauri-resources/voice/`.
+   - `bun scripts/stage-rust-binaries.ts --velmd <velm>/target/release/velmd.exe --tauri` (no `--require`: the
+     other helpers are not built and not bundled), then check that
+     `build/tauri-bin/velmd-x86_64-pc-windows-msvc.exe` exists.
+   - `cargo tauri build --config tauri.release.conf.json --config tauri.velm.conf.json --bundles nsis`, install,
+     and start with `CODEBOT_VELM=1`.
 2. **Start.**
    - No console window, and `velmd.exe` is a child of the app in Task Manager.
    - No Windows Defender Firewall dialog.
