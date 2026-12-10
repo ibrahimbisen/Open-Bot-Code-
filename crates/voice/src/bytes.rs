@@ -1,6 +1,6 @@
-//! `Uint8Array` values over the Tauri JSON bridge. The renderer's `Uint8Array` reaches the core as `{"$bytes":
-//! base64}` (the shim's encoding), or, before that encoding, as the index-keyed object that `JSON.stringify` writes,
-//! or as a number array. Answers carry bytes as `{"$bytes": base64}`.
+//! `Uint8Array` values over the Tauri JSON bridge. The shim (`electron-shim.ts`) sends a renderer `Uint8Array` as
+//! `{"$bytes": base64}` and turns `{"$bytes"}` in an answer back into a `Uint8Array`. Any other value is not a
+//! `Uint8Array`: a number array or an index-keyed object fails `instanceof Uint8Array` in Electron as well.
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
@@ -8,24 +8,12 @@ use serde_json::{Value, json};
 /// The bytes of a `Uint8Array` value, or `None` when the value is not one (`!(value instanceof Uint8Array)`).
 pub fn decode(value: Option<&Value>) -> Option<Vec<u8>> {
     match value? {
-        Value::Object(record) => {
-            if let Some(Value::String(text)) = record.get("$bytes") {
-                return if record.len() == 1 { STANDARD.decode(text).ok() } else { None };
-            }
-            let mut bytes = vec![0u8; record.len()];
-            for (key, entry) in record {
-                let index: usize = key.parse().ok().filter(|index: &usize| index.to_string() == *key)?;
-                *bytes.get_mut(index)? = byte(entry)?;
-            }
-            Some(bytes)
-        }
-        Value::Array(list) => list.iter().map(byte).collect(),
+        Value::Object(record) if record.len() == 1 => match record.get("$bytes") {
+            Some(Value::String(text)) => STANDARD.decode(text).ok(),
+            _ => None,
+        },
         _ => None,
     }
-}
-
-fn byte(value: &Value) -> Option<u8> {
-    value.as_u64().and_then(|number| u8::try_from(number).ok())
 }
 
 /// A `Uint8Array` answer.
@@ -65,14 +53,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_bridge_form_decodes() {
+    fn only_the_shim_form_is_a_uint8array() {
         assert_eq!(decode(Some(&json!({ "$bytes": "AQID" }))), Some(vec![1, 2, 3]));
-        assert_eq!(decode(Some(&json!({ "0": 1, "1": 2, "2": 3 }))), Some(vec![1, 2, 3]));
-        assert_eq!(decode(Some(&json!({ "1": 2, "0": 1 }))), Some(vec![1, 2]));
-        assert_eq!(decode(Some(&json!([1, 2, 3]))), Some(vec![1, 2, 3]));
-        assert_eq!(decode(Some(&json!({ "0": 1, "2": 3 }))), None);
-        assert_eq!(decode(Some(&json!({ "a": 1 }))), None);
-        assert_eq!(decode(Some(&json!([256]))), None);
+        assert_eq!(decode(Some(&json!({ "$bytes": "" }))), Some(vec![]));
+        assert_eq!(decode(Some(&json!({ "$bytes": "AQID", "x": 1 }))), None);
+        assert_eq!(decode(Some(&json!({ "$bytes": "*" }))), None);
+        assert_eq!(decode(Some(&json!({ "0": 1, "1": 2, "2": 3 }))), None);
+        assert_eq!(decode(Some(&json!([1, 2, 3]))), None);
         assert_eq!(decode(Some(&json!("AQID"))), None);
         assert_eq!(decode(None), None);
         assert_eq!(encode(&[1, 2, 3]), json!({ "$bytes": "AQID" }));
