@@ -619,6 +619,11 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:21 `ef3d7313b` (AUTH-B live page previews): the drawn page's policy `PREVIEW_POLICY`
+  (`cloud-sync/src/live/previews.rs:40`) is the same 14 rules as `LIVE_PAGE_PREVIEW_POLICY`
+  (`live-page-preview-page.ts:3`, `connect-src 'none'`, `webrtc 'block'`), sent with the same answer headers
+  (`drawing.rs:116`); `localStorage` is memory only. No shell draws previews yet (`NoViews::draw_preview` fails), so
+  the preview is text or none until the native side lands.
 - 2026-12-10 04:19 `ad118523b` (VOICE tests, test safety): the recorders and `rpc_wire.rs` send every voice host
   (`huggingface.co`, `api.groq.com`, `api.x.ai`, `api.elevenlabs.io`, the only hosts in `crates/voice/src`) to a
   `127.0.0.1` mock; keys are test values with `FakeCipher`; no model is downloaded for real.
