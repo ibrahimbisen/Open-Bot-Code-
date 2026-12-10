@@ -6,6 +6,9 @@
 import { render } from "@solidjs/web";
 
 import { installDropPaths } from "./drop-paths";
+// ISLAND-DOCK: overlay windows (Dynamic Island, agent dock, Picture in Picture) when the shell has them on.
+import { overlayGroups, useOverlayGroups } from "./overlays/groups";
+import { isOverlaySurface, startOverlaySurface } from "./overlays/surface";
 import { installWindowDrag } from "./window-drag";
 
 // requestIdleCallback is guarded in the renderer now (completion-sound.ts), so no polyfill here.
@@ -29,6 +32,8 @@ async function startMock(realExplorer = false) {
   // The renderer reads window.codebot during start-up; the playground replaces this mock with its own.
   const { App } = await import("../../../../src/renderer/src/App");
   const { createMockCodeBot } = await import("../../../../src/renderer/src/preview/mock-codebot");
+  // ISLAND-DOCK: the real island, dock and Picture in Picture groups (null while the shell has them off).
+  const overlays = await overlayGroups();
   let explorer: typeof window.codebot.explorer | undefined;
   if (realExplorer) {
     await import("../../../../src/preload/index");
@@ -37,6 +42,7 @@ async function startMock(realExplorer = false) {
   const createMock: typeof createMockCodeBot = (options) => {
     const mock = createMockCodeBot(options);
     if (explorer) mock.api.explorer = explorer;
+    if (overlays) useOverlayGroups(mock.api, overlays);
     return mock;
   };
   window.codebot = createMock().api;
@@ -45,7 +51,7 @@ async function startMock(realExplorer = false) {
   render(
     () => (
       <WindowBackdropBubbles>
-        <CodeBotPlayground dependencies={realExplorer ? { createMock, renderApp: () => <App /> } : undefined} />
+        <CodeBotPlayground dependencies={realExplorer || overlays ? { createMock, renderApp: () => <App /> } : undefined} />
       </WindowBackdropBubbles>
     ),
     root,
@@ -108,7 +114,10 @@ async function startCompat() {
 }
 
 const starters = { mock: () => startMock(), explorer: () => startMock(true), bridge: startBridge, compat: startCompat } as const;
-(starters[mode as keyof typeof starters] ?? startMock)().catch((e) => {
+// ISLAND-DOCK: `?surface=` pages are overlay windows.
+const surface = params.get("surface");
+const start = isOverlaySurface(surface) ? () => startOverlaySurface(surface, root) : (starters[mode as keyof typeof starters] ?? startMock);
+start().catch((e) => {
   root.innerHTML = `<pre style="color:#f88">${String(e?.stack ?? e)}</pre>`;
   void report("error", { message: String(e?.stack ?? e) });
 });

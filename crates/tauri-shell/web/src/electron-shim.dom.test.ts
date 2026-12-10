@@ -3,23 +3,38 @@ import { normalizeMessage } from "../../../../packages/user-errors/src/reference
 import { ipcRenderer, remoteMethodError } from "./electron-shim";
 
 type EventCallback = (event: { payload: unknown }) => void;
+type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>;
 
 /** The shim subscribes to `codebot://ipc` once per page, so the callback it gave stays valid for every later test. */
 let callback: EventCallback | undefined;
 
-function installTauri(invoke: (cmd: string, args?: unknown) => Promise<unknown>): { emit: (payload: unknown) => void } {
-  const listen = vi.fn((name: string, cb: EventCallback) => {
+/**
+ * Tauri's globals as a webview has them: the API object and the internals with this webview's label. `keep: false` for
+ * a fresh copy of the shim, which must not take the callback of the page's shim away from the other tests.
+ */
+function installTauri(invoke: Invoke, label: string | null = "main", keep = true) {
+  const listen = vi.fn((name: string, cb: EventCallback, _options?: unknown) => {
     expect(name).toBe("codebot://ipc");
-    callback = cb;
+    if (keep) callback = cb;
     return Promise.resolve(() => {});
   });
   Object.assign(window, { __TAURI__: { core: { invoke }, event: { listen } } });
-  return { emit: (payload) => callback?.({ payload }) };
+  if (label !== null) Object.assign(window, { __TAURI_INTERNALS__: { metadata: { currentWebview: { label } } } });
+  return { emit: (payload: unknown) => callback?.({ payload }), listen };
 }
+
+/** A new copy of the shim, which has not subscribed yet. */
+async function freshShim(): Promise<typeof import("./electron-shim")> {
+  vi.resetModules();
+  return import("./electron-shim");
+}
+
+const SAVE = { name: "Plan – Q3 #2.png", mime: "image/png", bytes: new Uint8Array([137, 80, 78, 71]) };
 
 describe("the Electron shim of the Tauri shell", () => {
   afterEach(() => {
     Reflect.deleteProperty(window, "__TAURI__");
+    Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
   });
 
   it("sends every invoke to ipc_invoke with the channel and all arguments", async () => {
@@ -65,6 +80,55 @@ describe("the Electron shim of the Tauri shell", () => {
       ["velm:open-requested", { id: "plan", title: "Plan" }],
       ["velm:flush-requested", { id: 1 }],
     ]);
+  });
+
+  it("listens with its own webview as the target, so events sent to another window never arrive (QA-5)", async () => {
+    const { listen } = installTauri(() => Promise.resolve(null), "chat-1", false);
+    const shim = await freshShim();
+    shim.ipcRenderer.on("velm:changed", () => {});
+    shim.ipcRenderer.on("explorer:changed", () => {});
+    expect(listen).toHaveBeenCalledTimes(1);
+    expect(listen).toHaveBeenCalledWith("codebot://ipc", expect.any(Function), { target: "chat-1" });
+  });
+
+  it("does not listen at all when the webview label is missing", async () => {
+    const { listen } = installTauri(() => Promise.resolve(null), null, false);
+    const shim = await freshShim();
+    expect(() => shim.ipcRenderer.on("velm:changed", () => {})).toThrow("Tauri webview label is missing");
+    expect(listen).not.toHaveBeenCalled();
+  });
+
+  it("sends velm:save-file to velm_save_file: the bytes as the raw body, the name and MIME type in headers", async () => {
+    const invoke = vi.fn<Invoke>(() => Promise.resolve({ saved: true }));
+    installTauri(invoke);
+    await expect(ipcRenderer.invoke("velm:save-file", SAVE)).resolves.toEqual({ saved: true });
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith("velm_save_file", SAVE.bytes, {
+      headers: { "x-velm-name": "Plan%20%E2%80%93%20Q3%20%232.png", "x-velm-mime": "image/png" },
+    });
+    expect(invoke.mock.calls[0]?.[1]).toBe(SAVE.bytes);
+    expect(decodeURIComponent("Plan%20%E2%80%93%20Q3%20%232.png")).toBe(SAVE.name);
+  });
+
+  it("refuses a bad velm:save-file before Tauri sees it, and rejects like Electron when the save fails", async () => {
+    const invoke = vi.fn<Invoke>(() => Promise.reject("Permission denied (os error 13)"));
+    installTauri(invoke);
+    const invalid = "Error invoking remote method 'velm:save-file': Error: Velm file to save is invalid.";
+    for (const input of [
+      undefined,
+      { ...SAVE, name: "../plan.png" },
+      { ...SAVE, name: ".plan.png" },
+      { ...SAVE, name: "\uD800.png" },
+      { ...SAVE, mime: "image/png; charset=x" },
+      { ...SAVE, mime: "bild/png\u00e9" },
+      { ...SAVE, bytes: [137, 80, 78, 71] },
+    ]) {
+      await expect(ipcRenderer.invoke("velm:save-file", input)).rejects.toThrow(invalid);
+    }
+    expect(invoke).not.toHaveBeenCalled();
+    await expect(ipcRenderer.invoke("velm:save-file", SAVE)).rejects.toThrow(
+      "Error invoking remote method 'velm:save-file': Error: Permission denied (os error 13)",
+    );
   });
 
   it("delivers codebot://ipc events to the listeners of their channel until they are removed", () => {

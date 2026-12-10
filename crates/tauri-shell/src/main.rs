@@ -15,11 +15,14 @@ use tauri::{AppHandle, Emitter, Manager, State};
 mod core;
 mod dialogs;
 mod native;
+// ISLAND-DOCK: Dynamic Island, agent dock and Picture in Picture windows (off unless CODEBOT_TAURI_OVERLAYS=1).
+mod overlays;
 mod prefs;
 mod routes;
 mod shell;
 mod update;
 mod velm;
+mod velm_save;
 use core::Core;
 
 static STARTED: OnceLock<Instant> = OnceLock::new();
@@ -63,6 +66,10 @@ async fn ipc_invoke(
         }
         _ => {}
     }
+    // ISLAND-DOCK: the island, dock and Picture in Picture channels (off unless CODEBOT_TAURI_OVERLAYS=1).
+    if overlays::handles(&channel) {
+        return overlays::call(&app, webview.label(), &channel, &args).await;
+    }
     if native::handles(&channel) {
         return native::call(&app, &native, &channel, &args).await;
     }
@@ -103,6 +110,25 @@ fn user_data_dir(app: &AppHandle) -> PathBuf {
     }
 }
 
+/// `velm:save-file` (`velm_save.rs`): the bytes of a Velm export are the raw body of the request, the file name and the
+/// MIME type are headers (the shim in `web/src/electron-shim.ts` sends them so). Only the main window, only while Velm
+/// is on; the bytes go only to the path the user picks in the save panel. Answers `{saved}`.
+#[tauri::command]
+async fn velm_save_file(
+    app: AppHandle,
+    webview: tauri::Webview,
+    core: State<'_, Arc<Core>>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<Value, String> {
+    velm::check_caller(velm_save::CHANNEL, webview.label())?;
+    velm_save::require_velm(&core.velm_snapshot())?;
+    let file = velm_save::parse(request.headers(), request.body())?;
+    let downloads = app.path().download_dir().ok();
+    let choose = |panel: dialogs::FileRequest| async move { Ok(dialogs::save(&app, &panel).await?.map(PathBuf::from)) };
+    let saved = velm_save::save(&file, downloads, choose, velm_save::write_from_command).await?;
+    Ok(json!({ "saved": saved }))
+}
+
 /// Renderer reports probe results / first paint. Writes JSON next to `SPIKE_REPORT_DIR` when set.
 #[tauri::command]
 fn spike_report(kind: String, data: String) -> Result<Value, String> {
@@ -121,7 +147,15 @@ fn spike_report(kind: String, data: String) -> Result<Value, String> {
 
 fn main() {
     let _ = STARTED.set(Instant::now());
+    // ISLAND-DOCK: Linux only, before GTK starts: XWayland for the windows above other apps.
+    overlays::before_start(std::env::var_os("CODEBOT_USER_DATA").map(PathBuf::from));
     let mut builder = tauri::Builder::default();
+    // Test mode (`CODEBOT_SHELL_TEST`, see `shell::test_mode`): the start does not take the focus from the app the user
+    // works in (tao `launched()` calls `activateIgnoringOtherApps` with this value).
+    #[cfg(target_os = "macos")]
+    if shell::test_mode() {
+        builder = builder.activate_ignoring_other_apps(false);
+    }
     // Single instance must be the first plugin. A second launch (or a codebot:// click on Windows/Linux, which
     // starts a new process) hands its arguments to the running one, which shows the main window.
     builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
@@ -131,7 +165,8 @@ fn main() {
     builder = builder.plugin(tauri_plugin_deep_link::init());
     builder = builder.plugin(tauri_plugin_dialog::init());
     builder = builder.plugin(tauri_plugin_opener::init());
-    let app = builder
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut app = builder
         .setup(|app| {
             let handle = app.handle().clone();
             let events = handle.clone();
@@ -173,16 +208,14 @@ fn main() {
                     shell::accept_deep_links(&handle, urls.iter().map(ToString::to_string));
                 }
             }
-            // Test mode (`CODEBOT_SHELL_TEST`, see `shell::test_mode`): no Dock icon, no tray icon, hidden windows.
-            #[cfg(target_os = "macos")]
-            if shell::test_mode() {
-                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            }
+            // Test mode (`CODEBOT_SHELL_TEST`, `shell::test_mode`): no tray icon, hidden windows (Dock icon: below).
             shell::accept_deep_links(&handle, std::env::args().skip(1));
             if !shell::test_mode() {
                 shell::install_tray(&handle)?;
             }
             shell::open_main_window(&handle)?;
+            // ISLAND-DOCK: the overlay windows (off unless CODEBOT_TAURI_OVERLAYS=1).
+            overlays::setup(&handle, user_data_dir(&handle));
             // Test hook (debug measurements and screenshots): run a script file in the main window after a delay. In
             // the test mode the main window runs it when its page has finished loading (`shell::open_main_window`).
             if let Some(path) = std::env::var_os("SPIKE_EVAL_FILE").filter(|_| !shell::test_mode()) {
@@ -196,9 +229,16 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![ipc_invoke, spike_report])
+        .invoke_handler(tauri::generate_handler![ipc_invoke, velm_save_file, spike_report])
         .build(tauri::generate_context!())
         .expect("error while building the Tauri shell");
+    // Test mode: no Dock icon from the first moment. Set before `run`, so the event loop has it when macOS finishes
+    // launching the app; `setup` runs later (at `RunEvent::Ready`), after the default Regular policy is applied.
+    #[cfg(target_os = "macos")]
+    if shell::test_mode() {
+        app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+        app.set_dock_visibility(false);
+    }
     app.run(|handle, event| match event {
         // While velmd runs, the first exit waits for its ordered stop: the Velm page pushes its edits first (it
         // answers the flush while its window is still there), then velmd stops; then the app exits for real.

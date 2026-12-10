@@ -148,6 +148,11 @@ impl Core {
         self.runtime.block_on(async move { velm.configure(update).await }).map_err(|problem| problem.to_string())
     }
 
+    /// The Velm host's state now: whether the flag is on, whether this system is supported, whether velmd runs.
+    pub fn velm_snapshot(&self) -> codebot_velm_host::Snapshot {
+        self.background.velm.snapshot()
+    }
+
     /// True while velmd runs or starts (then an exit stops it in order first, see `crate::velm::ExitGate`).
     pub fn velm_active(&self) -> bool {
         use codebot_velm_host::State;
@@ -298,6 +303,9 @@ mod tests {
             // Off by default: nothing runs, so an exit is not held, and the stop before exit returns at once.
             assert_eq!(status["state"], "disabled");
             assert!(!core.velm_active());
+            // No Velm, no saves of its files (`velm_save_file`).
+            let refused = crate::velm_save::require_velm(&core.velm_snapshot()).unwrap_err();
+            assert!(refused.starts_with("Velm is off."), "{refused}");
             let started = std::time::Instant::now();
             handle.block_on(core.stop_velm(true));
             assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());

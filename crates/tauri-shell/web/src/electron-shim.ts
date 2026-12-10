@@ -1,23 +1,15 @@
 // Replaces the `electron` module for src/preload/index.ts when it is bundled for Tauri.
-// ipcRenderer.invoke -> Tauri command `ipc_invoke` (rejections shaped like Electron's); ipcRenderer.on -> Tauri event
-// `codebot://ipc`.
+// ipcRenderer.invoke -> Tauri command `ipc_invoke` (rejections shaped like Electron's), except `velm:save-file`, whose
+// bytes go to the command `velm_save_file` as a raw body; ipcRenderer.on -> Tauri event `codebot://ipc`, for this
+// window only (tauri-global.ts).
 // contextBridge.exposeInMainWorld -> plain window assignment (Tauri has no context isolation).
 // webUtils.getPathForFile -> path recorded from Tauri drag-drop events (see drop-paths.ts), "" otherwise.
 // This is the shell-agnostic helper: the preload calls webUtils (Electron: native; Tauri: this table).
 
+import { isVelmFileSaved, isVelmSaveFileInput, type VelmFileSaved } from "../../../../packages/contracts/src/ipc-velm";
 import { isDynamicRecord } from "../../../../packages/contracts/src/runtime-values";
 import { droppedPaths } from "./drop-paths";
-
-interface TauriGlobal {
-  core: { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
-  event: { listen: (name: string, cb: (event: { payload: unknown }) => void) => Promise<() => void> };
-}
-
-declare global {
-  interface Window {
-    __TAURI__?: TauriGlobal;
-  }
-}
+import { type TauriGlobal, webviewLabel } from "./tauri-global";
 
 function tauri(): TauriGlobal {
   const value = window.__TAURI__;
@@ -34,14 +26,50 @@ function ipcEvent(payload: unknown): { channel: string; value: unknown } | null 
   return { channel: payload.channel, value: payload.value };
 }
 
+function deliver(event: { payload: unknown }): void {
+  const message = ipcEvent(event.payload);
+  if (!message) return;
+  for (const listener of listeners.get(message.channel) ?? []) listener({}, message.value);
+}
+
+/**
+ * One listener per page, with this webview's label as its target: it gets the events the shell sends to every window
+ * and the events it sends to this window only (Velm's go to the main window, `velm::main_window_only` in the shell),
+ * never the events of another window. Without the label the shim does not listen at all.
+ */
 function ensureSubscribed(): void {
   if (subscribed) return;
+  const events = tauri().event;
+  const label = webviewLabel();
+  if (!label) throw new Error("Tauri webview label is missing (window.__TAURI_INTERNALS__.metadata).");
   subscribed = true;
-  void tauri().event.listen("codebot://ipc", (event) => {
-    const message = ipcEvent(event.payload);
-    if (!message) return;
-    for (const listener of listeners.get(message.channel) ?? []) listener({}, message.value);
+  void events.listen("codebot://ipc", deliver, { target: label });
+}
+
+/** The channel whose payload carries a file's bytes (`IPC_ENDPOINTS.velm.saveFile`). */
+const VELM_SAVE_FILE = "velm:save-file";
+
+/**
+ * `velm:save-file` goes to the shell command `velm_save_file` (src/velm_save.rs) with the bytes as the raw body of the
+ * request, and the file name (percent-encoded: header values are ASCII) and MIME type in headers: JSON would make the
+ * bytes (up to 512 MiB) an array of numbers. The input is checked here with the contract's own rule, because a header
+ * value that `fetch` refuses would move every later call of the page to Tauri's slower fallback IPC. The shell checks
+ * everything again.
+ */
+async function invokeVelmSaveFile(input: unknown): Promise<VelmFileSaved> {
+  const invalid = new Error("Velm file to save is invalid.");
+  if (!isVelmSaveFileInput(input)) throw invalid;
+  let name: string;
+  try {
+    name = encodeURIComponent(input.name);
+  } catch {
+    throw invalid;
+  }
+  const answer = await tauri().core.invoke("velm_save_file", input.bytes, {
+    headers: { "x-velm-name": name, "x-velm-mime": input.mime },
   });
+  if (!isVelmFileSaved(answer)) throw new Error("Velm save answer is invalid.");
+  return answer;
 }
 
 /**
@@ -61,11 +89,11 @@ export function remoteMethodError(channel: string, error: unknown): Error {
 
 export const ipcRenderer = {
   invoke(channel: string, ...args: unknown[]): Promise<unknown> {
-    return tauri()
-      .core.invoke("ipc_invoke", { channel, args })
-      .catch((error: unknown) => {
-        throw remoteMethodError(channel, error);
-      });
+    const call =
+      channel === VELM_SAVE_FILE ? invokeVelmSaveFile(args[0]) : tauri().core.invoke("ipc_invoke", { channel, args });
+    return call.catch((error: unknown) => {
+      throw remoteMethodError(channel, error);
+    });
   },
   on(channel: string, listener: Listener): void {
     ensureSubscribed();

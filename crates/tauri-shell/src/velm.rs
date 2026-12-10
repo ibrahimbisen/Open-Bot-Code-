@@ -104,6 +104,11 @@ mod tests {
         let refused = check_caller("velm:connect-info", "chat-1").unwrap_err();
         assert!(refused.contains("main window"), "{refused}");
         assert!(check_caller("velm:status", "chat-1").is_err());
+        // The saves of Velm files (`velm_save_file`) too: no other window, overlays included.
+        assert!(check_caller(crate::velm_save::CHANNEL, crate::shell::MAIN_LABEL).is_ok());
+        for label in ["chat-1", "island-1", "dock-1", "pip-1"] {
+            assert!(check_caller(crate::velm_save::CHANNEL, label).is_err(), "{label}");
+        }
         assert!(check_caller("explorer:list", "chat-1").is_ok(), "other groups keep their rules");
         for channel in ["velm:changed", "velm:open-requested", "velm:flush-requested"] {
             assert!(main_window_only(channel), "{channel}");

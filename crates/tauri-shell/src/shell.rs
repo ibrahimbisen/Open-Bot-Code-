@@ -31,9 +31,10 @@ pub const TEST_MODE_ENV: &str = "CODEBOT_SHELL_TEST";
 
 /// Test mode of the end-to-end harness (`CODEBOT_SHELL_TEST=1`, off by default). The shell can then run on a Mac that
 /// is in use and not take the focus: every window is made hidden and unfocused, [`present`] does not show or focus a
-/// window, no tray icon is made, the app has no Dock icon on macOS (`ActivationPolicy::Accessory`, in `main.rs`), and
-/// the `SPIKE_EVAL_FILE` script runs once, when the main page has finished loading (not after a fixed 8 s). The
-/// script must wait for the app state that it needs itself.
+/// window, no tray icon is made, on macOS the app has no Dock icon and its start does not take the focus from the
+/// active app (`main.rs`: `ActivationPolicy::Accessory` and `activate_ignoring_other_apps(false)`, both given to the
+/// event loop before it runs), and the `SPIKE_EVAL_FILE` script runs once, when the main page has finished loading
+/// (not after a fixed 8 s). The script must wait for the app state that it needs itself.
 pub fn test_mode() -> bool {
     static MODE: OnceLock<bool> = OnceLock::new();
     *MODE.get_or_init(|| test_mode_from(std::env::var(TEST_MODE_ENV).ok().as_deref()))

@@ -1,0 +1,745 @@
+//! The Dynamic Island, the agent dock and browser Picture in Picture in the Tauri shell: transparent windows above the
+//! other apps, ported from the Electron main process (`src/main/dynamic-island-window.ts`, `agent-dock-window.ts`,
+//! `browser-picture-in-picture.ts` and their IPC handlers). The pages are the existing SolidJS surfaces
+//! (`src/renderer/src/helper.tsx`), mounted by `web/src/overlays/surface.ts`.
+//!
+//! Off unless `CODEBOT_TAURI_OVERLAYS=1`: then [`handles`] takes the channels of the `dynamicIsland` and `agentDock`
+//! groups and the Picture in Picture channels of the `browser` group, and the renderer uses the real preload groups
+//! for them. The controllers (`island.rs`, `dock.rs`, `pip.rs`) are plain state machines over [`host::Host`]; every
+//! call into them runs on the main thread through one job queue ([`Overlays::run`]), so a window event that AppKit
+//! sends while a job changes a window waits for that job instead of re-entering it.
+pub mod contract;
+pub mod dock;
+pub mod geometry;
+pub mod host;
+pub mod island;
+pub mod pip;
+pub mod pointer;
+pub mod screens;
+mod tauri_host;
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(windows)]
+mod windows_os;
+
+use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock, TryLockError};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use tauri::{AppHandle, Manager};
+use tokio::sync::oneshot;
+
+use contract::{DockAction, IslandAction, IslandPreference};
+use dock::Dock;
+use geometry::WindowKind;
+use host::{Host, MAIN_LABEL, Timer};
+use island::Island;
+use pip::PictureInPicture;
+use tauri_host::{HostData, TauriHost};
+
+/// The switch of the overlay windows.
+pub const FLAG_ENV: &str = "CODEBOT_TAURI_OVERLAYS";
+pub const MENU_HIDE_ISLAND: &str = "overlay-hide-dynamic-island";
+const DISPLAY_WATCH_MS: u64 = 1000;
+const WAKE_GAP: Duration = Duration::from_secs(5);
+/// `error.app.notReady`: the agent service is not part of the Tauri shell yet, as in Electron before its services
+/// have started.
+pub const TEXT_NOT_READY: &str = "OpenBot Code is not ready.";
+
+/// The channels of the overlay windows: the Electron channels, and three of the shell (`shell:overlays-*`) for the
+/// renderer shim and the test run.
+pub const CHANNELS: &[&str] = &[
+    "dynamic-island:get-preference",
+    "dynamic-island:set-preference",
+    "dynamic-island:publish-presentation",
+    "dynamic-island:get-presentation",
+    "dynamic-island:get-built-in-display-geometry",
+    "dynamic-island:perform-action",
+    "dynamic-island:perform-haptic",
+    "dynamic-island:open-browser-takeover",
+    "dynamic-island:set-interactive",
+    "dynamic-island:set-input-region",
+    "dynamic-island:set-xwayland",
+    "agent-dock:publish-presentation",
+    "agent-dock:get-presentation",
+    "agent-dock:perform-action",
+    "agent-dock:set-interactive",
+    "agent-dock:set-input-region",
+    "agent-dock:set-extent",
+    "agent-dock:set-xwayland",
+    "agent-dock:list-displays",
+    "agent-dock:drag",
+    "browser:picture-in-picture-open",
+    "browser:picture-in-picture-close",
+    "browser:picture-in-picture-dock",
+    "browser:picture-in-picture-hide",
+    "shell:overlays-state",
+    "shell:overlays-context-menu",
+    "shell:overlays-report",
+    "shell:overlays-test-eval",
+];
+
+/// Whether the overlay windows are on (`CODEBOT_TAURI_OVERLAYS`, off by default).
+pub fn enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| crate::shell::test_mode_from(std::env::var(FLAG_ENV).ok().as_deref()))
+}
+
+pub fn handles(channel: &str) -> bool {
+    enabled() && CHANNELS.contains(&channel)
+}
+
+/// `aboveAppsWindowKind`: an NSPanel on macOS, a tool window on Windows, an X11 window on Linux (none on Wayland).
+fn window_kind() -> Option<WindowKind> {
+    if cfg!(target_os = "macos") {
+        Some(WindowKind::Panel)
+    } else if cfg!(windows) {
+        Some(WindowKind::Tool)
+    } else {
+        #[cfg(target_os = "linux")]
+        if linux::x11_session() {
+            return Some(WindowKind::X11);
+        }
+        None
+    }
+}
+
+/// `readAppVariant`: `CODEBOT_APP_VARIANT`, else `dev` for a debug build and `production` for a release build.
+fn app_variant() -> String {
+    match std::env::var("CODEBOT_APP_VARIANT") {
+        Ok(variant) if ["production", "dev", "preview"].contains(&variant.as_str()) => variant,
+        _ if cfg!(debug_assertions) => "dev".into(),
+        _ => "production".into(),
+    }
+}
+
+/// What happened to a window, a page or a timer; handled on the main thread in [`Controllers::handle`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    PageStarted(String),
+    PageLoaded(String),
+    Moved(String),
+    Resized(String),
+    Blurred(String),
+    Closed(String),
+    MainMoved,
+    MainClosed(String),
+    MainLoaded,
+    HideIsland,
+    Timer(Timer),
+}
+
+pub struct Controllers {
+    pub island: Island,
+    pub dock: Dock,
+    pub pip: PictureInPicture,
+    user_data: PathBuf,
+    display_signature: String,
+    last_watch: Option<Instant>,
+}
+
+impl Controllers {
+    fn handle(&mut self, host: &TauriHost<'_>, event: Event) {
+        match event {
+            Event::PageStarted(label) => host.data.borrow_mut().page_started(&label),
+            Event::PageLoaded(label) => {
+                host.data.borrow_mut().page_loaded(&label);
+                if label.starts_with(island::LABEL_PREFIX) {
+                    self.island.on_loaded(host, &label);
+                } else if label.starts_with(dock::LABEL_PREFIX) {
+                    self.dock.on_loaded(host, &label);
+                } else if label.starts_with(pip::LABEL_PREFIX) {
+                    self.pip.on_loaded(host, &label);
+                }
+            }
+            Event::Moved(label) => {
+                if label.starts_with(island::LABEL_PREFIX) {
+                    self.island.on_moved(host, &label);
+                } else if label.starts_with(dock::LABEL_PREFIX) {
+                    self.dock.on_moved(host, &label);
+                } else {
+                    self.pip.on_bounds_changed(host, &label);
+                }
+            }
+            Event::Resized(label) => self.pip.on_bounds_changed(host, &label),
+            Event::Blurred(label) => {
+                if self.island.is_island(&label) {
+                    self.island.on_blur(host, &label);
+                }
+            }
+            Event::Closed(label) => {
+                self.island.on_closed(&label);
+                self.dock.on_closed(host, &label);
+                self.pip.on_closed(host, &label);
+                host.data.borrow_mut().forget(&label);
+            }
+            Event::MainMoved => self.dock.on_main_moved(host),
+            Event::MainClosed(label) => host.data.borrow_mut().forget(&label),
+            Event::MainLoaded => self.dock.on_main_loaded(host),
+            Event::HideIsland => {
+                if let Err(error) = self.island.hide(host) {
+                    tracing::warn!(%error, "The Dynamic Island did not turn off.");
+                }
+                #[cfg(target_os = "linux")]
+                let _ = linux::set_xwayland(&self.user_data, "dynamic-island", false);
+            }
+            Event::Timer(timer) => self.timer(host, timer),
+        }
+    }
+
+    fn timer(&mut self, host: &TauriHost<'_>, timer: Timer) {
+        match timer {
+            Timer::IslandCollapse { display, generation } => self.island.collapse_due(host, display, generation),
+            Timer::PipHover { generation } => self.pip.hover_tick(host, generation),
+            Timer::PointerPoll => host.poll_gate(),
+            Timer::Topmost => host.keep_topmost(),
+            Timer::DisplayWatch => self.watch_displays(host),
+        }
+    }
+
+    /// `display-added`, `display-removed`, `display-metrics-changed` and `powerMonitor` `resume`: the windows are
+    /// placed again when the displays change or the computer wakes up.
+    fn watch_displays(&mut self, host: &TauriHost<'_>) {
+        let signature = screens::signature(&host.displays());
+        let now = Instant::now();
+        let woke = self.last_watch.is_some_and(|last| now.duration_since(last) > WAKE_GAP);
+        if signature != self.display_signature || woke {
+            if self.last_watch.is_some() {
+                self.island.reconcile(host);
+                self.dock.reconcile(host);
+            }
+            self.display_signature = signature;
+        }
+        self.last_watch = Some(now);
+        host.schedule(DISPLAY_WATCH_MS, Timer::DisplayWatch);
+    }
+}
+
+type Job = Box<dyn FnOnce(&mut Controllers, &TauriHost<'_>) + Send>;
+
+struct State {
+    controllers: Controllers,
+    host: RefCell<HostData>,
+}
+
+type Waiters = HashMap<String, Vec<oneshot::Sender<Result<(), String>>>>;
+
+pub struct Overlays {
+    app: AppHandle,
+    kind: Option<WindowKind>,
+    user_data: PathBuf,
+    state: Mutex<State>,
+    jobs: Mutex<VecDeque<Job>>,
+    in_flight: Mutex<Waiters>,
+}
+
+/// Runs a window event on the main thread (no-op while the overlays are off).
+pub(crate) fn run_event(app: &AppHandle, event: Event) {
+    if let Some(overlays) = app.try_state::<Arc<Overlays>>() {
+        Arc::clone(overlays.inner()).run(Box::new(move |controllers, host| controllers.handle(host, event)));
+    }
+}
+
+/// Starts the overlays when the flag is on: reads the island preference (the same file as the Electron app) and opens
+/// the islands. Called once from the shell's `setup`.
+pub fn setup(app: &AppHandle, user_data: PathBuf) {
+    if !enabled() {
+        return;
+    }
+    let kind = window_kind();
+    let mut island = Island::new(
+        kind,
+        &app_variant(),
+        Some(user_data.join(island::PREFERENCE_FILE)),
+        IslandPreference::defaults(cfg!(debug_assertions)),
+    );
+    if let Err(error) = island.initialize() {
+        tracing::error!(%error, "Unable to initialize Dynamic Island");
+    }
+    let overlays = Arc::new(Overlays {
+        app: app.clone(),
+        kind,
+        user_data: user_data.clone(),
+        state: Mutex::new(State {
+            controllers: Controllers {
+                island,
+                dock: Dock::new(kind),
+                pip: PictureInPicture::new(),
+                user_data,
+                display_signature: String::new(),
+                last_watch: None,
+            },
+            host: RefCell::new(HostData::default()),
+        }),
+        jobs: Mutex::new(VecDeque::new()),
+        in_flight: Mutex::new(HashMap::new()),
+    });
+    app.manage(Arc::clone(&overlays));
+    overlays.run(Box::new(|controllers, host| {
+        controllers.island.reconcile(host);
+        controllers.watch_displays(host);
+    }));
+}
+
+/// The shell is quitting: the windows close (teardown of the Electron controllers).
+pub fn shutdown(app: &AppHandle) {
+    if let Some(overlays) = app.try_state::<Arc<Overlays>>() {
+        Arc::clone(overlays.inner()).run(Box::new(|controllers, host| {
+            controllers.pip.close(host);
+            controllers.dock.destroy(host);
+            controllers.island.destroy(host);
+        }));
+    }
+}
+
+/// `restartOnXWaylandForAboveApps` (Linux): call at the start of `main`, before GTK starts.
+pub fn before_start(user_data: Option<PathBuf>) {
+    #[cfg(target_os = "linux")]
+    if enabled()
+        && let Some(user_data) = user_data
+    {
+        linux::prefer_x11_for_overlays(&user_data);
+    }
+    let _ = user_data;
+}
+
+fn rejected_island(name: &str) -> String {
+    format!("Rejected Dynamic Island IPC request outside the {name}.")
+}
+
+fn rejected_dock(name: &str) -> String {
+    format!("Rejected agent dock IPC request outside the {name}.")
+}
+
+impl Overlays {
+    /// Runs a job on the main thread, after the jobs before it.
+    fn run(self: Arc<Self>, job: Job) {
+        self.jobs.lock().unwrap_or_else(|error| error.into_inner()).push_back(job);
+        let overlays = Arc::clone(&self);
+        if self.app.run_on_main_thread(move || overlays.drain()).is_err() {
+            tracing::warn!("The overlay windows cannot reach the main thread.");
+        }
+    }
+
+    /// Runs the queued jobs, unless a job is running already (then it runs them when it is done).
+    fn drain(&self) {
+        loop {
+            let mut state = match self.state.try_lock() {
+                Ok(state) => state,
+                Err(TryLockError::Poisoned(state)) => state.into_inner(),
+                Err(TryLockError::WouldBlock) => return,
+            };
+            let Some(job) = self.jobs.lock().unwrap_or_else(|error| error.into_inner()).pop_front() else { return };
+            let State { controllers, host } = &mut *state;
+            let host = TauriHost { app: &self.app, data: host, kind: self.kind };
+            job(controllers, &host);
+        }
+    }
+
+    async fn ask<R: Send + 'static>(
+        self: &Arc<Self>,
+        job: impl FnOnce(&mut Controllers, &TauriHost<'_>) -> R + Send + 'static,
+    ) -> Result<R, String> {
+        let (sender, receiver) = oneshot::channel();
+        Arc::clone(self).run(Box::new(move |controllers, host| {
+            let _ = sender.send(job(controllers, host));
+        }));
+        receiver.await.map_err(|_| "The overlay windows stopped.".to_owned())
+    }
+
+    /// One run per key at a time: a second request with the same key waits for the first one and gets its result
+    /// (`#criticalActions` of the island, `#sends` of the dock).
+    async fn once<F: Future<Output = Result<(), String>>>(&self, key: String, work: F) -> Result<(), String> {
+        let waiting = {
+            let mut in_flight = self.in_flight.lock().unwrap_or_else(|error| error.into_inner());
+            match in_flight.get_mut(&key) {
+                Some(waiters) => {
+                    let (sender, receiver) = oneshot::channel();
+                    waiters.push(sender);
+                    Some(receiver)
+                }
+                None => {
+                    in_flight.insert(key.clone(), Vec::new());
+                    None
+                }
+            }
+        };
+        if let Some(receiver) = waiting {
+            return receiver.await.unwrap_or_else(|_| Err(TEXT_NOT_READY.into()));
+        }
+        let result = work.await;
+        let waiters = self.in_flight.lock().unwrap_or_else(|error| error.into_inner()).remove(&key).unwrap_or_default();
+        for waiter in waiters {
+            let _ = waiter.send(result.clone());
+        }
+        result
+    }
+
+    /// The agent service behind the island's critical actions and the dock's messages. The Tauri shell has no agent
+    /// service yet (the app runs on the preview data), so these fail as Electron's do before its services start.
+    async fn agent_action(&self, _action: Value) -> Result<(), String> {
+        Err(TEXT_NOT_READY.into())
+    }
+
+    async fn island_critical(self: &Arc<Self>, action: IslandAction) -> Result<(), String> {
+        let key = action.critical_key();
+        let overlays = Arc::clone(self);
+        self.once(key, async move {
+            let tells_main = matches!(action.kind.as_str(), "answer-prompt" | "respond-approval");
+            if tells_main {
+                overlays.ask(|_, host| host.ensure_main_window()).await??;
+            }
+            overlays.agent_action(action.value.clone()).await?;
+            if tells_main {
+                overlays.ask(move |controllers, host| controllers.island.after_critical_action(host, &action)).await?;
+            }
+            Ok(())
+        })
+        .await
+    }
+
+    async fn dock_send(self: &Arc<Self>, action: DockAction) -> Result<(), String> {
+        let key = action.send_key();
+        let overlays = Arc::clone(self);
+        self.once(key, async move { overlays.agent_action(action.value).await }).await
+    }
+}
+
+/// The overlay channels (when [`handles`] says yes). `sender` is the label of the calling window; the sender rules
+/// are Electron's: the main renderer publishes and sets, the island and dock windows act on their own window.
+pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) -> Result<Value, String> {
+    let overlays = Arc::clone(app.try_state::<Arc<Overlays>>().ok_or("The overlay windows are off.")?.inner());
+    let input = args.first().cloned().unwrap_or(Value::Null);
+    let sender = sender.to_owned();
+    let from_main = sender == MAIN_LABEL;
+    let island_name = "Dynamic Island renderer";
+    let dock_name = "agent dock window";
+    let null = |_| Value::Null;
+    match channel {
+        "dynamic-island:get-preference" => {
+            overlays
+                .ask(move |controllers, _| {
+                    if from_main || controllers.island.is_island(&sender) {
+                        Ok(controllers.island.preference().to_json())
+                    } else {
+                        Err(rejected_island("main or Dynamic Island renderer"))
+                    }
+                })
+                .await?
+        }
+        "dynamic-island:set-preference" => {
+            if !from_main {
+                return Err(rejected_island("main renderer"));
+            }
+            let preference = IslandPreference::parse(&input).ok_or("Dynamic Island preference is invalid.")?;
+            let (was_enabled, saved) = overlays
+                .ask(move |controllers, host| {
+                    let was_enabled = controllers.island.preference().enabled;
+                    controllers.island.set_preference(host, preference).map(|saved| (was_enabled, saved))
+                })
+                .await??;
+            #[cfg(target_os = "linux")]
+            {
+                let effect = match (saved.enabled, was_enabled) {
+                    (true, true) => Ok(()),
+                    (true, false) => linux::keep_xwayland(&overlays.user_data, "dynamic-island"),
+                    (false, _) => linux::set_xwayland(&overlays.user_data, "dynamic-island", false),
+                };
+                if let Err(error) = effect {
+                    tracing::warn!(%error, "Dynamic Island XWayland marker");
+                }
+            }
+            let _ = was_enabled;
+            Ok(saved.to_json())
+        }
+        "dynamic-island:publish-presentation" => {
+            if !from_main {
+                return Err(rejected_island("main renderer"));
+            }
+            let presentation = contract::island_presentation(&input)?;
+            overlays.ask(move |controllers, host| controllers.island.publish(host, presentation)).await.map(null)
+        }
+        "dynamic-island:get-built-in-display-geometry" => {
+            if !from_main {
+                return Err(rejected_island("main renderer"));
+            }
+            overlays.ask(|controllers, host| controllers.island.built_in_geometry(host)).await
+        }
+        "dynamic-island:get-presentation" => {
+            overlays
+                .ask(move |controllers, _| {
+                    if controllers.island.is_island(&sender) {
+                        Ok(controllers.island.presentation().clone())
+                    } else {
+                        Err(rejected_island(island_name))
+                    }
+                })
+                .await?
+        }
+        "dynamic-island:perform-action" => {
+            let action = contract::island_action(&input)?;
+            let from_island = overlays.ask(move |controllers, _| controllers.island.is_island(&sender)).await?;
+            if !from_island {
+                return Err(rejected_island(island_name));
+            }
+            if action.critical() {
+                return overlays.island_critical(action).await.map(null);
+            }
+            overlays.ask(move |controllers, host| controllers.island.route_action(host, &action)).await?.map(null)
+        }
+        "dynamic-island:open-browser-takeover" => {
+            if !sender.starts_with("chat-") {
+                return Err(rejected_island("chat windows"));
+            }
+            let page = contract::browser_takeover_page(&input)?;
+            let mut value = json!({ "type": "open-browser-takeover" });
+            if let (Some(target), Some(fields)) = (value.as_object_mut(), page.as_object()) {
+                target.extend(fields.clone());
+            }
+            let action = IslandAction { kind: "open-browser-takeover".into(), value };
+            overlays.ask(move |controllers, host| controllers.island.route_action(host, &action)).await?.map(null)
+        }
+        "dynamic-island:perform-haptic" => {
+            overlays
+                .ask(move |controllers, host| {
+                    if !controllers.island.is_island(&sender) {
+                        return Err(rejected_island(island_name));
+                    }
+                    controllers.island.perform_haptic(host);
+                    Ok(Value::Null)
+                })
+                .await?
+        }
+        "dynamic-island:set-interactive" => {
+            let state = contract::island_interactive(&input)?;
+            overlays
+                .ask(move |controllers, host| {
+                    if !controllers.island.is_island(&sender) {
+                        return Err(rejected_island(island_name));
+                    }
+                    controllers.island.set_interactive(host, &sender, state);
+                    Ok(Value::Null)
+                })
+                .await?
+        }
+        "dynamic-island:set-input-region" => {
+            let rects = contract::input_region(&input, "Dynamic Island")?;
+            overlays
+                .ask(move |controllers, host| {
+                    if !controllers.island.is_island(&sender) {
+                        return Err(rejected_island(island_name));
+                    }
+                    controllers.island.set_input_region(host, &sender, rects);
+                    Ok(Value::Null)
+                })
+                .await?
+        }
+        "dynamic-island:set-xwayland" | "agent-dock:set-xwayland" => {
+            let island = channel.starts_with("dynamic-island");
+            if !from_main {
+                return Err(if island { rejected_island("main renderer") } else { rejected_dock("main renderer") });
+            }
+            let enabled = contract::xwayland(&input, if island { "Dynamic Island" } else { "Agent dock" })?;
+            #[cfg(target_os = "linux")]
+            linux::set_xwayland(&overlays.user_data, if island { "dynamic-island" } else { "agent-dock" }, enabled)?;
+            let _ = enabled;
+            Ok(Value::Null)
+        }
+        "agent-dock:publish-presentation" => {
+            if !from_main {
+                return Err(rejected_dock("main renderer"));
+            }
+            let placement = contract::dock_presentation(&input)?;
+            let presentation = placement.map(|placement| (input, placement));
+            overlays.ask(move |controllers, host| controllers.dock.publish(host, presentation)).await.map(null)
+        }
+        "agent-dock:get-presentation" => {
+            overlays
+                .ask(move |controllers, _| {
+                    if controllers.dock.is_dock(&sender) {
+                        Ok(controllers.dock.presentation())
+                    } else {
+                        Err(rejected_dock(dock_name))
+                    }
+                })
+                .await?
+        }
+        "agent-dock:perform-action" => {
+            let action = contract::dock_action(&input)?;
+            let check = sender.clone();
+            if !overlays.ask(move |controllers, _| controllers.dock.is_dock(&check)).await? {
+                return Err(rejected_dock(dock_name));
+            }
+            if matches!(action.kind.as_str(), "send" | "start-thread") {
+                return overlays.dock_send(action).await.map(null);
+            }
+            overlays.ask(move |controllers, host| controllers.dock.route_action(host, &sender, &action)).await?.map(null)
+        }
+        "agent-dock:set-interactive" => {
+            let state = contract::dock_interactive(&input)?;
+            dock_call(&overlays, sender, move |controllers, host, label| controllers.dock.set_interactive(host, label, state)).await
+        }
+        "agent-dock:set-input-region" => {
+            let rects = contract::input_region(&input, "Agent dock")?;
+            dock_call(&overlays, sender, move |controllers, host, label| controllers.dock.set_input_region(host, label, rects))
+                .await
+        }
+        "agent-dock:set-extent" => {
+            let extent = contract::dock_extent(&input)?;
+            dock_call(&overlays, sender, move |controllers, host, label| controllers.dock.set_extent(host, label, extent)).await
+        }
+        "agent-dock:drag" => {
+            let phase = contract::drag_phase(&input)?;
+            dock_call(&overlays, sender, move |controllers, host, label| controllers.dock.drag(host, label, phase)).await
+        }
+        "agent-dock:list-displays" => {
+            if !from_main {
+                return Err(rejected_dock("main renderer"));
+            }
+            overlays.ask(|controllers, host| controllers.dock.list_displays(host)).await
+        }
+        "browser:picture-in-picture-open" => {
+            let saved = contract::browser_bounds(&input)?;
+            overlays.ask(move |controllers, host| controllers.pip.open(host, saved, None)).await?
+        }
+        "browser:picture-in-picture-close" => overlays.ask(|controllers, host| controllers.pip.close(host)).await.map(null),
+        "browser:picture-in-picture-dock" => overlays.ask(|controllers, host| controllers.pip.dock(host)).await.map(null),
+        "browser:picture-in-picture-hide" => overlays.ask(|controllers, host| controllers.pip.hide(host)).await.map(null),
+        "shell:overlays-state" => {
+            let kind = overlays.kind;
+            overlays
+                .ask(move |controllers, host| {
+                    if from_main {
+                        controllers.handle(host, Event::MainLoaded);
+                    }
+                    json!({ "available": kind.is_some(), "platform": std::env::consts::OS })
+                })
+                .await
+        }
+        "shell:overlays-context-menu" => {
+            let check = sender.clone();
+            if !overlays.ask(move |controllers, _| controllers.island.is_island(&check)).await? {
+                return Err(rejected_island(island_name));
+            }
+            let menu_app = app.clone();
+            app.run_on_main_thread(move || {
+                if let Err(error) = tauri_host::island_context_menu(&menu_app, &sender) {
+                    tracing::warn!(%error, "Dynamic Island context menu");
+                }
+            })
+            .map_err(|error| error.to_string())?;
+            Ok(Value::Null)
+        }
+        "shell:overlays-report" => overlays.ask(|_, host| host.report()).await,
+        // Test mode only: runs a script in an overlay window (the screenshot run hovers the island with it).
+        "shell:overlays-test-eval" => {
+            if !crate::shell::test_mode() || !from_main {
+                return Err("The overlay test hook runs only in the shell's test mode.".into());
+            }
+            let label = input.get("label").and_then(Value::as_str).unwrap_or_default().to_owned();
+            let script = input.get("script").and_then(Value::as_str).unwrap_or_default().to_owned();
+            let overlay = [island::LABEL_PREFIX, dock::LABEL_PREFIX, pip::LABEL_PREFIX].iter().any(|prefix| label.starts_with(prefix));
+            if !overlay {
+                return Err("The overlay test hook runs only in overlay windows.".into());
+            }
+            overlays.ask(move |_, host| host.eval(&label, &script)).await.map(null)
+        }
+        _ => Err(format!("channel not implemented in the Rust shell: {channel}")),
+    }
+}
+
+async fn dock_call(
+    overlays: &Arc<Overlays>,
+    sender: String,
+    job: impl FnOnce(&mut Controllers, &TauriHost<'_>, &str) + Send + 'static,
+) -> Result<Value, String> {
+    overlays
+        .ask(move |controllers, host| {
+            if !controllers.dock.is_dock(&sender) {
+                return Err(rejected_dock("agent dock window"));
+            }
+            job(controllers, host, &sender);
+            Ok(Value::Null)
+        })
+        .await?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_overlays_are_off_by_default() {
+        if std::env::var_os(FLAG_ENV).is_none() {
+            assert!(!enabled());
+            assert!(!handles("dynamic-island:get-preference"));
+        }
+    }
+
+    #[test]
+    fn every_electron_channel_of_the_three_features_is_taken() {
+        for channel in [
+            "dynamic-island:get-preference",
+            "dynamic-island:set-preference",
+            "dynamic-island:publish-presentation",
+            "dynamic-island:get-presentation",
+            "dynamic-island:get-built-in-display-geometry",
+            "dynamic-island:perform-action",
+            "dynamic-island:perform-haptic",
+            "dynamic-island:open-browser-takeover",
+            "dynamic-island:set-interactive",
+            "dynamic-island:set-input-region",
+            "dynamic-island:set-xwayland",
+            "agent-dock:publish-presentation",
+            "agent-dock:get-presentation",
+            "agent-dock:perform-action",
+            "agent-dock:set-interactive",
+            "agent-dock:set-input-region",
+            "agent-dock:set-extent",
+            "agent-dock:set-xwayland",
+            "agent-dock:list-displays",
+            "agent-dock:drag",
+            "browser:picture-in-picture-open",
+            "browser:picture-in-picture-close",
+            "browser:picture-in-picture-dock",
+            "browser:picture-in-picture-hide",
+        ] {
+            assert!(CHANNELS.contains(&channel), "{channel}");
+        }
+    }
+
+    #[test]
+    fn the_app_variant_follows_the_build() {
+        if std::env::var_os("CODEBOT_APP_VARIANT").is_none() {
+            assert_eq!(app_variant(), if cfg!(debug_assertions) { "dev" } else { "production" });
+        }
+    }
+
+    /// The texts are the English catalog's (packages/i18n/src/messages/en), the only catalog there is.
+    #[test]
+    fn the_texts_are_the_catalog_texts() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/i18n/src/messages/en");
+        let catalog = |file: &str| std::fs::read_to_string(root.join(file)).unwrap();
+        let entry = |key: &str, text: &str| format!("\"{key}\": \"{text}\"");
+        assert!(catalog("error/app.ts").contains(&entry("error.app.notReady", TEXT_NOT_READY)));
+        let backend = catalog("error/backend.ts");
+        assert!(backend.contains(&entry("error.backend.windowTemporarilyUnavailable", island::TEXT_WINDOW_TEMPORARILY_UNAVAILABLE)));
+        assert!(backend.contains(&entry("error.backend.windowUnavailable", tauri_host::TEXT_WINDOW_UNAVAILABLE)));
+        assert!(catalog("menu.ts").contains(&entry("menu.hideDynamicIsland", tauri_host::TEXT_HIDE_ISLAND)));
+    }
+
+    #[test]
+    fn only_app_pages_are_trusted() {
+        let url = |text: &str| tauri::Url::parse(text).unwrap();
+        assert!(tauri_host::trusted_url(&url("tauri://localhost/index.html?mode=mock")));
+        assert!(tauri_host::trusted_url(&url("http://tauri.localhost/index.html")));
+        assert!(!tauri_host::trusted_url(&url("https://example.com/")));
+        assert!(!tauri_host::trusted_url(&url("file:///etc/passwd")));
+    }
+}

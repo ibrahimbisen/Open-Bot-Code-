@@ -46,6 +46,12 @@ pub struct OpenSpec {
 pub enum Timer {
     IslandCollapse { display: u64, generation: u64 },
     PipHover { generation: u64 },
+    /// The Windows pointer gate (`pointer.rs`).
+    PointerPoll,
+    /// The Windows topmost keeper.
+    Topmost,
+    /// The display watch: displays added, removed or changed, and wake from sleep.
+    DisplayWatch,
 }
 
 pub trait Host {
