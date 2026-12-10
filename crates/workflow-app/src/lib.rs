@@ -15,12 +15,15 @@ pub mod fail;
 pub mod files;
 pub mod js;
 pub mod projects;
+pub mod routine_feed;
+pub mod routine_results;
 pub mod text;
+pub mod workflows;
 
 use agents::ServiceAgents;
 use codebot_app_services::AppServices;
 use codebot_bridge::protocol::RpcError;
-use codebot_bridge::server::{Call, EventSink, Registry};
+use codebot_bridge::server::{Call, Registry};
 use codebot_db::endpoints::MainDb;
 use db::Database;
 use fail::{Failure, Outcome};
@@ -30,8 +33,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 
-const MODULES: &[&[&str]] = &[projects::METHODS];
-const EVENT_MODULES: &[&[&str]] = &[projects::EVENTS];
+const MODULES: &[&[&str]] = &[projects::METHODS, routine_results::METHODS, routine_feed::METHODS];
+const EVENT_MODULES: &[&[&str]] = &[projects::EVENTS, routine_results::EVENTS, routine_feed::EVENTS];
 const INTERNAL: &[&str] = &[projects::FOLDER_DIALOG, projects::CHECK_FOLDER];
 
 /// Every app channel of this crate.
@@ -62,16 +65,25 @@ pub struct WorkflowAppConfig {
     /// The one database of the process.
     pub db: Arc<MainDb>,
     pub services: AppServices,
+    /// Sends an app event to the app windows outside of a call (Electron's `sendToRenderer`): the events of agent
+    /// events and of `#settle`.
+    pub emit: Emit,
 }
+
+/// Sends one app event (name, payload) to the app windows.
+pub type Emit = Arc<dyn Fn(&'static str, Value) + Send + Sync>;
 
 pub struct WorkflowApp {
     db: Database,
     agents: Arc<ServiceAgents>,
     shared: Arc<RwLock<SharedProjects>>,
     projects: Mutex<Option<ProjectService>>,
-    sink: Mutex<Option<EventSink>>,
+    emit: Emit,
     runtime: tokio::runtime::Handle,
+    /// One call or wake at a time, with its events: the order of a single-threaded main process.
+    turn: tokio::sync::Mutex<()>,
     wake_pending: AtomicBool,
+    manual_wakes: AtomicBool,
     stopped: AtomicBool,
 }
 
@@ -116,7 +128,8 @@ impl ProjectContexts {
     }
 }
 
-type Emitted = Vec<(&'static str, Value)>;
+/// Events to send, in order: `(event name, payload)`.
+pub type Emitted = Vec<(&'static str, Value)>;
 
 impl WorkflowApp {
     /// Must be called inside a tokio runtime. Nothing opens before the first call.
@@ -127,9 +140,11 @@ impl WorkflowApp {
             db,
             agents: Arc::new(ServiceAgents::new(config.services)),
             projects: Mutex::new(None),
-            sink: Mutex::new(None),
+            emit: config.emit,
             runtime: tokio::runtime::Handle::current(),
+            turn: tokio::sync::Mutex::new(()),
             wake_pending: AtomicBool::new(false),
+            manual_wakes: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
         });
         let weak = Arc::downgrade(&app);
@@ -148,10 +163,6 @@ impl WorkflowApp {
     /// `projects.stop()` (teardown): no more agent events are handled.
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
-    }
-
-    fn remember_sink(&self, sink: &EventSink) {
-        *self.sink.lock().unwrap_or_else(PoisonError::into_inner) = Some(sink.clone());
     }
 
     /// Runs `work` on the project service (made and started at the first call). Blocks: call it on a blocking thread.
@@ -174,42 +185,97 @@ impl WorkflowApp {
         (result, service.take_events(), settle)
     }
 
+    /// For tests: agent events and settles wait for [`WorkflowApp::handle_pending`].
+    #[doc(hidden)]
+    pub fn hold_wakes(&self) {
+        self.manual_wakes.store(true, Ordering::SeqCst);
+    }
+
     fn schedule_wake(self: &Arc<Self>) {
-        if self.stopped.load(Ordering::SeqCst) || self.wake_pending.swap(true, Ordering::SeqCst) {
+        if self.stopped.load(Ordering::SeqCst)
+            || self.manual_wakes.load(Ordering::SeqCst)
+            || self.wake_pending.swap(true, Ordering::SeqCst)
+        {
             return;
         }
         let weak: Weak<Self> = Arc::downgrade(self);
         self.runtime.spawn(async move {
             let Some(app) = weak.upgrade() else { return };
-            let worker = Arc::clone(&app);
-            let woke = tokio::task::spawn_blocking(move || {
-                worker.wake_pending.store(false, Ordering::SeqCst);
-                let mut slot = worker.projects.lock().unwrap_or_else(PoisonError::into_inner);
-                let Some(service) = slot.as_mut() else { return Vec::new() };
-                service.wake();
-                service.take_events()
-            })
-            .await
-            .unwrap_or_default();
-            app.emit(woke).await;
+            let _turn = app.turn.lock().await;
+            for (name, payload) in app.pending_in_turn().await {
+                (app.emit)(name, payload);
+            }
         });
     }
 
-    async fn emit(&self, events: Emitted) {
-        if events.is_empty() {
-            return;
+    /// Makes and starts the project service now (Electron starts it with the app), and gives the events of the
+    /// start. Without this the first call does it.
+    pub async fn start(self: &Arc<Self>) -> Outcome<Emitted> {
+        let _turn = self.turn.lock().await;
+        let worker = Arc::clone(self);
+        let (result, events, settle) = tokio::task::spawn_blocking(move || worker.with_projects(|_| Ok(())))
+            .await
+            .map_err(|error| Failure::text(error.to_string()))?;
+        if settle {
+            self.schedule_wake();
         }
-        let sink = self.sink.lock().unwrap_or_else(PoisonError::into_inner).clone();
-        if let Some(sink) = sink {
-            for (name, payload) in events {
-                sink.emit(name, payload).await;
+        result.map(|()| events)
+    }
+
+    /// Answers one request as the registered channel does, and gives its events instead of sending them.
+    pub async fn answer(self: &Arc<Self>, channel: &str, params: &Value) -> (Outcome<Value>, Emitted) {
+        let parsed = match projects::check(channel, params) {
+            Ok(parsed) => parsed,
+            Err(failure) => return (Err(failure), Vec::new()),
+        };
+        let _turn = self.turn.lock().await;
+        self.answer_in_turn(channel, parsed).await
+    }
+
+    async fn answer_in_turn(self: &Arc<Self>, channel: &str, parsed: projects::Parsed) -> (Outcome<Value>, Emitted) {
+        let worker = Arc::clone(self);
+        let channel = channel.to_owned();
+        let ran = tokio::task::spawn_blocking(move || {
+            worker.with_projects(|service| projects::run(service, &channel, parsed))
+        })
+        .await;
+        match ran {
+            Ok((result, events, settle)) => {
+                if settle {
+                    self.schedule_wake();
+                }
+                (result, events)
             }
+            Err(error) => (Err(Failure::text(error.to_string())), Vec::new()),
         }
     }
-}
 
-fn rpc_error(failure: Failure) -> RpcError {
-    failure.into()
+    /// Handles the queued agent events and the waiting settles now, and gives their events instead of sending them.
+    /// The app does this by itself after each agent event; tests call it to wait for that work.
+    pub async fn handle_pending(self: &Arc<Self>) -> Emitted {
+        let _turn = self.turn.lock().await;
+        self.pending_in_turn().await
+    }
+
+    async fn pending_in_turn(self: &Arc<Self>) -> Emitted {
+        self.wake_pending.store(false, Ordering::SeqCst);
+        if self.stopped.load(Ordering::SeqCst) {
+            return Vec::new();
+        }
+        let worker = Arc::clone(self);
+        tokio::task::spawn_blocking(move || {
+            let mut slot = worker.projects.lock().unwrap_or_else(PoisonError::into_inner);
+            let Some(service) = slot.as_mut() else { return Vec::new() };
+            if let Err(error) = service.ensure_started() {
+                tracing::warn!(message = %error.message, "the projects did not start again");
+            }
+            service.wake();
+            service.take_events()
+        })
+        .await
+        .unwrap_or_default()
+    }
+
 }
 
 /// Registers every app channel of [`renderer_methods`] and the internal methods of the shell.
@@ -219,21 +285,13 @@ pub fn register(registry: &mut Registry, app: &Arc<WorkflowApp>) {
         registry.register(method, move |call: Call| {
             let app = Arc::clone(&app);
             async move {
-                app.remember_sink(&call.events);
-                let worker = Arc::clone(&app);
-                let (channel, params) = (call.method.clone(), call.params);
-                let ran = tokio::task::spawn_blocking(move || {
-                    worker.with_projects(|service| projects::call(service, &channel, &params))
-                })
-                .await;
-                let (result, events, settle) = ran.map_err(|error| RpcError::internal(error.to_string()))?;
+                let parsed = projects::check(&call.method, &call.params).map_err(RpcError::from)?;
+                let _turn = app.turn.lock().await;
+                let (result, events) = app.answer_in_turn(&call.method, parsed).await;
                 for (name, payload) in events {
                     call.events.emit(name, payload).await;
                 }
-                if settle {
-                    app.schedule_wake();
-                }
-                result.map_err(rpc_error)
+                result.map_err(RpcError::from)
             }
         });
     }

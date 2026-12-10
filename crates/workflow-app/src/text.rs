@@ -46,6 +46,14 @@ const TEXTS: &[(&str, &str)] = &[
     ("error.app.notReady", "OpenBot Code is not ready."),
     ("project.dialog.chooseMainFolder", "Choose the main folder of the project"),
     ("project.dialog.addFolder", "Add a folder to {project}"),
+    ("error.backend.channelNotFound", "Channel not found."),
+    ("error.backend.routineGone", "This routine no longer exists."),
+    ("error.backend.routineResultConnectionOff", "This messaging connection is off or removed. Choose another place."),
+    ("error.backend.routineResultNoDelivery", "This run has no answer to send again."),
+    ("routine.feed.calendarName", "OpenBot Code routines"),
+    ("routine.feed.eventAgent", "Agent: {name}"),
+    ("routine.feed.eventChannel", "Channel: {name}"),
+    ("routine.feed.eventTimezone", "Time zone: {timezone}"),
 ];
 
 /// The catalog text of `key` (the key itself when it is not in the table, as `sourceText` does for a missing key).

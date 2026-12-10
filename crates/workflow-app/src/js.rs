@@ -108,9 +108,7 @@ pub fn iso(ms: i64) -> String {
 
 /// `Date.now()`.
 pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX))
+    codebot_db::schema::now_millis()
 }
 
 /// `String(value)` for a number of a message value.

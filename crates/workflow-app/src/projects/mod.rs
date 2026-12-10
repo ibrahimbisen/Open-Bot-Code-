@@ -51,46 +51,113 @@ pub const FOLDER_DIALOG: &str = "workflows:app.projectFolderDialog";
 /// Internal: `checkFolder(path)` of a picked folder (a `ProjectFolderChoice`).
 pub const CHECK_FOLDER: &str = "workflows:app.projectCheckFolder";
 
-/// Runs one project request on the service. `params` is the renderer's argument (`{ serverId, payload }`).
+/// `LOCAL_SERVER_ID`.
+pub const LOCAL_SERVER_ID: &str = "local";
+/// The text of a call for another server (`error.remote.serverNotFound`; the Tauri shell refuses it before as well).
+pub const REMOTE_SERVER_NOT_FOUND: &str = "Remote server not found.";
+
+/// Runs one project request on the service: [`check`], then [`run`].
 pub fn call(service: &mut ProjectService, channel: &str, params: &Value) -> Outcome<Value> {
+    let parsed = check(channel, params)?;
+    run(service, channel, parsed)
+}
+
+/// Checks a request before the service sees it. `params` is the renderer's argument (`{ serverId, payload }`): the
+/// request is checked (`agentRequest`), then the payload, then the server is chosen (`routeToServer`).
+pub fn check(channel: &str, params: &Value) -> Outcome<Parsed> {
+    if channel == FOLDER_DIALOG || channel == CHECK_FOLDER {
+        return Ok(Parsed::Input(params.clone()));
+    }
+    if !params.is_object() {
+        return Err(Failure::text("Invalid agent request."));
+    }
+    inputs::require_string(params.get("serverId"), "serverId", crate::contracts::limits::IDENTIFIER)?;
     let payload = params.get("payload").unwrap_or(&Value::Null);
+    let parsed = parse(channel, payload)?;
+    if params["serverId"] != LOCAL_SERVER_ID {
+        return Err(Failure::text(REMOTE_SERVER_NOT_FOUND));
+    }
+    Ok(parsed)
+}
+
+/// A checked payload.
+pub enum Parsed {
+    Nothing,
+    Id(String),
+    Input(Value),
+}
+
+fn parse(channel: &str, payload: &Value) -> Outcome<Parsed> {
+    use Parsed::{Id, Input, Nothing};
+    Ok(match channel {
+        "projects:list" | "projects:list-activity" => Nothing,
+        "projects:get" | "projects:archive" | "projects:restore" | "projects:delete" => {
+            Id(inputs::project_id(Some(payload))?)
+        }
+        "projects:create" => Input(inputs::create_project(payload)?),
+        "projects:update" => Input(inputs::update_project(payload)?),
+        "projects:set-provider-use" => Input(inputs::set_provider_use(payload)?),
+        "projects:add-folder" | "projects:remove-folder" => Input(inputs::project_folder(payload)?),
+        "projects:create-agent" => Input(inputs::create_project_agent(payload)?),
+        "projects:update-agent" => Input(inputs::update_project_agent(payload)?),
+        "projects:add-agent" | "projects:remove-agent" => Input(inputs::project_agent_ref(payload)?),
+        "projects:set-agent-workspace" => Input(inputs::set_agent_workspace(payload)?),
+        "projects:list-chats" => Input(inputs::list_chats(payload)?),
+        "projects:get-chat" => Input(inputs::chat_ref(payload)?),
+        "projects:search-chats" => Input(inputs::search_chats(payload)?),
+        "projects:start-chat" => Input(inputs::start_chat(payload)?),
+        "projects:set-chat-archived" => Input(inputs::set_chat_archived(payload)?),
+        "projects:set-chat-pinned" => Input(inputs::set_chat_pinned(payload)?),
+        "projects:set-chat-runtime" => Input(inputs::set_chat_runtime(payload)?),
+        other => return Err(Failure::text(format!("Unknown project channel {other}"))),
+    })
+}
+
+/// Runs a request that [`check`] gave.
+pub fn run(service: &mut ProjectService, channel: &str, parsed: Parsed) -> Outcome<Value> {
+    let (id, input) = match parsed {
+        Parsed::Nothing => (String::new(), Value::Null),
+        Parsed::Id(id) => (id, Value::Null),
+        Parsed::Input(input) => (String::new(), input),
+    };
     match channel {
+        FOLDER_DIALOG | CHECK_FOLDER => internal(service, channel, &input),
         "projects:list" => Ok(json!(service.list())),
         "projects:list-activity" => Ok(json!(service.list_activity())),
-        "projects:get" => service.get(&inputs::project_id(Some(payload))?),
+        "projects:get" => service.get(&id),
         "projects:create" => {
-            let input = inputs::create_project(payload)?;
-            let owner = service_owner(service);
+            let owner = service.owner_id();
             service.create(&input, owner.as_deref())
         }
-        "projects:update" => service.update(&inputs::update_project(payload)?),
-        "projects:set-provider-use" => service.set_provider_use(&inputs::set_provider_use(payload)?),
-        "projects:archive" => service.set_archived(&inputs::project_id(Some(payload))?, true),
-        "projects:restore" => service.set_archived(&inputs::project_id(Some(payload))?, false),
-        "projects:delete" => service.delete(&inputs::project_id(Some(payload))?).map(|()| Value::Null),
-        "projects:add-folder" => service.add_folder(&inputs::project_folder(payload)?),
-        "projects:remove-folder" => service.remove_folder(&inputs::project_folder(payload)?),
-        "projects:create-agent" => service.create_agent(&inputs::create_project_agent(payload)?),
-        "projects:update-agent" => service.update_agent(&inputs::update_project_agent(payload)?),
-        "projects:add-agent" => service.add_agent(&inputs::project_agent_ref(payload)?),
-        "projects:set-agent-workspace" => service.set_agent_workspace(&inputs::set_agent_workspace(payload)?),
-        "projects:remove-agent" => service.remove_agent(&inputs::project_agent_ref(payload)?),
-        "projects:list-chats" => service.list_chats(&inputs::list_chats(payload)?),
-        "projects:get-chat" => service.get_chat(&inputs::chat_ref(payload)?),
-        "projects:search-chats" => service.search_chats(&inputs::search_chats(payload)?),
-        "projects:start-chat" => service.start_chat(&inputs::start_chat(payload)?),
-        "projects:set-chat-archived" => service.set_chat_archived(&inputs::set_chat_archived(payload)?),
-        "projects:set-chat-pinned" => service.set_chat_pinned(&inputs::set_chat_pinned(payload)?),
-        "projects:set-chat-runtime" => service.set_chat_runtime(&inputs::set_chat_runtime(payload)?),
-        FOLDER_DIALOG => folder_dialog(service, params),
-        CHECK_FOLDER => Ok(service.check_folder(params["path"].as_str().unwrap_or_default())),
+        "projects:update" => service.update(&input),
+        "projects:set-provider-use" => service.set_provider_use(&input),
+        "projects:archive" => service.set_archived(&id, true),
+        "projects:restore" => service.set_archived(&id, false),
+        "projects:delete" => service.delete(&id).map(|()| Value::Null),
+        "projects:add-folder" => service.add_folder(&input),
+        "projects:remove-folder" => service.remove_folder(&input),
+        "projects:create-agent" => service.create_agent(&input),
+        "projects:update-agent" => service.update_agent(&input),
+        "projects:add-agent" => service.add_agent(&input),
+        "projects:set-agent-workspace" => service.set_agent_workspace(&input),
+        "projects:remove-agent" => service.remove_agent(&input),
+        "projects:list-chats" => service.list_chats(&input),
+        "projects:get-chat" => service.get_chat(&input),
+        "projects:search-chats" => service.search_chats(&input),
+        "projects:start-chat" => service.start_chat(&input),
+        "projects:set-chat-archived" => service.set_chat_archived(&input),
+        "projects:set-chat-pinned" => service.set_chat_pinned(&input),
+        "projects:set-chat-runtime" => service.set_chat_runtime(&input),
         other => Err(Failure::text(format!("Unknown project channel {other}"))),
     }
 }
 
-/// `sender()?.id ?? null`.
-fn service_owner(service: &ProjectService) -> Option<String> {
-    service.owner_id()
+fn internal(service: &mut ProjectService, channel: &str, params: &Value) -> Outcome<Value> {
+    match channel {
+        FOLDER_DIALOG => folder_dialog(service, params),
+        CHECK_FOLDER => Ok(service.check_folder(params["path"].as_str().unwrap_or_default())),
+        other => Err(Failure::text(format!("Unknown project channel {other}"))),
+    }
 }
 
 /// The dialog of `projects:choose-folder`: `parseChooseProjectFolder`, then the project lookup and the title.
