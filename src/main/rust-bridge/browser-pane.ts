@@ -58,6 +58,8 @@ export interface HostedViewOptions {
   emit(event: BrowserLiveViewEvent, owner: number): void;
   /** The person used the pane (a click or a key): lets BrowserHost note the tab as used. */
   onUserInput?(tabId: string): void;
+  /** A page dialog's text before it is shown (BrowserHost `dialogText`: card numbers and secrets hidden, as in Electron). */
+  dialogText?(tabId: string, text: string): string;
   onError?(what: string, error: unknown): void;
   /**
    * The app's file picker. A click on a file input (or a label of one) opens it instead of the page's own chooser, and the
@@ -325,7 +327,11 @@ export class RustHostedView implements PaneShowControl {
         {
           type: "dialog",
           tabId: view.tabId,
-          dialog: { id: view.dialogId, type: event.type === "alert" ? "alert" : "confirm", message: event.message },
+          dialog: {
+            id: view.dialogId,
+            type: event.type === "alert" ? "alert" : "confirm",
+            message: this.#options.dialogText?.(view.tabId, event.message) ?? event.message.slice(0, 2_000),
+          },
         },
         view.owner,
       );

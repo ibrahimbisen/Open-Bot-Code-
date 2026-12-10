@@ -28,8 +28,11 @@ export class ServicesProbe {
   readonly #pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
   #nextId = 1;
 
-  constructor(binary: string) {
-    this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+  /** `env` changes this process's environment for the probe (undefined removes a variable). */
+  constructor(binary: string, env: Record<string, string | undefined> = {}) {
+    const childEnv: NodeJS.ProcessEnv = { ...process.env, ...env };
+    for (const [name, value] of Object.entries(env)) if (value === undefined) delete childEnv[name];
+    this.#child = spawn(binary, [], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env: childEnv });
     this.#child.stderr.resume();
     createInterface({ input: this.#child.stdout }).on("line", (line) => {
       const reply = JSON.parse(line);

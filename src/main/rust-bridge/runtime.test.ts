@@ -154,7 +154,9 @@ describe("RustRuntime requests", () => {
     const { rpc, calls } = fake(null);
     const runtime = new RustRuntime(rpc);
     await runtime.scheduler.routineStatusForDelivery("completed", null);
-    expect(calls).toEqual([{ method: "runtime:scheduler.routineStatusForDelivery", params: { status: "completed", error: null } }]);
+    expect(calls).toEqual([
+      { method: "runtime:scheduler.routineStatusForDelivery", params: { status: "completed", error: null } },
+    ]);
   });
   it("sends the conversation order call", async () => {
     const { rpc, calls } = fake(null);
@@ -282,7 +284,6 @@ describe("CODEBOT_RUST_RUNTIME parts", () => {
     await new Promise((done) => setTimeout(done, 0));
     expect(on.calls).toEqual([{ method: "runtime:data.init", params: app }]);
     expect(logged).toEqual(["The Rust runtime reads its data from /profile/codebot.db."]);
-    // A lost sidecar comes back empty: the database is opened again.
     status?.("stopped");
     status?.("ready");
     await new Promise((done) => setTimeout(done, 0));
@@ -361,6 +362,38 @@ describe("RustRuntime host ports", () => {
     ]);
   });
 
+  it("answers a malformed port call that has an id with an error, and drops one without an id", async () => {
+    const { calls, runtime, emit, flush } = wired();
+    const seen: unknown[] = [];
+    runtime.serveHost("turns", (call) => seen.push(call));
+    emit("runtime:host.call", { id: 5, scope: "turns", ctx: null, name: "store.get" });
+    emit("runtime:host.call", { id: 6, scope: "turns", name: "store.get", args: [] });
+    emit("runtime:host.call", { scope: "turns", ctx: null, name: "store.get", args: [] });
+    emit("runtime:host.call", null);
+    await flush();
+    expect(seen).toEqual([]);
+    const error = { message: "The app got a port call without a scope, name or args." };
+    expect(calls).toEqual([
+      { method: "runtime:host.reply", params: { id: 5, error } },
+      { method: "runtime:host.reply", params: { id: 6, error } },
+    ]);
+  });
+
+  it("passes only known turn changes to turn listeners", () => {
+    const { runtime, emit } = wired();
+    const got: unknown[] = [];
+    runtime.onTurnsChanged((payload) => got.push(payload));
+    emit("runtime:turns.changed", { cause: "check", reply: { status: "ok", result: null } });
+    emit("runtime:turns.changed", { cause: "probe", error: "gone" });
+    emit("runtime:turns.changed", { cause: "other" });
+    emit("runtime:turns.changed", { reply: { status: "ok", result: null } });
+    emit("runtime:turns.changed", null);
+    expect(got).toEqual([
+      { cause: "check", reply: { status: "ok", result: null } },
+      { cause: "probe", error: "gone" },
+    ]);
+  });
+
   it("passes timer replies to turn listeners", () => {
     const { runtime, emit } = wired();
     const got: unknown[] = [];
@@ -379,7 +412,6 @@ describe("RustRuntime host ports", () => {
     runtime.onTurnsChanged((payload) => turned.push(payload));
     const reply = { status: "ok", result: null, actions: [{ kind: "recoverOrphans", agentId: "a1" }] };
     emit("runtime:drain.changed", { cause: "timer", reply });
-    // Not a drain change: dropped.
     emit("runtime:drain.changed", { reply });
     emit("runtime:drain.changed", null);
     stopDrain();

@@ -390,6 +390,27 @@ export class TeamStore {
     return JSON.stringify(this.#file);
   }
 
+  /**
+   * The live WebRTC sessions without their tokens, in the order they were opened: the Rust Team host gets them with the
+   * file text, so its member and session lists and its session revoke match these methods.
+   */
+  remoteSessionSnapshot(): Array<{
+    sessionId: string;
+    member: TeamMemberSummary;
+    createdAt: string;
+    sessionExpiresAt: string;
+  }> {
+    const now = Date.now();
+    return [...this.#remoteSessions.values()]
+      .filter((session) => Date.parse(session.sessionExpiresAt) > now)
+      .map((session) => ({
+        sessionId: session.sessionId,
+        member: structuredClone(session.member),
+        createdAt: session.createdAt,
+        sessionExpiresAt: session.sessionExpiresAt,
+      }));
+  }
+
   /** True for a token of a WebRTC peer (kept in memory only): the Rust host does not know those. */
   isRemoteSessionToken(token: string): boolean {
     return this.#remoteSessions.has(hashToken(token));

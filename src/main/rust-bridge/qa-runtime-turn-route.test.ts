@@ -116,7 +116,7 @@ function engineModel() {
       else delete waiting[p.threadId as string];
     }
     if (notification.method === "codebot/background-process") {
-      const process = { ...(p.process as Record<string, unknown>), agentId: "a" };
+      const process: Record<string, unknown> = { ...(p.process as Record<string, unknown>), agentId: "a" };
       processes.set(process.id as string, process);
     }
     return {
@@ -197,7 +197,7 @@ describe("QA-RT RustTurnRoute: an engine request that times out", () => {
   // QA bug #5: after a timed-out engine request the route reruns the event on the TypeScript loop, but it keeps
   // answering the port calls of the engine, which is still running the same event. Both loops then complete the turn
   // (two `mailbox.markTerminal`, two drains, two `conversationTurnEnded`...).
-  it.fails("QA bug #5: once the route gave the event to the TypeScript loop, late port calls of the engine do no writes", async () => {
+  it("QA bug #5: once the route gave the event to the TypeScript loop, late port calls of the engine do no writes", async () => {
     const { route, requests, calls, marked, hostCall } = await timedOutRoute();
     const source = client();
     await run(route, N("turn/started", { threadId: "thr-a", turn: { id: "t1" } }), source);
@@ -208,18 +208,6 @@ describe("QA-RT RustTurnRoute: an engine request that times out", () => {
     expect(marked).toEqual([]);
   });
 
-  it("QA bug #5 (as it is today): the TypeScript loop reruns turn/completed and the engine's late markTerminal still runs", async () => {
-    const { route, calls, marked, hostCall } = await timedOutRoute();
-    const source = client();
-    await run(route, N("turn/started", { threadId: "thr-a", turn: { id: "t1" } }), source);
-    await run(route, N("turn/completed", { threadId: "thr-a", turn: { id: "t1", status: "completed" } }), source);
-    const rerun = calls.filter((c) => c.method === "handleNotification").map((c) => (c.args[0] as Notification).method);
-    expect(rerun).toEqual(["turn/completed"]);
-    // The TypeScript loop got no `adoptTurn`: it completes a turn it never saw start.
-    expect(calls.some((c) => c.method === "adoptTurn")).toBe(false);
-    await hostCall("mailbox.markTerminal", ["a", ["d1"], "completed", null]);
-    expect(marked).toEqual([["a", ["d1"], "completed", null]]);
-  });
 });
 
 describe("QA-RT RustTurnRoute: events after a Rust turn ended", () => {
@@ -228,7 +216,7 @@ describe("QA-RT RustTurnRoute: events after a Rust turn ended", () => {
   // `codebot/background-work` event (acp-client.ts sends `{threadId, running}`, no turn id) comes after the turn ended,
   // so it goes to the TypeScript loop, which never saw the work start; the engine keeps the thread in
   // `waiting_threads`, and `backgroundWork()` reports it for the rest of the session.
-  it.fails("QA bug #1: the end of background work reaches the loop that saw it start", async () => {
+  it("QA bug #1: the end of background work reaches the loop that saw it start", async () => {
     const { turns, requests } = await route();
     const source = client();
     await run(turns, N("turn/started", { threadId: "thr-a", turn: { id: "t1" } }), source);
@@ -241,24 +229,10 @@ describe("QA-RT RustTurnRoute: events after a Rust turn ended", () => {
     expect(turns.backgroundWork(new Set(["a"]))).toEqual([]);
   });
 
-  it("QA bug #1 (as it is today): the closing event goes to the TypeScript loop and the work stays listed", async () => {
-    const { turns, requests, calls } = await route();
-    const source = client();
-    await run(turns, N("turn/started", { threadId: "thr-a", turn: { id: "t1" } }), source);
-    await run(turns, N("codebot/background-work", { threadId: "thr-a", running: true }), source);
-    await run(turns, N("turn/completed", { threadId: "thr-a", turn: { id: "t1", status: "completed" } }), source);
-    await run(turns, N("codebot/background-work", { threadId: "thr-a", running: false, closed: true }), source);
-    expect(engineMethods(requests)).toEqual(["turn/started", "codebot/background-work", "turn/completed"]);
-    expect(calls.filter((c) => c.method === "handleNotification").map((c) => (c.args[0] as Notification).method)).toEqual([
-      "codebot/background-work",
-    ]);
-    expect(turns.backgroundWork(new Set(["a"]))).toEqual([{ agentId: "a", taskId: null, since: 100 }]);
-  });
-
   // QA bug #2: the same routing hole for background processes, made worse by the merge in `backgroundProcesses`, where
   // the engine's entry replaces the TypeScript loop's entry of the same id. The process exits after the turn ended: the
   // exit event goes to the TypeScript loop, which records `exited`, but the route keeps answering `running`.
-  it.fails("QA bug #2: a background process that exits after its Rust turn ended is not shown as running", async () => {
+  it("QA bug #2: a background process that exits after its Rust turn ended is not shown as running", async () => {
     const exited = { id: "p1", agentId: "a", threadId: "thr-a", command: "npm run dev", status: "exited", startedAt: "2026-12-09T10:00:00.000Z" };
     const { turns } = await route({ backgroundProcesses: [exited] });
     const source = client();
@@ -269,21 +243,6 @@ describe("QA-RT RustTurnRoute: events after a Rust turn ended", () => {
     await run(turns, N("codebot/background-process", { threadId: "thr-a", process: process("exited") }), source);
     const shown = turns.backgroundProcesses(new Set(["a"])) as unknown as Array<{ id: string; status: string }>;
     expect(shown.find((p) => p.id === "p1")?.status).toBe("exited");
-  });
-
-  it("QA bug #2 (as it is today): the engine's stale `running` entry hides the TypeScript loop's `exited` one", async () => {
-    const exited = { id: "p1", agentId: "a", threadId: "thr-a", command: "npm run dev", status: "exited", startedAt: "2026-12-09T10:00:00.000Z" };
-    const { turns, requests } = await route({ backgroundProcesses: [exited] });
-    const source = client();
-    const process = (status: string) => ({ id: "p1", threadId: "thr-a", command: "npm run dev", status, startedAt: "2026-12-09T10:00:00.000Z" });
-    await run(turns, N("turn/started", { threadId: "thr-a", turn: { id: "t1" } }), source);
-    await run(turns, N("codebot/background-process", { threadId: "thr-a", process: process("running") }), source);
-    await run(turns, N("turn/completed", { threadId: "thr-a", turn: { id: "t1", status: "completed" } }), source);
-    await run(turns, N("codebot/background-process", { threadId: "thr-a", process: process("exited") }), source);
-    expect(engineMethods(requests)).toEqual(["turn/started", "codebot/background-process", "turn/completed"]);
-    const shown = turns.backgroundProcesses(new Set(["a"])) as unknown as Array<{ id: string; status: string }>;
-    expect(shown).toHaveLength(1);
-    expect(shown[0]?.status).toBe("running");
   });
 
   it("an event of a running Rust turn without a turn id goes to the engine", async () => {

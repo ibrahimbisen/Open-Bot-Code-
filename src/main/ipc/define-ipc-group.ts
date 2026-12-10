@@ -26,13 +26,11 @@ export interface BoundHandler<in out Payload, out Result> {
 
 type UntypedHandler = (channel: string) => void;
 
-/** The sender check and payload decoder of a handler. The Rust bridge repeats them before it routes a call to Rust. */
 export interface HandlerGuards {
   readonly authorize?: AuthorizeSender;
   readonly decode?: PayloadDecoder<unknown>;
 }
 
-/** What a bound handler does with one call that passed the trusted-renderer check: its own checks, then its work. */
 type HandlerCall = (event: IpcMainInvokeEvent, payload: unknown) => unknown;
 
 const handlerGuardTable = new WeakMap<object, HandlerGuards>();
@@ -50,12 +48,6 @@ function described<Bound extends UntypedHandler>(bound: Bound, call: HandlerCall
 
 const passPayload: PayloadDecoder<unknown> = (value) => value;
 
-/**
- * A handler that gives each call to `route` first: the calls that pass the trusted-renderer check, each with
- * `fallback`, which runs `original` for that call (its own sender check, decoder and work). For the Rust bridge,
- * which answers some groups in Rust and keeps the TypeScript handler as the fallback. `undefined` when `original` was
- * not made by the functions of this module.
- */
 export function routedHandler(
   original: unknown,
   route: (event: IpcMainInvokeEvent, payload: unknown, fallback: () => unknown) => unknown,

@@ -222,5 +222,6 @@ describe("QA-RT routineLocalTime under V8", () => {
     const recorded = JSON.parse(readFileSync(FIXTURE, "utf8")) as { cases: Case[]; dateParses: unknown };
     expect(cases).toEqual(recorded.cases);
     expect(dateParses).toEqual(recorded.dateParses);
-  });
+    // About 12 s of Intl formatting on an idle computer: the default 20 s limit is too short when the computer is busy.
+  }, 180_000);
 });

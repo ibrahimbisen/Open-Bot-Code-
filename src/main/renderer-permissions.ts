@@ -6,10 +6,6 @@ interface RendererPermissionDetails {
   requestingUrl?: string;
 }
 
-/**
- * The Velm page (`/velm/`, a subframe of the trusted renderer, flag `CODEBOT_VELM`) talks to velmd on 127.0.0.1.
- * Chromium's Local Network Access can ask for that; only this page may have it, and no page gets the local network.
- */
 const VELM_LOOPBACK_PERMISSIONS: ReadonlySet<string> = new Set(["local-network-access", "loopback-network"]);
 
 function isVelmLoopback(permission: string, url: string | undefined, developmentUrl: string | undefined): boolean {

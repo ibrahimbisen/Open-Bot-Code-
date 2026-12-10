@@ -1,5 +1,7 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   NotifyMap,
   NotifySet,
@@ -8,7 +10,13 @@ import {
   rustTabHeld,
 } from "../../backend/browser-rust-signals";
 import { RustBrowserHost } from "./browser";
-import { rustBrowserLaunchParams, startRustBrowserSignals } from "./browser-signals";
+import {
+  browserDownloadOffer,
+  browserIdleCloseMs,
+  DEFAULT_BROWSER_ORDER,
+  rustBrowserLaunchParams,
+  startRustBrowserSignals,
+} from "./browser-signals";
 
 const OK = { ok: true } as const;
 
@@ -152,6 +160,23 @@ describe("in-use tab signal", () => {
     expect(signals.attached("t")).toBe(false);
   });
 
+  it("after the host's browser ended: no push to its old tabs, and control and memory are sent again", () => {
+    const { host, calls } = fakeHost();
+    const signals = new RustTabSignals(host);
+    signals.attach("t", "h1");
+    const sessions = [{ tabId: "t", threadId: "th" }];
+    signals.control(sessions, ["th"]);
+    signals.memory(true);
+    signals.detachAll();
+    expect(signals.attached("t")).toBe(false);
+    signals.hold("t", true);
+    signals.touch("t");
+    signals.control([], ["th"]);
+    signals.control([], ["th"]);
+    signals.memory(true);
+    expect(calls.map((call) => call[0])).toEqual(["tabsControl", "tabsMemory", "tabsControl", "tabsMemory"]);
+  });
+
   it("notifies when the shared tab state sets change", () => {
     let changes = 0;
     const set = new NotifySet<string>(() => (changes += 1));
@@ -184,9 +209,12 @@ describe("flag off", () => {
     expect(params).toEqual({
       profile: "/p",
       headless: true,
+      lazy: true,
       chromeRoot: join("/", "chrome-for-testing"),
       systemChrome: true,
-      download: true,
+      browserOrder: DEFAULT_BROWSER_ORDER,
+      download: false,
+      browserIdleCloseMs: 5 * 60_000,
       languages: ["de"],
       systemVersion: "14.1",
     });
@@ -197,12 +225,29 @@ describe("flag off", () => {
 describe("which browser the host starts", () => {
   const profile = join("/data", "CodeBot", "codebot-rust-browser");
 
-  it("looks for the pinned Chrome next to the profile, then an installed browser, then downloads", () => {
+  it("uses an installed browser (Brave first), then the downloaded one next to the profile, and never downloads", () => {
     const params = rustBrowserLaunchParams({ env: {}, profile });
     expect(params.chromeRoot).toBe(join("/data", "CodeBot", "chrome-for-testing"));
     expect(params.systemChrome).toBe(true);
-    expect(params.download).toBe(true);
+    expect(params.browserOrder).toBe("brave,chrome,edge,chromium");
+    expect(params.download).toBe(false);
+    expect(params.lazy).toBe(true);
     expect(params.chromePath).toBeUndefined();
+    expect(rustBrowserLaunchParams({ env: { CODEBOT_BROWSER_ORDER: " chrome,edge " }, profile }).browserOrder).toBe(
+      "chrome,edge",
+    );
+  });
+
+  it("closes the browser after CODEBOT_BROWSER_IDLE_MINUTES without tabs (default 5, 0 = never)", () => {
+    expect(browserIdleCloseMs({})).toBe(300_000);
+    expect(browserIdleCloseMs({ CODEBOT_BROWSER_IDLE_MINUTES: "2" })).toBe(120_000);
+    expect(browserIdleCloseMs({ CODEBOT_BROWSER_IDLE_MINUTES: "0.5" })).toBe(30_000);
+    expect(browserIdleCloseMs({ CODEBOT_BROWSER_IDLE_MINUTES: "0" })).toBeUndefined();
+    for (const bad of ["-1", "soon", "Infinity"])
+      expect(browserIdleCloseMs({ CODEBOT_BROWSER_IDLE_MINUTES: bad })).toBe(300_000);
+    expect(
+      "browserIdleCloseMs" in rustBrowserLaunchParams({ env: { CODEBOT_BROWSER_IDLE_MINUTES: "0" }, profile }),
+    ).toBe(false);
   });
 
   it("takes the folder from the option, and the environment wins over both", () => {
@@ -222,15 +267,11 @@ describe("which browser the host starts", () => {
     ).toBe(true);
   });
 
-  it("CODEBOT_CHROME_PATH names the program, CODEBOT_CHROME_DOWNLOAD=0 stops the download", () => {
+  it("CODEBOT_CHROME_PATH names the program", () => {
     expect(rustBrowserLaunchParams({ env: { CODEBOT_CHROME_PATH: "/usr/bin/chromium" }, profile }).chromePath).toBe(
       "/usr/bin/chromium",
     );
     expect(rustBrowserLaunchParams({ env: { CODEBOT_CHROME_PATH: "  " }, profile }).chromePath).toBeUndefined();
-    for (const off of ["0", "false", "OFF", " off "])
-      expect(rustBrowserLaunchParams({ env: { CODEBOT_CHROME_DOWNLOAD: off }, profile }).download).toBe(false);
-    for (const on of ["1", "true", ""])
-      expect(rustBrowserLaunchParams({ env: { CODEBOT_CHROME_DOWNLOAD: on }, profile }).download).toBe(true);
   });
 
   it("the host gets these parameters when it is started, and the flag off starts nothing", async () => {
@@ -254,15 +295,138 @@ describe("which browser the host starts", () => {
         {
           profile,
           headless: true,
+          lazy: true,
           chromeRoot: join("/data", "CodeBot", "chrome-for-testing"),
           systemChrome: true,
+          browserOrder: DEFAULT_BROWSER_ORDER,
           download: false,
+          browserIdleCloseMs: 300_000,
         },
       ]);
       await startRustBrowserSignals({ env: {}, profile });
       expect(launched).toHaveLength(1);
     } finally {
       RustBrowserHost.prototype.launch = real;
+    }
+  });
+});
+
+describe("the download of Chrome Headless Shell", () => {
+  function setup(answers: boolean[], env: NodeJS.ProcessEnv = {}) {
+    const dir = mkdtempSync(join(tmpdir(), "obc-offer-"));
+    const file = join(dir, "sub", "browser-download-offer.json");
+    const downloads: string[] = [];
+    const errors: string[] = [];
+    let asked = 0;
+    let now = 1_000_000;
+    const offer = browserDownloadOffer({
+      host: {
+        downloadBrowser: (root) => {
+          downloads.push(root ?? "");
+          return Promise.resolve({ program: "/x" });
+        },
+      },
+      chromeRoot: "/root",
+      file,
+      env,
+      ask: () => {
+        asked += 1;
+        return Promise.resolve(answers.shift() ?? false);
+      },
+      onError: (what) => errors.push(what),
+      now: () => now,
+    });
+    return {
+      offer,
+      file,
+      downloads,
+      errors,
+      asked: () => asked,
+      later: (ms: number) => {
+        now += ms;
+      },
+      done: () => rmSync(dir, { recursive: true, force: true }),
+    };
+  }
+
+  it("downloads only after a yes, asking once for callers at the same time", async () => {
+    const t = setup([true]);
+    try {
+      expect(await Promise.all([t.offer(), t.offer()])).toEqual([true, true]);
+      expect(t.asked()).toBe(1);
+      expect(t.downloads).toEqual(["/root"]);
+    } finally {
+      t.done();
+    }
+  });
+
+  it("remembers a no for 30 days, then asks again", async () => {
+    const t = setup([false, true]);
+    try {
+      expect(await t.offer()).toBe(false);
+      expect(JSON.parse(readFileSync(t.file, "utf8"))).toEqual({ declinedAt: 1_000_000 });
+      t.later(29 * 24 * 3_600_000);
+      expect(await t.offer()).toBe(false);
+      expect(t.asked()).toBe(1);
+      t.later(2 * 24 * 3_600_000);
+      expect(await t.offer()).toBe(true);
+      expect(t.asked()).toBe(2);
+      expect(t.downloads).toHaveLength(1);
+    } finally {
+      t.done();
+    }
+  });
+
+  it("never asks with CODEBOT_CHROME_DOWNLOAD=0, and a failed download is reported, not thrown", async () => {
+    for (const off of ["0", "false", "OFF", " off "]) {
+      const t = setup([true], { CODEBOT_CHROME_DOWNLOAD: off });
+      try {
+        expect(await t.offer()).toBe(false);
+        expect(t.asked()).toBe(0);
+      } finally {
+        t.done();
+      }
+    }
+    const dir = mkdtempSync(join(tmpdir(), "obc-offer-"));
+    const errors: string[] = [];
+    try {
+      const offer = browserDownloadOffer({
+        host: { downloadBrowser: () => Promise.reject(new Error("network")) },
+        chromeRoot: "/root",
+        file: join(dir, "offer.json"),
+        env: {},
+        ask: () => Promise.resolve(true),
+        onError: (what) => errors.push(what),
+      });
+      expect(await offer()).toBe(false);
+      expect(errors).toEqual(["downloadBrowser"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("without a browser the app keeps its own browser and asks in the background", async () => {
+    const real = RustBrowserHost.prototype.launch;
+    RustBrowserHost.prototype.launch = () =>
+      Promise.resolve({ product: null, protocolVersion: null, lazy: true, browser: null });
+    const dir = mkdtempSync(join(tmpdir(), "obc-offer-"));
+    try {
+      let asked = 0;
+      const signals = await startRustBrowserSignals({
+        env: { CODEBOT_RUST_BROWSER: "1" },
+        profile: join(dir, "codebot-rust-browser"),
+        askBrowserDownload: () => {
+          asked += 1;
+          return Promise.resolve(false);
+        },
+      });
+      expect(signals).toBeNull();
+      expect(asked).toBe(1);
+      // The "Not now" is written after the answer.
+      await vi.waitFor(() => expect(existsSync(join(dir, "browser-download-offer.json"))).toBe(true));
+    } finally {
+      RustBrowserHost.prototype.launch = real;
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

@@ -18,7 +18,12 @@ import { WhatsAppConnect } from "../../backend/messaging/whatsapp/whatsapp-conne
 import { WhatsAppRuntime } from "../../backend/messaging/whatsapp/whatsapp-runtime";
 import { type RustBridgeClient, RustBridgeRpcError, type RustBridgeStatus } from "./client";
 import { ADAPTER_FAILED, type DirectBridge, UNKNOWN_HANDLE } from "./messaging-direct";
-import { RustWhatsAppConnections, rustWhatsAppDriver, rustWhatsAppForApp, WHATSAPP_CONN_EVENT } from "./whatsapp-driver";
+import {
+  RustWhatsAppConnections,
+  rustWhatsAppDriver,
+  rustWhatsAppForApp,
+  WHATSAPP_CONN_EVENT,
+} from "./whatsapp-driver";
 import { RustWhatsAppRuntime, WHATSAPP_FAILED, WHATSAPP_HOST_EVENT } from "./whatsapp-runtime";
 
 type Handler = (params: Record<string, unknown>) => unknown;
@@ -27,8 +32,12 @@ function fakeBridge(handlers: Record<string, Handler>) {
   const events = new Set<(name: string, payload: unknown) => void>();
   const statuses = new Set<(status: RustBridgeStatus) => void>();
   const calls: Array<[string, Record<string, unknown>]> = [];
+  // As `lazyBridge`: a call waits while the core is not ready, and the status listeners hear `ready` first.
+  let current: RustBridgeStatus = "ready";
+  const waiting: Array<() => void> = [];
   const bridge: DirectBridge = {
     request: (async (method: string, params?: unknown) => {
+      while (current !== "ready") await new Promise<void>((resolve) => waiting.push(resolve));
       const input = (params ?? {}) as Record<string, unknown>;
       calls.push([method, input]);
       const handler = handlers[method];
@@ -55,7 +64,9 @@ function fakeBridge(handlers: Record<string, Handler>) {
       for (const listener of [...events]) listener(WHATSAPP_CONN_EVENT, payload);
     },
     status: (status: RustBridgeStatus) => {
+      current = status;
       for (const listener of [...statuses]) listener(status);
+      if (status === "ready") for (const resume of waiting.splice(0)) resume();
     },
   };
 }
@@ -166,7 +177,13 @@ describe("linking a number with the Rust runtime", () => {
     fake.host({ type: "session", storeId, qr: "2@QR", linked: false, me: null });
     expect(connect.linkState()).toMatchObject({ status: "waiting", qr: "2@QR" });
 
-    fake.host({ type: "session", storeId, state: "open", linked: true, me: { id: `${NUMBER}:4@s.whatsapp.net`, name: "Ann" } });
+    fake.host({
+      type: "session",
+      storeId,
+      state: "open",
+      linked: true,
+      me: { id: `${NUMBER}:4@s.whatsapp.net`, name: "Ann" },
+    });
     await until(() => connect.linkState().status === "linked");
     expect(connect.linkState()).toMatchObject({ status: "linked", workspaceId: NUMBER, error: null });
     expect(prepare).toHaveBeenCalledWith(NUMBER, "Ann (+•••••••4567)");
@@ -257,7 +274,14 @@ describe("the Rust asks", () => {
         },
       },
     ]);
-    fake.host({ type: "ask", askId: 8, question: "pairing", workspaceId: NUMBER, senderId: "4917000000000", name: "Eve" });
+    fake.host({
+      type: "ask",
+      askId: 8,
+      question: "pairing",
+      workspaceId: NUMBER,
+      senderId: "4917000000000",
+      name: "Eve",
+    });
     await until(() => fake.calls.filter(([method]) => method === "whatsapp:reply").length === 2);
     const pairing = fake.calls.at(-1)?.[1];
     expect(pairing?.askId).toBe(8);
@@ -453,5 +477,95 @@ describe("the Rust WhatsApp driver", () => {
     expect(adapter.placeId?.(NUMBER)).toBe(`${NUMBER}@s.whatsapp.net`);
     expect(adapter.placeId?.("4917000000000")).toBe("4917000000000");
     expect(adapter.placeId?.("120363@g.us")).toBe("120363@g.us");
+  });
+});
+
+describe("a restart of the Rust core", () => {
+  it("leaves a store that opens while the core starts the first time alone", async () => {
+    const fake = linkBridge();
+    const runtime = new RustWhatsAppRuntime({ root: "/data/whatsapp", bridge: fake.bridge });
+    const { connect } = connectWith(runtime);
+    fake.status("starting");
+    await Effect.runPromise(connect.startLink({ method: "qr", phoneNumber: null, ownNumber: true }));
+    fake.status("ready");
+    await until(() => fake.methods().includes("whatsapp:session.start"));
+    expect(connect.linkState().status).toBe("waiting");
+  });
+
+  it("fails a running link as unavailable and starts the store calls with whatsapp:init again", async () => {
+    const fake = linkBridge();
+    const runtime = new RustWhatsAppRuntime({ root: "/data/whatsapp", bridge: fake.bridge });
+    const { connect } = connectWith(runtime);
+    fake.status("ready");
+    await Effect.runPromise(connect.startLink({ method: "qr", phoneNumber: null, ownNumber: true }));
+    await until(() => fake.methods().includes("whatsapp:session.start"));
+    const storeId = fake.calls[1]?.[1].storeId as string;
+    fake.status("restarting");
+    fake.status("ready");
+    await until(() => connect.linkState().status === "failed");
+    expect(connect.linkState().error).toBe("unavailable");
+    expect(runtime.get(storeId)).toBeNull();
+    // The failed link deletes its store in the new core, which gets its folder first.
+    await until(() => fake.methods().filter((method) => method === "whatsapp:init").length === 2);
+    await until(() => fake.methods().includes("whatsapp:store.delete"));
+    expect(fake.calls.at(-1)).toEqual(["whatsapp:store.delete", { storeId }]);
+  });
+
+  it("reports the running connections as reconnecting and starts them again", async () => {
+    const fake = driverBridge();
+    const { driver } = driverWith(fake);
+    fake.status("ready");
+    const adapter = driver.createAdapter(CREDENTIALS, { connectionId: "C1", rateLimited: () => undefined });
+    await Effect.runPromise(adapter.identify());
+    const { sink, seen } = recordingSink();
+    driver.createTransport(CREDENTIALS, identity).start(sink);
+    await until(() => fake.methods().includes("whatsapp:conn.start"));
+    fake.status("restarting");
+    expect(seen).toEqual([["state", "reconnecting", undefined]]);
+    fake.status("ready");
+    await until(() => fake.methods().filter((method) => method === "whatsapp:conn.start").length === 2);
+    expect(fake.calls.at(-1)).toEqual(["whatsapp:conn.start", { handle: 2, identity, historyConnectionId: "C1" }]);
+    // Events of the old handle no longer reach the sink; the new handle's do.
+    fake.conn({ handle: 1, connectionId: "C1", type: "state", state: "error" });
+    fake.conn({ handle: 2, connectionId: "C1", type: "state", state: "connected" });
+    expect(seen).toEqual([
+      ["state", "reconnecting", undefined],
+      ["state", "connected", undefined],
+    ]);
+  });
+
+  it("starts a transport once when the core becomes ready while it opens", async () => {
+    const fake = driverBridge();
+    const { driver } = driverWith(fake);
+    fake.status("starting");
+    driver.createAdapter(CREDENTIALS, { connectionId: "C1", rateLimited: () => undefined });
+    const { sink, seen } = recordingSink();
+    driver.createTransport(CREDENTIALS, identity).start(sink);
+    expect(fake.calls).toEqual([]);
+    fake.status("ready");
+    await until(() => fake.methods().includes("whatsapp:conn.start"));
+    for (let tick = 0; tick < 5; tick++) await settle();
+    expect(fake.methods()).toEqual(["whatsapp:init", "whatsapp:conn.open", "whatsapp:conn.start"]);
+    expect(seen).toEqual([]);
+  });
+
+  it("gives a core that lost its folder the folder again, and calls once more", async () => {
+    let lost = true;
+    const fake = linkBridge({
+      "whatsapp:store.promote": () => {
+        if (!lost) return null;
+        lost = false;
+        throw new RustBridgeRpcError(WHATSAPP_FAILED, "no folder", { code: "not_ready" });
+      },
+    });
+    const runtime = new RustWhatsAppRuntime({ root: "/data/whatsapp", bridge: fake.bridge });
+    runtime.promote("S1");
+    await until(() => fake.calls.length === 4);
+    expect(fake.calls).toEqual([
+      ["whatsapp:init", { root: "/data/whatsapp" }],
+      ["whatsapp:store.promote", { storeId: "S1" }],
+      ["whatsapp:init", { root: "/data/whatsapp" }],
+      ["whatsapp:store.promote", { storeId: "S1" }],
+    ]);
   });
 });

@@ -38,6 +38,7 @@ import {
   type LinkedRoutePlatform,
   MessagingAdapterError,
   type MessagingIngress,
+  type MessagingRelayAccount,
   TelegramCallError,
   type TelegramGateway,
 } from "../backend/messaging/messaging-types";
@@ -225,6 +226,35 @@ export class SignalIngress implements MessagingIngress {
 
   queueReady(): boolean {
     return Boolean(this.#queueKey) && this.#capabilities.has(INGRESS_QUEUE_CAPABILITY);
+  }
+
+  /**
+   * The account of this ingress for the relay ingress of the Rust core (CODEBOT_RUST_MESSAGING): that one opens its
+   * own socket for the Slack, Discord and Telegram routes, while this socket keeps webhooks and GitHub. The tickets,
+   * the queue key and the proxy settings stay here.
+   */
+  relayAccount(): MessagingRelayAccount {
+    const options = this.#options;
+    const queueKey = () => Effect.runPromise(this.#loadQueueKey);
+    return {
+      host: () => ({ hostId: options.hostId(), signedIn: options.signedIn() }),
+      ticket: (hostId) => Effect.runPromise(options.issueTicket(hostId)),
+      slackRoute: (hostId) => Effect.runPromise(options.issueSlackRoute(hostId)),
+      discordRoute: (hostId) => Effect.runPromise(options.issueDiscordRoute(hostId)),
+      telegramRoute: async (hostId) => {
+        if (!options.issueTelegramRoute) return null;
+        return Effect.runPromise(options.issueTelegramRoute(hostId)).catch(() => {
+          logger.warn("The Telegram route ticket is not available. The socket opens again later for Telegram.");
+          return null;
+        });
+      },
+      queueKey: async () => (await queueKey())?.publicKey ?? null,
+      openQueued: async (hostId, sealed) => {
+        const key = await queueKey();
+        return key ? openQueuedDelivery(key.privateKey, hostId, sealed).catch(() => null) : null;
+      },
+      resolveProxy: (url) => (options.resolveProxy ? Effect.runPromise(options.resolveProxy(url)) : Promise.resolve("DIRECT")),
+    };
   }
 
   acquire(platform: MessagingPlatform): () => void {

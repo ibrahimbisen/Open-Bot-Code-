@@ -7,7 +7,12 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { TurnContext } from "../../backend/agent/turn-context";
+import type { AcpProviderOptions } from "../../backend/acp-client";
+import { type AcpFlavor, customAgentFlavor, KIMI_ACP_FLAVOR } from "../../backend/acp-flavor";
+import { ProviderTurnActiveError } from "../../backend/agent-client";
+import type { AgentCliInfo } from "../../backend/cli";
 import {
+  createRustAcpFacadeClient,
   resolveProviderHostBinary,
   RustAcpFacadeClient,
   rustAcpFacadeEnabled,
@@ -416,6 +421,58 @@ describe("rust providers adapter", () => {
     expect(calls.find((call) => call.params.method === "codebot/usageText")!.params.params).toEqual({ prompt: "/usage" });
     answer = "   ";
     expect(await Effect.runPromise(client.readUsageText("m", "/usage"))).toBeNull();
+  });
+
+  it("serves custom Kimi background turns with its own flavor key and keeps other watching flavors on the TS client", () => {
+    const { host, calls } = fakeHost(() => ({}));
+    const create = (flavor: AcpFlavor) =>
+      createRustAcpFacadeClient(host, { executable: "kimi" } as AgentCliInfo, 1000, { provider: "acp", flavor, argv: ["acp"] } as unknown as AcpProviderOptions);
+    const kimi = create(customAgentFlavor("kimi"));
+    expect(kimi).not.toBeNull();
+    kimi!.start();
+    expect(calls.find((call) => call.op === "open")!.params.flavor).toBe("custom:kimi");
+    const hermes = create(customAgentFlavor("hermes"));
+    hermes!.start();
+    expect(calls.filter((call) => call.op === "open").map((call) => call.params.flavor)).toEqual(["custom:kimi", "custom:hermes"]);
+    expect(create(KIMI_ACP_FLAVOR)).toBeNull();
+    expect(create({ ...customAgentFlavor("agent"), unsentBackgroundTurns: true })).toBeNull();
+    expect(create({ ...customAgentFlavor("kimi"), wakesAfterPromptEnds: true })).toBeNull();
+  });
+
+  it("refuses a turn while the agent runs one it started itself, with the error the drain scheduler retries", async () => {
+    const { host } = fakeHost((_op, params) => {
+      if (params.method === "turn/start") throw { message: "Fake is in a turn that it started itself.", kind: "turnActive" };
+      return {};
+    });
+    const client = new RustAcpFacadeClient(host, facadeOptions);
+    client.start();
+    const failure = await Effect.runPromise(Effect.flip(client.request("turn/start", { threadId: "th1", input: [{ type: "text", text: "hi" }] }, anything)));
+    expect(failure.cause).toBeInstanceOf(ProviderTurnActiveError);
+    expect((failure.cause as Error).message).toBe("Fake is in a turn that it started itself.");
+    expect(client.runsTurn("th1", "any")).toBe(false);
+  });
+
+  it("redacts the diagnostics of the facade and tracks unprompted turns as the running turn", async () => {
+    const { host, push } = fakeHost(() => ({}));
+    const client = new RustAcpFacadeClient(host, { ...facadeOptions, redactValues: () => ["hunter22"] });
+    const diagnostics: string[] = [];
+    const started: unknown[] = [];
+    client.on("diagnostic", (message) => diagnostics.push(message));
+    client.on("notification", (n) => n.method === "turn/started" && started.push(n.params));
+    client.start();
+    const secret = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
+    push({ event: "diagnostic", message: `ACP background replay failed: RequestError: ${secret} hunter22` });
+    await until(() => diagnostics.length < 1);
+    expect(diagnostics[0]).toContain("ACP background replay failed: RequestError:");
+    expect(diagnostics[0]).not.toContain(secret);
+    expect(diagnostics[0]).not.toContain("hunter22");
+    push({ event: "notification", method: "turn/started", params: { threadId: "th1", turn: { id: "u1", status: "inProgress" }, unprompted: true } });
+    await until(() => started.length < 1);
+    expect(started[0]).toEqual({ threadId: "th1", turn: { id: "u1", status: "inProgress" }, unprompted: true });
+    expect(client.runsTurn("th1", "u1")).toBe(true);
+    push({ event: "notification", method: "turn/completed", params: { threadId: "th1", turn: { id: "u1", status: "completed" } } });
+    await until(() => client.runsTurn("th1", "u1"));
+    expect(client.runsTurn("th1", "u1")).toBe(false);
   });
 
   it("asks the host to release idle threads", async () => {

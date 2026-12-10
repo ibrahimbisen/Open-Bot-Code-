@@ -1,7 +1,7 @@
 // @vitest-environment node
 // QA-BD: the line-JSON link between TS (`RustBrowserHost`) and `codebot-browser-host`, checked against the real host
 // binary. No browser is launched: every call below gets an error reply from the host, and the tests only look at
-// whether a reply comes at all. Tracked bugs are `it.fails`; the "(today)" tests pin what happens now
+// whether a reply comes at all. The "QA bug #n" tests were tracked bugs, fixed by REV-BD
 // (docs/rust-migration/status/qa-browser-db.md).
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,18 +45,9 @@ describe.skipIf(!built)("QA: browser host line transport", () => {
   // it as `\ud83d`; serde_json refuses that escape, and main.rs skips a line it cannot parse without any reply.
   const LONE = "Cut emoji \uD83D";
 
-  it.fails("QA bug #6: a call whose text holds a lone surrogate gets a reply", async () => {
+  it("QA bug #6 (fixed): a call whose text holds a lone surrogate gets a reply", async () => {
     const host = startHost();
     expect(await outcome(host.pageContains("tab-1", LONE, 1_000), 3_000)).toMatchObject({ settled: "reply" });
-  });
-
-  it("QA bug #6 (today): the call never settles, while the same call without the surrogate is answered", async () => {
-    const host = startHost();
-    const plain = await outcome(host.pageContains("tab-1", "Cut emoji", 1_000), 3_000);
-    expect(plain.settled).toBe("reply");
-    expect(await outcome(host.pageContains("tab-1", LONE, 1_000), 3_000)).toEqual({ settled: "none" });
-    // The host itself is fine: the next call is answered (the skipped one stays pending in TS forever).
-    expect((await outcome(host.pageContains("tab-1", "after", 1_000), 3_000)).settled).toBe("reply");
   });
 
   describe.skipIf(process.platform === "win32")("host death (POSIX wrapper records the pid)", () => {
@@ -78,15 +69,9 @@ describe.skipIf(!built)("QA: browser host line transport", () => {
       return { before, after: await outcome(host.call("tabs"), 3_000) };
     }
 
-    it.fails("QA bug #7: a call made after the host process died is rejected (or the host is restarted)", async () => {
+    it("QA bug #7 (fixed): a call made after the host process died is rejected (or the host is restarted)", async () => {
       const { after } = await afterDeath();
       expect(after.settled).toBe("reply");
-    });
-
-    it("QA bug #7 (today): calls made after the host died never settle", async () => {
-      const { before, after } = await afterDeath();
-      expect(before.settled).toBe("reply");
-      expect(after).toEqual({ settled: "none" });
     });
   });
 });

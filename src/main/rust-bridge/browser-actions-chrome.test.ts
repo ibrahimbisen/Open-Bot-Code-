@@ -14,7 +14,11 @@ import { RustBrowserHost, resolveBrowserHostBinary } from "./browser";
 
 const target = process.env.CARGO_TARGET_DIR ?? "";
 const binary = resolveBrowserHostBinary({ CARGO_TARGET_DIR: target });
-const chromeRoot = join(process.env.CB_BROWSER_ROOT ?? "/Users/ibrahimbisen/CodeBot/browser-spike", "chrome");
+const chromeRoot = join(
+  process.env.CB_BROWSER_ROOT ??
+    join(process.env.HOME ?? process.env.USERPROFILE ?? "", "Developer", "browser-test-root"),
+  "chrome",
+);
 const built = target !== "" && existsSync(join(target, "debug", "codebot-browser-host"));
 const hasChrome = existsSync(join(chromeRoot, "158.0.8127.107"));
 

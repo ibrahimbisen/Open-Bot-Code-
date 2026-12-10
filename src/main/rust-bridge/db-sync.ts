@@ -81,8 +81,8 @@ function start() {
   started += 1;
   return state;
 }
-function send(state, message) {
-  state.helper.stdin.write(JSON.stringify(message) + "\\n");
+function send(state, line) {
+  state.helper.stdin.write(line + "\\n");
 }
 current = start();
 port.on("message", (message) => {
@@ -102,10 +102,10 @@ port.on("message", (message) => {
     restarts.push(now);
     current = start();
     // The new helper opens the database the way the first one did.
-    if (init && message.method !== "db:init") send(current, { ...init, id: "restart:" + started });
+    if (init && message.method !== "db:init") send(current, JSON.stringify({ ...JSON.parse(init.line), id: "restart:" + started }));
   }
   current.waiting.add(message.id);
-  send(current, message);
+  send(current, message.line);
 });
 `;
 
@@ -130,7 +130,7 @@ export class RustSqliteError extends Error {
  * The lowercasing rules this process's `toLocaleLowerCase()` follows now: "tr" (Turkish and Azeri), "lt" (Lithuanian)
  * or "" (every other locale). Sent with each request, so the Rust searches lowercase stored text like TS does.
  */
-export function caseLocale(): string {
+export function caseLocale(): "tr" | "lt" | "" {
   if ("I".toLocaleLowerCase() === "ı") return "tr";
   if ("Ì".toLocaleLowerCase() === "i̇̀") return "lt";
   return "";
@@ -212,7 +212,9 @@ export function createSyncRustDb(options: SyncRustDbOptions): SyncRustDb {
       if (closed) throw new Error("The database helper is closed.");
       const id = nextId++;
       const locale = caseLocale();
-      port.postMessage({ id, method, params: params ?? null, ...(locale ? { caseLocale: locale } : {}) });
+      // Serialized here, as before the worker existed: JSON rules for every value (`toJSON`, dropped functions).
+      const line = JSON.stringify({ id, method, params: params ?? null, ...(locale ? { caseLocale: locale } : {}) });
+      port.postMessage({ id, method, line });
       const deadline = Date.now() + timeoutMs;
       for (;;) {
         const seen = Atomics.load(signal, 0);

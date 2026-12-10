@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -6,7 +6,11 @@ import { RustBrowserHost, resolveBrowserHostBinary, rustBrowserEnabled } from ".
 
 const target = process.env.CARGO_TARGET_DIR ?? "";
 const binary = resolveBrowserHostBinary({ CARGO_TARGET_DIR: target });
-const chromeRoot = join(process.env.CB_BROWSER_ROOT ?? "/Users/ibrahimbisen/CodeBot/browser-spike", "chrome");
+const chromeRoot = join(
+  process.env.CB_BROWSER_ROOT ??
+    join(process.env.HOME ?? process.env.USERPROFILE ?? "", "Developer", "browser-test-root"),
+  "chrome",
+);
 const built = target !== "" && existsSync(join(target, "debug", "codebot-browser-host"));
 const hasChrome = existsSync(join(chromeRoot, "158.0.8127.107"));
 
@@ -15,6 +19,39 @@ describe("rust browser host adapter", () => {
     expect(rustBrowserEnabled({})).toBe(false);
     expect(rustBrowserEnabled({ CODEBOT_RUST_BROWSER: "1" })).toBe(true);
   });
+
+  // A stand-in host (POSIX: a Node script) that answers BUSY to the first two tries of every call, then ok.
+  it.skipIf(process.platform === "win32")(
+    "sends a call again when the host answered BUSY (it was not run)",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "obc-busy-"));
+      const script = join(dir, "busy-host.js");
+      writeFileSync(
+        script,
+        `#!${process.execPath}
+const { createInterface } = require("node:readline");
+const tries = new Map();
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const { id, method } = JSON.parse(line);
+  const seen = (tries.get(method) ?? 0) + 1;
+  tries.set(method, seen);
+  const reply = seen <= 2
+    ? { id, ok: false, error: { code: "BUSY", message: "too many running requests" } }
+    : { id, ok: true, result: { method, tries: seen } };
+  process.stdout.write(JSON.stringify(reply) + "\\n");
+});
+`,
+      );
+      chmodSync(script, 0o755);
+      const host = new RustBrowserHost(script);
+      try {
+        expect(await host.call("tabs")).toEqual({ method: "tabs", tries: 3 });
+      } finally {
+        host.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   it.skipIf(!built)("reports unknown methods and a missing browser", async () => {
     const host = new RustBrowserHost(binary);

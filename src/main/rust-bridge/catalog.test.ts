@@ -40,7 +40,13 @@ import {
 } from "../password-managers/proton-pass-driver";
 import { listFolderSkills, listHomeFolderSkills } from "../skill-folder-discovery";
 import { inspectArchive, inspectSkillMarkdown, isUnsafeArchivePath, readSkillArchive } from "../skill-package";
-import { onCatalogFallback, resolveCatalogProbeBinary, rustCatalogSync, stopRustCatalog } from "./catalog";
+import {
+  onCatalogFallback,
+  resolveCatalogProbeBinary,
+  rustCatalogReady,
+  rustCatalogSync,
+  stopRustCatalog,
+} from "./catalog";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const fixtureDir = join(root, "tests", "conformance", "fixtures");
@@ -1208,6 +1214,7 @@ describe("catalog conformance fixtures", () => {
       process.env.CODEBOT_CATALOG_PROBE_BIN = probe;
       onCatalogFallback((method, error) => fallbacks.push(`${method}: ${String(error)}`));
       try {
+        expect(await rustCatalogReady()).toBe(true);
         expect(rustCatalogSync("catalog:skills.slugify", { name: "Routed" })).toEqual({ value: "routed" });
         expect(await replayProblems()).toEqual([]);
         expect(fallbacks).toEqual([]);

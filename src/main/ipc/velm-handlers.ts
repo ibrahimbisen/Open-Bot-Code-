@@ -5,16 +5,10 @@ import { requireMainRenderer } from "./main-renderer-sender";
 import { parseVelmBoardRef, parseVelmFlushDone, parseVelmNewBoardInput } from "./velm-inputs";
 
 export interface VelmIpcDependencies {
-  /** Velm in this app (`rustVelmForApp`): its renderer calls, or the status that says why it is off. */
   readonly velm: RustVelmCalls;
   readonly getMainWindow: Parameters<typeof requireMainRenderer>[0];
 }
 
-/**
- * The `velm` group. Only the main frame of the main window may call it: the Velm page lives there, and
- * `connectInfo` hands out velmd's token. While Velm is off, `status` answers why, `takePendingOpen` has nothing,
- * `flushDone` is not accepted, and the other calls fail with the same reason.
- */
 export function velmIpcHandlers({ velm, getMainWindow }: VelmIpcDependencies): Pick<IpcGroupHandlers, "velm"> {
   const fromMainWindow = requireMainRenderer(getMainWindow);
   const running = () => {

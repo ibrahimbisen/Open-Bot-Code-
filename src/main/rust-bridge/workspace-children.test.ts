@@ -33,13 +33,13 @@ const MACHINE_TOKEN = "machine-token-of-the-server-on-this-computer";
 
 /** The fields the adapter sends (`id` always; the others depend on the method). */
 interface CallParams {
-  id: unknown;
-  executable: unknown;
-  args: unknown;
-  env: unknown;
-  cwd: unknown;
-  data: unknown;
-  signal: unknown;
+  id: string;
+  executable?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  cwd?: string;
+  data?: string;
+  signal?: string;
 }
 
 interface Call {
@@ -47,17 +47,26 @@ interface Call {
   params: CallParams;
 }
 
+function isText(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isTextRecord(value: unknown): value is Record<string, string> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && Object.values(value).every(isText);
+}
+
+/** Checks a request of the adapter and keeps the fields it may send. */
 function callParams(params: unknown): CallParams {
-  if (typeof params !== "object" || params === null) throw new Error("The adapter sent a request without params.");
-  const read = (name: keyof CallParams): unknown => Reflect.get(params, name);
+  if (typeof params !== "object" || params === null || !("id" in params) || !isText(params.id))
+    throw new Error("The adapter sent a request without an id.");
   return {
-    id: read("id"),
-    executable: read("executable"),
-    args: read("args"),
-    env: read("env"),
-    cwd: read("cwd"),
-    data: read("data"),
-    signal: read("signal"),
+    id: params.id,
+    ...("executable" in params && isText(params.executable) ? { executable: params.executable } : {}),
+    ...("args" in params && Array.isArray(params.args) && params.args.every(isText) ? { args: params.args } : {}),
+    ...("env" in params && isTextRecord(params.env) ? { env: params.env } : {}),
+    ...("cwd" in params && isText(params.cwd) ? { cwd: params.cwd } : {}),
+    ...("data" in params && isText(params.data) ? { data: params.data } : {}),
+    ...("signal" in params && isText(params.signal) ? { signal: params.signal } : {}),
   };
 }
 
@@ -74,7 +83,7 @@ class FakeCore implements LocalServerProcessRpc {
   request = (async (method: string, params?: unknown) => {
     const body = callParams(params);
     this.calls.push({ method, params: body });
-    const id = String(body.id);
+    const id = body.id;
     if (method === LOCAL_SERVER_PROCESS.spawn) {
       if (this.failSpawn) throw this.failSpawn;
       queueMicrotask(() => this.onSpawn(id));

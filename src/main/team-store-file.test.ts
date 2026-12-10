@@ -61,4 +61,24 @@ describe("TeamStore file hand-over for the Rust host", () => {
     expect(store.isRemoteSessionToken(opened.sessionToken)).toBe(true);
     expect(store.isRemoteSessionToken("other")).toBe(false);
   });
+
+  it("hands the live WebRTC sessions to the Rust host without their tokens, in the order they were opened", async () => {
+    const { store } = await configured();
+    const first = store.openRemoteSession({ sessionId: "s1", membershipId: "m1", userId: "u1", role: "member" });
+    store.openRemoteSession({ sessionId: "s2", membershipId: "m2", userId: "u2", role: "admin" });
+    store.openRemoteSession({ sessionId: "old", membershipId: "m3", userId: "u3", role: "member", expiresAt: 1 });
+    const snapshot = store.remoteSessionSnapshot();
+    expect(snapshot.map((session) => session.sessionId)).toEqual(["s1", "s2"]);
+    expect(snapshot[0]).toEqual({
+      sessionId: "s1",
+      member: first.member,
+      createdAt: expect.any(String),
+      sessionExpiresAt: first.sessionExpiresAt,
+    });
+    expect(JSON.stringify(snapshot)).not.toContain(first.sessionToken);
+    // A copy: changing it changes nothing in the store.
+    const copy = snapshot[0];
+    if (copy) copy.member.role = "owner";
+    expect(store.listMembers().find((member) => member.id === "m1")?.role).toBe("member");
+  });
 });

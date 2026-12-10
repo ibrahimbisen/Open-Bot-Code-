@@ -1,0 +1,71 @@
+{
+  "_comment": "QA-MSG: the error contract between codebot_messaging::host (adapter_error_data, ADAPTER_FAILED) and messaging-proxy.ts (adapterCause). Checked from both sides: crates/messaging/tests/qa_error_contract.rs and src/main/rust-bridge/qa-messaging-error-contract.test.ts.",
+  "cases": [
+    {
+      "error": { "telegram": { "errorCode": 429, "description": "Too Many Requests: retry after 7", "retryAfter": 7 } },
+      "message": "Too Many Requests: retry after 7",
+      "data": { "kind": "telegram", "errorCode": 429, "description": "Too Many Requests: retry after 7", "retryAfter": 7 },
+      "ts": { "class": "TelegramCallError", "fields": { "errorCode": 429, "retryAfter": 7, "code": "telegram_429", "message": "Too Many Requests: retry after 7" } }
+    },
+    {
+      "error": { "telegram": { "errorCode": 400, "description": "Bad Request: message is not modified", "retryAfter": null } },
+      "message": "Bad Request: message is not modified",
+      "data": { "kind": "telegram", "errorCode": 400, "description": "Bad Request: message is not modified", "retryAfter": null },
+      "ts": { "class": "TelegramCallError", "fields": { "errorCode": 400, "retryAfter": null, "code": "telegram_400" } }
+    },
+    {
+      "error": { "discord": { "op": "createMessage", "code": "rate_limited", "retryAfterMs": 1500 } },
+      "message": "Discord createMessage failed: rate_limited",
+      "data": { "kind": "discord", "op": "createMessage", "code": "rate_limited", "retryAfterMs": 1500 },
+      "ts": { "class": "DiscordApiError", "fields": { "op": "createMessage", "code": "rate_limited", "retryAfterMs": 1500, "message": "Discord createMessage failed: rate_limited" } }
+    },
+    {
+      "error": { "discord": { "op": "react", "code": "forbidden", "retryAfterMs": null } },
+      "message": "Discord react failed: forbidden",
+      "data": { "kind": "discord", "op": "react", "code": "forbidden", "retryAfterMs": null },
+      "ts": { "class": "DiscordApiError", "fields": { "op": "react", "code": "forbidden", "retryAfterMs": null } }
+    },
+    {
+      "error": { "slack": { "method": "chat.postMessage", "code": "channel_not_found" } },
+      "message": "Slack chat.postMessage failed: channel_not_found",
+      "data": { "kind": "slack", "method": "chat.postMessage", "code": "channel_not_found" },
+      "ts": { "class": "SlackApiError", "fields": { "method": "chat.postMessage", "code": "channel_not_found", "message": "Slack chat.postMessage failed: channel_not_found" } }
+    },
+    {
+      "error": { "connection": "invalid_token" },
+      "message": "connection InvalidToken",
+      "data": { "kind": "connection", "state": "invalid_token" },
+      "ts": { "class": "MessagingConnectionError", "fields": { "state": "invalid_token" } }
+    },
+    {
+      "error": { "connection": "secret_storage_unavailable" },
+      "message": "connection SecretStorageUnavailable",
+      "data": { "kind": "connection", "state": "secret_storage_unavailable" },
+      "ts": { "class": "MessagingConnectionError", "fields": { "state": "secret_storage_unavailable" } }
+    },
+    {
+      "error": { "connection": "error" },
+      "message": "connection Error",
+      "data": { "kind": "connection", "state": "error" },
+      "ts": { "class": "MessagingConnectionError", "fields": { "state": "error" } }
+    },
+    {
+      "error": { "whatsappRefused": "463" },
+      "message": "WhatsApp refused the message: 463",
+      "data": { "kind": "whatsappRefused", "code": "463" },
+      "ts": { "class": "WhatsAppRefusedError", "fields": { "code": "whatsapp_463", "message": "WhatsApp refused the message: 463" } }
+    },
+    {
+      "error": { "whatsappPartlySent": { "whatsappRefused": "479" } },
+      "message": "A part of the WhatsApp answer was sent.",
+      "data": { "kind": "whatsappPartlySent", "cause": { "kind": "whatsappRefused", "code": "479" } },
+      "ts": { "class": "WhatsAppAnswerPartlySent", "fields": { "message": "A part of the WhatsApp answer was sent." }, "cause": { "class": "WhatsAppRefusedError", "fields": { "code": "whatsapp_479" } } }
+    },
+    {
+      "error": { "other": "telegram_unreachable" },
+      "message": "telegram_unreachable",
+      "data": { "kind": "other", "message": "telegram_unreachable" },
+      "ts": { "class": "Error", "fields": { "message": "telegram_unreachable" } }
+    }
+  ]
+}

@@ -4,7 +4,7 @@
 // what the TS engine guarantees: `BrowserCdpEngine.snapshot` hides a filled card in every string of the snapshot
 // (`CardValueScrub.snapshot`, title and URL included; `pageStatus` too) and bounds the whole serialized snapshot to
 // 128 KiB (`boundSerializedSnapshot`). Skipped when the host binary or the test Chrome is missing.
-// Tracked bugs are `it.fails`; "(today)" pins what happens now (docs/rust-migration/status/qa-browser-db.md).
+// The "QA bug #n" tests were tracked bugs, fixed by REV-BD (docs/rust-migration/status/qa-browser-db.md).
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -129,35 +129,15 @@ async function longPageBytes(): Promise<{ bytes: number; truncated: boolean; dia
 }
 
 describe.skipIf(!built || !hasChrome)("QA: snapshots of a hosted page", () => {
-  it.fails("QA bug #8: snapshot and page status hide the filled card in title and URL, as the TS engine does", async () => {
+  it("QA bug #8 (fixed): snapshot and page status hide the filled card in title and URL, as the TS engine does", async () => {
     const reads = await readFilledCardPage();
     expect(reads.snapshot.title).toBe(reads.expected.title);
     expect(reads.snapshot.url).toBe(reads.expected.url);
     expect(reads.status).toEqual(reads.expected);
   }, 60_000);
 
-  it("QA bug #8 (today): title and URL come from the host `url` call unscrubbed", async () => {
-    const reads = await readFilledCardPage();
-    // The TS engine would report these (and so does the host's own snapshot title).
-    expect(reads.expected.title).toBe("Card •••• 4242 saved");
-    expect(reads.expected.url).not.toContain(DIGITS);
-    expect(reads.hostSnapshotTitle).toBe("Card •••• 4242 saved");
-    // The hosted engine reports the card in clear text.
-    expect(reads.snapshot.title).toBe(`Card ${NUMBER} saved`);
-    expect(reads.snapshot.url).toContain(DIGITS);
-    expect(reads.status.title).toBe(`Card ${NUMBER} saved`);
-    expect(reads.status.url).toContain(DIGITS);
-  }, 60_000);
-
-  it.fails("QA bug #9: the whole serialized snapshot stays within 128 KiB, as boundSerializedSnapshot keeps it", async () => {
+  it("QA bug #9 (fixed): the whole serialized snapshot stays within 128 KiB, as boundSerializedSnapshot keeps it", async () => {
     const read = await longPageBytes();
     expect(read.bytes).toBeLessThanOrEqual(SNAPSHOT_LIMIT);
-  }, 60_000);
-
-  it("QA bug #9 (today): the host bounds only its own part; TS adds diagnostics and fields after it", async () => {
-    const read = await longPageBytes();
-    expect(read.truncated).toBe(true);
-    expect(read.diagnostics).toBe(10);
-    expect(read.bytes).toBeGreaterThan(SNAPSHOT_LIMIT);
   }, 60_000);
 });

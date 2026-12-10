@@ -10,9 +10,9 @@ import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { RustBridgeClient } from "../rust-bridge/client";
-import { teamHostApi } from "../rust-bridge/team";
+import { type RustHostEffect, teamHostApi } from "../rust-bridge/team";
 import { TeamStore } from "../team-store";
-import { runRustFront } from "./rust-front";
+import { applyRustEffects, runRustFront } from "./rust-front";
 
 const target = process.env.CARGO_TARGET_DIR ?? "";
 const binary = join(target, "debug", process.platform === "win32" ? "codebot-core.exe" : "codebot-core");
@@ -76,6 +76,30 @@ describe.skipIf(!built || process.platform === "win32")("Rust Team host on a Typ
     expect((members as { value: unknown[] }).value).toHaveLength(1);
     const other = await runRustFront(front, requestOf("GET", "/v1/agents", undefined, authed), { session });
     expect(other).toEqual({ kind: "unmatched" });
+
+    // A WebRTC peer (a session in TypeScript memory only): Rust lists it, and its revoke closes it in TypeScript.
+    const peer = store.openRemoteSession({
+      sessionId: "rtc-1",
+      membershipId: "m-rtc",
+      userId: "rtc.user",
+      role: "member",
+    });
+    const listed = await runRustFront(front, requestOf("GET", "/v1/team/sessions", undefined, authed), { session });
+    expect((listed as { value: Array<{ id: string }> }).value.map((entry) => entry.id)).toContain("rtc-1");
+    const withPeer = await runRustFront(front, requestOf("GET", "/v1/team/members", undefined, authed), { session });
+    expect((withPeer as { value: Array<{ username: string }> }).value.map((entry) => entry.username)).toContain(
+      "rtc.user",
+    );
+    const revoked = await runRustFront(front, requestOf("DELETE", "/v1/team/sessions/rtc-1", undefined, authed), {
+      session,
+    });
+    expect(revoked).toMatchObject({ kind: "empty", status: 204 });
+    expect(store.authenticateSession(peer.sessionToken)?.sessionId).toBe("rtc-1");
+    await applyRustEffects((revoked as { effects: RustHostEffect[] }).effects, {
+      closeRemoteSession: (sessionId) => store.closeRemoteSession(sessionId),
+      refreshPresence: () => {},
+    });
+    expect(store.authenticateSession(peer.sessionToken)).toBeNull();
 
     // An invitation made by TypeScript, joined through Rust: the member exists for TypeScript afterwards.
     const invite = await runCauseEffect(store.createInvite("member"));

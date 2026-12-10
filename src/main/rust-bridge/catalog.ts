@@ -172,6 +172,12 @@ export function rustCatalogSync<T>(
   }
 }
 
+export async function rustCatalogReady(timeoutMs = 10_000, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+  if (!rustCatalogEnabled(env)) return false;
+  const helper = sharedSyncCatalog(() => resolveCatalogProbeBinary(env));
+  return helper ? helper.ready(timeoutMs) : false;
+}
+
 export const toBase64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base64");
 export const fromBase64 = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, "base64"));
 

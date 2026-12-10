@@ -1155,7 +1155,7 @@ export class TeamApiServer {
       let rustPublic = false;
       if (front) {
         try {
-          const outcome = await runRustFront(front, request);
+          const outcome = await runRustFront(front, request, { rateLimitSource: this.#rateLimitSource(request) });
           if (outcome.kind !== "unmatched") return await this.#sendRustOutcome(response, outcome);
           rustPublic = true;
         } catch (error) {
@@ -1644,6 +1644,7 @@ export class TeamApiServer {
       ...(browser === undefined ? {} : { browser }),
       ...(browserView === undefined ? {} : { browserView }),
       ...(onSessionRevoked === undefined ? {} : { onSessionRevoked }),
+      closeRemoteSession: (sessionId: string) => this.#options.store.closeRemoteSession(sessionId),
       refreshPresence: () => this.refreshPresence(),
     };
   }

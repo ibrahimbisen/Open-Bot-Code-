@@ -113,7 +113,6 @@ describe("the Velm page policy", () => {
     const page = "codebot-app://app/velm/boards.html?board=plan&embed=1";
     expect(policyFor({ url: "codebot-app://app/index.html", resourceType: "mainFrame" }, app, trusted)).toBe(app);
     expect(policyFor({ url: page, resourceType: "subFrame" }, app, trusted)).toBe(velm);
-    // A Velm page as the window itself gets the app's policy (loopback HTTP stays closed).
     expect(policyFor({ url: page, resourceType: "mainFrame" }, app, trusted)).toBe(app);
     expect(policyFor({ url: "codebot-app://app/velm/embed.js", resourceType: "script" }, app, trusted)).toBeNull();
     expect(policyFor({ url: "codebot-app://app/other/x.html", resourceType: "subFrame" }, app, trusted)).toBeNull();

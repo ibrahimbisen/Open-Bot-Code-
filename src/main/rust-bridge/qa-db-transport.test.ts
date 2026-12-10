@@ -2,9 +2,9 @@
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: replies are plain JSON; test snapshots are partial.
 // biome-ignore-all lint/plugin: results cross the bridge as generic JSON.
 // QA (worker QA-BD): the synchronous bridge to `codebot-main-db` (`db-sync.ts` + `crates/db/src/bin/main_db.rs`) under
-// inputs and failures that the TypeScript-only path handles. Every `it.fails` below is a tracked bug (see
-// docs/rust-migration/status/qa-browser-db.md): it asserts the TS behaviour and fails today. The `(today)` twin of each
-// pins the current symptom so the finding stays reproducible. Skipped when the helper is not built.
+// inputs and failures that the TypeScript-only path handles. Each "QA bug #n" test was a tracked bug (see
+// docs/rust-migration/status/qa-browser-db.md), fixed by REV-BD: it asserts the TS behaviour. Skipped when the helper is
+// not built.
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -92,26 +92,9 @@ describe.skipIf(!existsSync(binary))("QA: main-db sync bridge transport", () => 
     return { ts: tsNames, rust: store.list().map((profile) => profile.name) };
   }
 
-  it.fails("QA bug #1: a lone surrogate in a parameter is stored as U+FFFD, as on the TS path", async () => {
+  it("QA bug #1 (fixed): a lone surrogate in a parameter is stored as U+FFFD, as on the TS path", async () => {
     const { ts, rust } = await loneSurrogateRoundTrip(3_000);
     expect(rust).toEqual(ts);
-  });
-
-  it("QA bug #1 (today): TS stores U+FFFD, the Rust call gets no answer at all and times out", async () => {
-    const ts = await openTs(newDir());
-    setBrowserRust(null);
-    new BrowserProfileStore(ts).create(LONE, 0);
-    expect(new BrowserProfileStore(ts).list().map((profile) => profile.name)).toEqual(["Cut emoji �"]);
-
-    const dir = newDir();
-    const helper = startHelper(dir, { CODEBOT_RUST_DB_BROWSER: "1" }, 1_500);
-    const started = Date.now();
-    expect(() => helper.call("db:browser.profileCreate", { name: LONE, hue: 0 })).toThrow(
-      "The database helper did not answer db:browser.profileCreate in 1500 ms.",
-    );
-    expect(Date.now() - started).toBeGreaterThanOrEqual(1_400);
-    // The helper is alive: the next request is answered, and nothing was stored.
-    expect(helper.call("db:browser.profileList")).toEqual([]);
   });
 
   // `db-sync.ts` hands the worker's next reply line to whoever waits, without comparing its `id`. A helper that answers a
@@ -144,26 +127,24 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 
     function lateReply(): { first: unknown; second: unknown } {
       const helper = lateHelper();
-      const attempt = (method: string): unknown => {
+      const attempt = (method: string, delayMs: number): unknown => {
         try {
-          return helper.call(method, { delayMs: 3_000 });
+          return helper.call(method, { delayMs });
         } catch (error) {
           return (error as Error).message;
         }
       };
-      const first = attempt("slow");
-      const second = attempt("fast");
+      // REV-BD: call 2 answers after 1.5 s (at 3.5 s, inside its 2 s budget), so the late reply of call 1 (at 3 s) comes
+      // first. With 3 s for both, call 2 itself is late and a timeout is its correct answer.
+      const first = attempt("slow", 3_000);
+      const second = attempt("fast", 1_500);
       return { first, second };
     }
 
-    it.fails("QA bug #2: a call made after a timed-out call gets its own reply", () => {
-      expect(lateReply().second).toEqual({ echo: "fast" });
-    });
-
-    it("QA bug #2 (today): the late reply of the timed-out call is returned by the next call", () => {
+    it("QA bug #2 (fixed): a call made after a timed-out call gets its own reply", () => {
       const { first, second } = lateReply();
       expect(first).toBe("The database helper did not answer slow in 2000 ms.");
-      expect(second).toEqual({ echo: "slow" });
+      expect(second).toEqual({ echo: "fast" });
     });
   });
 
@@ -217,17 +198,9 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return { tsCount, rustWrite, rustStored, rustRead };
   }
 
-  it.fails("QA bug #3: a thread over 16 MiB is saved and read back like on the TS path", async () => {
+  it("QA bug #3 (fixed): a thread over 16 MiB is saved and read back like on the TS path", async () => {
     const { tsCount, rustWrite, rustRead } = await bigThread();
     expect([rustWrite, rustRead]).toEqual([tsCount, tsCount]);
-  }, 120_000);
-
-  it("QA bug #3 (today): the write commits in Rust but reports 'reply is too large'; the read fails too", async () => {
-    const { tsCount, rustWrite, rustStored, rustRead } = await bigThread();
-    expect(tsCount).toBe(200);
-    expect(rustWrite).toBe("The database reply is too large.");
-    expect(rustStored).toBe(200);
-    expect(rustRead).toBe("The database reply is too large.");
   }, 120_000);
 
   // A helper that dies (crash, OOM kill) is never restarted and the area never falls back to TS: every later call of
@@ -262,15 +235,9 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   }
 
   describe.skipIf(process.platform === "win32")("helper death (POSIX wrapper records the pid)", () => {
-    it.fails("QA bug #4: after the helper process dies, the routed area still answers (restart or TS fallback)", async () => {
+    it("QA bug #4 (fixed): after the helper process dies, the routed area still answers (restart or TS fallback)", async () => {
       const { before, after } = await afterCrash();
       expect(after).toEqual(before);
-    });
-
-    it("QA bug #4 (today): after the helper process dies every call fails with 'The database helper stopped.'", async () => {
-      const { before, after } = await afterCrash();
-      expect(before).toEqual(["before"]);
-      expect(after).toBe("The database helper stopped.");
     });
   });
 
@@ -324,19 +291,9 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     return { thrown, emitted };
   }
 
-  it.fails("QA bug #5: a busy database during a streamed save is kept for retry on the Rust path too", async () => {
+  it("QA bug #5 (fixed): a busy database during a streamed save is kept for retry on the Rust path too", async () => {
     const ts = await busyFlush(false);
     const rust = await busyFlush(true);
     expect(rust).toEqual(ts);
-  }, 30_000);
-
-  it("QA bug #5 (today): TS keeps the delta silently; the Rust path throws 'database is locked'", async () => {
-    // Without the lock both paths save and emit the delta.
-    expect(await busyFlush(false, false)).toEqual({ thrown: null, emitted: 1 });
-    expect(await busyFlush(true, false)).toEqual({ thrown: null, emitted: 1 });
-    const ts = await busyFlush(false);
-    expect(ts).toEqual({ thrown: null, emitted: 0 });
-    const rust = await busyFlush(true);
-    expect(rust.thrown).toBe("RustBridgeRpcError: database is locked");
   }, 30_000);
 });

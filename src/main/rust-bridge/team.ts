@@ -91,6 +91,17 @@ export interface RustHostRequest {
   remoteAddress?: string;
   /** The `TeamPresenceSnapshot`, needed by `GET /v1/team/presence` only. */
   presence?: unknown;
+  /** `#rateLimitSource(request)` of the TS host (it knows the WebRTC sessions). Without it Rust works it out itself. */
+  rateLimitSource?: string;
+}
+
+/** A WebRTC session of the TS store, without its token (`TeamStore.remoteSessionSnapshot()`). */
+export interface RustRemoteSessionSeed {
+  sessionId: string;
+  /** A `TeamMemberSummary`. */
+  member: object;
+  createdAt: string;
+  sessionExpiresAt: string;
 }
 
 /** Work for the TypeScript host after the answer is ready. */
@@ -101,7 +112,9 @@ export type RustHostEffect =
   | { kind: "releaseBrowserControlMember"; memberId: string }
   | { kind: "releaseBrowserControlSession"; sessionId: string }
   | { kind: "revokeBrowserViewSession"; sessionId: string }
-  | { kind: "sessionRevoked"; sessionId: string };
+  | { kind: "sessionRevoked"; sessionId: string }
+  /** Close the WebRTC session with this id in the TS store (its token lives there only). */
+  | { kind: "closeRemoteSession"; sessionId: string };
 
 export type RustHostOutcome =
   | { kind: "json"; status: number; value: object | null; effects: RustHostEffect[] }
@@ -188,8 +201,14 @@ export function teamHostApi(client: TeamRpc) {
      * only (`unmatched` for everything else); with `session` it runs the member routes. Call first without `state` and
      * `body`; on `needState` or `needBody` pass them and call again. A non-null `state` in the answer is the changed file.
      */
-    handle: (request: RustHostRequest & { state?: string; session?: RustHostSession }) =>
-      client.request("team:host.handle", { ...request }) as Promise<RustHostHandled>,
+    handle: (
+      request: RustHostRequest & {
+        state?: string;
+        session?: RustHostSession;
+        /** The WebRTC sessions of the TS store, sent with `state`: the member and session routes list them. */
+        remoteSessions?: RustRemoteSessionSeed[];
+      },
+    ) => client.request("team:host.handle", { ...request }) as Promise<RustHostHandled>,
     /** Call without `body`; on `needBody` read the body and call again with it. */
     request: (request: RustHostRequest) =>
       client.request("team:host.request", { ...request }) as Promise<RustHostOutcome>,

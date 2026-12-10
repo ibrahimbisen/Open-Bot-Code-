@@ -33,6 +33,14 @@ function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
 
+function closedError(): RustBridgeRpcError {
+  return new RustBridgeRpcError(UNKNOWN_HANDLE, "This WhatsApp connection is closed.");
+}
+
+function unknownHandle(error: unknown): boolean {
+  return error instanceof RustBridgeRpcError && error.code === UNKNOWN_HANDLE;
+}
+
 /**
  * One WhatsApp connection run by the Rust core: `LazyWhatsAppAdapter` and `WhatsAppTransport` as proxies. Like the
  * lazy adapter, it makes the adapter on first use, and only while the service still runs this connection
@@ -43,7 +51,10 @@ class RustWhatsAppConnection {
   #opening: Promise<number> | null = null;
   #created = false;
   sink: TransportSink | null = null;
-  identity: ConnectionIdentity | null = null;
+  /** The identity the transport started with (`null` until it starts). */
+  #identity: ConnectionIdentity | null = null;
+  /** The handle whose transport was started (once per handle). */
+  #startedOn: number | null = null;
   stopped = false;
 
   constructor(
@@ -57,14 +68,23 @@ class RustWhatsAppConnection {
     return this.connections.runtime;
   }
 
+  /** The transport was started and not stopped. */
+  get running(): boolean {
+    return this.sink !== null && !this.stopped;
+  }
+
   open(): Promise<number> {
     if (this.handle !== null) return Promise.resolve(this.handle);
-    if (this.stopped)
-      return Promise.reject(new RustBridgeRpcError(UNKNOWN_HANDLE, "This WhatsApp connection is closed."));
+    if (this.stopped) return Promise.reject(closedError());
     this.#opening ??= this.runtime
       .request("whatsapp:conn.open", { connectionId: this.connectionId, credentials: this.credentials })
       .then((value) => {
         const handle = Number(record(value).handle);
+        if (this.stopped) {
+          // The transport stopped while this opened.
+          this.runtime.request("whatsapp:conn.close", { handle }).catch(() => undefined);
+          throw closedError();
+        }
         this.handle = handle;
         this.connections.bind(handle, this);
         return handle;
@@ -75,13 +95,33 @@ class RustWhatsAppConnection {
     return this.#opening;
   }
 
-  /** The core forgot the handle (it started again): open again, and start again when the transport ran. */
-  async reopen(): Promise<number> {
-    if (this.handle !== null) this.connections.unbind(this.handle);
+  /** The handles of an earlier core process are gone (and their numbers name nothing in this one). */
+  forget(): void {
     this.handle = null;
+    this.#startedOn = null;
+  }
+
+  /**
+   * Opens again when the core no longer knows `stale` (it started again), and starts the transport on the new
+   * handle when it runs (a start that fails is reported to the service, not to the caller). Calls that failed with
+   * the same handle share the new one.
+   */
+  async reopen(stale: number | null = null): Promise<number> {
+    if (stale !== null && this.handle === stale) {
+      this.connections.unbind(stale);
+      this.handle = null;
+    }
     const handle = await this.open();
-    if (this.sink && this.identity && !this.stopped) await this.#start(handle, this.identity);
+    await this.#ensureStarted(handle).catch((error: unknown) => this.report(error));
     return handle;
+  }
+
+  /** A transport that could not open or start reads as the state the service shows. */
+  report(error: unknown): void {
+    const sink = this.sink;
+    if (!sink || this.stopped) return;
+    const cause = adapterCause(error);
+    sink.state(cause instanceof MessagingConnectionError ? cause.state : "reconnecting");
   }
 
   async request<T>(method: string, params: Record<string, unknown>): Promise<T> {
@@ -89,8 +129,8 @@ class RustWhatsAppConnection {
     try {
       return (await this.runtime.request(method, { handle, ...params })) as T;
     } catch (error) {
-      if (!(error instanceof RustBridgeRpcError) || error.code !== UNKNOWN_HANDLE || this.stopped) throw error;
-      const again = await this.reopen();
+      if (!unknownHandle(error) || this.stopped) throw error;
+      const again = await this.reopen(handle);
       return (await this.runtime.request(method, { handle: again, ...params })) as T;
     }
   }
@@ -162,14 +202,7 @@ class RustWhatsAppConnection {
     return {
       platform: "whatsapp",
       searchesHistory: true,
-      identify: () =>
-        this.effect<ConnectionIdentity>("whatsapp:conn.identify", {}).pipe(
-          Effect.tap((identity) =>
-            Effect.sync(() => {
-              this.identity = identity;
-            }),
-          ),
-        ),
+      identify: () => this.effect<ConnectionIdentity>("whatsapp:conn.identify", {}),
       post: (target, body) => op("post", { target, body }),
       edit: (target, messageId, body) => op("edit", { target, messageId, body }),
       remove: (target, messageId) => op("remove", { target, messageId }),
@@ -198,33 +231,45 @@ class RustWhatsAppConnection {
     };
   }
 
-  #start(handle: number, identity: ConnectionIdentity): Promise<unknown> {
+  /** `whatsapp:conn.start` on the handle, once, while the transport runs. */
+  async #ensureStarted(handle: number): Promise<void> {
+    const identity = this.#identity;
+    if (!this.running || !identity || this.#startedOn === handle) return;
+    this.#startedOn = handle;
     const history = this.runtime.policy.history(identity.workspaceId);
-    return this.runtime.request("whatsapp:conn.start", {
-      handle,
-      identity,
-      historyConnectionId: history?.connectionId ?? null,
-    });
+    try {
+      await this.runtime.request("whatsapp:conn.start", {
+        handle,
+        identity,
+        historyConnectionId: history?.connectionId ?? null,
+      });
+    } catch (error) {
+      if (this.#startedOn === handle) this.#startedOn = null;
+      throw error;
+    }
+  }
+
+  /** Opens and starts the transport. */
+  async #run(): Promise<void> {
+    let handle: number | null = null;
+    try {
+      handle = await this.open();
+      await this.#ensureStarted(handle);
+    } catch (error) {
+      if (handle !== null && unknownHandle(error) && this.running) {
+        await this.reopen(handle).catch((again: unknown) => this.report(again));
+        return;
+      }
+      this.report(error);
+    }
   }
 
   transport(identity: ConnectionIdentity): MessagingTransport {
     return {
       start: (sink) => {
         this.sink = sink;
-        this.identity = identity;
-        this.open()
-          .then((handle) => this.#start(handle, identity))
-          .catch(async (error: unknown) => {
-            if (error instanceof RustBridgeRpcError && error.code === UNKNOWN_HANDLE && !this.stopped) {
-              const reopened = await this.reopen().then(
-                () => true,
-                () => false,
-              );
-              if (reopened) return;
-            }
-            const cause = adapterCause(error);
-            sink.state(cause instanceof MessagingConnectionError ? cause.state : "reconnecting");
-          });
+        this.#identity = identity;
+        void this.#run();
       },
       reconnect: () => {
         this.request("whatsapp:conn.reconnect", {}).catch(() => undefined);
@@ -233,6 +278,7 @@ class RustWhatsAppConnection {
         Effect.promise(async () => {
           this.stopped = true;
           this.sink = null;
+          this.#identity = null;
           const handle = this.handle;
           this.handle = null;
           if (handle === null) return;
@@ -248,7 +294,6 @@ export class RustWhatsAppConnections {
   readonly #byHandle = new Map<number, RustWhatsAppConnection>();
   readonly #byStore = new Map<string, RustWhatsAppConnection>();
   readonly #unsubscribe: Array<() => void>;
-  #lastStatus: RustBridgeStatus | null = null;
 
   constructor(readonly runtime: RustWhatsAppRuntime) {
     this.#unsubscribe = [
@@ -290,18 +335,16 @@ export class RustWhatsAppConnections {
   }
 
   #status(status: RustBridgeStatus): void {
-    const previous = this.#lastStatus;
-    this.#lastStatus = status;
-    if (status === "restarting" || status === "failed") {
-      for (const connection of this.#byStore.values())
-        if (connection.sink && !connection.stopped) connection.sink.state("reconnecting");
-      return;
+    if (status === "restarting" || status === "failed")
+      for (const connection of this.#byStore.values()) if (connection.running) connection.sink?.state("reconnecting");
+    if (status !== "ready") return;
+    // A new core process (the first one too): the handles of an earlier one are gone. The running connections open
+    // and start again; a start that waited for this process shares the new handle.
+    this.#byHandle.clear();
+    for (const connection of this.#byStore.values()) {
+      connection.forget();
+      if (connection.running) connection.reopen().catch((error: unknown) => connection.report(error));
     }
-    if (status !== "ready" || previous === null || previous === "ready") return;
-    // The core started again: its handles are gone. Open the running connections again.
-    for (const connection of this.#byStore.values())
-      if (connection.sink && !connection.stopped)
-        connection.reopen().catch(() => connection.sink?.state("reconnecting"));
   }
 
   dispose(): void {

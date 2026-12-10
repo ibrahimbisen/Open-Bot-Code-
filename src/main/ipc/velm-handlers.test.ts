@@ -90,7 +90,6 @@ describe("velm IPC handlers", () => {
 
   it("say why Velm is off, and refuse the calls that need it", async () => {
     const { call } = register({ api: null, offStatus: OFF });
-    // Some answers are plain values, some are promises: `await` takes both.
     expect(await call("velm:status")).toEqual(OFF);
     expect(await call("velm:take-pending-open")).toBeNull();
     expect(await call("velm:flush-done", { id: 1, unsaved: false })).toEqual({ accepted: false });
@@ -140,7 +139,6 @@ describe("velm IPC handlers", () => {
   it("answer only the main frame of the main window: the token of velmd is in connectInfo", async () => {
     const { api, calls } = fakeApi();
     const { call } = register({ api, offStatus: null });
-    // The Velm iframe itself (same origin, so its URL is trusted) is not the main frame.
     expect(() => call("velm:connect-info", undefined, VELM_FRAME)).toThrow("outside the main window");
     expect(() => call("velm:connect-info", undefined, MAIN_FRAME, 2)).toThrow("outside the main window");
     expect(() => call("velm:open-board", { id: "plan" }, MAIN_FRAME, 2)).toThrow("outside the main window");

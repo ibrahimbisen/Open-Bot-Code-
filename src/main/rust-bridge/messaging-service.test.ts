@@ -3,8 +3,10 @@
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import type { MessagingLoopHost } from "../../backend/messaging/messaging-loop";
+import { MessagingOperationFailed } from "../../backend/messaging/messaging-service";
 import type { MessagingConnectionRecord, MessagingLink } from "../../backend/messaging/messaging-store";
 import type { MessagingThreads } from "../../backend/messaging/messaging-threads";
+import type { IngressDelivery, MessagingRelayAccount } from "../../backend/messaging/messaging-types";
 import { SlackApiError } from "../../backend/messaging/slack/slack-web-api";
 import { RustBridgeRpcError, type RustBridgeStatus } from "./client";
 import { ADAPTER_FAILED, type DirectBridge } from "./messaging-proxy";
@@ -134,7 +136,9 @@ async function opened(handlers: Record<string, Handler> = {}) {
 describe("rustMessagingLoop", () => {
   it("opens the loop with the files and runs the platforms the core has drivers for", async () => {
     const { fake, loop } = await opened();
-    expect(fake.calls[0]).toEqual(["messaging:service.open", FILES]);
+    // No relay account: the relay connections stay in TypeScript.
+    expect(fake.calls[0]).toEqual(["messaging:service.open", { ...FILES, relay: false }]);
+    expect(loop.ingress()).toBeNull();
     expect(loop.runs("slack", true)).toBe(true);
     expect(loop.runs("slack", false)).toBe(false);
     expect(loop.runs("whatsapp", true)).toBe(false);
@@ -375,6 +379,214 @@ describe("rustMessagingLoop", () => {
     ]);
     await loop.send("telegram", "c1", { action: "post", chatId: "1", text: "x" } as never);
     expect(fake.calls.at(-1)?.[0]).toBe("messaging:service.send");
+    await loop.stop();
+  });
+});
+
+function fakeAccount() {
+  const account: MessagingRelayAccount = {
+    host: vi.fn(() => ({ hostId: "h1", signedIn: true })),
+    ticket: vi.fn(async (hostId: string) => ({ ticket: `ticket-${hostId}`, signalUrl: "wss://signal.example/v1/signal" })),
+    slackRoute: vi.fn(async () => ({ ticket: "slack-ticket", ids: ["T1"] })),
+    discordRoute: vi.fn(async () => "discord-ticket"),
+    telegramRoute: vi.fn(async () => null),
+    queueKey: vi.fn(async () => "public-key"),
+    openQueued: vi.fn(async (_hostId: string, sealed: string) =>
+      sealed === "good" ? { type: "slack-delivery", version: 1 } : null,
+    ),
+    resolveProxy: vi.fn(async () => "PROXY proxy.example:8080; DIRECT"),
+  };
+  return account;
+}
+
+const ONLINE = { state: "online", telegram: true, slackRoutes: ["T1"], telegramRoutes: null, discordRoutes: ["G1"] };
+
+async function openedWithRelay(handlers: Record<string, Handler> = {}) {
+  const fake = fakeBridge({
+    "messaging:service.open": () => ({
+      platforms: ["slack", "discord", "telegram"],
+      directPlatforms: ["slack", "discord", "telegram"],
+      relay: true,
+    }),
+    "messaging:service.ingress": () => ({ version: 2, snapshot: ONLINE }),
+    ...handlers,
+  });
+  const account = fakeAccount();
+  const host: MessagingLoopHost = { ...fakeHost().host, relay: account };
+  const loop = rustMessagingLoop(fake.bridge);
+  expect(await loop.open(host, FILES)).toBe(true);
+  return { fake, loop, account };
+}
+
+describe("rustMessagingLoop with the relay ingress", () => {
+  it("opens the loop with the relay and shows the core's relay ingress", async () => {
+    const { fake, loop } = await openedWithRelay();
+    expect(fake.calls[0]).toEqual(["messaging:service.open", { ...FILES, relay: true }]);
+    expect(loop.runs("slack", false)).toBe(true);
+    expect(loop.runs("telegram", false)).toBe(true);
+    const ingress = loop.ingress();
+    expect(ingress).not.toBeNull();
+    expect(ingress?.state()).toBe("online");
+    expect(ingress?.telegram.available()).toBe(true);
+    const slack = vi.fn();
+    ingress?.onLinkedRoutes("slack", slack);
+    expect(slack).toHaveBeenCalledWith(new Set(["T1"]));
+    // The core's events change it; an older one than the state it read stays out.
+    fake.emit({ type: "ingress", change: "state", version: 1, snapshot: { ...ONLINE, state: "connecting" } });
+    expect(ingress?.state()).toBe("online");
+    fake.emit({ type: "ingress", change: "state", version: 3, snapshot: { ...ONLINE, state: "unavailable" } });
+    expect(ingress?.state()).toBe("unavailable");
+    await loop.stop();
+    expect(loop.ingress()).toBeNull();
+    expect(ingress?.state()).toBe("unavailable");
+  });
+
+  it("answers the relay account's ports from the app's account", async () => {
+    const { fake, account, loop } = await openedWithRelay();
+    const calls: Array<[string, Record<string, unknown>]> = [
+      ["relayHost", {}],
+      ["relayTicket", { hostId: "h1" }],
+      ["relaySlackRoute", { hostId: "h1" }],
+      ["relayDiscordRoute", { hostId: "h1" }],
+      ["relayTelegramRoute", { hostId: "h1" }],
+      ["relayQueueKey", {}],
+      ["relayOpenQueued", { hostId: "h1", sealed: "good" }],
+      ["relayOpenQueued", { hostId: "h1", sealed: "bad" }],
+      ["relayProxy", { url: "https://signal.example/v1/signal" }],
+    ];
+    calls.forEach(([port, args], index) => {
+      fake.emit({ type: "call", callId: index + 1, port, args });
+    });
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(calls.length));
+    const values = new Map(fake.replies.map((reply) => [reply.callId, reply.value]));
+    expect([...Array(calls.length).keys()].map((index) => values.get(index + 1))).toEqual([
+      { hostId: "h1", signedIn: true },
+      { ticket: "ticket-h1", signalUrl: "wss://signal.example/v1/signal" },
+      { ticket: "slack-ticket", ids: ["T1"] },
+      "discord-ticket",
+      null,
+      "public-key",
+      { type: "slack-delivery", version: 1 },
+      null,
+      "PROXY proxy.example:8080; DIRECT",
+    ]);
+    expect(account.openQueued).toHaveBeenCalledWith("h1", "good");
+    expect(account.resolveProxy).toHaveBeenCalledWith("https://signal.example/v1/signal");
+    await loop.stop();
+  });
+
+  it("refuses the relay ports without a relay account", async () => {
+    const { fake, loop } = await opened();
+    fake.emit({ type: "call", callId: 1, port: "relayTicket", args: { hostId: "h1" } });
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(1));
+    expect(fake.replies[0]).toEqual({ callId: 1, error: "The relay account is not available." });
+    await loop.stop();
+  });
+
+  it("hands the relay's deliveries to the service and sends its answer back", async () => {
+    const { fake, loop } = await openedWithRelay();
+    const ingress = loop.ingress();
+    const slack = {
+      platform: "slack",
+      kind: "events",
+      retryNum: null,
+      bodyBase64: Buffer.from("{}").toString("base64"),
+      queued: false,
+    };
+    // No handler yet: the relay hears 503.
+    fake.emit({ type: "call", callId: 1, port: "ingressDeliver", args: { workspaceId: "T1", delivery: slack } });
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(1));
+    expect(fake.replies[0]).toEqual({ callId: 1, value: { status: 503 } });
+    const seen: Array<[string, IngressDelivery]> = [];
+    ingress?.handle((workspaceId, delivery) => {
+      seen.push([workspaceId, delivery]);
+      if (delivery.platform === "discord")
+        return Effect.fail(new MessagingOperationFailed({ cause: new Error("The store is gone.") }));
+      return Effect.succeed({ status: 200, contentType: "application/json", body: "{}" });
+    });
+    const update = Buffer.from('{"update_id":1}');
+    fake.emit({ type: "call", callId: 2, port: "ingressDeliver", args: { workspaceId: "T1", delivery: slack } });
+    fake.emit({
+      type: "call",
+      callId: 3,
+      port: "ingressDeliver",
+      args: {
+        workspaceId: "-100",
+        delivery: { platform: "telegram", botId: "12", bodyBase64: update.toString("base64"), linked: true, queued: true },
+      },
+    });
+    fake.emit({
+      type: "call",
+      callId: 4,
+      port: "ingressDeliver",
+      args: { workspaceId: "G1", delivery: { platform: "discord", delivery: { kind: "removed" }, queued: false } },
+    });
+    await vi.waitFor(() => expect(fake.replies).toHaveLength(4));
+    const answers = new Map(fake.replies.map((reply) => [reply.callId, reply.value]));
+    expect(answers.get(2)).toEqual({ status: 200, contentType: "application/json", body: "{}" });
+    expect(answers.get(3)).toEqual({ status: 200, contentType: "application/json", body: "{}" });
+    // A failed delivery is 503, as the TypeScript ingress answers.
+    expect(answers.get(4)).toEqual({ status: 503 });
+    expect(seen).toEqual([
+      ["T1", { platform: "slack", kind: "events", retryNum: null, body: new Uint8Array(Buffer.from("{}")), queued: false }],
+      ["-100", { platform: "telegram", botId: "12", body: new Uint8Array(update), linked: true, queued: true }],
+      ["G1", { platform: "discord", delivery: { kind: "removed" }, queued: false }],
+    ]);
+    await loop.stop();
+  });
+
+  it("sends the deliveries of its connections to the core", async () => {
+    const { fake, loop } = await openedWithRelay({
+      "messaging:service.deliver": () => ({ status: 200, contentType: "application/json", body: '{"ok":true}' }),
+    });
+    const answer = await loop.deliver("c1", {
+      platform: "slack",
+      kind: "interactivity",
+      retryNum: 1,
+      body: new Uint8Array(Buffer.from("payload=1")),
+      queued: true,
+    });
+    expect(answer).toEqual({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+    expect(fake.calls.at(-1)).toEqual([
+      "messaging:service.deliver",
+      {
+        connectionId: "c1",
+        delivery: {
+          platform: "slack",
+          kind: "interactivity",
+          retryNum: 1,
+          bodyBase64: Buffer.from("payload=1").toString("base64"),
+          queued: true,
+        },
+      },
+    ]);
+    await loop.stop();
+  });
+
+  it("takes the app's holds again when the core restarts", async () => {
+    let next = 0;
+    const { fake, loop } = await openedWithRelay({
+      "messaging:service.ingressAcquire": () => ({ holdId: ++next }),
+    });
+    const ingress = loop.ingress();
+    const states = vi.fn();
+    ingress?.onState(states);
+    const release = ingress?.acquire("telegram");
+    await vi.waitFor(() =>
+      expect(fake.calls).toContainEqual(["messaging:service.ingressAcquire", { platform: "telegram" }]),
+    );
+    fake.status("restarting");
+    expect(ingress?.state()).toBe("unavailable");
+    expect(states).toHaveBeenLastCalledWith("unavailable");
+    fake.status("ready");
+    await vi.waitFor(() =>
+      expect(fake.methods().filter((method) => method === "messaging:service.ingressAcquire")).toHaveLength(2),
+    );
+    await vi.waitFor(() => expect(ingress?.state()).toBe("online"));
+    release?.();
+    expect(fake.calls.at(-1)).toEqual(["messaging:service.ingressRelease", { holdId: 2 }]);
+    release?.();
+    expect(fake.methods().filter((method) => method === "messaging:service.ingressRelease")).toHaveLength(1);
     await loop.stop();
   });
 });

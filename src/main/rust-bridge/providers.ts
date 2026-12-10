@@ -28,6 +28,7 @@ import {
   AgentProcessExitError,
   ProviderSessionBusyError,
   ProviderStoppedError,
+  ProviderTurnActiveError,
   RequestTimeoutError,
 } from "../../backend/agent-client";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder, RpcError } from "../../backend/protocol";
@@ -252,6 +253,7 @@ export interface RustCodexOptions {
 function hostFailure(error: HostError, method: string, provider: string): ProviderClientOperationError {
   if (error.timeout) return new ProviderClientOperationError({ cause: new RequestTimeoutError(provider, method) });
   if (error.kind === "sessionBusy") return new ProviderClientOperationError({ cause: new ProviderSessionBusyError(provider) });
+  if (error.kind === "turnActive") return new ProviderClientOperationError({ cause: new ProviderTurnActiveError(provider) });
   if (error.kind === "exit") return new ProviderClientOperationError({ cause: new AgentProcessExitError(error.message) });
   return new ProviderClientOperationError({ cause: new Error(error.message) });
 }
@@ -701,7 +703,7 @@ export function rustAcpFacadeEnabled(env: NodeJS.ProcessEnv = process.env): bool
 /** The key the host uses to pick the Rust flavor for `flavor` (a custom agent's command decides it). */
 function facadeFlavorKey(flavor: AcpProviderOptions["flavor"]): string {
   if (flavor === DEVIN_ACP_FLAVOR) return "devin";
-  for (const command of ["omp", "hermes", "kimi", "kiro-cli"]) if (flavor === customAgentFlavor(command)) return command;
+  for (const command of ["omp", "hermes", "kimi", "kiro-cli"]) if (flavor === customAgentFlavor(command)) return `custom:${command}`;
   return "custom";
 }
 
@@ -1198,11 +1200,15 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
     try {
       await runCauseEffect(append(params.threadId, fragment));
     } catch (cause) {
-      let text = redactText(`ACP history persistence failed: ${String(cause)}`);
-      for (const value of this.#options.redactValues?.() ?? []) if (value.length >= 4) text = text.split(value).join("[redacted]");
-      this.emit("diagnostic", text, { duringStop: false });
+      this.emit("diagnostic", this.#redact(`ACP history persistence failed: ${String(cause)}`), { duringStop: false });
       this.#unsaved.add(`${params.threadId}:${params.turnId}`);
     }
+  }
+
+  #redact(text: string): string {
+    let result = redactText(text);
+    for (const value of this.#options.redactValues?.() ?? []) if (value.length >= 4) result = result.split(value).join("[redacted]");
+    return result;
   }
 
   async #onEvent(event: HostEvent): Promise<void> {
@@ -1241,7 +1247,7 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
         return;
       }
       case "diagnostic":
-        this.emit("diagnostic", String(event.message), { duringStop: false });
+        this.emit("diagnostic", this.#redact(String(event.message)), { duringStop: false });
         return;
       case "exit":
         this.#running = false;
@@ -1336,10 +1342,9 @@ export function createRustAcpFacadeClient(
   if (options.inProcessAgent || options.profileGeneration) return null;
   // A stdio relay of the app's MCP servers (OpenCode, Antigravity) lives in the TS client.
   if (options.flavor.relayStdioMcpServers) return null;
-  // Flavors that watch or wake the session in the background (Kimi task turns, Antigravity wakes), fold subagents or
-  // need the harness log readers are not ported: they stay on the TS client.
   const flavor = options.flavor;
-  if (flavor.unsentBackgroundTurns || flavor.unsentTaskTurns || flavor.wakesAfterPromptEnds || flavor.selfWakeTools) return null;
+  const watchesBackground = flavor.unsentBackgroundTurns || flavor.unsentTaskTurns;
+  if ((watchesBackground && facadeFlavorKey(flavor) !== "custom:kimi") || flavor.wakesAfterPromptEnds || flavor.selfWakeTools) return null;
   if (flavor.sdkHarness || flavor.approvedEditSweep || flavor.childSessionUpdates || flavor.subagentTools || flavor.restartNoticeOnReload) return null;
   // Provider specific sign-in and account code runs in the TS client against its own connection.
   if (options.authenticate || options.readAccount || options.readRateLimits || options.savedSignInCheck) return null;

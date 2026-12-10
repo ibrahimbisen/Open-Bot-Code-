@@ -100,17 +100,30 @@ export interface BrowserLaunchParams {
   cookieBanners?: boolean;
   /** Team "computer" proxy: send all traffic through this member's computer (see `egress.open` events and `egressRefuse`). */
   proxyComputerMemberId?: string;
+  /** Folder of the downloaded browsers (Chrome Headless Shell, or a pinned Chrome for Testing). */
   chromeRoot?: string;
-  /** A browser program to start instead of the pinned Chrome for Testing (the host fails when it is not a file). */
+  /** A browser program to start instead of the others (the host fails when it is not a file). */
   chromePath?: string;
-  /** When the pinned Chrome for Testing is not installed (and not downloaded): use an installed Chrome, Chromium or Edge (Windows, Linux, macOS paths; none on Linux arm64 has a pinned build). */
+  /**
+   * Use an installed browser (with its own profile folder, never the person's): Brave, Chrome, Edge, Chromium in the
+   * order of `browserOrder` (Windows, Linux, macOS paths), before the one downloaded under `chromeRoot`.
+   */
   systemChrome?: boolean;
+  /** The order of the installed browsers, e.g. `"brave,chrome,edge,chromium"` (the default). */
+  browserOrder?: string;
+  /**
+   * Start the browser with the first tab instead of now (and again after an idle close or a crash). `launch` then
+   * reports the program it would start (`browser`), or null when there is none (offer `downloadBrowser`).
+   */
+  lazy?: boolean;
+  /** Close the whole browser after this long without tabs, downloads or tab openings; it starts again with the next tab. */
+  browserIdleCloseMs?: number;
   /**
    * Answer the HTTP sign-in (Basic, Digest) of sites for the app: a tab whose main document asks for one gets the site's own
    * page and a `tab.httpSignIn` event; `httpSignInAnswer` plus a reload signs in. Costs one round trip per document request.
    */
   siteSignIn?: boolean;
-  /** Download Chrome for Testing when it is not installed (pinned SHA-256). */
+  /** Download Chrome Headless Shell when no browser is there. Only when the person agreed (see `downloadBrowser`). */
   download?: boolean;
   proxy?: string;
   headless?: boolean;
@@ -118,6 +131,14 @@ export interface BrowserLaunchParams {
   height?: number;
   downloadDir?: string;
   dialogPolicy?: "manual" | "accept" | "dismiss";
+}
+
+/** What `launch` answers. With `lazy`, no browser runs yet: `browser` is the program it will start (null: none found). */
+export interface BrowserLaunchResult {
+  product: string | null;
+  protocolVersion: string | null;
+  lazy?: boolean;
+  browser?: { program: string; kind: string } | null;
 }
 
 /** Same JSON as `BrowserElement` in contracts, plus `ref`. */
@@ -243,6 +264,8 @@ export type BrowserHostEvent =
     }
   /** The host started the browser (at `launch`, or again on demand after an idle close or a crash). */
   | { kind: "browser.started"; pid: number | null; product: string }
+  /** Progress of `downloadBrowser` (bytes; `total` null when the server did not say). */
+  | { kind: "browser.download"; received: number; total: number | null }
   /**
    * The browser is gone with every tab of it: closed after `browserIdleCloseMs` without tabs (`idle`; it starts again
    * with the next `openTab`), ended on its own (`crashed`), closed on request (`closed`, also without `reason`), or the
@@ -356,6 +379,8 @@ export interface RustBrowserHostOptions {
 }
 
 const RESTART_LIMIT = 3;
+/** Retries of a call the host answered with `BUSY` (see `#sendWhenFree`). */
+const BUSY_RETRIES = 125;
 const RESTART_WINDOW_MS = 60_000;
 
 /**
@@ -384,6 +409,8 @@ export class RustBrowserHost {
   #launched: BrowserCallParams | null = null;
   /** The process id of the browser the host started (from `launch`), to end it when the host dies. */
   #browserPid: number | null = null;
+  /** Asked when a tab cannot open because no browser is there; true = one is there now (downloaded), try again. */
+  #noBrowser: (() => Promise<boolean>) | null = null;
 
   constructor(binary = resolveBrowserHostBinary(), options: RustBrowserHostOptions = {}) {
     this.#binary = binary;
@@ -479,6 +506,22 @@ export class RustBrowserHost {
     } catch {}
   }
 
+  /**
+   * The host runs at most 16 requests at once and answers `BUSY` (not run) to more; the TypeScript engine has no such
+   * limit, so the call is sent again after a short wait (20 ms, doubling up to 500 ms; about 60 s in all).
+   */
+  async #sendWhenFree<T>(method: string, params: BrowserCallParams): Promise<T> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.#send<T>(method, params);
+      } catch (error) {
+        if (!(error instanceof BrowserHostError) || error.code !== "BUSY" || attempt >= BUSY_RETRIES) throw error;
+        await new Promise((resolve) => setTimeout(resolve, Math.min(500, 20 * 2 ** attempt)));
+        if (this.#gone) throw this.#gone;
+      }
+    }
+  }
+
   #send<T>(method: string, params: BrowserCallParams): Promise<T> {
     const id = this.#next++;
     return new Promise<T>((resolve, reject) => {
@@ -491,7 +534,7 @@ export class RustBrowserHost {
   call<T = unknown>(method: string, params: BrowserCallParams = {}): Promise<T> {
     if (this.#restarting) return this.#restarting.then(() => this.call<T>(method, params));
     if (this.#gone) return Promise.reject(this.#gone);
-    const sent = this.#send<T>(method, params);
+    const sent = this.#sendWhenFree<T>(method, params);
     if (method === "launch")
       return sent.then((result) => {
         this.#launched = { ...params };
@@ -520,14 +563,32 @@ export class RustBrowserHost {
     this.#child.stdin.end();
   }
 
-  launch(params: BrowserLaunchParams): Promise<{ product: string; protocolVersion: string }> {
+  launch(params: BrowserLaunchParams): Promise<BrowserLaunchResult> {
     return this.call("launch", { ...params });
+  }
+  /**
+   * Download Chrome Headless Shell into `chromeRoot` (default: the folder of `launch`). Only after the person agreed;
+   * `browser.download` events report the progress.
+   */
+  downloadBrowser(chromeRoot?: string): Promise<{ program: string }> {
+    return this.call("downloadBrowser", chromeRoot === undefined ? {} : { chromeRoot });
+  }
+  /** What `openTab` asks when no browser is there (`NO_BROWSER`): true = there is one now, open the tab again. */
+  onNoBrowser(handler: () => Promise<boolean>): void {
+    this.#noBrowser = handler;
   }
   tabs(): Promise<{ tabId: string; url: string; title: string; openerId: string | null }[]> {
     return this.call("tabs");
   }
-  openTab(url = "about:blank", options: BrowserOpenTabOptions = {}): Promise<{ tabId: string }> {
-    return this.call("openTab", { url, ...options });
+  async openTab(url = "about:blank", options: BrowserOpenTabOptions = {}): Promise<{ tabId: string }> {
+    try {
+      return await this.call<{ tabId: string }>("openTab", { url, ...options });
+    } catch (error) {
+      const ask = this.#noBrowser;
+      if (!(error instanceof BrowserHostError) || error.code !== "NO_BROWSER" || ask === null || !(await ask()))
+        throw error;
+      return this.call<{ tabId: string }>("openTab", { url, ...options });
+    }
   }
   closeTab(tabId: string): Promise<{ ok: true }> {
     return this.call("closeTab", { tabId });

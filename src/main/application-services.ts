@@ -649,7 +649,6 @@ const HERMES_IMPORT_LINKS_FILE = "codebot-hermes-imports-v1.json";
 const PACKAGED_BUNDLE_IDENTIFIER = "app.codebot.desktop";
 const DEVELOPMENT_BUNDLE_IDENTIFIER = "com.github.Electron";
 
-/** Velm's stop at quit (the page's flush, then velmd's ordered stop) ends before the registry's 10 s step limit. */
 const VELM_QUIT_LIMIT_MS = 9_500;
 
 const TEARDOWN_ORDER = {
@@ -758,7 +757,6 @@ export interface ApplicationServices {
   crm: CrmHandle;
   projects: ProjectOperations;
   routineResults: RoutineResultsHandle;
-  /** Velm (CODEBOT_VELM with CODEBOT_RUST_CORE): the `velm` IPC group answers from it. */
   velm: RustVelmForApp;
   providerRuntimes: ProviderRuntimeManager;
   providerCredentials: ProviderCredentialStore;
@@ -1137,9 +1135,6 @@ export async function createApplicationServices({
   quitting,
 }: ApplicationServiceContext): Promise<ApplicationServices> {
   performance.mark("codebot:services.start");
-  // CODEBOT_RUST_CATALOG (off by default): catalog calls ask the core sidecar while it is ready (CODEBOT_RUST_CORE),
-  // else their own `catalog-probe` helper, else the TypeScript code. The helpers stop after every service that can
-  // call them.
   useRustCatalog(readyRustBridge);
   teardown.push(TEARDOWN_ORDER.rustCatalog, "the Rust catalog helpers", () => stopRustCatalog());
   teardown.push(
@@ -1511,7 +1506,6 @@ export async function createApplicationServices({
     downloadDir: store.downloadsRoot,
     onError: (what, error) => logger.warn("Rust browser host call failed", { what, error: toLogValue(error) }),
   });
-  // The Rust host's team computer proxy (same flag): each `egress.open` gets a stream on the member's computer.
   const rustBrowserEgress = rustBrowserSignals
     ? attachRustBrowserEgress((memberId) => browserEgress.exit(memberId))
     : null;
@@ -1519,16 +1513,12 @@ export async function createApplicationServices({
     teardown.push(TEARDOWN_ORDER.rustBrowserEgress, "the computer proxy streams of the Rust browser", () =>
       rustBrowserEgress.close(),
     );
-  // Velm (CODEBOT_VELM with CODEBOT_RUST_CORE, macOS and Windows; off by default): the Rust core runs velmd, the
-  // board page is in the main window. First at quit: the page pushes its edits while the window and the core are
-  // still there, then velmd stops (bounded below the step limit of the teardown registry).
   const velm = rustVelmForApp({
     userData: app.getPath("userData"),
     ...(app.isPackaged ? { resourcesPath: process.resourcesPath } : {}),
     send: velmRendererSender(() => windows.getMainWindow()),
     logger: { info: (message) => logger.info(message), warn: (message) => logger.warn(message) },
   });
-  // The agents' Velm tools (same switches): each call waits until the core has the app's folders and velmd runs there.
   const velmApi = velm.api;
   const stopVelmTools = useRustVelmTools(getRustBridge, velmApi ? { prepare: () => velmApi.connectInfo() } : {});
   teardown.push(TEARDOWN_ORDER.velm, "Velm (the board page pushes its edits, then velmd stops)", async () => {
@@ -1565,6 +1555,8 @@ export async function createApplicationServices({
             return result.canceled ? null : result.filePaths;
           },
           hostTabId: (tabId) => rustBrowserSignals.hostTabId(tabId),
+          // Called after start-up, when `browser` exists.
+          dialogText: (tabId, text) => browser.dialogText(tabId, text),
           emit: (event, owner) => {
             const contents = webContents.fromId(owner);
             sendToRenderer(
@@ -2711,8 +2703,6 @@ export async function createApplicationServices({
   });
   const workflowGitHub = workflowGitHubDirectory(() => githubConnector.workflowCatalog(), githubRest);
   const workflowNotices = new EventEmitter<{ notice: [WorkflowNotice] }>();
-  // CODEBOT_RUST_WORKFLOWS (+ CODEBOT_RUST_CORE): workflow plans and project rules ask the sidecar while it is ready;
-  // otherwise (flag off, sidecar starting or gone) the TypeScript code runs.
   useRustWorkflows(readyRustBridge);
   const workflowRuntime = await Effect.runPromise(
     createWorkflows({

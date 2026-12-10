@@ -16,6 +16,7 @@ import type {
   RustHostOutcome,
   RustHostRequest,
   RustHostSession,
+  RustRemoteSessionSeed,
 } from "../rust-bridge/team";
 import { HttpError } from "./http-error";
 import { JSON_LIMIT } from "./request-helpers";
@@ -24,7 +25,9 @@ const MAX_ROUNDS = 8;
 
 /** What the front needs from the Rust side (`teamHostApi(client)` has it). */
 export interface RustFrontHost {
-  handle(request: RustHostRequest & { state?: string; session?: RustHostSession }): Promise<RustHostHandled>;
+  handle(
+    request: RustHostRequest & { state?: string; session?: RustHostSession; remoteSessions?: RustRemoteSessionSeed[] },
+  ): Promise<RustHostHandled>;
   config(config: RustHostConfig): Promise<null>;
 }
 
@@ -35,6 +38,8 @@ export interface RustFrontStore {
   adoptFileText(text: string, revision: number): Effect.Effect<boolean, { readonly cause: unknown }>;
   authenticateSession(token: string): { member: TeamMemberSummary; sessionId: string; sessionExpiresAt: string } | null;
   isRemoteSessionToken(token: string): boolean;
+  /** The live WebRTC sessions (in memory only): sent with the file text so Rust lists and revokes them as TS does. */
+  remoteSessionSnapshot(): RustRemoteSessionSeed[];
 }
 
 export interface RustFront {
@@ -63,29 +68,32 @@ function headerList(request: IncomingMessage): Array<[string, string]> {
 /**
  * Run one request through Rust. `session` is the member TS authenticated; without it only the protocol check and the
  * public routes run. `presence` is read only when the route asks for it (the caller passes a function).
+ * `rateLimitSource` is the sign-in limit source of the TS host (`#rateLimitSource`).
  */
 export async function runRustFront(
   front: RustFront,
   request: IncomingMessage,
-  options: { session?: RustHostSession; presence?: () => unknown } = {},
+  options: { session?: RustHostSession; presence?: () => unknown; rateLimitSource?: string } = {},
 ): Promise<RustFrontOutcome> {
   const base: RustHostRequest = {
     method: request.method ?? "GET",
     target: request.url ?? "/",
     headers: headerList(request),
     remoteAddress: request.socket.remoteAddress ?? "",
+    ...(options.rateLimitSource === undefined ? {} : { rateLimitSource: options.rateLimitSource }),
     ...(options.presence && (request.url ?? "").split("?")[0] === "/v1/team/presence"
       ? { presence: options.presence() }
       : {}),
   };
   let state: string | undefined;
+  let remoteSessions: RustRemoteSessionSeed[] = [];
   let revision = front.store.revision;
   let bodyBase64: string | undefined;
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const answer = await front.host
       .handle({
         ...base,
-        ...(state === undefined ? {} : { state }),
+        ...(state === undefined ? {} : { state, remoteSessions }),
         ...(bodyBase64 === undefined ? {} : { bodyBase64 }),
         ...(options.session ? { session: options.session } : {}),
       })
@@ -97,6 +105,7 @@ export async function runRustFront(
     if (outcome.kind === "needState") {
       revision = front.store.revision;
       state = front.store.exportFileText();
+      remoteSessions = front.store.remoteSessionSnapshot();
       continue;
     }
     if (outcome.kind === "needBody") {
@@ -111,6 +120,7 @@ export async function runRustFront(
         // Another change was saved while Rust worked: run the request again on the new data.
         revision = front.store.revision;
         state = front.store.exportFileText();
+        remoteSessions = front.store.remoteSessionSnapshot();
         continue;
       }
     }
@@ -132,6 +142,8 @@ export interface RustEffectTargets {
   };
   browserView?: { revokeTeamSession(sessionId: string): Effect.Effect<unknown, { readonly cause: unknown }> };
   onSessionRevoked?: (sessionId: string) => Effect.Effect<unknown, { readonly cause: unknown }>;
+  /** `TeamStore.closeRemoteSession`: a revoked WebRTC session must stop working in the TS store. */
+  closeRemoteSession?: (sessionId: string) => void;
   refreshPresence(): void;
 }
 
@@ -162,6 +174,9 @@ export async function applyRustEffects(effects: readonly RustHostEffect[], targe
         break;
       case "sessionRevoked":
         await (targets.onSessionRevoked ? runCauseEffect(targets.onSessionRevoked(effect.sessionId)) : undefined);
+        break;
+      case "closeRemoteSession":
+        targets.closeRemoteSession?.(effect.sessionId);
         break;
     }
   }

@@ -16,6 +16,7 @@ import {
   resolveCatalogProbeBinary,
   rustCatalogAttempt,
   rustCatalogEnabled,
+  rustCatalogReady,
   rustCatalogRoute,
   rustCatalogSync,
   rustOpRun,
@@ -23,6 +24,7 @@ import {
   stopRustCatalog,
   useRustCatalog,
 } from "./catalog";
+import { createSyncCatalog } from "./catalog-sync";
 import {
   type RequestOptions,
   RustBridgeBusyError,
@@ -336,7 +338,14 @@ describe.skipIf(!built)("rust catalog adapter with the real catalog-probe", () =
     }
   });
 
-  it("answers sync callers through the helper", () => {
+  it("answers sync callers through the helper once it is ready", async () => {
+    const fallbacks: unknown[] = [];
+    onCatalogFallback((_method, error) => fallbacks.push(error));
+    const started = Date.now();
+    expect(rustCatalogSync("catalog:skills.slugify", { name: "Early" }, probeEnv)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(fallbacks).toEqual([expect.any(RustBridgeBusyError)]);
+    expect(await rustCatalogReady(10_000, probeEnv)).toBe(true);
     expect(rustCatalogSync("catalog:skills.slugify", { name: "Weekly Report!" }, probeEnv)).toEqual({
       value: "weekly-report",
     });
@@ -356,6 +365,61 @@ describe.skipIf(!built)("rust catalog adapter with the real catalog-probe", () =
       probeEnv,
     );
     expect(routed).toEqual({ value: ["a.b.example.com", "b.example.com", "example.com"] });
+  });
+});
+
+describe.skipIf(process.platform === "win32")("sync helper start", () => {
+  let folder = "";
+  const helper = (name: string, body: string) => {
+    const file = join(folder, name);
+    writeFileSync(file, `#!/bin/sh\n${body}\n`);
+    chmodSync(file, 0o755);
+    return { CODEBOT_RUST_CATALOG: "1", CODEBOT_CATALOG_PROBE_BIN: file };
+  };
+
+  beforeAll(() => {
+    folder = mkdtempSync(join(tmpdir(), "codebot-catalog-sync-"));
+  });
+
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("never blocks on a helper that does not get ready", async () => {
+    const env = helper("silent", "exec sleep 30");
+    const fallbacks: unknown[] = [];
+    onCatalogFallback((_method, error) => fallbacks.push(error));
+    const started = Date.now();
+    expect(rustCatalogSync("catalog:skills.slugify", { name: "A" }, env)).toBeNull();
+    expect(await rustCatalogReady(300, env)).toBe(false);
+    expect(rustCatalogSync("catalog:skills.slugify", { name: "B" }, env)).toBeNull();
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(fallbacks).toEqual([expect.any(RustBridgeBusyError), expect.any(RustBridgeBusyError)]);
+  });
+
+  it("drops a helper that stops and starts a new one", async () => {
+    const env = helper("exits", "exit 0");
+    const fallbacks: unknown[] = [];
+    onCatalogFallback((_method, error) => fallbacks.push(error));
+    expect(await rustCatalogReady(5_000, env)).toBe(false);
+    expect(rustCatalogSync("catalog:skills.slugify", { name: "A" }, env)).toBeNull();
+    expect(fallbacks).toEqual([expect.any(RustBridgeUnavailableError)]);
+    expect(rustCatalogSync("catalog:skills.slugify", { name: "B" }, env)).toBeNull();
+    expect(fallbacks[1]).toBeInstanceOf(RustBridgeBusyError);
+  });
+
+  it("times out a helper that does not answer", async () => {
+    const file = join(folder, "mute");
+    writeFileSync(file, '#!/bin/sh\necho \'{"event":"$/ready","payload":{}}\'\nexec cat > /dev/null\n');
+    chmodSync(file, 0o755);
+    const sync = createSyncCatalog({ binary: file, timeoutMs: 300 });
+    try {
+      expect(await sync.ready(5_000)).toBe(true);
+      expect(() => sync.call("catalog:skills.slugify", { name: "A" })).toThrow(RustBridgeTimeoutError);
+      expect(() => sync.call("catalog:skills.slugify", { name: "B" })).toThrow(RustBridgeUnavailableError);
+    } finally {
+      sync.close();
+    }
   });
 });
 

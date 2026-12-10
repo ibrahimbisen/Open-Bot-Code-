@@ -1,6 +1,7 @@
 import {
   isVelmBoardSummaries,
   isVelmConnectInfo,
+  isVelmFileSaved,
   isVelmFlushAccepted,
   isVelmFlushRequest,
   isVelmOpenedBoard,
@@ -18,3 +19,4 @@ export const decodeVelmPendingOpen = guardedDecoder(isVelmPendingOpen, "Velm ope
 export const decodeVelmPendingOpenOrNull = guardedDecoder(isVelmPendingOpenOrNull, "Velm open request");
 export const decodeVelmFlushRequest = guardedDecoder(isVelmFlushRequest, "Velm flush request");
 export const decodeVelmFlushAccepted = guardedDecoder(isVelmFlushAccepted, "Velm flush answer");
+export const decodeVelmFileSaved = guardedDecoder(isVelmFileSaved, "Velm save answer");

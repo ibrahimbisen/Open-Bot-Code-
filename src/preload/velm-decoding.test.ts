@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   decodeVelmBoardSummaries,
   decodeVelmConnectInfo,
+  decodeVelmFileSaved,
   decodeVelmFlushAccepted,
   decodeVelmFlushRequest,
   decodeVelmOpenedBoard,
@@ -13,7 +14,6 @@ import {
   decodeVelmStatus,
 } from "./velm-decoding";
 
-// The shapes of the Rust host (crate codebot-velm-host, `status_json` and `connect_info`).
 const COMMON = {
   enabled: true,
   supported: true,
@@ -148,5 +148,13 @@ describe("Velm decoders", () => {
     }
     expect(decodeVelmFlushAccepted({ accepted: false })).toEqual({ accepted: false });
     expect(() => decodeVelmFlushAccepted({ accepted: "yes" })).toThrow("Invalid Velm flush answer.");
+  });
+
+  it("reads the answer to a file save", () => {
+    expect(decodeVelmFileSaved({ saved: true })).toEqual({ saved: true });
+    expect(decodeVelmFileSaved({ saved: false })).toEqual({ saved: false });
+    for (const broken of [{}, { saved: "yes" }, null, { saved: 1 }]) {
+      expect(() => decodeVelmFileSaved(broken)).toThrow("Invalid Velm save answer.");
+    }
   });
 });

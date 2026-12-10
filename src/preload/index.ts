@@ -441,6 +441,7 @@ import { decodeVaultCodes, decodeVaultImportResult, decodeVaultSecret, decodeVau
 import {
   decodeVelmBoardSummaries,
   decodeVelmConnectInfo,
+  decodeVelmFileSaved,
   decodeVelmFlushAccepted,
   decodeVelmFlushRequest,
   decodeVelmOpenedBoard,
@@ -1879,6 +1880,7 @@ const codebotApi: CodeBotDesktopApi = {
     newBoard: decodeVelmOpenedBoard,
     takePendingOpen: decodeVelmPendingOpenOrNull,
     flushDone: decodeVelmFlushAccepted,
+    saveFile: decodeVelmFileSaved,
     changed: decodeVelmStatus,
     openRequested: decodeVelmPendingOpen,
     flushRequested: decodeVelmFlushRequest,

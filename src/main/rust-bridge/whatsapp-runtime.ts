@@ -50,6 +50,13 @@ export function whatsAppSessionCause(error: unknown): unknown {
   return code === "not_connected" ? new Error("not_connected") : new Error(error.message);
 }
 
+/** The core has no folder (no `whatsapp:init` in this process). */
+function notReady(error: unknown): boolean {
+  return (
+    error instanceof RustBridgeRpcError && error.code === WHATSAPP_FAILED && record(error.data).code === "not_ready"
+  );
+}
+
 /**
  * The one part of the Baileys library that `WhatsAppConnect` reads with the Rust connector: a new store key. Nothing
  * else is loaded; the TypeScript driver, which would use the rest, is not used then.
@@ -67,6 +74,8 @@ export class RustStoreHandle {
   state: WhatsAppSessionState = "stopped";
   linked = false;
   me: StoreMe | null = null;
+  /** The core process the store is open in (`RustWhatsAppRuntime.process` of its answer); `null` while it opens. */
+  process: number | null = null;
   readonly handle: WhatsAppConnectionHandle;
   readonly #states = new Set<(state: WhatsAppSessionState) => void>();
   readonly #qrs = new Set<(qr: string) => void>();
@@ -98,8 +107,16 @@ export class RustStoreHandle {
       },
       finishPairing: () => runtime.promote(storeId),
       // The TypeScript stop and logout never fail.
-      stop: () => call<null>("whatsapp:session.stop").pipe(Effect.asVoid, Effect.orElseSucceed(() => undefined)),
-      logout: () => call<null>("whatsapp:session.logout").pipe(Effect.asVoid, Effect.orElseSucceed(() => undefined)),
+      stop: () =>
+        call<null>("whatsapp:session.stop").pipe(
+          Effect.asVoid,
+          Effect.orElseSucceed(() => undefined),
+        ),
+      logout: () =>
+        call<null>("whatsapp:session.logout").pipe(
+          Effect.asVoid,
+          Effect.orElseSucceed(() => undefined),
+        ),
       requestPairingCode: (phoneNumber: string) => call<string>("whatsapp:session.pairingCode", { phoneNumber }),
       registered: (numbers: readonly string[]) =>
         call<string[] | null>("whatsapp:session.registered", { numbers: [...numbers] }),
@@ -123,9 +140,10 @@ export class RustStoreHandle {
 
   /** `whatsapp:store.open`; the calls of this store wait for it. A failed open reads as `unreachable`. */
   open(key: string, pairing: boolean): void {
-    const opened = this.runtime
-      .request("whatsapp:store.open", { storeId: this.storeId, key, pairing })
-      .then((view) => this.apply(record(view)));
+    const opened = this.runtime.request("whatsapp:store.open", { storeId: this.storeId, key, pairing }).then((view) => {
+      this.process = this.runtime.process;
+      this.apply(record(view));
+    });
     this.#opened = opened.catch((error: unknown) => {
       logger.warn("The WhatsApp store did not open.", { cause: describe(error) });
       this.apply({ state: "unreachable" });
@@ -191,7 +209,7 @@ export class RustWhatsAppRuntime extends WhatsAppRuntime {
   readonly #handles = new Map<string, RustStoreHandle>();
   readonly #unsubscribe: Array<() => void>;
   #init: Promise<void> | null = null;
-  #lastStatus: RustBridgeStatus | null = null;
+  #process = 0;
 
   constructor(options: RustWhatsAppRuntimeOptions) {
     super({
@@ -212,6 +230,15 @@ export class RustWhatsAppRuntime extends WhatsAppRuntime {
     return this.#bridge;
   }
 
+  /**
+   * The core process that answers now: counts the `ready`s of the bridge, each of which is a new process (the
+   * listeners hear it before any call reaches that process, and an answer or event comes from the process that is
+   * running when it arrives).
+   */
+  get process(): number {
+    return this.#process;
+  }
+
   override get library(): WhatsAppLibrary {
     return RUST_LIBRARY;
   }
@@ -222,15 +249,29 @@ export class RustWhatsAppRuntime extends WhatsAppRuntime {
 
   /** A call to the Rust host, after `whatsapp:init` (once per core process). */
   async request<T = unknown>(method: string, params: Record<string, unknown>): Promise<T> {
-    this.#init ??= this.#bridge
-      .request("whatsapp:init", { root: this.#root })
-      .then(() => undefined)
-      .catch((error: unknown) => {
-        this.#init = null;
-        throw error;
-      });
-    await this.#init;
-    return (await this.#bridge.request(method, params)) as T;
+    const init = this.#initialized();
+    await init;
+    try {
+      return (await this.#bridge.request(method, params)) as T;
+    } catch (error) {
+      // The call reached a core process that started after the `whatsapp:init` (a restart while it waited): give
+      // that one the folder, then call once more (a call that finds no folder did nothing).
+      if (!notReady(error)) throw error;
+      if (this.#init === init) this.#init = null;
+      await this.#initialized();
+      return (await this.#bridge.request(method, params)) as T;
+    }
+  }
+
+  /** `whatsapp:init`, once per core process. */
+  #initialized(): Promise<void> {
+    if (this.#init) return this.#init;
+    const started = this.#bridge.request("whatsapp:init", { root: this.#root }).then(() => undefined);
+    started.catch(() => {
+      if (this.#init === started) this.#init = null;
+    });
+    this.#init = started;
+    return started;
   }
 
   override open(storeId: string, key: Uint8Array, pairing = false): WhatsAppConnectionHandle {
@@ -292,7 +333,9 @@ export class RustWhatsAppRuntime extends WhatsAppRuntime {
       handle = new RustStoreHandle(this, storeId);
       this.#handles.set(storeId, handle);
     }
-    handle?.apply(event);
+    if (!handle) return;
+    handle.process = this.#process;
+    handle.apply(event);
   }
 
   /** Answers a Rust ask with the policy that `WhatsAppConnect` set. */
@@ -321,17 +364,18 @@ export class RustWhatsAppRuntime extends WhatsAppRuntime {
   }
 
   #status(status: RustBridgeStatus): void {
-    const previous = this.#lastStatus;
-    this.#lastStatus = status;
     if (status !== "ready") {
       this.#init = null;
       return;
     }
-    if (previous === null || previous === "ready") return;
-    // The core started again: its stores are closed. The open handles read as unreachable (a running link fails;
-    // the connections open their stores again through their adapters).
-    const stale = [...this.#handles.values()];
-    this.#handles.clear();
-    for (const handle of stale) handle.apply({ state: "unreachable" });
+    // A new core process: the stores open in an earlier one are closed. Their handles read as unreachable (a running
+    // link fails; the connections open their stores again through their adapters). A store whose open waited for
+    // this process is not touched.
+    this.#process += 1;
+    for (const [storeId, handle] of [...this.#handles]) {
+      if (handle.process === null || handle.process >= this.#process) continue;
+      this.#handles.delete(storeId);
+      handle.apply({ state: "unreachable" });
+    }
   }
 }

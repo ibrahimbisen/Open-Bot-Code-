@@ -278,7 +278,6 @@ export function configureApplicationProtocol(): void {
           "Content-Type": contentType,
           "Cache-Control": "no-store",
           "X-Content-Type-Options": "nosniff",
-          // The Velm pages carry their own policy in the response too, in case no header hook sees this scheme.
           ...(contentType.startsWith("text/html") && isVelmPageUrl(request.url)
             ? { "Content-Security-Policy": buildVelmContentSecurityPolicy() }
             : {}),

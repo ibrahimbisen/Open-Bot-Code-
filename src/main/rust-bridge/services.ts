@@ -361,6 +361,13 @@ const SECRET_PREPARE_TIMEOUT_MS = 600_000;
 const SECRET_TIMEOUT_MS = 120_000;
 
 type KeyFileResult = { keyFileMade?: KeyFileReason | null };
+/** A cipher call: its value, or the error the TypeScript cipher throws (a value, so that it can carry `keyFileMade`). */
+type CipherResult<T> = KeyFileResult & ({ value: T } | { error: string });
+
+function valueOf<T>(result: CipherResult<T>): T {
+  if ("error" in result) throw new Error(result.error);
+  return result.value;
+}
 
 /**
  * The secret store methods (`codebot_services::dispatch::SECRET_STORE_METHODS`): the app's secret cipher, the custom
@@ -368,14 +375,15 @@ type KeyFileResult = { keyFileMade?: KeyFileReason | null };
  * reject with the error of `servicesFailure` (`RustServicesNotRun` when Rust has no key: nothing changed).
  */
 export function secretStoresApi(client: ServicesRpc, storage: RustSecretStorage) {
-  const call = async <T extends KeyFileResult>(method: string, params: Record<string, unknown>, timeoutMs = SECRET_TIMEOUT_MS) => {
+  const call = async <T>(method: string, params: Record<string, unknown>, timeoutMs = SECRET_TIMEOUT_MS) => {
     let result: T;
     try {
       result = await client.request<T>(method, { ...params, storage: storage.params() }, { timeoutMs });
     } catch (error) {
       throw servicesFailure(error);
     }
-    if (result.keyFileMade) storage.keyFileMade(result.keyFileMade);
+    const made = (result as KeyFileResult | null)?.keyFileMade;
+    if (made) storage.keyFileMade(made);
     return result;
   };
   return {
@@ -383,11 +391,14 @@ export function secretStoresApi(client: ServicesRpc, storage: RustSecretStorage)
     prepare: async () =>
       (await call<{ value: boolean; reason: string | null }>("services:secretStorage.prepare", {}, SECRET_PREPARE_TIMEOUT_MS))
         .value,
-    canPersist: async () => (await call<{ value: boolean }>("services:secretStorage.canPersist", {})).value,
+    canPersist: async () => valueOf(await call<CipherResult<boolean>>("services:secretStorage.canPersist", {})),
+    /** Rejects with the TypeScript cipher's error text when nothing can keep the value. */
     encrypt: async (value: string) =>
-      Buffer.from((await call<{ value: string }>("services:secretStorage.encrypt", { value })).value, "base64"),
+      Buffer.from(valueOf(await call<CipherResult<string>>("services:secretStorage.encrypt", { value })), "base64"),
     decrypt: async (value: Buffer) =>
-      (await call<{ value: string }>("services:secretStorage.decrypt", { value: value.toString("base64") })).value,
+      valueOf(
+        await call<CipherResult<string>>("services:secretStorage.decrypt", { value: value.toString("base64") }),
+      ),
     /** `state` is what the store holds now (a change works on it, not on the file, like the TypeScript store). */
     agents: {
       load: (path: string) => call<CustomAgentSnapshot>("services:agents.load", { path }),

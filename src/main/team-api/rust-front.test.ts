@@ -19,7 +19,13 @@ function requestOf(method: string, url: string, body?: string, headers: Record<s
 }
 
 function fakeStore(initial = "{}\n") {
-  const state = { text: initial, revision: 1, adopted: [] as string[], conflictOnce: false };
+  const state = {
+    text: initial,
+    revision: 1,
+    adopted: [] as string[],
+    conflictOnce: false,
+    remote: [] as ReturnType<RustFrontStore["remoteSessionSnapshot"]>,
+  };
   const store: RustFrontStore = {
     get revision() {
       return state.revision;
@@ -41,6 +47,7 @@ function fakeStore(initial = "{}\n") {
       }),
     authenticateSession: () => null,
     isRemoteSessionToken: () => false,
+    remoteSessionSnapshot: () => state.remote,
   };
   return { state, store };
 }
@@ -106,6 +113,29 @@ describe("runRustFront", () => {
     expect(state.text).toBe('{"merged":true}\n');
   });
 
+  it("sends the WebRTC sessions with the state, read again after a conflict, and the rate-limit source", async () => {
+    const { state, store } = fakeStore('{"v":1}\n');
+    const first = { sessionId: "r1", member: { id: "m1" }, createdAt: "a", sessionExpiresAt: "b" };
+    const second = { sessionId: "r2", member: { id: "m2" }, createdAt: "a", sessionExpiresAt: "b" };
+    state.remote = [first];
+    state.conflictOnce = true;
+    const { calls, host } = fakeHost([
+      { outcome: { kind: "needState" }, state: null },
+      { outcome: { kind: "empty", status: 204, effects: [] }, state: '{"stale":true}\n' },
+      { outcome: { kind: "empty", status: 204, effects: [] }, state: null },
+    ]);
+    const original = store.adoptFileText;
+    store.adoptFileText = (text, revision) => {
+      state.remote = [first, second];
+      return original(text, revision);
+    };
+    await runRustFront({ host, store }, requestOf("DELETE", "/v1/team/sessions/r1"), { rateLimitSource: "webrtc:r1" });
+    expect(calls[0]).not.toHaveProperty("remoteSessions");
+    expect(calls.map((call) => call.rateLimitSource)).toEqual(["webrtc:r1", "webrtc:r1", "webrtc:r1"]);
+    expect((calls[1] as { remoteSessions?: unknown }).remoteSessions).toEqual([first]);
+    expect((calls[2] as { remoteSessions?: unknown }).remoteSessions).toEqual([first, second]);
+  });
+
   it("passes the session and reads presence only for the presence route", async () => {
     const { store } = fakeStore();
     const session = { member: { id: "m1" }, sessionId: "s1", sessionExpiresAt: "2027-01-01T00:00:00.000Z" };
@@ -169,6 +199,7 @@ describe("applyRustEffects", () => {
     const ok = (name: string) => () => Effect.sync(() => void log.push(name));
     await applyRustEffects(
       [
+        { kind: "closeRemoteSession", sessionId: "s1" },
         { kind: "sessionRevoked", sessionId: "s1" },
         { kind: "revokeRemoteScreenSession", sessionId: "s1" },
         { kind: "releaseBrowserControlSession", sessionId: "s1" },
@@ -182,10 +213,12 @@ describe("applyRustEffects", () => {
         browser: { releaseUserControlHeldBy: (holder) => void log.push(`release-${holder.kind}`) },
         browserView: { revokeTeamSession: ok("view-session") },
         onSessionRevoked: ok("revoked"),
+        closeRemoteSession: (sessionId) => void log.push(`close-${sessionId}`),
         refreshPresence: () => void log.push("presence"),
       },
     );
     expect(log).toEqual([
+      "close-s1",
       "revoked",
       "screen-session",
       "release-session",
@@ -199,6 +232,7 @@ describe("applyRustEffects", () => {
       [
         { kind: "revokeRemoteScreenMember", memberId: "m" },
         { kind: "sessionRevoked", sessionId: "s" },
+        { kind: "closeRemoteSession", sessionId: "s" },
       ],
       {
         refreshPresence: () => {},
