@@ -56,21 +56,21 @@ pub trait HostService: Send + Sync {
     }
 
     /// `agentVisibleToMembers(agentId): boolean` (the agent service's `crmAgentVisibleToMembers`, the Velm and CRM
-    /// guards). Not ready: false, the answer of a host whose team store is not configured (no members).
+    /// guards). Not ready: true, the answer that refuses (fail closed). SRV2 flips this with the team store.
     fn agent_visible_to_members(&self, agent_id: &str) -> bool {
-        false
+        true
     }
 
     /// `channelPersonIsRemote(personId): boolean` (the channels' `remotePerson` hook, the tool router's remote-member
-    /// checks). Not ready: the answer of a signed-out app, where only the signed-out person `local` is local.
+    /// checks). Not ready: true for every person, even the signed-out `local` (fail closed: a remote person's message
+    /// is refused the CRM, Velm, workflow and channel changes). SRV2 flips this.
     fn channel_person_is_remote(&self, person_id: &str) -> bool {
-        person_id != "local"
+        true
     }
 
-    /// `personCanAdminister(personId): boolean`. Not ready: a local person can, and a remote person is not a member of
-    /// an unconfigured team store, so it cannot.
+    /// `personCanAdminister(personId): boolean`. Not ready: false for every person (fail closed). SRV2 flips this.
     fn person_can_administer(&self, person_id: &str) -> bool {
-        !self.channel_person_is_remote(person_id)
+        false
     }
 
     /// `conversationSender(): ConversationMessageSender | undefined`: the person at this app as the sender of a
@@ -316,6 +316,27 @@ mod tests {
         ] {
             let defined = [format!("  {name}("), format!("  readonly {name} =")];
             assert!(defined.iter().any(|needle| source.contains(needle.as_str())), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_not_ready_host_says_every_agent_is_visible_to_members() {
+        // The CRM and Velm guards refuse an agent that members can see.
+        assert!(NotReadyHost.agent_visible_to_members("a1"));
+    }
+
+    #[test]
+    fn the_not_ready_host_says_every_person_is_remote() {
+        // A remote person's message is refused the CRM, Velm, workflow and channel changes.
+        for person in ["local", "local-user:u1", "member-1", ""] {
+            assert!(NotReadyHost.channel_person_is_remote(person), "{person}");
+        }
+    }
+
+    #[test]
+    fn the_not_ready_host_lets_nobody_administer() {
+        for person in ["local", "local-user:u1", "member-1", ""] {
+            assert!(!NotReadyHost.person_can_administer(person), "{person}");
         }
     }
 
