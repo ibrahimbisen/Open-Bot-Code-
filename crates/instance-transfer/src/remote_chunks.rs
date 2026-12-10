@@ -82,17 +82,19 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// `isRefusal(error)`: the server answered that it will not take the part (a protocol error or a 4xx other than
-/// 408 and 429), so another try would get the same answer. The reference of a request error reads `status/<code>`.
+/// `isRefusal(error)`: the server answered that it will not take the part (a `RemoteProtocolError`, reference
+/// `code/<protocol code>`, or a `RemoteRequestError` with a 4xx status other than 408 and 429, reference
+/// `http/<status>[/<code>]`: `errorReference` in `packages/user-errors`), so another try would get the same answer.
 fn is_refusal(error: &ServiceError) -> bool {
-    match error.reference.as_deref() {
-        Some(reference) if reference.ends_with("protocol_error") => true,
-        Some(reference) => reference
-            .strip_prefix("status/")
-            .and_then(|code| code.parse::<u16>().ok())
-            .is_some_and(|code| (400..500).contains(&code) && code != 408 && code != 429),
-        None => false,
+    let Some(reference) = error.reference.as_deref() else { return false };
+    if let Some(code) = reference.strip_prefix("code/") {
+        return matches!(code, "client_update_required" | "host_update_required" | "protocol_error" | "server_safe_mode");
     }
+    reference
+        .strip_prefix("http/")
+        .and_then(|rest| rest.split('/').next())
+        .and_then(|status| status.parse::<u16>().ok())
+        .is_some_and(|status| (400..500).contains(&status) && status != 408 && status != 429)
 }
 
 /// `retryPart`: the call again after 1, 2 and 4 seconds, as long as the failure is not a refusal. `part` is called

@@ -220,4 +220,33 @@ mod tests {
         assert_eq!(ids("agent-c"), [s3.clone()]);
         tokio::time::timeout(std::time::Duration::from_secs(10), services.background.shutdown()).await.unwrap();
     }
+
+    /// The settings' `saveCustomProvider` of the transfer is create-only: an id that is saved already is refused and
+    /// the saved provider stays as it is.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn saving_a_custom_provider_that_exists_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let data = folder.path().to_path_buf();
+        let services =
+            Services::register_with(ServicesConfig::with_shared_folders(Vec::new()).with_user_data(data.clone()));
+        let context = Context::new(
+            App { user_data: data.clone(), ..App::default() },
+            Arc::new(MainDb::new(Some(data))),
+            services.background.app.clone().expect("the app's preference files"),
+            services.background.clone(),
+            Renderer::default(),
+        );
+        let input = serde_json::json!({
+            "id": "my-llm", "name": "Mine", "baseUrl": "http://localhost:1/v1", "apiKey": null,
+            "models": [{ "id": "m1", "name": "M1" }], "headers": [],
+        });
+        let store = crate::channels::provider_admin::provider_admin(&context).custom_providers().clone();
+        store.save(&codebot_provider_admin::custom::parse_save(&input).expect("a valid provider")).expect("saved first");
+        let renamed = serde_json::json!({ "id": "my-llm", "name": "Other", "baseUrl": "http://localhost:2/v1", "apiKey": null, "models": [], "headers": [] });
+        let refused = AppProviderContext(context.clone()).save_custom_provider(renamed).await;
+        assert_eq!(refused, Err("A custom provider with this id already exists.".to_owned()));
+        let kept = store.list();
+        assert_eq!(kept.as_array().map(Vec::len), Some(1));
+        assert_eq!(kept[0]["name"], "Mine");
+    }
 }

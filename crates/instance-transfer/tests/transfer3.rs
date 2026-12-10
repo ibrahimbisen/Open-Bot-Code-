@@ -894,6 +894,7 @@ struct Parts {
     sent: Mutex<Vec<(u64, String, usize)>>,
     tries: Mutex<u32>,
     fail_sends: u32,
+    fail_reference: Option<&'static str>,
     refuse: bool,
     posts: Mutex<Vec<String>>,
     received: Vec<u64>,
@@ -921,10 +922,13 @@ impl RemoteServers for Parts {
         let mut tries = self.tries.lock().unwrap();
         *tries += 1;
         if self.refuse {
-            return Err(ServiceError::with_reference("no", "status/413"));
+            return Err(ServiceError::with_reference("no", "http/413/too_large"));
         }
         if *tries <= self.fail_sends {
-            return Err(ServiceError::new("again"));
+            return Err(match self.fail_reference {
+                Some(reference) => ServiceError::with_reference("again", reference),
+                None => ServiceError::new("again"),
+            });
         }
         self.sent.lock().unwrap().push((part["index"].as_u64().unwrap(), part["sha256"].as_str().unwrap().to_owned(), bytes.len()));
         Ok(())
@@ -952,6 +956,12 @@ async fn an_upload_in_parts_skips_what_the_host_has_and_retries_what_fails() {
     let empty = root.path().join("e.zip");
     std::fs::write(&empty, b"").unwrap();
     assert_eq!(upload_in_parts(&remote, "s", &empty).await.unwrap_err().message, text("error.import.chooseZip"));
+    // A 429 and a 500 are tried again, a protocol error is not.
+    for (reference, tries) in [("http/429", 4), ("http/500", 4), ("code/protocol_error", 1)] {
+        let flaky = Parts { fail_sends: 99, fail_reference: Some(reference), ..Parts::default() };
+        assert!(upload_in_parts(&flaky, "s", &file).await.is_err());
+        assert_eq!(*flaky.tries.lock().unwrap(), tries, "{reference}");
+    }
     // Four failures in a row end it.
     let broken = Parts { fail_sends: 99, ..Parts::default() };
     assert_eq!(upload_in_parts(&broken, "s", &file).await.unwrap_err().message, "again");
