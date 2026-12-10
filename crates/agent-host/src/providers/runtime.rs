@@ -713,6 +713,11 @@ impl ProviderRuntime {
         read(&self.hooks)
     }
 
+    /// The app's `customProviderChanges.save(input)` (the transfer settings' `saveCustomProvider`).
+    pub async fn save_custom_provider(&self, input: Value) -> Result<Value, String> {
+        self.context().save_custom_provider(input).await
+    }
+
     fn context(&self) -> Arc<dyn ProviderContext> {
         read(&self.context)
     }

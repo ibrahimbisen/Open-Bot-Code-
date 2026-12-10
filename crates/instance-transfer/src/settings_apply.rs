@@ -12,6 +12,11 @@ fn str_of<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
+const UNREADABLE_PROVIDERS: &str = "Custom providers";
+const UNREADABLE_AGENTS: &str = "Custom agents";
+const UNREADABLE_MCP: &str = "MCP servers";
+const UNREADABLE: &str = "The saved list could not be read, so nothing was imported over it.";
+
 fn named(name: &str, reason: &str) -> String {
     source_text("error.import.transferSettingSkipped", &[("name", name), ("reason", reason)])
 }
@@ -85,12 +90,18 @@ pub async fn apply_providers(agents: &dyn AgentService, settings: &Value, warnin
     let cleared: HashSet<&str> = settings["cleared"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     let list = |key: &str| settings[key].as_array().cloned().unwrap_or_default();
 
-    let known: HashSet<String> = agents
+    // A list that cannot be read is not an empty list: the step is left out (nothing is saved over what may be
+    // there) and one warning says so.
+    let known: Option<HashSet<String>> = agents
         .custom_providers()
         .await
         .map(|list| list.iter().map(|provider| str_of(provider, "id").to_owned()).collect())
-        .unwrap_or_default();
+        .ok();
+    if known.is_none() && !list("customProviders").is_empty() {
+        warnings.push(named(UNREADABLE_PROVIDERS, UNREADABLE));
+    }
     for provider in list("customProviders") {
+        let Some(known) = &known else { break };
         if known.contains(str_of(&provider, "id")) {
             continue;
         }
@@ -108,12 +119,16 @@ pub async fn apply_providers(agents: &dyn AgentService, settings: &Value, warnin
         }
     }
 
-    let known: HashSet<String> = agents
+    let known: Option<HashSet<String>> = agents
         .custom_agents()
         .await
         .map(|list| list.iter().map(|agent| str_of(agent, "id").to_owned()).collect())
-        .unwrap_or_default();
+        .ok();
+    if known.is_none() && !list("customAgents").is_empty() {
+        warnings.push(named(UNREADABLE_AGENTS, UNREADABLE));
+    }
     for agent in list("customAgents") {
+        let Some(known) = &known else { break };
         if known.contains(str_of(&agent, "id")) {
             continue;
         }
@@ -128,13 +143,16 @@ pub async fn apply_providers(agents: &dyn AgentService, settings: &Value, warnin
         }
     }
 
-    // `port.mcpServers()` is not in a try: a failed list fails the apply, as in the TS. Here it counts as none.
-    let known: HashSet<String> = agents
+    let known: Option<HashSet<String>> = agents
         .list_mcp_servers()
         .await
         .map(|list| list.iter().map(|server| str_of(server, "name").to_lowercase()).collect())
-        .unwrap_or_default();
+        .ok();
+    if known.is_none() && !list("mcpServers").is_empty() {
+        warnings.push(named(UNREADABLE_MCP, UNREADABLE));
+    }
     for server in list("mcpServers") {
+        let Some(known) = &known else { break };
         let name = str_of(&server, "name");
         if known.contains(&name.to_lowercase()) {
             continue;

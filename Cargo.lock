@@ -1262,23 +1262,25 @@ name = "codebot-instance-transfer"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "chrono",
  "base64 0.22.1",
+ "chrono",
  "codebot-agent-host",
  "codebot-app-catalog",
- "codebot-catalog",
  "codebot-app-services",
  "codebot-bridge",
+ "codebot-catalog",
  "codebot-cloud-sync",
+ "codebot-db",
  "codebot-services",
  "icu_collator",
  "regex",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "tokio",
  "url",
-]
  "uuid",
+]
 
 [[package]]
 name = "codebot-line-json"

@@ -45,6 +45,20 @@ impl ProviderContext for AppProviderContext {
     /// `context.agentEnvironment()`: `{ ...agentDisplayEnvironment(process.platform),
     /// ...githubConnector.agentEnvironment(process.env, "parameters") }` (CONN, `codebot_connectors::agent_environment`),
     /// read at each call as TS does.
+    /// `customProviderChanges.save(input)`, create-only: an id that is saved already is refused, so an import never
+    /// writes over a provider of the user.
+    fn save_custom_provider(&self, input: Value) -> codebot_agent_host::providers::BoxFuture<Result<Value, String>> {
+        let admin = crate::channels::provider_admin::provider_admin(&self.0);
+        Box::pin(async move {
+            let saved = admin.custom_providers().list();
+            if saved.as_array().is_some_and(|list| list.iter().any(|provider| provider["id"] == input["id"])) {
+                return Err("A custom provider with this id already exists.".to_owned());
+            }
+            let parsed = codebot_provider_admin::custom::parse_save(&input).map_err(|failure| failure.message)?;
+            admin.custom_provider_changes().save(parsed).await.map_err(|failure| failure.message)
+        })
+    }
+
     fn agent_environment(&self) -> Vec<(String, String)> {
         crate::channels::vault::connectors(&self.0).agent_environment(None, GitConfigForm::Parameters)
     }

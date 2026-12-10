@@ -361,6 +361,10 @@ impl AgentService for AgentHost {
         Ok(crate::providers::service::get_status(self).await?)
     }
 
+    async fn save_custom_provider_settings(&self, input: Value) -> Result<Value, ServiceError> {
+        self.providers().save_custom_provider(input).await.map_err(ServiceError::new)
+    }
+
     async fn reload_custom_provider_config(&self, harness: &str) -> Result<String, ServiceError> {
         Ok(crate::providers::service::reload_custom_provider_config(self, harness).await?)
     }

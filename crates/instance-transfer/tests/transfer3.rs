@@ -832,3 +832,155 @@ async fn a_copy_from_a_joined_server_needs_its_file() {
     let answer = world.channels.call("instance-transfer:copy", remote_scope("local", copy)).await;
     assert!(answer.is_err());
 }
+
+#[cfg(unix)]
+#[test]
+fn the_copy_folder_and_its_files_are_private_and_the_folder_always_goes() {
+    use codebot_instance_transfer::remote::{CopyFolder, write_private};
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let path;
+    {
+        let folder = CopyFolder::new(root.path()).unwrap();
+        path = folder.path().to_owned();
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o700);
+        let file = path.join("agents.zip");
+        write_private(&file, b"zip").unwrap();
+        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+        assert!(write_private(&file, b"again").is_err(), "an existing file is never overwritten");
+        assert_eq!(std::fs::read(&file).unwrap(), b"zip");
+    }
+    assert!(!path.exists(), "the folder is removed with its owner value, also on an error path");
+}
+
+struct Unreadable;
+
+#[async_trait]
+impl AgentService for Unreadable {
+    async fn save_custom_provider_settings(&self, _: Value) -> Result<Value, ServiceError> {
+        panic!("nothing may be saved when the list cannot be read");
+    }
+    async fn save_mcp_server(&self, _: Value) -> Result<Vec<Value>, ServiceError> {
+        panic!("nothing may be saved when the list cannot be read");
+    }
+    async fn list_mcp_servers(&self) -> Result<Vec<Value>, ServiceError> {
+        Err(ServiceError::new("unreadable"))
+    }
+}
+
+#[tokio::test]
+async fn a_list_that_cannot_be_read_leaves_its_step_out() {
+    let file = json!({
+        "customProviders": [{ "id": "p", "name": "P", "baseUrl": "http://a", "models": [] }],
+        "customAgents": [{ "id": "a", "name": "A", "command": "x", "args": [], "envNames": [] }],
+        "mcpServers": [{ "name": "M" }],
+    });
+    let mut warnings = Vec::new();
+    settings_apply::apply_providers(&Unreadable, &file, &mut warnings).await;
+    let reason = "The saved list could not be read, so nothing was imported over it.";
+    assert_eq!(warnings, vec![skipped("Custom providers", reason), skipped("Custom agents", reason), skipped("MCP servers", reason)]);
+    // Nothing to import: nothing to report.
+    let mut none = Vec::new();
+    settings_apply::apply_providers(&Unreadable, &json!({}), &mut none).await;
+    assert!(none.is_empty());
+}
+
+// ---- the parts routes -----------------------------------------------------------------------------------------
+
+use codebot_instance_transfer::remote_chunks::{download_in_parts, sha256_hex, upload_in_parts};
+
+#[derive(Default)]
+struct Parts {
+    sent: Mutex<Vec<(u64, String, usize)>>,
+    tries: Mutex<u32>,
+    fail_sends: u32,
+    refuse: bool,
+    posts: Mutex<Vec<String>>,
+    received: Vec<u64>,
+    export: Vec<Vec<u8>>,
+    bad_whole: bool,
+}
+
+#[async_trait]
+impl RemoteServers for Parts {
+    async fn request(&self, _: &str, path: &str, init: RemoteRequestInit) -> Result<Value, ServiceError> {
+        self.posts.lock().unwrap().push(path.to_owned());
+        Ok(match path {
+            "/v1/instance-transfer-chunks/upload/begin" => json!({ "uploadId": "u1", "chunkBytes": 4, "received": self.received, "echo": init.body }),
+            "/v1/instance-transfer-chunks/upload/finish" => json!({ "token": "t", "agents": [] }),
+            "/v1/instance-transfer-chunks/export/begin" | "/v1/instance-transfer-full-copy/export/begin" => {
+                let whole: Vec<u8> = self.export.concat();
+                let digest = if self.bad_whole { "0".repeat(64) } else { sha256_hex(&whole) };
+                json!({ "exportId": "e1", "size": whole.len(), "sha256": digest, "chunkBytes": 4,
+                    "chunks": self.export.iter().map(|part| sha256_hex(part)).collect::<Vec<_>>(), "warnings": ["w"], "body": init.body })
+            }
+            _ => Value::Null,
+        })
+    }
+    async fn send_instance_transfer_part(&self, _: &str, part: Value, bytes: Vec<u8>, _: Option<Box<dyn Fn(u64) + Send + Sync>>) -> Result<(), ServiceError> {
+        let mut tries = self.tries.lock().unwrap();
+        *tries += 1;
+        if self.refuse {
+            return Err(ServiceError::with_reference("no", "status/413"));
+        }
+        if *tries <= self.fail_sends {
+            return Err(ServiceError::new("again"));
+        }
+        self.sent.lock().unwrap().push((part["index"].as_u64().unwrap(), part["sha256"].as_str().unwrap().to_owned(), bytes.len()));
+        Ok(())
+    }
+    async fn read_instance_transfer_part(&self, _: &str, _: &str, index: u32) -> Result<Vec<u8>, ServiceError> {
+        Ok(self.export[index as usize].clone())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upload_in_parts_skips_what_the_host_has_and_retries_what_fails() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("t.zip");
+    std::fs::write(&file, b"0123456789").unwrap();
+    let remote = Parts { received: vec![1], fail_sends: 2, ..Parts::default() };
+    let preview = upload_in_parts(&remote, "s", &file).await.unwrap();
+    assert_eq!(preview["token"], "t");
+    let sent = remote.sent.lock().unwrap().clone();
+    assert_eq!(sent, vec![(0, sha256_hex(b"0123"), 4), (2, sha256_hex(b"89"), 2)], "part 1 was there, the last part is short");
+    assert_eq!(*remote.tries.lock().unwrap(), 4, "two failures, then both parts");
+    // A refusal is not tried again; an empty file is not sent at all.
+    let refuse = Parts { refuse: true, ..Parts::default() };
+    assert!(upload_in_parts(&refuse, "s", &file).await.is_err());
+    assert_eq!(*refuse.tries.lock().unwrap(), 1);
+    let empty = root.path().join("e.zip");
+    std::fs::write(&empty, b"").unwrap();
+    assert_eq!(upload_in_parts(&remote, "s", &empty).await.unwrap_err().message, text("error.import.chooseZip"));
+    // Four failures in a row end it.
+    let broken = Parts { fail_sends: 99, ..Parts::default() };
+    assert_eq!(upload_in_parts(&broken, "s", &file).await.unwrap_err().message, "again");
+    assert_eq!(*broken.tries.lock().unwrap(), 4);
+}
+
+#[tokio::test]
+async fn a_download_in_parts_checks_every_part_and_the_whole_file() {
+    let root = tempfile::tempdir().unwrap();
+    let remote = Parts { export: vec![b"0123".to_vec(), b"89".to_vec()], ..Parts::default() };
+    let target = root.path().join("out.zip");
+    let warnings = download_in_parts(&remote, "s", &json!({ "agentIds": ["a"] }), &target, false).await.unwrap();
+    assert_eq!(warnings, vec!["w".to_owned()]);
+    assert_eq!(std::fs::read(&target).unwrap(), b"012389");
+    assert!(!root.path().join("out.zip.part").exists());
+    assert_eq!(remote.posts.lock().unwrap().last().unwrap(), "/v1/instance-transfer-chunks/export/done");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+    // The full-copy route is used for a host that has the capability.
+    download_in_parts(&remote, "s", &json!({ "agentIds": ["a"], "includeFiles": true }), &root.path().join("b.zip"), true).await.unwrap();
+    assert!(remote.posts.lock().unwrap().iter().any(|path| path == "/v1/instance-transfer-full-copy/export/begin"));
+    // A whole file that does not match its hash leaves no file and still tells the host it is done.
+    let bad = Parts { export: vec![b"0123".to_vec()], bad_whole: true, ..Parts::default() };
+    let none = root.path().join("bad.zip");
+    let answer = download_in_parts(&bad, "s", &json!({}), &none, false).await;
+    assert_eq!(answer.unwrap_err().message, text("error.import.transferPartInvalid"));
+    assert!(!none.exists() && !root.path().join("bad.zip.part").exists());
+    assert_eq!(bad.posts.lock().unwrap().last().unwrap(), "/v1/instance-transfer-chunks/export/done");
+}

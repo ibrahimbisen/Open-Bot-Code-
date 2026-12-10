@@ -163,6 +163,11 @@ pub trait ProviderContext: Send + Sync {
     fn bundled_executable(&self, _cli_provider: &str) -> Option<String> {
         None
     }
+    /// The settings' `saveCustomProvider(input)` (`customProviderChanges.save`): the new provider and the restart of
+    /// its harness, as `{ providers, restart }`. The app answers it; a refused id that exists is its job too.
+    fn save_custom_provider(&self, _input: Value) -> BoxFuture<Result<Value, String>> {
+        done(Err("This part of the app is not ready yet.".to_owned()))
+    }
     /// `saveProviderUse(provider, on)`.
     fn save_provider_use(&self, _provider: &str, _on: bool) -> BoxFuture<Result<(), String>> {
         done(Ok(()))
