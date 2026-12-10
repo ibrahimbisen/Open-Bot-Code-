@@ -1,0 +1,46 @@
+[package]
+name = "codebot-voice"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Speech models, transcription, speech and live voice: the voice renderer channels for the Tauri app"
+
+[lib]
+name = "codebot_voice"
+path = "src/lib.rs"
+
+[[bin]]
+name = "codebot-voice-host"
+path = "src/bin/codebot-voice-host.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+codebot-bridge = { path = "../bridge" }
+codebot-services = { path = "../services" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "net", "io-util", "process", "fs"] }
+tokio-util = "0.7"
+futures-util = "0.3"
+regex = "1"
+base64 = "0.22"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+sha2 = "0.10"
+tracing = "0.1"
+libloading = "0.9"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "stream", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+webpki-roots = "1"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+tokio-tungstenite = "0.30"
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", features = ["signal", "process", "fs"] }
+
+[dev-dependencies]
+tempfile = "3"
