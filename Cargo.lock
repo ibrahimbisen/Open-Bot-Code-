@@ -1262,9 +1262,12 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "chrono",
+ "base64 0.22.1",
  "codebot-agent-host",
  "codebot-app-catalog",
  "codebot-catalog",
+ "codebot-app-services",
+ "codebot-bridge",
  "codebot-cloud-sync",
  "codebot-services",
  "icu_collator",
@@ -1274,6 +1277,7 @@ dependencies = [
  "tokio",
  "url",
 ]
+ "uuid",
 
 [[package]]
 name = "codebot-line-json"

@@ -12,3 +12,5 @@ pub mod schedule;
 pub mod ports;
 pub mod preferences;
 pub mod workspace;
+pub mod service;
+pub mod handlers;
