@@ -287,12 +287,12 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 953 |
+| TAURI | 961 |
 | TAURI-FLAG | 0 |
-| PORT | 42 |
-| SHELL-FEAT | 8 |
+| PORT | 40 |
+| SHELL-FEAT | 2 |
 
-Coverage: 953 of 995 channels in scope (95.8%) are TAURI. With TAURI-FLAG: 953 (95.8%).
+Coverage: 961 of 1001 channels in scope (96.0%) are TAURI. With TAURI-FLAG: 961 (96.0%).
 
 Local server only: 74 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
@@ -300,7 +300,7 @@ Local server only: 74 of the TAURI rows are scoped requests of the core that no 
 
 | Group | Owner | Requests | Events | Scoped | Electron handler | Rust owner (target) | Rust today | TAURI | TAURI-FLAG | PORT | SHELL-FEAT | Local only (RP-013) | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `app` | CORE3-B | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 43 | 0 | 0 | 2 |  | done: `app:open-url`, chat windows; `channels/app.rs` (CORE3-B): approval automation, sent stats, setup, network route, fonts, external pages, HTML copies (`setup-state` is sent by the owner of `defaultProvider.set` through `emit_setup_state`) |
+| `app` | CORE3-B | 33 | 12 | 0 | `main/ipc/app-handlers.ts` | core (preference files, setup state) + shell (windows, links, fonts) | parts | 45 | 0 | 0 | 0 |  | done: `app:open-url`, chat windows; `channels/app.rs` (CORE3-B): approval automation, sent stats, setup, network route, fonts, external pages, HTML copies (`setup-state` is sent by the owner of `defaultProvider.set` through `emit_setup_state`) |
 | `maintenance` | CORE3-B | 2 | 0 | 0 | `main/ipc/app-handlers.ts` | core (export) + shell (save dialog) | parts | 2 | 0 | 0 | 0 |  | `channels/maintenance.rs` (CORE3-B): backup zip of the manifest and attachments (secret-safe), counts-only diagnostics; Electron zips no raw data folder or logs |
 | `providers` | CLIENT | 27 | 0 | 0 | `main/ipc/provider-handlers.ts` | providers, claude, services (`secretStorage`) | parts | 27 | 0 | 0 | 0 |  | Codex and ACP clients, the claude host and the secret cipher are Rust; switches, sign-in windows, Kimi region and the OpenCode server are TS |
 | `providerRuntimes` | PROV-ADMIN | 6 | 1 | 0 | `main/ipc/provider-handlers.ts` | provider-admin (`crates/provider-admin`) | all | 7 | 0 | 0 | 0 |  |  |
@@ -334,10 +334,10 @@ Local server only: 74 of the TAURI rows are scoped requests of the core that no 
 | `routineFeed` | WF-PORT | 3 | 0 | 0 | `main/ipc/routine-feed-handlers.ts` | workflows | none | 3 | 0 | 0 | 0 |  | `routine-feed-server.ts` |
 | `localServers` | WS | 3 | 0 | 0 | `main/ipc/local-server-handlers.ts` | workspace | most | 3 | 0 | 0 | 0 |  | Electron starts the processes through the core (`SERVICE_ROUTED_GROUPS`) |
 | `marketplaceAgents` | CATALOG | 7 | 0 | 0 | `main/ipc/marketplace-agent-handlers.ts` | catalog (`agents.*`) | parts | 7 | 0 | 0 | 0 |  | `agent-marketplace-service.ts` (HTTP) is TS |
-| `agentTemplates` | CATALOG | 6 | 1 | 0 | `main/ipc/agent-template-handlers.ts` | catalog (`agents.*`) | parts | 6 | 0 | 1 | 0 |  | `agent-template-service.ts` publishes |
+| `agentTemplates` | CATALOG | 6 | 1 | 0 | `main/ipc/agent-template-handlers.ts` | catalog (`agents.*`) | parts | 7 | 0 | 0 | 0 |  | `agent-template-service.ts` publishes |
 | `auth` | AUTH | 29 | 2 | 0 | `main/ipc/account-handlers.ts` | core + team | all | 31 | 0 | 0 | 0 |  | account sign-in, central auth, mobile connect |
 | `update` | SHELL-FEAT | 10 | 2 | 0 | `main/ipc/update-handlers.ts` | shell `update.rs` | - | 12 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
-| `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 0 | 0 | 0 | 2 |  | SHELL-FEAT: updater |
+| `appUpdate` | SHELL-FEAT | 2 | 0 | 0 | `main/ipc/app-update-handlers.ts` | shell `update.rs` | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: updater |
 | `notifications` | SHELL-FEAT | 4 | 2 | 0 | `main/ipc/notification-handlers.ts` | shell `routes.rs` + os | - | 4 | 0 | 0 | 2 |  | SHELL-FEAT: notifications |
 | `agent` | RT-WIRE3 | 91 | 1 | 91 | `main/ipc/agent-handlers.ts` | runtime, db, providers, claude | parts | 73 | 0 | 19 | 0 | 72 | `agent-service.ts` composes the runtime; new turns run on Rust with `CODEBOT_RUST_RUNTIME=turns` |
 | `agentMemories` | REV-BD | 7 | 0 | 7 | `main/ipc/memory-handlers.ts` | db (`memory.*`) | parts | 7 | 0 | 0 | 0 |  |  |
@@ -356,14 +356,14 @@ Local server only: 74 of the TAURI rows are scoped requests of the core that no 
 | `attachmentImports` | REV-BD | 1 | 1 | 1 | `main/ipc/attachment-handlers.ts` | core | none | 2 | 0 | 0 | 0 |  |  |
 | `browser` | REV-BD | 32 | 5 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 37 | 0 | 0 | 0 |  | Electron: the TS browser host composes the Rust host (`CODEBOT_RUST_BROWSER`); Tauri: `crates/browser/src/app` in process |
 | `browserInput` | REV-BD | 2 | 0 | 0 | `main/ipc/browser-handlers.ts` | browser | all | 2 | 0 | 0 | 0 |  |  |
-| `servers` | SRV1 | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 35 | 0 | 1 | 0 |  | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
+| `servers` | SRV1 | 31 | 5 | 7 | `main/ipc/team-handlers.ts` | team (client side) | parts | 36 | 0 | 0 | 0 |  | `remote-server-manager.ts`: the connections to other hosts; every scoped call to another server goes through it |
 | `agentAdmin` | PREFS | 41 | 0 | 41 | `main/ipc/agent-admin-handlers.ts` | core (preference files) | none | 41 | 0 | 0 | 0 |  |  |
 | `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 19 | 0 | 0 | 0 |  | all 19 channels are TAURI; the access store is Rust (REV-BD) |
 | `storage` | CORE3-B | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 6 | 0 | 6 | 0 |  | done: machine readings (shell); `channels/storage.rs`: disk, open location, removable runtimes; the storage scanner (`storage-usage.ts`), library folders and `open-file` are TS |
 | `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 9 | 0 | 0 | 0 |  | `agent-import-service.ts`, Hermes import |
 | `instanceTransfer` | AUTH-B | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 0 | 0 | 8 | 0 |  | `instance-transfer-service.ts` |
-| `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 1 | 0 | 0 | 1 |  | SHELL-FEAT: deep links |
-| `marketplace` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/marketplace-link-handlers.ts` | shell (deep links) | - | 1 | 0 | 0 | 1 |  | SHELL-FEAT: deep links |
+| `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: deep links |
+| `marketplace` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/marketplace-link-handlers.ts` | shell (deep links) | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: deep links |
 | `host` | SRV2 | 21 | 1 | 0 | `main/ipc/team-handlers.ts` | team (`TeamHost`) | parts | 22 | 0 | 0 | 0 |  | `host-service.ts` |
 | `events` | SRV2 | 11 | 0 | 11 | `main/ipc/events-handlers.ts` | workflows (webhooks) | parts | 11 | 0 | 0 | 0 |  | `host-events-api.ts` |
 | `remoteDesktop` | SRV1 | 7 | 1 | 0 | `main/ipc/team-handlers.ts` | remote | most | 8 | 0 | 0 | 0 |  | `CODEBOT_RUST_REMOTE` stays off by decision |
@@ -405,8 +405,8 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `app:set-remote-session-reuse` | request | `app.setRemoteSessionReusePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:get-remote-network-route` | request | `app.getRemoteNetworkRoute` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
 | `app:set-remote-network-route` | request | `app.setRemoteNetworkRoute` |  | `main/ipc/app-handlers.ts` | core `channels/app.rs` | TAURI |
-| `app:get-behavior-preference` | request | `app.getAppBehaviorPreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | SHELL-FEAT (login item, background run, keep awake, quit guard) |
-| `app:set-behavior-preference` | request | `app.setAppBehaviorPreference` |  | `main/ipc/app-handlers.ts` | - (target: core (preference files, setup state) + shell (windows, links, fonts)) | SHELL-FEAT (login item, background run, keep awake, quit guard) |
+| `app:get-behavior-preference` | request | `app.getAppBehaviorPreference` |  | `main/ipc/app-handlers.ts` | shell `features/` | TAURI (login item, background run, keep awake, quit guard) |
+| `app:set-behavior-preference` | request | `app.setAppBehaviorPreference` |  | `main/ipc/app-handlers.ts` | shell `features/` | TAURI (login item, background run, keep awake, quit guard) |
 | `app:get-language-preference` | request | `app.getAppLanguagePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:set-language-preference` | request | `app.setAppLanguagePreference` |  | `main/ipc/app-handlers.ts` | core renderer method | TAURI |
 | `app:language-preference` | event | `app.appLanguagePreference` |  | `main/index.ts` | core event | TAURI |
@@ -866,7 +866,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent-templates:unpublish` | request | `agentTemplates.unpublish` |  | `main/ipc/agent-template-handlers.ts` | core `channels/agent_templates.rs` | TAURI |
 | `agent-templates:get` | request | `agentTemplates.get` |  | `main/ipc/agent-template-handlers.ts` | core `channels/agent_templates.rs` | TAURI |
 | `agent-templates:install` | request | `agentTemplates.install` |  | `main/ipc/agent-template-handlers.ts` | core `channels/agent_templates.rs` | TAURI |
-| `agent-templates:take-pending-link` | request | `agentTemplates.takePendingLink` |  | `main/ipc/agent-template-handlers.ts` | - (target: catalog (`agents.*`)) | PORT |
+| `agent-templates:take-pending-link` | request | `agentTemplates.takePendingLink` |  | `main/ipc/agent-template-handlers.ts` | shell `features/` | TAURI |
 | `agent-templates:open-link` | event | `agentTemplates.openLink` |  | `main/index.ts` | shell event | TAURI (deep links) |
 | `auth:get-state` | request | `auth.getState` |  | `main/ipc/account-handlers.ts` | core `channels/auth.rs` | TAURI |
 | `auth:retry` | request | `auth.retry` |  | `main/ipc/account-handlers.ts` | core `channels/auth.rs` | TAURI |
@@ -911,8 +911,8 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `update:restart-now` | request | `update.restartNow` |  | `main/ipc/update-handlers.ts` | shell `native.rs` (`update.rs`) | TAURI (updater) |
 | `update:event` | event | `update.event` |  | `main/renderer-forwarders.ts` | shell event | TAURI (updater) |
 | `update:preference-event` | event | `update.preference` |  | `main/renderer-forwarders.ts` | shell event | TAURI (updater) |
-| `app-update:get-feed` | request | `appUpdate.getFeed` |  | `main/ipc/app-update-handlers.ts` | - (target: shell `update.rs`) | SHELL-FEAT (updater) |
-| `app-update:set-feed-url` | request | `appUpdate.setFeedUrl` |  | `main/ipc/app-update-handlers.ts` | - (target: shell `update.rs`) | SHELL-FEAT (updater) |
+| `app-update:get-feed` | request | `appUpdate.getFeed` |  | `main/ipc/app-update-handlers.ts` | shell `features/` | TAURI (updater) |
+| `app-update:set-feed-url` | request | `appUpdate.setFeedUrl` |  | `main/ipc/app-update-handlers.ts` | shell `features/` | TAURI (updater) |
 | `notifications:get-preference` | request | `notifications.getPreference` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | TAURI (notifications) |
 | `notifications:set-preference` | request | `notifications.setPreference` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | TAURI (notifications) |
 | `notifications:test` | request | `notifications.test` |  | `main/ipc/notification-handlers.ts` | shell `routes.rs` | TAURI (notifications) |
@@ -1192,7 +1192,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `servers:set-notification-level` | request | `servers.setNotificationLevel` |  | `main/ipc/team-handlers.ts` | core `channels/servers.rs` | TAURI |
 | `servers:join` | request | `servers.join` |  | `main/ipc/team-handlers.ts` | core `channels/servers.rs` | TAURI |
 | `servers:preview-invite` | request | `servers.previewInvite` |  | `main/ipc/team-handlers.ts` | core `channels/servers.rs` | TAURI |
-| `servers:take-pending-invite` | request | `servers.takePendingInvite` |  | `main/ipc/team-handlers.ts` | - (target: team (client side)) | PORT |
+| `servers:take-pending-invite` | request | `servers.takePendingInvite` |  | `main/ipc/team-handlers.ts` | shell `features/` | TAURI |
 | `servers:login` | request | `servers.login` |  | `main/ipc/team-handlers.ts` | core `channels/servers.rs` | TAURI |
 | `servers:retry-connection` | request | `servers.retryConnection` |  | `main/ipc/team-handlers.ts` | core `channels/servers.rs` | TAURI |
 | `servers:remove` | request | `servers.remove` |  | `main/ipc/team-handlers.ts` | core `channels/servers.rs` | TAURI |
@@ -1309,9 +1309,9 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `instance-transfer:discard` | request | `instanceTransfer.discard` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
 | `instance-transfer:copy` | request | `instanceTransfer.copy` | yes | `main/ipc/instance-transfer-handlers.ts` | - (target: core) | PORT |
 | `instance-transfer:upload-progress` | event | `instanceTransfer.uploadProgress` |  | `main/renderer-forwarders.ts` | - (target: core) | PORT |
-| `plugins:take-pending-listing` | request | `plugins.takePendingListing` |  | `main/ipc/plugin-handlers.ts` | - (target: shell (deep links)) | SHELL-FEAT (deep links) |
+| `plugins:take-pending-listing` | request | `plugins.takePendingListing` |  | `main/ipc/plugin-handlers.ts` | shell `features/` | TAURI (deep links) |
 | `plugins:open-listing` | event | `plugins.openListing` |  | `main/index.ts` | shell event | TAURI (deep links) |
-| `marketplace:take-pending-listing` | request | `marketplace.takePendingListing` |  | `main/ipc/marketplace-link-handlers.ts` | - (target: shell (deep links)) | SHELL-FEAT (deep links) |
+| `marketplace:take-pending-listing` | request | `marketplace.takePendingListing` |  | `main/ipc/marketplace-link-handlers.ts` | shell `features/` | TAURI (deep links) |
 | `marketplace:open-listing` | event | `marketplace.openListing` |  | `main/index.ts` | shell event | TAURI (deep links) |
 | `host:get-status` | request | `host.getStatus` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |
 | `host:configure` | request | `host.configure` |  | `main/ipc/team-handlers.ts` | core `channels/host.rs` | TAURI |

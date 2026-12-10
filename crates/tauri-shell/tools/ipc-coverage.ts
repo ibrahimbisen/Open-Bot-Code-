@@ -556,6 +556,9 @@ for (const channel of stringsOfConst("crates/tauri-shell/src/routes.rs", "CHANNE
   tauriRequests.set(channel, "shell `routes.rs`");
 for (const channel of stringsOfConst("crates/tauri-shell/src/browser.rs", "CHANNELS"))
   tauriRequests.set(channel, "shell `browser.rs`");
+// SHELL-FEAT's app channels (`features::handles`, called by main.rs): behavior preference, update feed, pending links.
+for (const channel of stringsOfConst("crates/tauri-shell/src/features/mod.rs", "CHANNELS"))
+  tauriRequests.set(channel, "shell `features/`");
 // WS's shell groups (the hidden reload, `shell:process-memory`), once the folder is in main.rs's module tree.
 const WS_GROUPS = "crates/tauri-shell/src/ws_groups/mod.rs";
 if (shellSources.some((source) => source.path === WS_GROUPS))
