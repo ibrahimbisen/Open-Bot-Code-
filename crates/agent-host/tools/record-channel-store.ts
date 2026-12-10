@@ -630,6 +630,25 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
     name: "service-delete-channel",
     steps: [
       { op: "sql", args: [seed] },
+      // The full flow: as1 runs a turn (interrupted, with the thread of its context), the agents are real and not busy,
+      // and a pump of c1 is pending when the delete starts (the delete waits for it).
+      {
+        op: "sql",
+        args: [
+          "UPDATE projection_channel_assignments SET assignment_json = json_set(assignment_json, '$.turnId', 'turn-1') WHERE assignment_id = 'as1';",
+        ],
+      },
+      {
+        op: "agents",
+        args: [
+          [
+            { id: "a1", name: "Ada" },
+            { id: "a2", name: "Bo" },
+          ],
+        ],
+      },
+      { op: "busy", args: [false] },
+      { op: "context", args: ["c1", "a1"] },
       { op: "context", args: ["c3", "a1"] },
       { op: "context", args: ["c3", "a2"] },
       { op: "setImage", args: ["c3", { mimeType: "image/png", bytes: [137, 80, 78, 71, 13, 10, 26, 10, 1, 2] }] },
@@ -640,6 +659,7 @@ const scenarios: Array<{ name: string; steps: Step[] }> = [
       { op: "hookCalls" },
       { op: "deleteChannel", args: ["c3"] },
       { op: "deleteChannel", args: ["gone"] },
+      { op: "wake", args: ["c1"] },
       { op: "deleteChannel", args: ["c1"] },
       { op: "deleteChannel", args: ["c2"] },
       { op: "ids" },
@@ -733,12 +753,259 @@ const TABLES: Array<[string, string]> = [
     "messageRows",
     "SELECT channel_id, message_id, sequence, message_json FROM projection_channel_messages ORDER BY channel_id, sequence",
   ],
-  ["taskRows", "SELECT task_id, channel_id, task_json FROM projection_channel_tasks ORDER BY channel_id, task_id"],
+  ["taskRows", "SELECT task_id, channel_id, task_json FROM projection_channel_tasks ORDER BY channel_id, rowid"],
   [
     "assignmentRows",
-    "SELECT assignment_id, channel_id, task_id, delivery_id, assignment_json FROM projection_channel_assignments ORDER BY channel_id, assignment_id",
+    "SELECT assignment_id, channel_id, task_id, delivery_id, assignment_json FROM projection_channel_assignments ORDER BY channel_id, rowid",
   ],
 ];
+
+// ChannelService.command / apply and the routing turn of the pump (COMMAND). The agents are Ada (a1, lead), Bob (a2) and
+// Cy (a3); every agent is busy (`busy` true), so a pump only routes; `settle` waits for it.
+function commandScenarios(): Array<{ name: string; steps: Step[] }> {
+  const me = { id: "local", name: "Me" };
+  const people = [
+    { id: "a1", name: "Ada", title: "Lead", description: "Plans the work." },
+    { id: "a2", name: "Bob", title: "Dev", description: "Writes code." },
+    { id: "a3", name: "Cy", title: "QA", description: "Tests it." },
+  ];
+  const trio = { members: [{ agentId: "a1" }, { agentId: "a2" }, { agentId: "a3" }] };
+  const request = (extra: Record<string, unknown> = {}) => ({
+    sourceMessageIds: ["m1"],
+    requestMessageId: "m1",
+    ...extra,
+  });
+  const work = [
+    insertChannel(channel("c1", { title: "Room", instructions: "Ship it.", ...trio })),
+    insertChannel(channel("c2", { archived: true, members: [{ agentId: "a1" }], leadAgentId: null })),
+    insertChannel(channel("c3", { members: [{ agentId: "a1" }, { agentId: "a2" }], leadAgentId: null })),
+    message("c1", "m1", 1),
+    message("c1", "m2", 2, { author: { kind: "agent", id: "a2", name: "Bob" }, taskId: "t1" }),
+    message("c1", "m3", 3, { author: { kind: "agent", id: "a1", name: "Ada" } }),
+    task("c1", "t1", "paused", request({ ownerAgentId: "a2", error: "Stopped. Continue or reassign this task." })),
+    task("c1", "t4", "queued", request({ ownerAgentId: "a3", parentTaskId: "t1", rootTaskId: "t1" })),
+  ].join("\n");
+  const running = [
+    insertChannel(channel("c1", { title: "Room", ...trio })),
+    message("c1", "m1", 1),
+    task("c1", "t1", "running", request({ ownerAgentId: "a2", revision: 2 })),
+    task("c1", "t2", "queued", request({ ownerAgentId: "a3" })),
+    task(
+      "c1",
+      "t3",
+      "paused",
+      request({ ownerAgentId: null, error: "Choose an available channel lead or assign this task to a member." }),
+    ),
+    assignment("c1", "as1", "t1", "a2", "running", "d1", { turnId: "turn-1", taskRevision: 2 }),
+    assignment("c1", "as2", "t2", "a3", "starting", "d2"),
+  ].join("\n");
+  const save = (operationId: string, channelId: string, draft: Record<string, unknown>, update = false) => ({
+    op: "command",
+    args: [me, { type: "save", operationId, channelId, draft, ...(update ? { update: true } : {}) }],
+  });
+  const plain = {
+    name: "n",
+    title: "T",
+    instructions: "",
+    members: [{ agentId: "a1" }, { agentId: "a2" }],
+    leadAgentId: "a1",
+  };
+  const act = (
+    type: string,
+    operationId: string,
+    channelId: string,
+    taskId: string,
+    recipientAgentId: string | null = null,
+  ) => ({
+    op: "command",
+    args: [me, { type, operationId, channelId, taskId, recipientAgentId }],
+  });
+  const send = (operationId: string, text: string, extra: Record<string, unknown> = {}) => ({
+    op: "command",
+    args: [
+      me,
+      {
+        type: "send",
+        operationId,
+        channelId: "c1",
+        text,
+        recipientAgentId: null,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+        ...extra,
+      },
+    ],
+  });
+  const settle = [{ op: "settle" }, { op: "hookCalls" }, { op: "tasks", args: ["c1"] }];
+  return [
+    {
+      name: "command-save",
+      steps: [
+        { op: "sql", args: [running] },
+        { op: "agents", args: [people] },
+        save("s1", "c9", plain),
+        save("s1", "c9", plain),
+        save("s2", "c9", { ...plain, instructions: "x".repeat(2001) }, true),
+        save("s3", "nope", plain, true),
+        save("s4", "c9", { ...plain, members: [{ agentId: "a1" }, { agentId: "a9" }] }, true),
+        save("s5", "c1", { ...plain, title: "Room", members: [{ agentId: "a1" }, { agentId: "a3" }] }, true),
+        { op: "hookCalls" },
+        save("s6", "c1", { ...plain, members: [{ agentId: "a1" }, { agentId: "a3" }], leadAgentId: "a3" }, true),
+        { op: "settle" },
+        { op: "hookCalls" },
+        { op: "tasks", args: ["c1"] },
+        { op: "assignments", args: ["c1"] },
+      ],
+    },
+    {
+      name: "command-states",
+      steps: [
+        { op: "sql", args: [running] },
+        { op: "agents", args: [people] },
+        { op: "command", args: [me, { type: "archive", operationId: "a1", channelId: "c1" }] },
+        act("stop", "a2", "c1", "t1"),
+        { op: "hookCalls" },
+        { op: "command", args: [me, { type: "archive", operationId: "a3", channelId: "c1" }] },
+        send("a4", "hello while archived"),
+        { op: "command", args: [me, { type: "restore", operationId: "a5", channelId: "c1" }] },
+        act("reassign", "a6", "c1", "t3"),
+        act("reassign", "a7", "c1", "t3", "a9"),
+        act("reassign", "a8", "c1", "t3", "a2"),
+        act("resume", "a9", "c1", "t1"),
+        act("cancel", "a10", "c1", "t2"),
+        act("stop", "a11", "c1", "t1"),
+        act("cancel", "a12", "c1", "t1"),
+        act("stop", "a13", "c1", "missing"),
+        act("stop", "a14", "c1", "t1"),
+        { op: "command", args: [me, { type: "read", operationId: "a15", channelId: "c1", throughSequence: 1 }] },
+        { op: "command", args: [me, { type: "read", operationId: "a16", channelId: "gone", throughSequence: 1 }] },
+        ...settle,
+        { op: "assignments", args: ["c1"] },
+        { op: "messages", args: ["c1"] },
+      ],
+    },
+    {
+      name: "command-send",
+      steps: [
+        { op: "sql", args: [work] },
+        { op: "agents", args: [people] },
+        { op: "answers", args: [[{ ok: '{"agentId":"m3"}' }]] },
+        send("n1", "please review the plan"),
+        ...settle,
+        send("n2", "@Bob can you look at this"),
+        send("n3", "@[Cy](agent:a3) and @[Bob](agent:a2) both help", { recipientAgentId: "a1" }),
+        send("n4", "@everyone status please"),
+        send("n5", "needs a member", { recipientAgentId: "a9" }),
+        send("n6", "reply to nothing", { replyToMessageId: "nope" }),
+        send("n7", "reply to Bob", { replyToMessageId: "m2" }),
+        send("n8", "ping", { replyToMessageId: "m3" }),
+        send("n9", "with a file", { attachmentDraftIds: ["missing-draft"] }),
+        send("n10", "continue"),
+        send("n10", "continue"),
+        ...settle,
+        { op: "messages", args: ["c1"] },
+      ],
+    },
+    {
+      name: "command-request",
+      steps: [
+        { op: "sql", args: [running] },
+        { op: "agents", args: [people] },
+        {
+          op: "command",
+          args: [
+            me,
+            {
+              type: "request",
+              operationId: "q1",
+              channelId: "c1",
+              text: "@Cy nightly report",
+              recipientAgentId: null,
+              requestMessageId: "rq1",
+              origin: { kind: "routine", routineId: "r1", routineName: "Nightly", runId: "run1" },
+            },
+          ],
+        },
+        {
+          op: "command",
+          args: [
+            me,
+            {
+              type: "request",
+              operationId: "q2",
+              channelId: "c1",
+              text: "report",
+              recipientAgentId: "a9",
+              requestMessageId: "rq2",
+              origin: { kind: "routine", routineId: "r1", routineName: "Nightly", runId: "run2" },
+            },
+          ],
+        },
+        ...settle,
+        { op: "messages", args: ["c1"] },
+      ],
+    },
+    {
+      name: "command-routing",
+      steps: [
+        { op: "sql", args: [work] },
+        { op: "agents", args: [people] },
+        { op: "answers", args: [[{ ok: '```json\n{"agentIds":["m1","m3"]}\n```' }]] },
+        send("r1", "everyone please answer"),
+        ...settle,
+        { op: "answers", args: [[{ ok: "I am not sure" }]] },
+        send("r2", "hello there"),
+        ...settle,
+        { op: "answers", args: [[{ ok: '{"idle":true}' }]] },
+        send("r3", "thanks"),
+        ...settle,
+        { op: "answers", args: [[{ ok: '{"idle":true}' }]] },
+        send("r4", "thanks @Cy"),
+        ...settle,
+        { op: "answers", args: [[{ ok: '{"taskId":"t4"}' }]] },
+        send("r5", "about the other work"),
+        ...settle,
+        { op: "answers", args: [[{ ok: '{"agentId":"zz"}' }]] },
+        send("r6", "who knows"),
+        ...settle,
+        { op: "answers", args: [[{ error: "Profile generation timed out. Try again." }]] },
+        send("r7", "slow"),
+        ...settle,
+        { op: "answers", args: [[{ ok: '{"question":"what do you mean?"}' }]] },
+        send("r8", "unclear"),
+        ...settle,
+        { op: "answers", args: [[{ error: "boom" }]] },
+        send("r9", "this fails"),
+        ...settle,
+        { op: "answers", args: [[{ error: "Profile generation failed." }]] },
+        send("r10", "this fails too"),
+        ...settle,
+        { op: "messages", args: ["c1"] },
+        {
+          op: "command",
+          args: [
+            me,
+            {
+              type: "send",
+              operationId: "r11",
+              channelId: "c3",
+              text: "no lead here",
+              recipientAgentId: null,
+              replyToMessageId: null,
+              attachmentDraftIds: [],
+            },
+          ],
+        },
+        { op: "settle" },
+        { op: "hookCalls" },
+        { op: "tasks", args: ["c3"] },
+        { op: "messages", args: ["c3"] },
+      ],
+    },
+  ];
+}
+
+scenarios.push(...commandScenarios());
 
 async function runScenario(scenario: { name: string; steps: Step[] }) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "channel-store-")));
@@ -769,7 +1036,31 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
   // (read by the step `hookCalls`).
   let agents: unknown[] = [];
   const hookLog: unknown[] = [];
+  // The dispatch hooks: every agent is busy unless the step `busy` says otherwise (so a pump never delivers by
+  // accident); the routing turn answers from the queue that the step `answers` fills, and logs its prompt.
+  let busyAll = true;
+  const answers: Array<{ ok?: string; error?: string }> = [];
   const service = new ChannelService(db, mailbox as any, new ChannelImages(imagesRoot), {
+    busy: () => busyAll,
+    retry: (agentId: string) => hookLog.push(["retry", agentId]),
+    routingFailed: (failure: any) =>
+      hookLog.push([
+        "routingFailed",
+        failure.channelId,
+        failure.taskId,
+        failure.lead?.id ?? null,
+        failure.error instanceof Error ? failure.error.message : String(failure.error),
+      ]),
+    interrupt: (agentId: string, turnId: string, threadId: string) =>
+      Effect.sync(() => void hookLog.push(["interrupt", agentId, turnId, threadId])),
+    awaitDrain: (agentId: string) => Effect.sync(() => void hookLog.push(["awaitDrain", agentId])),
+    generate: (lead: any, prompt: string, fallbacks: readonly any[] = []) =>
+      Effect.suspend(() => {
+        hookLog.push(["generate", lead.id, prompt, fallbacks.map((agent) => agent.id)]);
+        const next = answers.shift();
+        if (!next) return Effect.fail(new Error("no answer queued") as any);
+        return next.error === undefined ? Effect.succeed(next.ok ?? "") : Effect.fail(new Error(next.error) as any);
+      }),
     usageLimited: (agentId: string) => limited.has(agentId),
     channelTurnLimit: (agentId: string) => turnLimits.get(agentId),
     agents: () => agents,
@@ -918,6 +1209,20 @@ async function runScenario(scenario: { name: string; steps: Step[] }) {
         ]);
       case "compactionBlocked":
         return service.compactionBlocked(args[0]);
+      case "busy":
+        busyAll = args[0];
+        return null;
+      case "answers":
+        answers.splice(0, answers.length, ...args[0]);
+        return null;
+      case "settle":
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return null;
+      case "wake":
+        await Effect.runPromise(service.wake(args[0]) as Effect.Effect<unknown, unknown>);
+        return null;
+      case "command":
+        return await runCauseEffect(service.command(args[1], actor(args[0])));
       case "readCommand":
         return await Effect.runPromise(
           service.command(

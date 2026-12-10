@@ -6,6 +6,7 @@
 use codebot_agent_host::channels::history::{self, Members};
 use codebot_agent_host::channels::commands;
 use codebot_agent_host::channels::contract::decode_channel;
+use codebot_agent_host::channels::dispatch_hooks::DispatchHooks;
 use codebot_agent_host::channels::hooks::ChannelHooks;
 use codebot_agent_host::channels::service::{PageHooks, page_with};
 use codebot_agent_host::channels::store::{ChannelStore, ChannelSummaryText, store};
@@ -34,6 +35,10 @@ struct Hooks {
     agents: Vec<Value>,
     /// The calls of the other service hooks since the last `hookCalls` step.
     calls: Vec<Value>,
+    /// Whether every agent is busy (the recorder starts with `true`; the step `busy` sets it).
+    busy_all: bool,
+    /// The answers of the routing turn, from the step `answers`: `{ ok }` or `{ error }`.
+    answers: std::collections::VecDeque<Value>,
     /// The answer of `members.busy` (the step `membersBusy` sets it).
     members_busy: bool,
     /// The calls of the `members` of `clearContext` / `deleteHistory` since the last `memberCalls` step.
@@ -88,6 +93,56 @@ impl ChannelHooks for LoggedHooks {
 
     fn error(&self, message: &str) {
         self.0.lock().unwrap().calls.push(json!(["error", message]));
+    }
+}
+
+/// The dispatch hooks of the recorder (`busy`, `retry`, `routingFailed`, `interrupt`, `awaitDrain`, `generate`, and the
+/// limits): the same ones the recorder passes, each call logged.
+struct LoggedDispatch(Arc<Mutex<Hooks>>);
+
+#[async_trait::async_trait(?Send)]
+impl DispatchHooks for LoggedDispatch {
+    fn busy(&self, _: &str, _: &str) -> bool {
+        self.0.lock().unwrap().busy_all
+    }
+    fn usage_limited(&self, agent_id: &str) -> bool {
+        self.0.lock().unwrap().limited.contains(agent_id)
+    }
+    fn failed_over(&self, _: &str) -> bool {
+        false
+    }
+    fn usage_limit_backup(&self, _: &str) -> bool {
+        false
+    }
+    fn retry(&self, agent_id: &str) {
+        self.0.lock().unwrap().calls.push(json!(["retry", agent_id]));
+    }
+    fn channel_turn_limit(&self, agent_id: &str) -> Option<i64> {
+        self.0.lock().unwrap().turn_limits.get(agent_id).copied()
+    }
+    fn routing_failed(&self, channel_id: &str, task_id: &str, lead: Option<&Value>, error: &str) {
+        let lead = lead.map_or(Value::Null, |lead| lead["id"].clone());
+        self.0.lock().unwrap().calls.push(json!(["routingFailed", channel_id, task_id, lead, error]));
+    }
+    async fn interrupt(&self, agent_id: &str, turn_id: &str, thread_id: &str) -> AgentResult<()> {
+        self.0.lock().unwrap().calls.push(json!(["interrupt", agent_id, turn_id, thread_id]));
+        Ok(())
+    }
+    async fn await_drain(&self, agent_id: &str) -> AgentResult<()> {
+        self.0.lock().unwrap().calls.push(json!(["awaitDrain", agent_id]));
+        Ok(())
+    }
+    async fn generate(&self, lead: &Value, prompt: &str, fallbacks: &[Value]) -> AgentResult<String> {
+        let ids: Vec<Value> = fallbacks.iter().map(|agent| agent["id"].clone()).collect();
+        let mut hooks = self.0.lock().unwrap();
+        hooks.calls.push(json!(["generate", lead["id"], prompt, ids]));
+        match hooks.answers.pop_front() {
+            None => Err(AgentError::new("no answer queued")),
+            Some(answer) => match answer["error"].as_str() {
+                Some(error) => Err(AgentError::new(error)),
+                None => Ok(answer["ok"].as_str().unwrap_or_default().to_string()),
+            },
+        }
     }
 }
 
@@ -160,6 +215,26 @@ async fn run_service_op(host: &Arc<AgentHost>, hooks: &Arc<Mutex<Hooks>>, op: &s
         "serviceDeleteHistory" => history::delete_history(host, text(args, 0), members()).await.map(|()| Value::Null),
         "compactTargets" => history::compact_targets(host, text(args, 0)).map(|contexts| context_pairs(&contexts)),
         "compactionBlocked" => history::compaction_blocked(host, text(args, 0)).map(Value::Bool),
+        "busy" => {
+            hooks.lock().unwrap().busy_all = arg(args, 0) == &json!(true);
+            Ok(Value::Null)
+        }
+        "answers" => {
+            hooks.lock().unwrap().answers = arg(args, 0).as_array().cloned().unwrap_or_default().into();
+            Ok(Value::Null)
+        }
+        "settle" => {
+            codebot_agent_host::channels::dispatch::idle(host).await;
+            Ok(Value::Null)
+        }
+        "wake" => codebot_agent_host::channels::dispatch::wake(host, Some(text(args, 0))).map(|()| Value::Null),
+        "command" => {
+            let actor = arg(args, 0).clone();
+            match codebot_agent_host::channels::apply::parse_command(arg(args, 1)) {
+                Ok(command) => codebot_agent_host::channels::apply::command(host, command, actor).await,
+                Err(error) => Err(error),
+            }
+        }
         "readCommand" => {
             let actor = arg(args, 0)["id"].as_str().unwrap_or("").to_string();
             commands::read(host, text(args, 2), &actor, number(args, 3).unwrap_or_default(), text(args, 1))
@@ -407,10 +482,10 @@ const TABLES: &[(&str, &str)] = &[
         "messageRows",
         "SELECT channel_id, message_id, sequence, message_json FROM projection_channel_messages ORDER BY channel_id, sequence",
     ),
-    ("taskRows", "SELECT task_id, channel_id, task_json FROM projection_channel_tasks ORDER BY channel_id, task_id"),
+    ("taskRows", "SELECT task_id, channel_id, task_json FROM projection_channel_tasks ORDER BY channel_id, rowid"),
     (
         "assignmentRows",
-        "SELECT assignment_id, channel_id, task_id, delivery_id, assignment_json FROM projection_channel_assignments ORDER BY channel_id, assignment_id",
+        "SELECT assignment_id, channel_id, task_id, delivery_id, assignment_json FROM projection_channel_assignments ORDER BY channel_id, rowid",
     ),
 ];
 
@@ -443,7 +518,8 @@ async fn the_channel_store_matches_electron() {
         let host = open(folder.path());
         let hooks: Arc<Mutex<Hooks>> = Arc::default();
         codebot_agent_host::channels::set_hooks(&host, Arc::new(LoggedHooks(Arc::clone(&hooks))));
-        codebot_agent_host::channels::dispatch::set_hooks(&host, Arc::new(codebot_agent_host::channels::dispatch_hooks::BusyDispatchHooks));
+        hooks.lock().unwrap().busy_all = true;
+        codebot_agent_host::channels::dispatch::set_hooks(&host, Arc::new(LoggedDispatch(Arc::clone(&hooks))));
         let sink = Arc::clone(&hooks);
         host.channels()
             .writes
