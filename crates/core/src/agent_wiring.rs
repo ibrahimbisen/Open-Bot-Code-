@@ -1,6 +1,7 @@
 //! The app's values behind the agent host's thread options (`codebot_agent_host::engine_routes::thread_ports`,
 //! AGENT-ENGINES), owner CORE3. Electron passes them to the agent service in `src/main/application-services.ts`:
-//! `replyRule: () => replyRule.rule()`, `workingStyle: () => workingStyle.get().style` (PREFS's stores, `crate::prefs`).
+//! `replyRule: () => replyRule.rule()`, `workingStyle: () => workingStyle.get().style` (PREFS's stores, `crate::prefs`),
+//! and to the agent store `agentDefaults: () => agentDefaults.get()` (the app's agent defaults preference).
 //! RT-WIRE3's `channels::agent::host` calls [`connect`] once the host is made.
 //!
 //! Not set here yet (the host answers as an app without a value): `responseStyle` (the server personality store),
@@ -10,6 +11,8 @@ use std::sync::Arc;
 
 use codebot_agent_host::AgentHost;
 use codebot_agent_host::engine_routes::thread_ports::set_option_source;
+use codebot_agent_host::providers::ProviderContext;
+use codebot_connectors::github::tools::GitConfigForm;
 use serde_json::Value;
 
 use crate::channels::Context;
@@ -21,7 +24,35 @@ pub fn connect(host: &AgentHost, context: &Context) {
     let prefs = Prefs::shared(context);
     let reply = Arc::clone(&prefs);
     set_option_source(host, "replyRule", Arc::new(move |_| value(reply.reply_rule(), "replyRule")));
+    let defaults = Arc::clone(&prefs);
     set_option_source(host, "workingStyle", Arc::new(move |_| value(prefs.working_style(), "workingStyle")));
+    match host.store() {
+        Ok(store) => store.set_agent_defaults_source(Arc::new(move || agent_defaults(&defaults))),
+        Err(error) => tracing::warn!(%error, "The agent store has no agent defaults source."),
+    }
+    host.providers().set_context(Arc::new(AppProviderContext(context.clone())));
+}
+
+/// The app's side of the provider runtime (`ProviderContext`): what Electron's agent service gets from
+/// `application-services.ts`. The methods this app has no value for yet keep the trait's defaults (as `EmptyContext`).
+struct AppProviderContext(Context);
+
+impl ProviderContext for AppProviderContext {
+    /// `context.agentEnvironment()`: `{ ...agentDisplayEnvironment(process.platform),
+    /// ...githubConnector.agentEnvironment(process.env, "parameters") }` (CONN, `codebot_connectors::agent_environment`),
+    /// read at each call as TS does.
+    fn agent_environment(&self) -> Vec<(String, String)> {
+        crate::channels::vault::connectors(&self.0).agent_environment(None, GitConfigForm::Parameters)
+    }
+}
+
+/// `agentDefaults.get()`: the app's agent defaults preference (`codebot-agent-defaults-v1.json`); a file that cannot be
+/// read gives the defaults (`DEFAULT_AGENT_DEFAULTS`), as the store has no value without one.
+fn agent_defaults(prefs: &Prefs) -> Value {
+    prefs.agent_defaults().unwrap_or_else(|failure| {
+        tracing::warn!(error = %failure.message, "The agent defaults could not be read.");
+        codebot_agent_host::store::default_agent_defaults()
+    })
 }
 
 /// Electron's stores keep the loaded value in memory and never fail here; a store that cannot be read counts as no
@@ -63,7 +94,44 @@ mod tests {
 
         connect(&host, &context);
         assert_eq!(working_style(&host), "Be brief.");
+        // The provider runtime's context (installed by `connect`) gives the connectors' agent environment: no GitHub
+        // connection here, so no GitHub variable.
+        let environment = AppProviderContext(context.clone()).agent_environment();
+        let expected =
+            crate::channels::vault::connectors(&context).agent_environment(None, GitConfigForm::Parameters);
+        assert_eq!(environment, expected);
+        assert!(environment.iter().all(|(name, _)| !name.starts_with("GIT_CONFIG")), "{environment:?}");
         assert_eq!(reply_rule(&host, "agent-1"), "Reply in French.");
+        tokio::time::timeout(std::time::Duration::from_secs(10), services.background.shutdown()).await.unwrap();
+    }
+
+    /// The agent store's `agentDefaults()` reads the app's agent defaults preference once connected (TS
+    /// `agentDefaults: () => agentDefaults.get()`); before, the TypeScript defaults.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_agent_store_reads_the_agent_defaults_of_the_app() {
+        let folder = tempfile::tempdir().unwrap();
+        let data = folder.path().to_path_buf();
+        let file = r#"{"version":1,"allowNewChat":true,"automationRunsPerHour":12,"planStartAfterMs":7}"#;
+        std::fs::write(data.join(crate::app_prefs::AGENT_DEFAULTS_FILE), file).unwrap();
+        let services =
+            Services::register_with(ServicesConfig::with_shared_folders(Vec::new()).with_user_data(data.clone()));
+        let context = Context::new(
+            App { user_data: data.clone(), ..App::default() },
+            Arc::new(MainDb::new(Some(data))),
+            services.background.app.clone().expect("the app's preference files"),
+            services.background.clone(),
+            Renderer::default(),
+        );
+        let host = crate::channels::agent::host(&context);
+        let store = host.store().expect("the agent store");
+        assert_eq!(store.agent_defaults(), codebot_agent_host::store::default_agent_defaults());
+
+        connect(&host, &context);
+        // A bad `planStartAfterMs` (not whole seconds) keeps its default, as `createAgentDefaultsPreferenceStore`.
+        let mut expected = codebot_agent_host::store::default_agent_defaults();
+        expected["allowNewChat"] = serde_json::json!(true);
+        expected["automationRunsPerHour"] = serde_json::json!(12);
+        assert_eq!(store.agent_defaults(), expected);
         tokio::time::timeout(std::time::Duration::from_secs(10), services.background.shutdown()).await.unwrap();
     }
 }

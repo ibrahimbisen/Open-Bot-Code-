@@ -170,6 +170,9 @@ pub fn app(context: &Context) -> Arc<MessagingApp> {
 fn register(registry: &mut Registry, context: &Context) {
     let app = app(context);
     codebot_messaging_app::register(registry, &app);
+    // Stage "messaging" of `agent:delete` (`agent-removal.ts`): the agent's conversations go, the orchestrator role is
+    // given back when a later stage fails.
+    super::agent::host(context).lifecycle().set_messaging(Arc::new(AgentRemoval(Arc::clone(&app))));
     // Electron's `createMessagingServices` starts the service at launch.
     if let Ok(runtime) = tokio::runtime::Handle::try_current() {
         // The routine results post through the running messaging (`messagingThreads.setOutbound(...)`).
@@ -177,6 +180,24 @@ fn register(registry: &mut Registry, context: &Context) {
             .links
             .set_outbound(Some(Arc::new(RoutineOutbound { app: Arc::clone(&app), runtime: runtime.clone() })));
         runtime.spawn(async move { app.start().await });
+    }
+}
+
+/// The agent host's messaging port of the agent removal, over the app (`codebot_messaging_app::agent_removal`).
+struct AgentRemoval(Arc<MessagingApp>);
+
+impl codebot_agent_host::lifecycle::removal::AgentMessaging for AgentRemoval {
+    fn thread_ids_for_agent(&self, agent_id: &str) -> Vec<String> {
+        self.0.agent_thread_ids(agent_id)
+    }
+
+    fn delete_for_agent(&self, agent_id: &str) -> Result<Vec<String>, String> {
+        self.0.delete_agent(agent_id).map_err(|error| error.message)
+    }
+
+    fn restore_orchestrator(&self, agent_id: &str, connections: &[String]) -> Result<(), String> {
+        self.0.restore_orchestrator(agent_id, connections);
+        Ok(())
     }
 }
 
