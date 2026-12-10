@@ -842,6 +842,10 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 06:32 TEAM-RTC `b744c1481` hidden WebRTC page (not wired): its own window `team-webrtc`
+  (`tauri-shell/src/team_webrtc.rs:27`), which no capability file names, so no plugin command; the `guard`
+  (`:208`-`:220`) lets that page call only its two commands and no other web view call them; each command checks the
+  label again (`check_label`). Unlike W-21 it is a separate window, not a child of `main`.
 - 2026-12-10 06:32 client `0cef1f620` OpenCode on the ACP facade: the tests read the Go usage through a stub
   (`GoUsageStub`, no request to `opencode.ai`) and a temp `XDG_DATA_HOME` with a recorded `opencode.db`, not the
   user's OpenCode files. Neither TS `opencode-usage.ts` nor Rust registers the OpenCode key (grep both).
