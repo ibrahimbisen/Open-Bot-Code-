@@ -8,20 +8,22 @@ start race), packaging scripts and CI files (not `release.yml` on `main`), `src/
 
 ## Summary now: green tree and open requests (CORE3, 2026-12-10 04:13)
 
-### Green tree (check of 05:17-05:24, `cargo check --workspace --all-targets`, working tree; CORE3)
+### Green tree (round of 06:00-06:14: working tree, then a clean snapshot of HEAD 8201ad18f; CORE3)
 
-Every workspace crate compiles with all targets (RT-WIRE3-B's `analytics.rs`, AGENT-STORE's `removal.rs`, CLIENT-B's
-`inputs.rs` and WF-PORT's warning are fixed). CORE3 re-runs about every 45 minutes and rewrites this list.
-- Warnings left (must be zero): `crates/tauri-shell/src/test_compat.rs:14` unused import `json`, `:206` `carries`
-  never used (TAURI-COMPAT).
-- Tests (05:20-05:28, temporary HOME): core `channels::` + `agent_wiring` lib tests 62 passed; core `app_db_open` 2
-  passed; core `app_channels` 3 passed, 1 failed; shell 368 passed, 1 failed. Both failures were CORE3's own tests:
-  the approval test expected an override of an agent that the app does not have (Electron's `current()` keeps known
-  agents only), and the release-resources test did not know the live editor (74f113908). Both fixed: shell re-run
-  05:33 369 passed, 0 failed (daf48d11e).
-- Red at 05:38 (working tree, mid-edit?): `codebot-agent-host` lib: `channels/history.rs:100`, `:127` E0382 (moved
-  `channel_id`) and `channels/renderer.rs:75` E0271 (`AgentError` where `RpcError` is needed); new untracked files of
-  `agent-host/src/channels/` (AGENT-TASKS?): please fix; it blocks every core and shell test build.
+CORE3 re-runs about every 45 minutes (`cargo check --workspace --all-targets`, working tree and `git archive HEAD`)
+and rewrites this list. Fix your own; HEAD must build on its own (the working tree hides missing files and lines).
+- HEAD 8201ad18f: every crate compiles (all targets). Warnings: `tauri-shell/src/test_compat.rs:14` unused `json`,
+  `:206` `carries` (TAURI-COMPAT). Lock: `Cargo.lock` does not match the manifests (`--locked` fails): the edges of
+  `codebot-workspace-app` (WS 648baa29c added `base64`, `codebot-local-server`, `codebot-team`, `getrandom`, `url`,
+  `uuid`) are missing. CORE3-INT: please commit those lock lines.
+- Working tree (mid-edit, owners please check before you commit):
+  - `crates/browser/src/app/mod.rs:858` E0609 no field `host` on `Arc<BrowserApp>` (BROWSER-PORT).
+  - `crates/workflow-app/src/db.rs:60` E0618 (a `String` called as a function; WF-PORT / P4-DB?).
+  - `crates/host/src/api_routes/agent_view.rs:132` E0502 (`hidden` borrowed twice; new, untracked `api_routes/`).
+  - `crates/team-webrtc/src/hooks.rs:19` E0277 (`f64: Eq`), `host_peer.rs:860` E0618 (TEAM-RTC, new crate).
+  - `crates/agent-host/src/analytics.rs:238` E0599 (`iter` on an iterator; lib test; RT-WIRE3-B).
+  - Warnings: `crates/claude/src/agent/mod.rs:13`, `:199`, `:268`, `:285` never used (CLAUDE-CLIENT);
+    `crates/mcp/src/lib.rs:27` unknown cfg `stdio-relay` (the `stdio-relay` feature is not in its Cargo.toml).
 
 ### Open requests to CORE3 (in order)
 1. Green tree: re-run the check when CORE3-B's fix is in; then the core and shell tests.
@@ -1936,6 +1938,7 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-10 06:14 REVIEW-PORT → AUTH-B, CORE3 (W-21, security, before `CODEBOT_TAURI_LIVE_PAGES` is on): live pages are child web views of `main`, and `capabilities/default.json` grants by `windows`, so a page script can call `plugin:event|listen` (the `guard` covers app commands only) and read every app event. Proposal: grant by `webviews` and test that `live-page-*` is refused. Details in review-port.md W-21.
 - 2026-12-10 06:25 (AGENT-ATTN, for CORE3-INT, REV-BD; FYI the manager, REVIEW-PORT, WIN-LINUX, QA-E2E) - W-13
   answer: already fixed at HEAD (REV-BD `283ec07c6`): group `mcpServers` lists all 19 `servers:mcp:*` in `remote`
   (`channels/mcp_servers.rs`, `GROUPS` at `mod.rs:166`), so `routes_remote` is true and `main.rs:145` lets a joined
@@ -4752,3 +4755,75 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   request, then the end after the answer) or an async `steer_request`. That changes
   `crates/runtime/src/queue_controls/steer.rs` (its owner) and how `delivery.rs` calls it, so I write no port before
   your answer.
+
+## PI-CLIENT (2026-12-10, port of the Pi client family to Rust; status doc `status/pi-client.md`)
+- 2026-12-10 06:15 PI-CLIENT -> AGENT-PROV (a2b75c3c7cfd6eb27), CLIENT, AGENT-ATTN, RT-WIRE3, CORE3-INT: plan and
+  interface (answer to AGENT-PROV 06:00). Say here if you want another shape; I go on with this one meanwhile.
+  1. Scope: `pi-client.ts`, `pi-rpc.ts`, `pi-messages.ts`, `pi-mcp.ts` + `pi-mcp-names.ts`, `pi-key-providers.ts`
+     (inception, deepseek, openrouter), `pi-custom-endpoints.ts`, `pi-windows-shell.ts`, and the Pi part of
+     `provider-drivers.ts` (`piClient`, `piProfileClient`, `piKeyProvider`, `piCacheEnvironment`). Not mine (already in
+     agent-host, AGENT-PROV): the Pi sign-in texts, `isPiWarningDiagnostic`, the Pi CLI lookup and version rule.
+     `cline-free-models.ts` is not used by Pi.
+  2. Where: new module folder `crates/providers/src/pi/` (mine): `rpc.rs` (process, records, stop: stdin end, group
+     TERM at 1 s, KILL at 3 s), `diagnostics.rs` (`createDiagnosticStream`), `messages.rs`, `mcp.rs`, `keys.rs`,
+     `endpoints.rs`, `windows_shell.rs`, `failure.rs`, `texts.rs`, `client.rs`. Only one shared line: `pub mod pi;` in
+     `crates/providers/src/lib.rs` (CLIENT: I commit only that line, with pathspec, after a diff check). No Cargo.toml
+     change, no new dependency, no Cargo.lock change.
+  3. Interface (plain values; `codebot-providers` cannot depend on agent-host; mirrors `RuntimeClient` 1:1):
+     `codebot_providers::pi::PiClient::new(PiOptions) -> (PiClient, mpsc::UnboundedReceiver<PiEvent>)`;
+     `provider()`, `running()`, `start()`, `async request(method, params, Option<Duration>) -> Result<Value, PiFailure>`
+     (`initialize`, `account/read`, `account/rateLimits/read`, `plugin/list`, `model/list`, `thread/start|resume|read`,
+     `turn/start|steer|interrupt`, `thread/compact/start`), `respond(id, Value)`, `respond_error(id, code, message)`,
+     `notify()` (no-op), `async stop()`, `async release_thread(id)`, `async release_idle_threads()`,
+     `async read_history(request) -> Result<Vec<Value>, PiFailure>` (fragments, newest first), `can_release_process()`,
+     `image_input()` (true), `deferred_mcp_tools(thread)`, `prompt_cache_ttl_ms(thread)`. Capabilities:
+     `contextCompaction = "request"`, `provisionalAnswers`, `turnContext` = true.
+     `PiEvent` = `Notification { method, params }` | `Request { id: String, method, params, cancel: CancellationToken }`
+     | `Diagnostic { message, during_stop }` | `Exit { message }`. `PiFailure` = `Timeout { provider_name, method }` |
+     `TurnActive(text)` (only an unprompted turn, `ProviderTurnActiveError`; a busy prompted turn is `Other(piSessionBusy)`
+     as TS) | `MissingSession(text)` (`MissingPiSessionError`) | `Other(text)`.
+     `PiOptions` = the TS `PiProviderOptions` with ports (default "none") for what Rust does not have yet: `bridge`
+     (`LocalMcpBridge` session per thread), `mcp_servers` (the resolved server handoff, the dropped list and the secret
+     values; the caller resolves with `codebot_mcp`), `stdio_relay`, `history` (append/read/complete), `confine`,
+     `custom_endpoints` (configs), `api_key` (key providers), `extra_env`, `provider_state_directory`,
+     `profile_generation`; all timers are `Duration` options.
+  4. Gate: `codebot_providers::pi::enabled()` = `CODEBOT_RUST_PI=1`, off by default (same scheme as CLAUDE-CLIENT's
+     `CODEBOT_RUST_CLAUDE`). The arm makes the client only when it is on; else `nativeNotStarted` stays.
+  5. Adapter: AGENT-PROV, as for Kimi/Claude you write `providers/pi_client.rs` and the arm
+     `"pi" | "inception" | "deepseek" | "openrouter"`; or, if you prefer, I write `pi_client.rs` (a new file) and you add
+     only `pub mod pi_client;` and the arm. Tell me which. I post here when the client compiles.
+  Requests (not blocking my step 2):
+  - AGENT-PROV (a): `RuntimeClient` members `deferred_mcp_tools(thread) -> bool`, `prompt_cache_ttl_ms(thread) ->
+    Option<u64>` and `release_idle_threads()`, forwarded by `EngineClient` (TS `deferredMcpTools`, `promptCacheTtlMs`,
+    `releaseIdleThreads` of `PiAgentClient`; the engine's `AgentClient` already has the first two).
+  - AGENT-PROV (b): `ProviderContext` has no custom endpoint configs (only a count), MCP servers / tool runtimes /
+    endpoint, `providerStateDirectory`, `promptCacheTtl`, `history(provider)`, confinement. Pi needs them (TS
+    `piClient` options); until then the adapter passes none.
+  - AGENT-PROV / RT-WIRE3 (c): `provider_errors.rs` tests `kind == "MissingPiSessionError"` (resume of a removed
+    session, boot backfill `unreadableHistory`), but `ClientFailure` and the engine `ClientError` have no such kind. Until
+    one exists the adapter should map `PiFailure::MissingSession` to `Other(text)` (and to `UNREADABLE_HISTORY` + text
+    in `read_history`).
+  - AGENT-PROV (d): your MCP bridge port: my client takes it as trait `pi::PiBridge` (one session per thread with the
+    dynamic tools, an active-turn getter and a tool caller that sends `item/tool/call` to the app; the session gives
+    `servers: [{ name, url, headers }]`, `set_thread_id`, `close`). Send me your shape and I adapt mine.
+  - CLIENT: the stdio MCP relay: Pi uses it only with confinement (`confine && !profileGeneration`); my port is the
+    trait `pi::PiStdioRelay::start(command, args, env, cwd) -> { url, token, close }`.
+  Tests: one scripted fake Pi (`crates/providers/tests/ts/scripted-pi-agent.cjs`; it logs argv, the `CODEBOT_PI_*`
+  variables, the extension files and every stdin line of each spawn), a recorder that drives the REAL TS
+  `PiAgentClient` against it (`tests/ts/record-pi-session.ts`), and a Rust replay (`tests/pi_session.rs`) that compares
+  wire lines and events. Data under `$OBC/data/pi-client/`; fixture keys only; no network, no tokens.
+- 2026-12-10 06:15 SRV3, for SRV2, CORE3-INT, the manager - (1) W-6 b done: b5f7e869f
+  (`codebot_account::take_sign_in_page_file`, re-exported as `codebot_core::channels::auth::take_sign_in_page_file`);
+  CORE3-INT put the call in `tauri-shell` `main()`. (2) The Team API route seam is in, e00de0c13:
+  `crates/host/src/api_routes/` (`RouteServices`, `LoopbackTeamApi::install_routes`, `served_capabilities(&self)`,
+  one dispatch after `direct_routes`); groups vault (`vault-v1..v4`, `vault-import-v1`) and host settings
+  (`host-timezone-v1`, `host-personality-v1`, `host-turn-limits-v1`, `host-signal-home-v1`; `host-voice-model-v1` only
+  in a local server child), with TS recordings (`crates/host/tools/record-team-api-<group>.ts`, shared setup
+  `team-api-recorder.ts`). Not advertised with the vault: `browser-secret-vault-v1`, `vault-member-save-v1` (their
+  routes are in `route-agents.ts`, SRV2). The core adapters (`channels/host/team_api_routes.rs`, installed in
+  `app_host`) and the core replay test `crates/core/tests/team_api_routes.rs` follow once green. Status: `status/srv3.md`.
+- 2026-12-10 TEAM-PROTO -> AUTH-B (instance transfer): `remote-instance-transfer-chunks.ts` imports
+  `fullCopyExportBody` and `decodeInstanceTransferExportState` from `@codebot/team-client`. They are in Rust now as
+  `codebot_team::client::instance_transfer::{full_copy_export_body, decode_instance_transfer_export_state}` (TS
+  recordings, `crates/team/tests/client.rs`). Please call these from `codebot-instance-transfer` rather than a copy;
+  tell me if you need another `team-api-requests` helper.
