@@ -32,9 +32,7 @@ mod features;
 mod ipc_log;
 // The app's link opener (`openLink`, the link preference, the browser list).
 mod links;
-// Live pages: child web views and the codebot-live scheme (off unless CODEBOT_TAURI_LIVE_PAGES=1; its guard, scheme and
-// start are not wired into the builder yet).
-#[allow(dead_code)]
+// Live pages: child web views and the codebot-live scheme (off unless CODEBOT_TAURI_LIVE_PAGES=1; the guard is always on).
 mod live_pages;
 // The app data folder and the first-run migration from the Electron app (off unless CODEBOT_TAURI_MIGRATE=1).
 mod migration;
@@ -464,6 +462,8 @@ fn main() {
     builder = builder.plugin(tauri_plugin_opener::init());
     // The app's `codebot-*://` schemes for files, pictures and logos (SHELL-FEAT; on with CODEBOT_TAURI_PROTOCOLS=1).
     builder = features::protocols::register(builder);
+    // The `codebot-live` scheme of the live pages (off unless CODEBOT_TAURI_LIVE_PAGES=1).
+    builder = live_pages::register(builder);
     // A dock window whose web content process ended reopens (Electron `render-process-gone`).
     #[cfg(target_os = "macos")]
     {
@@ -497,11 +497,12 @@ fn main() {
             let handle = app.handle().clone();
             // The link slot and the quit flags: links that come while the first-run migration runs wait there.
             features::setup(&handle);
+            team_webrtc::install(&handle);
+            live_pages::start(&handle);
             app.manage(drops::LastDrops::default());
             if let Some((dir, source)) = &chosen {
                 tracing::info!(?dir, ?source, "app data folder");
             }
-            team_webrtc::install(&handle);
             // The first-run migration from the Electron app (off unless CODEBOT_TAURI_MIGRATE=1) runs before the core
             // opens the data folder; `start` runs after it.
             // A start loop shows the recovery window first; its Try again goes on with the start (`features::
@@ -509,14 +510,14 @@ fn main() {
             features::start_recovery::gate(&handle, |handle| migration::before_start(handle, user_data_dir(handle), tracked_start))?;
             Ok(())
         })
-        .invoke_handler(team_webrtc::guard(tauri::generate_handler![
+        .invoke_handler(live_pages::guard(team_webrtc::guard(tauri::generate_handler![
             ipc_invoke,
+            team_webrtc::team_webrtc_port,
+            team_webrtc::team_webrtc_post,
             velm_save_file,
             spike_report,
             test_render::shell_test_snapshot,
             test_input::shell_test_input,
-            team_webrtc::team_webrtc_port,
-            team_webrtc::team_webrtc_post,
             test_input::shell_test_processes,
             test_input::shell_test_menu,
             test_input::shell_test_window,
