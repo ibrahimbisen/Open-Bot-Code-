@@ -49,7 +49,7 @@ Severity: critical (trust boundary, data loss, secret leak), high (wrong data wr
 | RP-019 | low | WF-PORT (WF-B owns the group) | `workflows:folders`, `workflows:folder-action` on a joined server without `workflow-folders-v1` | `crates/workflow-app/src/workflows/remote.rs:112` (working tree, uncommitted): the folders capability goes through `need`, so the error is `error.workflow.serverTooOld` | by code read, no test (the file is not committed; a test now could break the build when its API moves). Electron: `remoteFolders` (`workflow-handlers.ts:179`) throws `error.team.workflowFoldersUnsupported` ("Workflow folders are not supported by this connection."); the text is already in `workflows/text.rs:123` and unused |
 | RP-020 | medium (privacy; live once RP-016's fix installs the host) | AGENT-STORE (`lifecycle/removal.rs`), with BROWSER-PORT (agent browser session), MSG3 (messaging lanes), the API key part's owner | `agent:delete` | `crates/agent-host/src/lifecycle/removal.rs:235`-`:247`, `:276` (committed `ab771dee0`): the steps are seams that assume the part has no data | `crates/agent-host/tests/qa_review_agent_delete.rs` `rp020_a_deleted_agent_leaves_no_api_key_files`. 04:26: the API key part is fixed in AGENT-STORE's working tree (`removal.rs:312` `remove_api_keys`, uncommitted) and the test passes on it (`agent-delete-1.log`, 1 passed); still seams: `browser.clearAgentSession` (`:276`), `messaging.deleteForAgent` (`:235`), channel contexts (`:242`) |
 | RP-021 | high (secret upload) | CATALOG (`templates`) | `marketplace` template publish (`publish`) | `crates/app-catalog/src/templates/contract.rs:259`: `assert_no_secrets` checks with `Redactor::new()` (built-in patterns only) | `crates/app-catalog/tests/qa_review_templates.rs` `rp021_a_template_with_a_registered_secret_is_refused` (run queued) |
-| RP-022 | medium (secrets in model sends and traces, once the agent channels run) | RT-WIRE3 (`agent-host/src/engines.rs`), runtime engines owner | the turn engine's finish-check texts, tool results, step facts, traces | `crates/agent-host/src/engines.rs:53` (no `register_redaction`), `crates/runtime/src/turn_lifecycle.rs:332` (private `Redactor`) | by code read, no test (see the detail) |
+| RP-022 | medium (secrets in model sends and traces, once the agent channels run) | RT-WIRE3 (`agent-host/src/engines.rs`), runtime engines owner, CLIENT (`providers/src/acp_facade.rs:382`) | the turn engine's finish-check texts, tool results, step facts, traces; the ACP prompt's instructions file text | `crates/agent-host/src/engines.rs:53` (no `register_redaction`), `crates/runtime/src/turn_lifecycle.rs:332` (private `Redactor`) | by code read, no test (see the detail) |
 
 ### RP-001: a page chooses the explorer's root folders (read, write, rename, trash of any file)
 
@@ -349,6 +349,12 @@ engine either; the TS loop is the reference.) Fix: the host feeds its engines fr
 `register_secret_value*` also reaches `Engines::register_redaction`, or the lifecycle redacts with
 `codebot_runtime::redaction` when there is no TypeScript side). Downstream re-redaction of the step details was not
 traced end to end; the mailbox text uses the process registry (`agent-host/src/mailbox/mod.rs:37`).
+Same family (04:30): the ACP client facade makes its own `Redactor::new()` (`providers/src/acp_facade.rs:382`,
+CLIENT) and passes it to `TurnContext::take` (`acp_facade.rs:1737` -> `runtime/src/prompts/turn_context.rs:546`), so
+the agent's instructions file text that goes into an ACP prompt is cleaned only by the built-in patterns; Electron
+uses the process registry there (`developer-instructions.ts:154` `redactText(file.text)`, via `acp-client.ts:2581`).
+The fix is the same: the process registry (`codebot_runtime::redaction::process_redactor()` at each use, or a
+redactor that reads the registry).
 
 ### RP-020: deleting an agent leaves its API key files and browser session on disk (2026-12-10 04:17)
 
