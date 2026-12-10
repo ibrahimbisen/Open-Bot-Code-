@@ -812,3 +812,45 @@ QA-ALL follow-up (11:40 local): root causes, no app code changed.
   "⌘, goes to the app menu". Result 17/18. New fail: "search: ... velm:reveal" (the words never reach the board's find bar, 2 of
   2 runs); it passed in the older build. The Velm bundle staged was `d43153c6a9b5-dirty`; owner VA / Velm bundle, not the shell.
   A velm-qa build failure on `plan::answer_gap_text` was a stale fingerprint in `$OBC/target/velm-qa` (cleared; cargo check was green).
+
+## QA-ALL-2 (2026-12-10, runs qa2, qa2b, qa2boot, qa2q; shell built 19:27Z, `2b4bb35adf2b`)
+
+Full retest after the feature wave. Shell rebuilt fresh (`e2e/build-shell.sh --web`), `QA_FULLSCREEN` unset, loopback sandbox, `boot-main`
+alone. Logs: `$OBC/logs/qa-all2/`. 24 Tauri scenarios/checks vs Electron flags off: 19 same, 5 differ, 0 fail (1 skipped: `explorer`).
+Velm Electron 10/10 (7b/7c skipped: full screen), Velm Tauri 18/18, headless `smoke.sh` (`SMOKE_REAL=1`) pass (READY, Team API 426, exit 0).
+
+| run | scenario | result |
+|---|---|---|
+| `qa2` | port-prefs, port-auth, port-servers, port-messaging, port-voice, port-connectors, port-catalog, browser | same |
+| `qa2` | port-projects | differs (9): default agent runtime (diff 1) |
+| `qa2` | port-provider-admin | differs (4): refused-download wording (harness) |
+| `qa2` | explorer | skipped (needs the `agent` scenario) |
+| `qa2b` | browser | same, 6/6 |
+| `qa2boot` | boot-main | same, 5/5 |
+| `qa2q` | qab-host-admin, qab-servers, qab-voice, qab-live-pages, qab-vault, qab-storage, qab-auth-sign-in | same (storage and auth-sign-in were diffs in QA-ALL: fixed) |
+| `qa2q` | qab-provider-admin | differs (16): refused-download wording (harness) plus `opencode` status row null on Tauri |
+| `qa2q` | qab-host | differs (1): `events:list-activity` text |
+| `qa2q` | qab-client-b | differs (1): `localModelServers.test` text |
+
+Diffs, ranked by user impact:
+1. Projects default agent (`port-projects` create/get/update `agents[0].runtime`): Tauri `codex / gpt-5.5 / low`, Electron
+   `claude / claude-haiku-5-5 / medium`. Channel `projects:*`. Likely area: Claude client not in `DriverFactory`
+   (`crates/agent-host/src/providers/mod.rs` ~257, `model_choice.rs`). Unchanged since QA-ALL.
+2. `qab-provider-admin` `status.providers.opencode.message`: Electron download-error text, Tauri `null`. Channel
+   `provider-admin:*`. Likely area: PROV-ADMIN runtime status order. Minor.
+3. `events:list-activity` unknown agent: Electron "Unknown agent: agent-none", Tauri "This routine no longer exists." (SRV2, `qab-host`).
+4. `localModelServers.test` of 127.0.0.1:9: wording (`crates/mcp/src/fetch.rs:325`, CLIENT-B).
+5. Harness only: refused-download wording (`Request was cancelled.` vs `Download failed. Try again.`), `keyClear` `[ref]` suffix.
+
+Fixed since QA-ALL: data export (`qab-storage`), account sign-in `GET /v2/remote/hosts/` call order (`qab-auth-sign-in`), `hermes` row, Velm Tauri
+quit and menu keys (18/18).
+
+Rust (`cargo test --workspace --offline --locked --no-fail-fast`): 3844 pass, 12 fail in 9 test files.
+- `codebot-agent-host` `tests/send_turn.rs:420` `a_stop_ends_the_running_turn_through_the_provider` (turn still runs after stop).
+- `codebot-browser` `tests/app_chrome.rs:204` `tabs_pages_history_preview_and_saved_tabs` (tab `loading` true, expected false: timing).
+- `codebot-claude` `tests/agent_client.rs:375` `replays_the_typescript_client_against_the_fake_cli` (wire env differs from the TS recording).
+- Africa/Casablanca time zone data (host tz data vs V8 2025-2031 rules): `codebot-runtime` `tests/date_parse.rs`, `tests/qa_local_time.rs`
+  (`qa_local_times_match_v8`), `tests/turn_context.rs`; `codebot-workflows` `tests/local_time.rs` (3), `tests/qa_schedule.rs`,
+  `tests/zone.rs`. Likely one cause: the Rust tz rules disagree with the recordings for Casablanca (Ramadan offsets).
+TS: `typecheck:node`, `typecheck:renderer`, `typecheck:contracts`, `typecheck:i18n` clean; `src/main/rust-bridge` vitest 463 pass, 306 skipped, 0 fail.
+IPC coverage (`ipc-coverage.ts --write`, commit `307d8137e`): 1001 of 1003 channels TAURI (99.8%), 2 PORT, 0 SHELL-FEAT.
