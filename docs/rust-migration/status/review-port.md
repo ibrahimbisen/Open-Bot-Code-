@@ -764,6 +764,11 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 05:02 RT-WIRE3 `173c49d49` test safety: `tests/send_turn.rs` runs a turn on an in-process fake Codex
+  in a temp folder (no real CLI, no server); a dev run with the account's own `HOME` starts no provider
+  (`channels/agent.rs:140`-`:147`). New delivery prompt redacts with the process registry (`delivery_ports.rs:153`).
+- 2026-12-10 05:02 auth `c9ee8e8a6`: `redeem_team_auth_ticket` sends no session of the host's own user, an empty
+  ticket and a 401 are `null`; tested on a fake HTTP service (`account/tests/central_auth.rs`).
 - 2026-12-10 05:00 island-dock `389d2c528`: the dock calls check the sender window first, then the input
   (`overlays/mod.rs` `dock_call`, as `authorizedHandler`).
 - 2026-12-10 04:59 SRV2 `1a621a2f8` Team API account routes (`host/src/api_server.rs:607`-`:628`): the ticket is
