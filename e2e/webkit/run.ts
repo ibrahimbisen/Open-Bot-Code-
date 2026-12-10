@@ -137,6 +137,8 @@ interface HostRun {
   inits?: string[];
   out: string;
   timeout: number;
+  /** Device scale for the Chromium twin; the WebKit hosts render at the screen's backing scale. */
+  scale?: number;
 }
 
 let webkitRunner = "";
@@ -158,8 +160,17 @@ function runHost(host: Host, options: HostRun): number {
   for (const init of options.inits ?? []) args.push("--init", init);
   const log = join(options.out, "host.log");
   if (host === "webkit") return run("nice", ["-n", "19", webkitRunner, ...args], log);
+  if (options.scale) args.push("--scale", String(options.scale));
   const env = { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: "true" };
   return run("nice", ["-n", "19", electron, join(HERE, "electron-host.cjs"), "--", ...args], log, env);
+}
+
+/** The scale the WebKit side rendered at: the width of its first screenshot over the 1200 px view (1 if none). */
+function renderedScale(dir: string): number {
+  const png = existsSync(dir) ? readdirSync(dir).find((file) => file.endsWith(".png")) : undefined;
+  if (!png) return 1;
+  const width = readFileSync(join(dir, png)).readUInt32BE(16);
+  return Math.max(1, Math.round(width / 1200));
 }
 
 function readJson<T>(file: string): T | null {
@@ -186,7 +197,8 @@ function bothHosts(
 ): Record<Host, string> {
   const dirs = { webkit: join(runDir, name, "webkit"), chromium: join(runDir, name, "chromium") };
   for (const host of ["webkit", "chromium"] as const) {
-    const code = runHost(host, { root, page, drivers, inits, out: dirs[host], timeout });
+    const scale = host === "chromium" ? renderedScale(dirs.webkit) : undefined;
+    const code = runHost(host, { root, page, drivers, inits, out: dirs[host], timeout, scale });
     if (code !== 0)
       note(check, `${host} host exited with ${code} (see ${relative(REPO, join(dirs[host], "host.log"))})`);
   }
@@ -503,6 +515,7 @@ async function shellCheck(): Promise<void> {
     inits: [join(HERE, "fake-tauri.js")],
     out: chromiumDir,
     timeout: Number(values.timeout),
+    scale: renderedScale(out),
   });
   if (code !== 0) note("shell", `chromium host exited with ${code}`);
   judgeWalk("shell", "the shell", chromiumDir, out, join(runDir, "shell", "compare"));
