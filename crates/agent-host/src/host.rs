@@ -619,6 +619,13 @@ impl AgentHost {
     /// Keeps the event sink of a renderer call: the host sends its events there (the core has one client).
     pub fn remember(&self, call: &Call) {
         *lock(&self.events) = Some(call.events.clone());
+        self.start_once();
+    }
+
+    /// Starts the service once, in the background, when the app's host does (`start_on_first_call`): the core calls it
+    /// at the app's launch (`index.ts`: `agentInitialization.start()` once the services are built), the first renderer
+    /// call too. Without the hook (tests) it does nothing.
+    pub fn start_once(&self) {
         if self.hooks.start_on_first_call
             && !self.start_requested.swap(true, std::sync::atomic::Ordering::SeqCst)
             && let Some(host) = self.me.upgrade()

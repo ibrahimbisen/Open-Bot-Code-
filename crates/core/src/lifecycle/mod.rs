@@ -168,6 +168,10 @@ pub fn start(context: &Context) {
         });
     }
 
+    // `agentInitialization.start()` at the launch (`index.ts`), not at the first renderer call: the providers are
+    // checked (Hermes `not-installed`, ...) before anything reads the agent status.
+    crate::channels::agent::host(context).start_once();
+
     let steps = start_steps(context, &lifecycle);
     let done = Arc::clone(&lifecycle);
     tokio::spawn(async move {
