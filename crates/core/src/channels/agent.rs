@@ -35,8 +35,17 @@ pub const GROUP: Group = Group {
         "agent:delete-history",
         "agent:compact-context",
         "agent:list-installed-skills", // RT-WIRE3-B
+        "agent:duplicate", // RT-WIRE3-B
+        "agent:set-message-reaction", // RT-WIRE3-B
+        "agent:withdraw-feedback", // RT-WIRE3-B
+        "agent:save-profile", // RT-WIRE3-B
         // channels (AGENT-TASKS)
         "agent:channels:read", // RT-WIRE3-B
+        // analytics (RT-WIRE3-B)
+        "agent:get-analytics", // RT-WIRE3-B
+        // "agent:session-settings:read", // RT-WIRE3-B
+        // "agent:session-settings:set", // RT-WIRE3-B
+        // "agent:session-settings:reset", // RT-WIRE3-B
         // conversation and delivery (RT-WIRE3)
         "agent:read-conversation",
         "agent:send-message",

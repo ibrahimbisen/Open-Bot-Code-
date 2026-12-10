@@ -155,4 +155,15 @@ mod tests {
         assert_eq!(ready.command_aliases.get("npx"), Some("/r/bin/bunx"));
         assert!(ready.catalog_command.is_none());
     }
+
+    /// W-13: every MCP channel is answered here and sent on to a joined server, so the shell does not refuse a call
+    /// with another `serverId` (`routes_remote`).
+    #[test]
+    fn every_mcp_channel_is_scoped_and_routed_to_its_server() {
+        assert_eq!(GROUP.requests, crate::agent_groups::mcp_servers::METHODS);
+        assert_eq!(GROUP.remote, GROUP.requests);
+        for method in GROUP.requests {
+            assert!(crate::channels::routes_remote(method), "{method} is not routed to its server");
+        }
+    }
 }

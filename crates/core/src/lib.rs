@@ -34,6 +34,8 @@ pub mod app_config;
 pub mod app_prefs;
 pub mod appearance;
 pub mod channels;
+// M2: the start, life and stop of the app's background services, in Electron main's order (CORE3-C).
+pub mod lifecycle;
 pub mod db_endpoints;
 pub mod domain_endpoints;
 pub mod egress_endpoints;
@@ -308,6 +310,8 @@ impl Services {
                 },
             );
             channels::register(&mut registry, &context);
+            // The app's services start once the groups are registered; their stops are on `background.teardown`.
+            lifecycle::start(&context);
             return Self { registry, background, context: Some(context) };
         }
         Self { registry, background, context: None }

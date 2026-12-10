@@ -35,6 +35,11 @@ impl FeedCipher for FeedSecrets {
     fn decrypt(&self, sealed: &[u8]) -> Outcome<String> {
         self.0.decrypt(sealed).map_err(|error| Failure::text(error.message))
     }
+
+    /// `registerSecretValue(token)` of `#open` (RP-017).
+    fn register_secret(&self, token: &str) {
+        codebot_runtime::redaction::register_secret_value(token, false);
+    }
 }
 
 fn register(registry: &mut Registry, context: &Context) {

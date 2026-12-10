@@ -460,6 +460,12 @@ impl RoutineScheduler {
         }
     }
 
+    /// The answer to an enqueue event, in process (`workflows:scheduler.enqueued` of the bridge): `error` is the
+    /// failed delivery. False when the scheduler is not running or no enqueue of `run_id` waits.
+    pub fn answer_enqueue(&self, run_id: &str, error: Option<String>) -> bool {
+        self.with_running(|running| running.hooks.answer_enqueue(run_id, error)).unwrap_or(false)
+    }
+
     fn with_running<T>(&self, work: impl FnOnce(&Running) -> T) -> Option<T> {
         lock(&self.running).as_ref().map(work)
     }
@@ -525,6 +531,14 @@ fn act(scheduler: &RoutineScheduler, work: impl FnOnce(&Running)) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The in-process answer of an enqueue finds nothing while the scheduler does not run.
+    #[test]
+    fn an_enqueue_answer_without_a_running_scheduler_matches_nothing() {
+        let scheduler = RoutineScheduler::new(Arc::new(MainDb::new(None)));
+        assert!(!scheduler.answer_enqueue("run-1", None));
+        assert!(!scheduler.answer_enqueue("run-1", Some("no mailbox".to_owned())));
+    }
 
     #[test]
     fn routines_convert_both_ways() {

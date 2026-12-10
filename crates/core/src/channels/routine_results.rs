@@ -18,7 +18,7 @@ pub const GROUP: Group = Group {
         "routine-results:deliveries",
         "routine-results:resend",
     ],
-    remote: &[],
+    remote: &["routine-results:options", "routine-results:destination", "routine-results:set-destination"],
     events: &[],
     register,
 };
