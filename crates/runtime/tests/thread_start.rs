@@ -40,6 +40,16 @@ fn text(value: &Value) -> String {
     serde_json::to_string(&normalized(value)).unwrap()
 }
 
+/// Where two JSON texts first differ, with some text around it (the texts can be many kilobytes long).
+fn difference(want: &str, got: &str) -> String {
+    let at = want.char_indices().zip(got.chars()).find(|((_, a), b)| a != b).map_or(want.len().min(got.len()), |((i, _), _)| i);
+    let around = |text: &str| -> String {
+        let from = text.char_indices().map(|(i, _)| i).filter(|i| *i + 200 <= at).last().unwrap_or(0);
+        text[from..].chars().take(500).collect()
+    };
+    format!("first difference at byte {at}\n    want …{}\n    got  …{}", around(want), around(got))
+}
+
 struct Replay<'a> {
     calls: &'a [Value],
     at: usize,
@@ -49,10 +59,13 @@ struct Replay<'a> {
 impl TurnPorts for Replay<'_> {
     fn call(&mut self, name: &str, args: &[Value]) -> PortResult {
         let got = text(&Value::Array(args.to_vec()));
-        let Some(want) = self.calls.get(self.at) else { panic!("{}: extra call #{}: {name} {got}", self.label, self.at) };
+        let Some(want) = self.calls.get(self.at) else { panic!("{}: extra call #{}: {name} {}", self.label, self.at, got.chars().take(400).collect::<String>()) };
         let want_args = text(&want["a"]);
-        if want["k"] != name || want_args != got {
-            panic!("{}: call #{} differs\n  want {} {want_args}\n  got  {name} {got}", self.label, self.at, want["k"]);
+        if want["k"] != name {
+            panic!("{}: call #{} differs\n    want {} {}\n    got  {name} {}", self.label, self.at, want["k"], want_args.chars().take(400).collect::<String>(), got.chars().take(400).collect::<String>());
+        }
+        if want_args != got {
+            panic!("{}: arguments of call #{} {name} differ, {}", self.label, self.at, difference(&want_args, &got));
         }
         self.at += 1;
         match want.get("e") {
@@ -65,46 +78,83 @@ impl TurnPorts for Replay<'_> {
     fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
 }
 
+#[derive(Default)]
+struct Counts {
+    operations: usize,
+    calls: usize,
+    errors: usize,
+    defects: usize,
+}
+
+/// Replays the operations of one scenario on a new lifecycle; a difference panics with its description.
+fn replay_scenario(scenario: &Value, config: &Value, blobs: &[Value], redactor: &Redactor, counts: &mut Counts) {
+    let name = scenario["name"].as_str().unwrap();
+    let mut config = Config::from_json(config);
+    config.update(&scenario["config"]);
+    let mut lifecycle = ThreadLifecycle::with_config(config);
+    for (index, op) in scenario["ops"].as_array().unwrap().iter().enumerate() {
+        let method = op["op"].as_str().unwrap();
+        let label = format!("{name} op {index} {method}");
+        let input = expand(&op["in"], blobs);
+        let expected = expand(&op["calls"], blobs);
+        let expected = expected.as_array().unwrap();
+        let mut replay = Replay { calls: expected, at: 0, label: &label };
+        let outcome = lifecycle.call(&mut replay, redactor, method, &input);
+        if replay.at != expected.len() {
+            panic!("{label}: {} of {} calls made, then {outcome:?}; next TS call: {}", replay.at, expected.len(), expected[replay.at]["k"]);
+        }
+        match (outcome, op.get("error")) {
+            (Ok(result), None) => {
+                let (got, want) = (text(&result), text(&expand(op.get("result").unwrap_or(&Value::Null), blobs)));
+                assert!(got == want, "{label}: result differs, {}", difference(&want, &got));
+            }
+            (Err(error), Some(want)) => {
+                let want: Value = serde_json::from_str(want.as_str().unwrap()).unwrap();
+                let (got, want) = (text(&error_of(&error)), text(&want));
+                assert!(got == want, "{label}: error differs\n    want {want}\n    got  {got}");
+                let defect = op.get("defect") == Some(&Value::Bool(true));
+                assert_eq!(is_defect(&error), defect, "{label}: defect");
+                counts.errors += 1;
+                counts.defects += usize::from(defect);
+            }
+            (Ok(result), Some(want)) => panic!("{label}: succeeded with {}, the TS code failed with {want}", text(&result).chars().take(400).collect::<String>()),
+            (Err(error), None) => panic!("{label}: failed with {error:?}, the TS code answered {}", text(op.get("result").unwrap_or(&Value::Null)).chars().take(400).collect::<String>()),
+        }
+        counts.operations += 1;
+        counts.calls += expected.len();
+    }
+}
+
+/// Every scenario runs, so one test run shows all the scenarios that differ.
 #[test]
 fn thread_start_matches_the_typescript_code() {
     let all = fixture();
     let blobs = all["blobs"].as_array().unwrap().clone();
     let redactor = Redactor::new();
-    let (mut operations, mut calls, mut errors, mut defects) = (0, 0, 0, 0);
-    for scenario in all["scenarios"].as_array().unwrap() {
-        let name = scenario["name"].as_str().unwrap();
-        let mut config = Config::from_json(&all["config"]);
-        config.update(&scenario["config"]);
-        let mut lifecycle = ThreadLifecycle::with_config(config);
-        for (index, op) in scenario["ops"].as_array().unwrap().iter().enumerate() {
-            let method = op["op"].as_str().unwrap();
-            let label = format!("{name} op {index} {method}");
-            let input = expand(&op["in"], &blobs);
-            let expected = expand(&op["calls"], &blobs);
-            let expected = expected.as_array().unwrap();
-            let mut replay = Replay { calls: expected, at: 0, label: &label };
-            let outcome = lifecycle.call(&mut replay, &redactor, method, &input);
-            assert_eq!(replay.at, expected.len(), "{label}: fewer calls than the TS code made (next: {})", expected.get(replay.at).map(|c| c["k"].clone()).unwrap_or_default());
-            match (outcome, op.get("error")) {
-                (Ok(result), None) => {
-                    let want = expand(op.get("result").unwrap_or(&Value::Null), &blobs);
-                    assert_eq!(text(&result), text(&want), "{label}: result");
-                }
-                (Err(error), Some(want)) => {
-                    let want: Value = serde_json::from_str(want.as_str().unwrap()).unwrap();
-                    assert_eq!(text(&error_of(&error)), text(&want), "{label}: error");
-                    let defect = op.get("defect") == Some(&Value::Bool(true));
-                    assert_eq!(is_defect(&error), defect, "{label}: defect");
-                    errors += 1;
-                    defects += usize::from(defect);
-                }
-                (Ok(result), Some(want)) => panic!("{label}: succeeded with {result}, the TS code failed with {want}"),
-                (Err(error), None) => panic!("{label}: failed with {error:?}, the TS code answered {}", op.get("result").unwrap_or(&Value::Null)),
+    let scenarios = all["scenarios"].as_array().unwrap();
+    let mut counts = Counts::default();
+    let mut failed: Vec<String> = Vec::new();
+    for scenario in scenarios {
+        let replayed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut own = Counts::default();
+            replay_scenario(scenario, &all["config"], &blobs, &redactor, &mut own);
+            own
+        }));
+        match replayed {
+            Ok(own) => {
+                counts.operations += own.operations;
+                counts.calls += own.calls;
+                counts.errors += own.errors;
+                counts.defects += own.defects;
             }
-            operations += 1;
-            calls += expected.len();
+            Err(payload) => {
+                let message = payload.downcast_ref::<String>().cloned().or_else(|| payload.downcast_ref::<&str>().map(|m| (*m).to_string())).unwrap_or_default();
+                failed.push(message);
+            }
         }
     }
+    assert!(failed.is_empty(), "{} of {} scenarios differ from the TS code:\n\n{}", failed.len(), scenarios.len(), failed.join("\n\n"));
+    let Counts { operations, calls, errors, defects } = counts;
     assert!(operations > 250 && calls > 7000, "only {operations} operations and {calls} calls replayed");
     assert!(errors > 30 && defects >= 6, "only {errors} errors ({defects} defects) replayed");
 }

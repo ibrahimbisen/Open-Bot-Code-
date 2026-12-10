@@ -126300,6 +126300,2749 @@
    ]
   },
   {
+   "name": "handoff-execution-thread",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "buildProviderHandoff",
+     "in": {
+      "agentId": "a1",
+      "threadId": "exec-1"
+     },
+     "result": null,
+     "calls": [
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "exec-1"
+       ],
+       "r": true
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "exec-1"
+       ],
+       "r": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "handoff-no-sessions",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "buildProviderHandoff",
+     "in": {
+      "agentId": "a1",
+      "threadId": "pub-a1"
+     },
+     "result": null,
+     "calls": [
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "pub-a1"
+       ],
+       "r": []
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "options.importedHistory",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "handoff-sessions-and-steps",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "buildProviderHandoff",
+     "in": {
+      "agentId": "a1",
+      "threadId": "pub-a1"
+     },
+     "result": "Continue this CodeBot conversation.\nPrevious conversation excerpts. Current profile and developer instructions take precedence. Do not repeat completed work.\nOmitted details remain available: discover codebot.history_search and codebot.history_read. They read all messages of each of your chats. Excerpts are not a complete summary.\n--- recent messages ---\n\n[messageId: m001]\n[2026-02-01T10:00:01.000Z] user:\nPlease fix the login bug.\n\n[messageId: m002]\n[2026-02-01T10:00:02.000Z] assistant:\nFixed it in auth.ts.\n\n[messageId: m007]\n[2026-02-01T10:00:07.000Z] assistant:\nChecked again.\n\n[messageId: m003]\n[2026-02-01T10:00:03.000Z] user:\nAdd a test.\n\n[messageId: m004]\n[2026-02-01T10:00:04.000Z] assistant:\nAdded tests/login.test.ts.\n\n[messageId: m005]\n[2026-02-01T10:00:05.000Z] user:\nThanks.\n\n[messageId: m006]\n[2026-02-01T10:00:06.000Z] assistant:\nDone.\n\n--- older excerpts ---\n\n--- captured work steps ---\n\n[messageId: m007]\nRan tests; 3 passed.\n\n[messageId: m004]\nEdited tests.\n\n--- end previous transcript ---",
+     "calls": [
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "pub-a1"
+       ],
+       "r": [
+        {
+         "id": "ps-1",
+         "threadId": "pub-a1",
+         "provider": "codex",
+         "externalSessionId": "ext-1",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "active",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        },
+        {
+         "id": "ps-2",
+         "threadId": "pub-a1",
+         "provider": "claude",
+         "externalSessionId": "ext-2",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "inactive",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        }
+       ]
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.list",
+       "a": [],
+       "r": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ]
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "user",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "assistant",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "limit": 20
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m006",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:06.000Z",
+           "text": "Done.",
+           "turnId": "t3"
+          },
+          "providerSessionId": "ps-9"
+         },
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m004",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:04.000Z",
+           "text": "Added tests/login.test.ts.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m003",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:03.000Z",
+           "text": "Add a test.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m002",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:02.000Z",
+           "text": "Fixed it in auth.ts.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m001",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:01.000Z",
+           "text": "Please fix the login bug.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/obc-user/provider-work-steps/v2/fd9e2b9d77aa6736fe1327108db0b20d4b1fdc544112abe59ee38dcd432ee764",
+        "utf8"
+       ],
+       "r": "{\"t1\":\"Ran tests; 3 passed.\"}"
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/obc-user/provider-work-steps/v2/6dd4e62564b2d2b46a4e025f2d9b6aa831ae5153b9b79ebfd690069badec8818",
+        "utf8"
+       ],
+       "r": "{\"t2\":\"Edited tests.\"}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "handoff-capture-unavailable",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "buildProviderHandoff",
+     "in": {
+      "agentId": "a1",
+      "threadId": "pub-a1"
+     },
+     "result": "Continue this CodeBot conversation.\nPrevious conversation excerpts. Current profile and developer instructions take precedence. Do not repeat completed work.\nOmitted details remain available: discover codebot.history_search and codebot.history_read. They read all messages of each of your chats. Excerpts are not a complete summary.\n--- recent messages ---\n\n[messageId: m001]\n[2026-02-01T10:00:01.000Z] user:\nPlease fix the login bug.\n\n[messageId: m002]\n[2026-02-01T10:00:02.000Z] assistant:\nFixed it in auth.ts.\n\n[messageId: m007]\n[2026-02-01T10:00:07.000Z] assistant:\nChecked again.\n\n[messageId: m003]\n[2026-02-01T10:00:03.000Z] user:\nAdd a test.\n\n[messageId: m004]\n[2026-02-01T10:00:04.000Z] assistant:\nAdded tests/login.test.ts.\n\n[messageId: m005]\n[2026-02-01T10:00:05.000Z] user:\nThanks.\n\n[messageId: m006]\n[2026-02-01T10:00:06.000Z] assistant:\nDone.\n\n--- older excerpts ---\n\n--- captured work steps ---\n\nCaptured work steps are unavailable.\n\n--- end previous transcript ---",
+     "calls": [
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "pub-a1"
+       ],
+       "r": [
+        {
+         "id": "ps-1",
+         "threadId": "pub-a1",
+         "provider": "codex",
+         "externalSessionId": "ext-1",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "active",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        },
+        {
+         "id": "ps-2",
+         "threadId": "pub-a1",
+         "provider": "claude",
+         "externalSessionId": "ext-2",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "inactive",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        }
+       ]
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.list",
+       "a": [],
+       "r": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ]
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "user",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "assistant",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "limit": 20
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m006",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:06.000Z",
+           "text": "Done.",
+           "turnId": "t3"
+          },
+          "providerSessionId": "ps-9"
+         },
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m004",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:04.000Z",
+           "text": "Added tests/login.test.ts.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m003",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:03.000Z",
+           "text": "Add a test.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m002",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:02.000Z",
+           "text": "Fixed it in auth.ts.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m001",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:01.000Z",
+           "text": "Please fix the login bug.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/obc-user/provider-work-steps/v2/fd9e2b9d77aa6736fe1327108db0b20d4b1fdc544112abe59ee38dcd432ee764",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"EACCES: permission denied, open '/obc-user/provider-work-steps/v2/fd9e2b9d77aa6736fe1327108db0b20d4b1fdc544112abe59ee38dcd432ee764'\",\"code\":\"EACCES\"}"
+      },
+      {
+       "k": "hooks.logHandoffReadFailure",
+       "a": [
+        "codex",
+        {
+         "$error": "EACCES: permission denied, open '/obc-user/provider-work-steps/v2/fd9e2b9d77aa6736fe1327108db0b20d4b1fdc544112abe59ee38dcd432ee764'"
+        }
+       ],
+       "r": null
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/obc-user/provider-work-steps/v2/6dd4e62564b2d2b46a4e025f2d9b6aa831ae5153b9b79ebfd690069badec8818",
+        "utf8"
+       ],
+       "r": "{\"t2\":\"\"}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "handoff-earlier-chat",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "buildProviderHandoff",
+     "in": {
+      "agentId": "a1",
+      "threadId": "pub-a1"
+     },
+     "result": "Continue this CodeBot conversation.\nPrevious conversation excerpts. Current profile and developer instructions take precedence. Do not repeat completed work.\nA new chat started. Messages from before it are not in your context. Do not bring them up yourself. When the user refers to earlier work, find it with codebot.history_search.\nOmitted details remain available: discover codebot.history_search and codebot.history_read. They read all messages of each of your chats. Excerpts are not a complete summary.\n--- recent messages ---\n\n[messageId: m001]\n[2026-02-01T10:00:01.000Z] user:\nPlease fix the login bug.\n\n[messageId: m002]\n[2026-02-01T10:00:02.000Z] assistant:\nFixed it in auth.ts.\n\n[messageId: m007]\n[2026-02-01T10:00:07.000Z] assistant:\nChecked again.\n\n[messageId: m003]\n[2026-02-01T10:00:03.000Z] user:\nAdd a test.\n\n[messageId: m004]\n[2026-02-01T10:00:04.000Z] assistant:\nAdded tests/login.test.ts.\n\n[messageId: m005]\n[2026-02-01T10:00:05.000Z] user:\nThanks.\n\n[messageId: m006]\n[2026-02-01T10:00:06.000Z] assistant:\nDone.\n\n--- older excerpts ---\n\n--- captured work steps ---\n\nCaptured work steps are unavailable.\n\n--- end previous transcript ---",
+     "calls": [
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "pub-a1"
+       ],
+       "r": [
+        {
+         "id": "ps-1",
+         "threadId": "pub-a1",
+         "provider": "codex",
+         "externalSessionId": "ext-1",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "active",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        },
+        {
+         "id": "ps-2",
+         "threadId": "pub-a1",
+         "provider": "claude",
+         "externalSessionId": "ext-2",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "inactive",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        }
+       ]
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.list",
+       "a": [],
+       "r": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ]
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "user",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": "m003"
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "assistant",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": "m003"
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "limit": 20
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m006",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:06.000Z",
+           "text": "Done.",
+           "turnId": "t3"
+          },
+          "providerSessionId": "ps-9"
+         },
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m004",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:04.000Z",
+           "text": "Added tests/login.test.ts.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m003",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:03.000Z",
+           "text": "Add a test.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m002",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:02.000Z",
+           "text": "Fixed it in auth.ts.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m001",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:01.000Z",
+           "text": "Please fix the login bug.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": "m003"
+       }
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/obc-user/provider-work-steps/v2/fd9e2b9d77aa6736fe1327108db0b20d4b1fdc544112abe59ee38dcd432ee764",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, open '/obc-user/provider-work-steps/v2/fd9e2b9d77aa6736fe1327108db0b20d4b1fdc544112abe59ee38dcd432ee764'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "store.database.listProviderSessionIds",
+       "a": [
+        "ext-1"
+       ],
+       "r": [
+        "ps-1"
+       ]
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/obc-user/provider-work-steps/4c4afe32eedbefa769db75d3ecf5aa2d73414c3a609c54b016c46d0122812f04",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, open '/obc-user/provider-work-steps/4c4afe32eedbefa769db75d3ecf5aa2d73414c3a609c54b016c46d0122812f04'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/obc-user/provider-work-steps/v2/6dd4e62564b2d2b46a4e025f2d9b6aa831ae5153b9b79ebfd690069badec8818",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, open '/obc-user/provider-work-steps/v2/6dd4e62564b2d2b46a4e025f2d9b6aa831ae5153b9b79ebfd690069badec8818'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "store.database.listProviderSessionIds",
+       "a": [
+        "ext-2"
+       ],
+       "r": [
+        "ps-2"
+       ]
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/obc-user/provider-work-steps/7c2c70bb6c210f853a280bfc9693ee273c66037f0662e7ca7c029311656b2972",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, open '/obc-user/provider-work-steps/7c2c70bb6c210f853a280bfc9693ee273c66037f0662e7ca7c029311656b2972'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "acrossResets": true,
+         "before": "m003",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": "m003"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "handoff-branch",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "buildProviderHandoff",
+     "in": {
+      "agentId": "a1",
+      "threadId": "task-1"
+     },
+     "result": "Continue this CodeBot conversation.\nPrevious conversation excerpts. Current profile and developer instructions take precedence. Do not repeat completed work.\nThis conversation is a branch: a copy of an earlier conversation up to one message. Workspace files were not rolled back, so they can include changes from after that message.\nOmitted details remain available: discover codebot.history_search and codebot.history_read. They read all messages of each of your chats. Excerpts are not a complete summary.\n--- recent messages ---\n\n[messageId: m001]\n[2026-02-01T10:00:01.000Z] user:\nPlease fix the login bug.\n\n[messageId: m002]\n[2026-02-01T10:00:02.000Z] assistant:\nFixed it in auth.ts.\n\n[messageId: m007]\n[2026-02-01T10:00:07.000Z] assistant:\nChecked again.\n\n[messageId: m003]\n[2026-02-01T10:00:03.000Z] user:\nAdd a test.\n\n[messageId: m004]\n[2026-02-01T10:00:04.000Z] assistant:\nAdded tests/login.test.ts.\n\n[messageId: m005]\n[2026-02-01T10:00:05.000Z] user:\nThanks.\n\n[messageId: m006]\n[2026-02-01T10:00:06.000Z] assistant:\nDone.\n\n--- older excerpts ---\n\n--- captured work steps ---\n\nCaptured work steps are unavailable.\n\n--- end previous transcript ---",
+     "calls": [
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "task-1"
+       ],
+       "r": true
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "task-1"
+       ],
+       "r": true
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "task-1"
+       ],
+       "r": []
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "task-1"
+       ],
+       "r": true
+      },
+      {
+       "k": "options.branchThread",
+       "a": [
+        "task-1"
+       ],
+       "r": true
+      },
+      {
+       "k": "store.list",
+       "a": [],
+       "r": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ]
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "task-1",
+        {
+         "author": "user",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "task-1",
+        {
+         "author": "assistant",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "task-1",
+        {
+         "limit": 20
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m006",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:06.000Z",
+           "text": "Done.",
+           "turnId": "t3"
+          },
+          "providerSessionId": "ps-9"
+         },
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m004",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:04.000Z",
+           "text": "Added tests/login.test.ts.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m003",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:03.000Z",
+           "text": "Add a test.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m002",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:02.000Z",
+           "text": "Fixed it in auth.ts.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m001",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:01.000Z",
+           "text": "Please fix the login bug.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "handoff-task-thread-no-branch",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "buildProviderHandoff",
+     "in": {
+      "agentId": "a1",
+      "threadId": "task-2"
+     },
+     "result": null,
+     "calls": [
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "task-2"
+       ],
+       "r": true
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "task-2"
+       ],
+       "r": true
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "task-2"
+       ],
+       "r": []
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "task-2"
+       ],
+       "r": true
+      },
+      {
+       "k": "options.branchThread",
+       "a": [
+        "task-2"
+       ],
+       "r": false
+      },
+      {
+       "k": "options.importedHistory",
+       "a": [
+        "task-2"
+       ],
+       "r": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "handoff-imported",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "buildProviderHandoff",
+     "in": {
+      "agentId": "a1",
+      "threadId": "pub-a1"
+     },
+     "result": "Continue this CodeBot conversation.\nPrevious conversation excerpts. Current profile and developer instructions take precedence. Do not repeat completed work.\nOmitted details remain available: discover codebot.history_search and codebot.history_read. They read all messages of each of your chats. Excerpts are not a complete summary.\n--- recent messages ---\n\n[messageId: m001]\n[2026-02-01T10:00:01.000Z] user:\nPlease fix the login bug.\n\n[messageId: m002]\n[2026-02-01T10:00:02.000Z] assistant:\nFixed it in auth.ts.\n\n[messageId: m007]\n[2026-02-01T10:00:07.000Z] assistant:\nChecked again.\n\n[messageId: m003]\n[2026-02-01T10:00:03.000Z] user:\nAdd a test.\n\n[messageId: m004]\n[2026-02-01T10:00:04.000Z] assistant:\nAdded tests/login.test.ts.\n\n[messageId: m005]\n[2026-02-01T10:00:05.000Z] user:\nThanks.\n\n[messageId: m006]\n[2026-02-01T10:00:06.000Z] assistant:\nDone.\n\n--- older excerpts ---\n\n--- captured work steps ---\n\nCaptured work steps are unavailable.\n\n--- end previous transcript ---",
+     "calls": [
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "pub-a1"
+       ],
+       "r": []
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "options.importedHistory",
+       "a": [
+        "pub-a1"
+       ],
+       "r": true
+      },
+      {
+       "k": "store.list",
+       "a": [],
+       "r": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ]
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "user",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "assistant",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "limit": 20
+        }
+       ],
+       "r": {
+        "messages": [
+         {
+          "message": {
+           "id": "m007",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:07.000Z",
+           "text": "Checked again.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m006",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:06.000Z",
+           "text": "Done.",
+           "turnId": "t3"
+          },
+          "providerSessionId": "ps-9"
+         },
+         {
+          "message": {
+           "id": "m005",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:05.000Z",
+           "text": "Thanks."
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m004",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:04.000Z",
+           "text": "Added tests/login.test.ts.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m003",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:03.000Z",
+           "text": "Add a test.",
+           "turnId": "t2"
+          },
+          "providerSessionId": "ps-2"
+         },
+         {
+          "message": {
+           "id": "m002",
+           "author": "assistant",
+           "source": "agent",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:02.000Z",
+           "text": "Fixed it in auth.ts.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         },
+         {
+          "message": {
+           "id": "m001",
+           "author": "user",
+           "source": "user",
+           "status": "completed",
+           "createdAt": "2026-02-01T10:00:01.000Z",
+           "text": "Please fix the login bug.",
+           "turnId": "t1"
+          },
+          "providerSessionId": "ps-1"
+         }
+        ],
+        "resetMessageId": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "handoff-empty-history",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "buildProviderHandoff",
+     "in": {
+      "agentId": "a1",
+      "threadId": "pub-a1"
+     },
+     "result": null,
+     "calls": [
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "pub-a1"
+       ],
+       "r": [
+        {
+         "id": "ps-1",
+         "threadId": "pub-a1",
+         "provider": "codex",
+         "externalSessionId": "ext-1",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "active",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        },
+        {
+         "id": "ps-2",
+         "threadId": "pub-a1",
+         "provider": "claude",
+         "externalSessionId": "ext-2",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "inactive",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        }
+       ]
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.list",
+       "a": [],
+       "r": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ]
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "user",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [],
+        "resetMessageId": "m000"
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "assistant",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [],
+        "resetMessageId": "m000"
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "limit": 20
+        }
+       ],
+       "r": {
+        "messages": [],
+        "resetMessageId": "m000"
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "acrossResets": true,
+         "before": "m000",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [],
+        "resetMessageId": "m000"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rotate-unloaded-session",
+   "config": {
+    "serverHost": false,
+    "agentCursorDrawn": false,
+    "computerUseOnWayland": false,
+    "computerUseForegroundInput": false
+   },
+   "ops": [
+    {
+     "op": "rotateProviderSession",
+     "in": {
+      "agentId": "a1",
+      "client": {
+       "$client": "c-codex",
+       "provider": "codex",
+       "turnContext": true,
+       "methods": [
+        "releaseThread",
+        "nameThread",
+        "holdsBackgroundWork",
+        "archiveThread",
+        "newestTurnId",
+        "readHistory"
+       ]
+      },
+      "externalThreadId": "ext-1"
+     },
+     "result": "ext-codex-1",
+     "calls": [
+      {
+       "k": "store.list",
+       "a": [],
+       "r": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ]
+      },
+      {
+       "k": "conversation.publicThreadId",
+       "a": [
+        "a1",
+        "ext-1"
+       ],
+       "r": "pub-a1"
+      },
+      {
+       "k": "store.database.activeProviderSession",
+       "a": [
+        "pub-a1",
+        "codex"
+       ],
+       "r": {
+        "id": "ps-1",
+        "threadId": "pub-a1",
+        "provider": "codex",
+        "externalSessionId": "ext-1",
+        "model": "m-old",
+        "effort": "medium",
+        "state": "active",
+        "createdAt": "2026-03-01T10:00:00.000Z",
+        "updatedAt": "2026-03-01T10:00:00.000Z",
+        "resumeCursor": null
+       }
+      },
+      {
+       "k": "conversation.loadedClientFor",
+       "a": [
+        "ext-1"
+       ],
+       "r": null
+      },
+      {
+       "k": "conversation.openClientFor",
+       "a": [
+        "ext-1"
+       ],
+       "r": null
+      },
+      {
+       "k": "conversation.publicThreadId",
+       "a": [
+        "a1",
+        "ext-1"
+       ],
+       "r": "pub-a1"
+      },
+      {
+       "k": "store.database.activeProviderSession",
+       "a": [
+        "pub-a1",
+        "codex"
+       ],
+       "r": {
+        "id": "ps-1",
+        "threadId": "pub-a1",
+        "provider": "codex",
+        "externalSessionId": "ext-1",
+        "model": "m-old",
+        "effort": "medium",
+        "state": "active",
+        "createdAt": "2026-03-01T10:00:00.000Z",
+        "updatedAt": "2026-03-01T10:00:00.000Z",
+        "resumeCursor": null
+       }
+      },
+      {
+       "k": "store.database.deactivateProviderSessions",
+       "a": [
+        "pub-a1"
+       ],
+       "r": null
+      },
+      {
+       "k": "conversation.unbindThread",
+       "a": [
+        "ext-1"
+       ],
+       "r": null
+      },
+      {
+       "k": "conversation.unloadThread",
+       "a": [
+        "ext-1"
+       ],
+       "r": null
+      },
+      {
+       "k": "compaction.forgetThread",
+       "a": [
+        "ext-1"
+       ],
+       "r": null
+      },
+      {
+       "k": "conversation.isSideThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "options.sectionTeammates",
+       "a": [
+        "a1"
+       ],
+       "r": null
+      },
+      {
+       "k": "options.passwordVaultConnected",
+       "a": [],
+       "r": false
+      },
+      {
+       "k": "folderLock.agentFolderLock",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        },
+        "/codebot/Shared"
+       ],
+       "r": null
+      },
+      {
+       "k": "options.replyRule",
+       "a": [
+        "a1"
+       ],
+       "r": "I read your replies extremely quickly, between other work, and I am not an expert in most topics, but I usually know some surface information. Long or technical replies cost me time and I end up asking you to say it again simpler. So write what I need to know or do next, in a mix of everyday words and simplified technical English (ASD-STE100), and leave the rest for my next question. When replying, please be absolutely as short as possible, absolutely as concise as possible, absolutely as direct and to the point as possible, and as simple as possible, so that I can just skim over it and be done with it. Give more when I ask for it, or when leaving it out would cause a mistake."
+      },
+      {
+       "k": "store.get",
+       "a": [
+        "a1"
+       ],
+       "r": {
+        "title": " Builder ",
+        "description": "Builds and fixes the web app. ",
+        "reasoningEffort": "medium",
+        "access": "workspace",
+        "additionalFolders": [],
+        "excludedFolders": [],
+        "sessionSettingResets": [],
+        "id": "a1",
+        "name": "Mia",
+        "provider": "codex",
+        "model": "gpt-5.2",
+        "threadId": "pub-a1",
+        "workspacePath": "/work/mia"
+       }
+      },
+      {
+       "k": "options.workingStyle",
+       "a": [],
+       "r": ""
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "workspace.checkAgentFolders",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": null
+      },
+      {
+       "k": "options.mcpServers",
+       "a": [
+        "a1"
+       ],
+       "r": []
+      },
+      {
+       "k": "options.mcpToolRuntimes",
+       "a": [],
+       "r": {
+        "binDirectories": [],
+        "commandAliases": {}
+       }
+      },
+      {
+       "k": "mcpShapes.usableMcpServers",
+       "a": [
+        [],
+        {
+         "binDirectories": [],
+         "commandAliases": {}
+        },
+        false,
+        null
+       ],
+       "r": []
+      },
+      {
+       "k": "client.request",
+       "a": [
+        {
+         "$client": "c-codex"
+        },
+        "config/read",
+        {
+         "includeLayers": true
+        }
+       ],
+       "r": {
+        "config": {
+         "mcp_servers": {}
+        },
+        "layers": [
+         {
+          "name": {
+           "type": "system",
+           "file": "/etc/codex/config.toml"
+          },
+          "version": "sys-1",
+          "config": {}
+         },
+         {
+          "name": {
+           "type": "user",
+           "file": "/home/u/.codex/config.toml"
+          },
+          "version": "v1",
+          "config": {
+           "mcp_servers": {}
+          }
+         }
+        ]
+       }
+      },
+      {
+       "k": "options.agentEnvironment",
+       "a": [],
+       "r": {}
+      },
+      {
+       "k": "options.sectionTeammates",
+       "a": [
+        "a1"
+       ],
+       "r": null
+      },
+      {
+       "k": "options.mcpProxyFingerprint",
+       "a": [
+        []
+       ],
+       "r": null
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": true
+      },
+      {
+       "k": "workspaceInstructions.promptInstructionsFile",
+       "a": [
+        "/work/mia",
+        [
+         "AGENTS.md"
+        ]
+       ],
+       "r": null
+      },
+      {
+       "k": "mcpShapes.usableMcpServers",
+       "a": [
+        [],
+        {
+         "binDirectories": [],
+         "commandAliases": {}
+        },
+        true,
+        "a1"
+       ],
+       "r": []
+      },
+      {
+       "k": "hooks.reportMcpDrops",
+       "a": [
+        "codex",
+        []
+       ],
+       "r": null
+      },
+      {
+       "k": "workspace.codexSandboxConfig",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        },
+        "/codebot/Shared"
+       ],
+       "r": {
+        "sandbox_workspace_write": {
+         "writable_roots": [
+          "/work/mia",
+          "/codebot/Shared"
+         ],
+         "network_access": true
+        }
+       }
+      },
+      {
+       "k": "workspace.agentWorkingDirectory",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "/work/mia"
+      },
+      {
+       "k": "workspace.workspaceWritableRoots",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        },
+        "/codebot/Shared"
+       ],
+       "r": [
+        "/work/mia",
+        "/codebot/Shared"
+       ]
+      },
+      {
+       "k": "options.asksFirst",
+       "a": [
+        "a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "workspace.codexApprovalPolicy",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        },
+        false
+       ],
+       "r": "on-request"
+      },
+      {
+       "k": "workspace.codexSandboxMode",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "workspace-write"
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "conversation.channelForThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": null
+      },
+      {
+       "k": "homeSkills.userSkillFolderNames",
+       "a": [
+        "/work/mia/.agents/skills"
+       ],
+       "r": []
+      },
+      {
+       "k": "store.get",
+       "a": [
+        "a1"
+       ],
+       "r": {
+        "title": " Builder ",
+        "description": "Builds and fixes the web app. ",
+        "reasoningEffort": "medium",
+        "access": "workspace",
+        "additionalFolders": [],
+        "excludedFolders": [],
+        "sessionSettingResets": [],
+        "id": "a1",
+        "name": "Mia",
+        "provider": "codex",
+        "model": "gpt-5.2",
+        "threadId": "pub-a1",
+        "workspacePath": "/work/mia"
+       }
+      },
+      {
+       "k": "options.workingStyle",
+       "a": [],
+       "r": ""
+      },
+      {
+       "k": "memories.essentialFor",
+       "a": [
+        "a1"
+       ],
+       "r": []
+      },
+      {
+       "k": "options.passwordVaultConnected",
+       "a": [],
+       "r": false
+      },
+      {
+       "k": "options.vaultItems",
+       "a": [
+        "a1"
+       ],
+       "r": {
+        "available": false,
+        "cards": false,
+        "contacts": false
+       }
+      },
+      {
+       "k": "options.computerUseInputRefused",
+       "a": [],
+       "r": false
+      },
+      {
+       "k": "options.responseStyle",
+       "a": [],
+       "r": "classic"
+      },
+      {
+       "k": "options.replyRule",
+       "a": [
+        "a1"
+       ],
+       "r": "I read your replies extremely quickly, between other work, and I am not an expert in most topics, but I usually know some surface information. Long or technical replies cost me time and I end up asking you to say it again simpler. So write what I need to know or do next, in a mix of everyday words and simplified technical English (ASD-STE100), and leave the rest for my next question. When replying, please be absolutely as short as possible, absolutely as concise as possible, absolutely as direct and to the point as possible, and as simple as possible, so that I can just skim over it and be done with it. Give more when I ask for it, or when leaving it out would cause a mistake."
+      },
+      {
+       "k": "options.memoryReview",
+       "a": [],
+       "r": false
+      },
+      {
+       "k": "options.skillRevision",
+       "a": [],
+       "r": false
+      },
+      {
+       "k": "memories.limit",
+       "a": [],
+       "r": 200
+      },
+      {
+       "k": "memories.listFor",
+       "a": [
+        "a1"
+       ],
+       "r": []
+      },
+      {
+       "k": "store.agentDefaults",
+       "a": [],
+       "r": {
+        "allowAutomation": false,
+        "allowNewChat": false,
+        "quickAcknowledgement": false,
+        "planStartAfterMs": 30000,
+        "automationRunsPerHour": 20,
+        "commitCoAuthor": true
+       }
+      },
+      {
+       "k": "developer.context",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": {
+        "platform": "darwin",
+        "browserAllowed": true,
+        "project": null,
+        "folders": [],
+        "excluded": [],
+        "lockLines": [],
+        "automationCommand": "curl -sS -X POST \"$(cat '/codebot/automation/url')/v1/agents/a1/routines/%3CroutineId%3E/run\" -H @'/codebot/automation/headers' -H 'Content-Type: application/json' -d '{\"payload\":\"<what happened>\",\"waitId\":\"<waitId>\"}'",
+        "workspaceSkillPath": "/work/mia/.agents/skills/<name>/SKILL.md"
+       }
+      },
+      {
+       "k": "toolCatalog.visibleDynamicTools",
+       "a": [
+        "codex"
+       ],
+       "r": [
+        {
+         "type": "namespace",
+         "name": "codebot",
+         "description": "CodeBot tools. Search, then call other built-in and browser tools.",
+         "tools": {
+          "$blob": 2
+         }
+        },
+        {
+         "type": "namespace",
+         "name": "codebot_browser",
+         "description": "CodeBot's private, persistent browser. Run the other codebot_browser tools with codebot.tool_call.",
+         "tools": [
+          {
+           "type": "function",
+           "name": "open",
+           "description": "Open an HTTP(S) URL in a new persistent private-browser tab; returns its first snapshot.",
+           "inputSchema": {
+            "type": "object",
+            "properties": {
+             "url": {
+              "type": "string"
+             },
+             "browser": {
+              "type": "string",
+              "const": "chrome"
+             }
+            },
+            "required": [
+             "url"
+            ],
+            "additionalProperties": false
+           }
+          },
+          {
+           "type": "function",
+           "name": "list_tabs",
+           "description": "List browser tabs owned by this agent, including popup openerTabId and blocked-popup feedback. After a sign-in click, check for a new tab, take a fresh snapshot there, and continue the sign-in. When it closes, return to the opener and verify sign-in succeeded.",
+           "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+           }
+          },
+          {
+           "$blob": 3
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "k": "options.mcpProxiedServerIds",
+       "a": [
+        []
+       ],
+       "r": []
+      },
+      {
+       "k": "client.request",
+       "a": [
+        {
+         "$client": "c-codex"
+        },
+        "thread/start",
+        {
+         "$blob": 5
+        }
+       ],
+       "r": {
+        "thread": {
+         "id": "ext-codex-1"
+        }
+       }
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "pub-a1"
+       ],
+       "r": [
+        {
+         "id": "ps-1",
+         "threadId": "pub-a1",
+         "provider": "codex",
+         "externalSessionId": "ext-1",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "inactive",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        }
+       ]
+      },
+      {
+       "k": "workspace.existingAgentFolders",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": []
+      },
+      {
+       "k": "workspace.workspaceExcludedFolders",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": []
+      },
+      {
+       "k": "toolCatalog.visibleDynamicTools",
+       "a": [
+        "codex"
+       ],
+       "r": [
+        {
+         "type": "namespace",
+         "name": "codebot",
+         "description": "CodeBot tools. Search, then call other built-in and browser tools.",
+         "tools": {
+          "$blob": 2
+         }
+        },
+        {
+         "type": "namespace",
+         "name": "codebot_browser",
+         "description": "CodeBot's private, persistent browser. Run the other codebot_browser tools with codebot.tool_call.",
+         "tools": [
+          {
+           "type": "function",
+           "name": "open",
+           "description": "Open an HTTP(S) URL in a new persistent private-browser tab; returns its first snapshot.",
+           "inputSchema": {
+            "type": "object",
+            "properties": {
+             "url": {
+              "type": "string"
+             },
+             "browser": {
+              "type": "string",
+              "const": "chrome"
+             }
+            },
+            "required": [
+             "url"
+            ],
+            "additionalProperties": false
+           }
+          },
+          {
+           "type": "function",
+           "name": "list_tabs",
+           "description": "List browser tabs owned by this agent, including popup openerTabId and blocked-popup feedback. After a sign-in click, check for a new tab, take a fresh snapshot there, and continue the sign-in. When it closes, return to the opener and verify sign-in succeeded.",
+           "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+           }
+          },
+          {
+           "$blob": 3
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "k": "lockLevel.lockEnforced",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": true
+      },
+      {
+       "k": "lockLevel.agentLockLevel",
+       "a": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ],
+       "r": "normal"
+      },
+      {
+       "k": "store.agentDefaults",
+       "a": [],
+       "r": {
+        "allowAutomation": false,
+        "allowNewChat": false,
+        "quickAcknowledgement": false,
+        "planStartAfterMs": 30000,
+        "automationRunsPerHour": 20,
+        "commitCoAuthor": true
+       }
+      },
+      {
+       "k": "store.agentDefaults",
+       "a": [],
+       "r": {
+        "allowAutomation": false,
+        "allowNewChat": false,
+        "quickAcknowledgement": false,
+        "planStartAfterMs": 30000,
+        "automationRunsPerHour": 20,
+        "commitCoAuthor": true
+       }
+      },
+      {
+       "k": "store.agentDefaults",
+       "a": [],
+       "r": {
+        "allowAutomation": false,
+        "allowNewChat": false,
+        "quickAcknowledgement": false,
+        "planStartAfterMs": 30000,
+        "automationRunsPerHour": 20,
+        "commitCoAuthor": true
+       }
+      },
+      {
+       "k": "fs.mkdir",
+       "a": [
+        "/obc-user/provider-toolsets",
+        {
+         "recursive": true,
+         "mode": 448
+        }
+       ],
+       "r": "/obc-user/provider-toolsets"
+      },
+      {
+       "k": "fs.writeFile",
+       "a": [
+        "/obc-user/provider-toolsets/c304b71afff32baed4eeae9eb776cd62b55035066e9b93e2cf2be3b3fa1e5412",
+        "bd5c553c611c2edb08e34d09a278af4f584c9c4783757c19ee87c8631bebc452\n[]",
+        {
+         "mode": 384
+        }
+       ],
+       "r": null
+      },
+      {
+       "k": "conversation.isExecutionThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.database.listProviderSessions",
+       "a": [
+        "pub-a1"
+       ],
+       "r": [
+        {
+         "id": "ps-1",
+         "threadId": "pub-a1",
+         "provider": "codex",
+         "externalSessionId": "ext-1",
+         "model": "m-old",
+         "effort": "medium",
+         "state": "inactive",
+         "createdAt": "2026-03-01T10:00:00.000Z",
+         "updatedAt": "2026-03-01T10:00:00.000Z",
+         "resumeCursor": null
+        }
+       ]
+      },
+      {
+       "k": "conversation.isTaskThread",
+       "a": [
+        "pub-a1"
+       ],
+       "r": false
+      },
+      {
+       "k": "store.list",
+       "a": [],
+       "r": [
+        {
+         "title": " Builder ",
+         "description": "Builds and fixes the web app. ",
+         "reasoningEffort": "medium",
+         "access": "workspace",
+         "additionalFolders": [],
+         "excludedFolders": [],
+         "sessionSettingResets": [],
+         "id": "a1",
+         "name": "Mia",
+         "provider": "codex",
+         "model": "gpt-5.2",
+         "threadId": "pub-a1",
+         "workspacePath": "/work/mia"
+        }
+       ]
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "user",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "author": "assistant",
+         "limit": 1
+        }
+       ],
+       "r": {
+        "messages": [],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.database.readAgentHistory",
+       "a": [
+        "a1",
+        "pub-a1",
+        {
+         "limit": 20
+        }
+       ],
+       "r": {
+        "messages": [],
+        "resetMessageId": null
+       }
+      },
+      {
+       "k": "store.bindProviderSession",
+       "a": [
+        "a1",
+        "codex",
+        "ext-codex-1"
+       ],
+       "r": null
+      },
+      {
+       "k": "conversation.bindThread",
+       "a": [
+        "ext-codex-1",
+        "a1",
+        "pub-a1"
+       ],
+       "r": null
+      },
+      {
+       "k": "conversation.markThreadLoaded",
+       "a": [
+        "ext-codex-1",
+        {
+         "$client": "c-codex"
+        }
+       ],
+       "r": null
+      },
+      {
+       "k": "conversation.ensureSnapshot",
+       "a": [
+        "a1",
+        "pub-a1"
+       ],
+       "r": {
+        "agentId": "a1",
+        "threadId": "pub-a1",
+        "activeTurnId": null,
+        "revision": 1,
+        "messages": []
+       }
+      },
+      {
+       "k": "client.nameThread",
+       "a": [
+        {
+         "$client": "c-codex"
+        },
+        "ext-codex-1",
+        "CodeBot · Mia"
+       ],
+       "r": null
+      },
+      {
+       "k": "fs.readFile",
+       "a": [
+        "/obc-user/provider-archive-retries.json",
+        "utf8"
+       ],
+       "e": "{\"kind\":\"Error\",\"message\":\"ENOENT: no such file or directory, open '/obc-user/provider-archive-retries.json'\",\"code\":\"ENOENT\"}"
+      },
+      {
+       "k": "client.archiveThread",
+       "a": [
+        {
+         "$client": "c-codex"
+        },
+        "ext-1"
+       ],
+       "r": null
+      }
+     ]
+    },
+    {
+     "op": "consumePendingHandoff",
+     "in": {
+      "threadId": "ext-codex-1"
+     },
+     "result": null,
+     "calls": []
+    }
+   ]
+  },
+  {
    "name": "read-and-save-work-steps",
    "config": {
     "serverHost": false,

@@ -52,7 +52,9 @@ fn tool_arguments_match_the_typescript() {
                 .map(|args| Some(json!({ "tool": tool, "args": args.to_json().unwrap_or(Value::Null) }))),
         );
         for (what, got, want) in [("repair", &repaired, &call["repair"]), ("parse", &parsed, &call["parse"])] {
-            if got.to_string() != want.to_string() {
+            // As JSON text: key order counts (`Value` equality ignores it).
+            let (got_text, want_text) = (got.to_string(), want.to_string());
+            if got_text != want_text {
                 failures.push(format!(
                     "#{index} {tool} {what}\n  args: {}\n  want: {}\n  got:  {}",
                     short(&call["args"]),
@@ -73,7 +75,9 @@ fn script_steps_match_the_typescript() {
     let mut failures = Vec::new();
     for (index, step) in steps.iter().enumerate() {
         let got = outcome(parse_browser_step(&Js::from_json(&step["step"])).map(|value| value.to_json()));
-        if got.to_string() != step["parse"].to_string() {
+        // As JSON text: key order counts (`Value` equality ignores it).
+        let (got_text, want_text) = (got.to_string(), step["parse"].to_string());
+        if got_text != want_text {
             failures.push(format!(
                 "#{index}\n  step: {}\n  want: {}\n  got:  {}",
                 short(&step["step"]),

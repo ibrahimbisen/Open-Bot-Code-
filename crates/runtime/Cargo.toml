@@ -38,6 +38,9 @@ codebot-db = { path = "../db", optional = true }
 # VE: the agents' Velm tools (`velm_*`) in the catalog and the network tool router (`tools::net::velm`). Without `host`:
 # the core installs the locator that finds velmd for the whole process.
 codebot-velm-tools = { path = "../velm-tools" }
+# RT-NET2: `Date.parse` as V8 does it (`codebot_workflows::jsdate`, with the zone rules of `zone`) for the `Retry-After`
+# dates of the account service (QA-RT bug #8). The workflows crate depends on no other codebot crate.
+codebot-workflows = { path = "../workflows" }
 # RT-B: the async services (compaction runner, usage gate runner, waits)
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
 tokio-util = "0.7"

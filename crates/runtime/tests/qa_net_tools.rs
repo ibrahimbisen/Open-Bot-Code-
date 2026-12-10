@@ -18,16 +18,16 @@ const SOLID: &[(&str, Option<f64>)] = &[
     ("Wed, 9 Dec 2026 10:02:00 GMT", Some(120.0)),
     ("Wed, 09 Dec 2026 09:59:00 GMT", None),
     ("2026-12-09T10:02:00.000Z", Some(120.0)),
+    ("2026-12-09T10:02:00Z", Some(120.0)),
 ];
 
-/// HTTP-date spellings V8's `Date.parse` reads and the port does not (RFC 9110 asks recipients to accept the obsolete
-/// RFC 850 form too). QA bug #8.
+/// HTTP-date spellings V8's `Date.parse` reads (RFC 9110 asks recipients to accept the obsolete RFC 850 form too).
+/// QA bug #8, fixed: the port reads dates with `codebot_workflows::jsdate` (see also `tests/retry_after.rs`).
 const OTHER_DATE_FORMS: &[(&str, Option<f64>)] = &[
     ("Wed, 09 Dec 2026 10:02:00 UTC", Some(120.0)),
     ("Wed, 09 Dec 2026 11:02:00 +0100", Some(120.0)),
     ("Wednesday, 09-Dec-26 10:02:00 GMT", Some(120.0)),
     ("wed, 09 dec 2026 10:02:00 gmt", Some(120.0)),
-    ("2026-12-09T10:02:00Z", Some(120.0)),
     ("2026-12-09T11:02:00+01:00", Some(120.0)),
 ];
 
@@ -41,7 +41,6 @@ fn qa_retry_after_matches_v8_for_seconds_and_imf_dates() {
 }
 
 #[test]
-#[ignore = "QA bug #8"]
 fn qa_bug_8_retry_after_other_date_forms() {
     let failures: Vec<String> = OTHER_DATE_FORMS
         .iter()

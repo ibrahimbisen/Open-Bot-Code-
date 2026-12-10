@@ -7,8 +7,9 @@
 
 use super::feedback::{AgentFeedback, Feedback, SendResult, SimilarIssue, WithdrawResult};
 use super::{BoxFuture, source_text};
-use crate::routine_timer::parse_iso;
 use crate::tools::ToolError;
+use codebot_workflows::jsdate;
+use codebot_workflows::zone::Zone;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -113,38 +114,33 @@ pub trait AuthTransport: Send + Sync {
     fn now_ms(&self) -> f64;
 }
 
-/// `parseRetryAfterSeconds(value)`: whole seconds, or an HTTP date (`Date.parse`) still in the future.
+/// `parseRetryAfterSeconds(value)`: whole seconds, or a date (`Date.parse`, any form V8 reads: IMF-fixdate, RFC 850,
+/// asctime, ISO 8601, other zones and letter cases) still in the future. A date that names no zone is local time in the
+/// zone of this computer, as in the app's main process.
 pub fn parse_retry_after_seconds(value: Option<&str>, now_ms: f64) -> Option<f64> {
+    retry_after_seconds(value, now_ms, jsdate::parse_local)
+}
+
+/// [`parse_retry_after_seconds`] with local time in `zone`.
+pub fn parse_retry_after_seconds_in(value: Option<&str>, now_ms: f64, zone: &Zone) -> Option<f64> {
+    retry_after_seconds(value, now_ms, |text| jsdate::parse_in(text, zone))
+}
+
+fn retry_after_seconds(
+    value: Option<&str>,
+    now_ms: f64,
+    date_parse: impl FnOnce(&str) -> Option<i64>,
+) -> Option<f64> {
+    // `value.trim()`, then `/^\d+$/u` (ASCII digits only) and `Number.parseInt(trimmed, 10)`.
     let trimmed = crate::js_text::js_trim(value?);
     if !trimmed.is_empty() && trimmed.bytes().all(|b| b.is_ascii_digit()) {
         let seconds: f64 = trimmed.parse().ok()?;
         return (seconds > 0.0).then_some(seconds);
     }
-    let retry_at = http_date_ms(trimmed).unwrap_or_else(|| parse_iso(trimmed));
-    if !retry_at.is_finite() {
-        return None;
-    }
+    // `Date.parse(trimmed)`: `None` is NaN.
+    let retry_at = date_parse(trimmed)? as f64;
     let seconds = ((retry_at - now_ms) / 1000.0).ceil();
     (seconds > 0.0).then_some(seconds)
-}
-
-/// The IMF-fixdate form of an HTTP date (`Sun, 06 Nov 1994 08:49:37 GMT`), the form `Retry-After` uses.
-fn http_date_ms(text: &str) -> Option<f64> {
-    let parts: Vec<&str> = text.split(' ').collect();
-    let [weekday, day, month, year, time, "GMT"] = parts.as_slice() else {
-        return None;
-    };
-    if !weekday.ends_with(',') {
-        return None;
-    }
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    let month = MONTHS.iter().position(|m| m == month)? + 1;
-    let (day, year): (u32, u32) = (day.parse().ok()?, year.parse().ok()?);
-    let iso = format!("{year:04}-{month:02}-{day:02}T{time}Z");
-    let ms = parse_iso(&iso);
-    ms.is_finite().then_some(ms)
 }
 
 /// `feedbackSender(auth)`.
@@ -321,7 +317,7 @@ mod tests {
 
     #[test]
     fn retry_after_reads_seconds_and_dates() {
-        let now = parse_iso("1994-11-06T08:49:00.000Z");
+        let now = jsdate::parse_in("1994-11-06T08:49:00.000Z", &Zone::utc()).unwrap() as f64;
         assert_eq!(parse_retry_after_seconds(Some(" 30 "), now), Some(30.0));
         assert_eq!(parse_retry_after_seconds(Some("0"), now), None);
         assert_eq!(parse_retry_after_seconds(None, now), None);

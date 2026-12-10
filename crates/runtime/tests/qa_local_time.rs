@@ -173,8 +173,14 @@ fn qa_bug_9_narrow_date_parsers_never_give_a_wrong_value() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// QA bug #9 (as it is today): two kinds of difference, both in `turn_lifecycle::util`. `parse_iso` scales a fraction of
+/// more than three digits wrongly; `parse_iso` and `parse_any_iso` give a time for dates that V8 refuses (NaN):
+/// `24:00:00.001`, `23:59:60`, month 13, offset `+24:00`. `routine_timer::parse_iso` gives no wrong value.
 #[test]
-fn qa_bug_9_today_only_the_fraction_digits_differ() {
+fn qa_bug_9_today_fractions_and_invalid_dates_differ() {
     let failures = narrow_parse_mismatches();
-    assert!(failures.iter().all(|f| f.starts_with("turn_lifecycle::util::parse_iso(") && f.contains('.')), "{}", failures.join("\n"));
+    let fraction = |f: &str| f.starts_with("turn_lifecycle::util::parse_iso(\"2026-12-09T10:00:00.");
+    let refused_by_v8 = |f: &str| f.starts_with("turn_lifecycle::util::") && f.ends_with("V8 Date.parse = None");
+    assert!(failures.iter().all(|f| fraction(f) || refused_by_v8(f)), "{}", failures.join("\n"));
+    assert_eq!(failures.iter().filter(|f| fraction(f)).count(), 3, "{}", failures.join("\n"));
 }

@@ -3,9 +3,10 @@
 //!
 //! The TypeScript `#retryBusySession` (src/backend/agent/drain-scheduler.ts) waits
 //! `Math.min(15_000 * 2 ** (refusals - 1), 120_000)` ms: float math, so the wait stays 2 minutes however many refusals
-//! there were. The port computes `(15_000 * 2_i64.pow(refusals - 1)).min(120_000)` in i64. From the 51st refusal in a
-//! row (about 1.6 hours of a busy session: 15 s, 30 s, 60 s, then 2 minutes each) the product no longer fits: a debug
-//! build panics, a release build wraps to a negative or zero delay, so the retries stop waiting and spin.
+//! there were. The port computed `(15_000 * 2_i64.pow(refusals - 1)).min(120_000)` in i64. From the 51st refusal in a
+//! row (about 1.6 hours of a busy session: 15 s, 30 s, 60 s, then 2 minutes each) the product no longer fit: a debug
+//! build panicked, a release build wrapped to a negative or zero delay, so the retries stopped waiting and spun
+//! (QA bug #7, fixed: the wait is capped with checked maths).
 //!
 //! The test drives the real `DrainScheduler` with the recorded TypeScript run of `session-busy-retries`
 //! (`tests/fixtures/start-delivery.json`): every retry of the lane gets the answers the TypeScript dependencies gave
@@ -103,16 +104,17 @@ fn qa_busy_session_backoff_for_the_first_fifty_refusals() {
     assert_eq!(delays, want);
 }
 
-/// QA bug #7: from the 51st refusal in a row the wait overflows i64 (panic in debug, wrap in release).
+/// QA bug #7 (fixed by REV-RT): from the 51st refusal in a row the wait overflowed i64 (panic in debug, wrap in
+/// release). `busy_retry_delay_ms` now caps it like the TS float maths.
 #[test]
-#[ignore = "QA bug #7"]
 fn qa_bug_7_busy_session_backoff_stays_two_minutes_after_fifty_refusals() {
     let delays = std::panic::catch_unwind(|| busy_delays(70)).unwrap_or_else(|_| panic!("the scheduler panicked (i64 overflow of the busy wait)"));
     let want: Vec<i64> = (1..=70).map(ts_delay).collect();
     assert_eq!(delays, want);
 }
 
-/// The release-build arithmetic of the busy wait, for the bug report: what the sidecar would ask the timer for.
+/// The release-build arithmetic of the old busy wait, for the bug report: what the sidecar asked the timer for before
+/// the fix (plain i64 maths). It no longer runs in the scheduler; kept as the record of why the wait is capped.
 #[test]
 fn qa_bug_7_release_arithmetic_of_the_busy_wait() {
     let wrapped = |refusals: u32| 15_000_i64.wrapping_mul(2_i64.wrapping_pow(refusals - 1)).min(120_000);

@@ -75,6 +75,17 @@ pub(super) struct SessionRetry {
     pub resume_timeouts: Vec<(String, u32)>,
 }
 
+/// The wait before the next start of a busy provider session, after `refusals` refusals in a row (1 or more):
+/// `Math.min(PROVIDER_SESSION_BUSY_RETRY_MS * 2 ** (refusals - 1), PROVIDER_SESSION_BUSY_RETRY_MAX_MS)`. The TS maths is
+/// in floats, where a large power is a large number or `Infinity` and the minimum is the cap, so the wait is 15 s, 30 s,
+/// 60 s, then 2 minutes for ever. In integers the product leaves i64 from the 51st refusal; it is the cap here.
+fn busy_retry_delay_ms(refusals: u32) -> i64 {
+    2_i64
+        .checked_pow(refusals.saturating_sub(1))
+        .and_then(|factor| PROVIDER_SESSION_BUSY_RETRY_MS.checked_mul(factor))
+        .map_or(PROVIDER_SESSION_BUSY_RETRY_MAX_MS, |delay| delay.min(PROVIDER_SESSION_BUSY_RETRY_MAX_MS))
+}
+
 /// A start error, the JSON of the TS error.
 struct StartError(Value);
 
@@ -1191,9 +1202,10 @@ impl Ctx<'_> {
             return Ok(());
         }
         entry.waiting = true;
-        entry.refusals += 1;
+        // A JS number counts on far past any real run; the wait is the cap long before `u32::MAX`.
+        entry.refusals = entry.refusals.saturating_add(1);
         let generation = entry.generation;
-        let delay = (PROVIDER_SESSION_BUSY_RETRY_MS * 2_i64.pow(entry.refusals - 1)).min(PROVIDER_SESSION_BUSY_RETRY_MAX_MS);
+        let delay = busy_retry_delay_ms(entry.refusals);
         // `Effect.forkDetach(retry.pipe(Effect.delay(delay)))`: the sleep starts when the lane's fiber has ended
         self.state.forks.push((delay, Timer::BusyRetry { agent_id: agent_id.to_string(), generation }));
         Ok(())
@@ -1364,4 +1376,55 @@ struct TurnParams {
     complete_input: Value,
     execution_text: Option<String>,
     prompt: Prompt,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Ctx, DrainState};
+    use super::*;
+    use crate::turn_lifecycle::{PortResult, TurnPorts};
+
+    /// `Math.min(15_000 * 2 ** (refusals - 1), 120_000)` in JS numbers (f64; `2 ** 1100` is `Infinity`).
+    fn js_delay(refusals: u32) -> f64 {
+        (15_000.0 * 2f64.powf(f64::from(refusals) - 1.0)).min(120_000.0)
+    }
+
+    #[test]
+    fn busy_wait_is_the_js_float_maths_for_every_count() {
+        let counts = (1..=2_000).chain([4_095, 4_096, u32::MAX / 2, u32::MAX - 1, u32::MAX]);
+        for refusals in counts {
+            assert_eq!(busy_retry_delay_ms(refusals) as f64, js_delay(refusals), "{refusals} refusals");
+        }
+        assert_eq!([1, 2, 3, 4, 5].map(busy_retry_delay_ms), [15_000, 30_000, 60_000, 120_000, 120_000]);
+        // Around the old overflow (2^50 * 15 000 > i64::MAX) and the end of `checked_pow` (2^63).
+        for refusals in [50, 51, 52, 63, 64, 65] {
+            assert_eq!(busy_retry_delay_ms(refusals), 120_000, "{refusals} refusals");
+        }
+    }
+
+    struct NoPorts;
+    impl TurnPorts for NoPorts {
+        fn call(&mut self, name: &str, _args: &[Value]) -> PortResult {
+            panic!("no port call expected, got {name}")
+        }
+        fn put_snapshot(&mut self, _agent_id: &str, _thread_id: &str, _snapshot: &Value) {}
+    }
+
+    /// The refusal count stops at `u32::MAX` (a JS number keeps counting) and every wait there is still 2 minutes, never 0.
+    #[test]
+    fn refusal_count_saturates_and_the_wait_stays_two_minutes() {
+        let mut state = DrainState::default();
+        state.busy_retries.insert("a1".into(), SessionRetry { generation: 1, refusals: u32::MAX - 1, ..SessionRetry::default() });
+        let mut ports = NoPorts;
+        let mut ctx = Ctx { state: &mut state, ports: &mut ports, failure: None };
+        for _ in 0..3 {
+            ctx.retry_busy_session("a1").unwrap();
+            // A second refusal while a retry waits changes nothing (`entry.waiting`).
+            ctx.retry_busy_session("a1").unwrap();
+            ctx.state.busy_retries.get_mut("a1").unwrap().waiting = false;
+        }
+        assert_eq!(ctx.state.busy_retries["a1"].refusals, u32::MAX);
+        let delays: Vec<i64> = ctx.state.forks.iter().map(|(delay, _)| *delay).collect();
+        assert_eq!(delays, [120_000, 120_000, 120_000]);
+    }
 }

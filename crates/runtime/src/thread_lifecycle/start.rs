@@ -2,7 +2,7 @@
 //! preparation of a new session and its cleanup), `startRoutineThread`, `closeRoutineThread`, `addRoutineDigest`,
 //! `resumeThread`, `requestWithArchivedThreadRecovery`, `loadSessionForCompaction` and the tool checks of an existing
 //! session (`#hasCurrentSessionTools`, `hasCurrentTools`, the tool manifests).
-use super::ctx::{Client, Res, arr, as_failure, effect, error_of, failure, get_record, get_string, gs, is_defect, missing_file, resolve_client, same_client, sync, text_of, truthy};
+use super::ctx::{Client, Res, arr, as_failure, effect, error_of, failure, get_record, get_string, gs, is_defect, missing_file, same_client, sync, text_of, truthy};
 use super::decode::{decode_record_response, decode_thread_response, decode_turn_response};
 use super::handoff_history::{append_routine_digest, read_handoff_history, render_routine_handoff};
 use super::params::{session_name, session_name_prefix};
