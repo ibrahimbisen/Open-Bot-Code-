@@ -131,7 +131,7 @@ impl InstanceTransferChannels {
             Arc::clone(running.entry(key.clone()).or_insert_with(|| Arc::new(OnceCell::new())))
         };
         let servers = self.services().servers();
-        let result = cell.get_or_init(|| crate::remote_chunks::upload_in_parts(servers.as_ref(), server_id, path)).await.clone();
+        let result = cell.get_or_init(|| crate::remote_chunks::upload_in_parts_with_progress(servers.as_ref(), server_id, path, self.service.upload_progress(server_id))).await.clone();
         let mut running = self.running_copies.lock().unwrap_or_else(PoisonError::into_inner);
         if running.get(&key).is_some_and(|current| Arc::ptr_eq(current, &cell)) {
             running.remove(&key);

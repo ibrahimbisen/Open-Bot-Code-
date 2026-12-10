@@ -98,12 +98,16 @@ pub struct InstanceTransferOptions {
     pub app_version: String,
 }
 
+/// `reportUploadProgress({ serverId, sent, total })` (`instance-transfer:upload-progress`).
+pub type ReportUploadProgress = std::sync::Arc<dyn Fn(Value) + Send + Sync>;
+
 pub struct InstanceTransfer {
     options: InstanceTransferOptions,
     staged: std::sync::Arc<Mutex<HashMap<String, Staged>>>,
     extras: TransferExtras,
     parts: TransferParts,
     upload_ttl: std::time::Duration,
+    upload_progress: Option<ReportUploadProgress>,
 }
 
 /// `PreparedExport`: the zip entries and the warnings; `write` makes the file.
@@ -196,6 +200,7 @@ impl InstanceTransfer {
             extras: TransferExtras::default(),
             parts: TransferParts::default(),
             upload_ttl: crate::ttl::UPLOAD_TTL,
+            upload_progress: None,
         }
     }
 
@@ -209,6 +214,18 @@ impl InstanceTransfer {
     pub fn with_parts(mut self, parts: TransferParts) -> Self {
         self.parts = parts;
         self
+    }
+
+    /// Where the progress of an upload in parts goes: the payload of `instance-transfer:upload-progress`.
+    pub fn with_upload_progress(mut self, report: ReportUploadProgress) -> Self {
+        self.upload_progress = Some(report);
+        self
+    }
+
+    pub(crate) fn upload_progress(&self, server_id: &str) -> Option<crate::remote_chunks::UploadProgress> {
+        let report = std::sync::Arc::clone(self.upload_progress.as_ref()?);
+        let server_id = server_id.to_owned();
+        Some(std::sync::Arc::new(move |sent, total| report(json!({ "serverId": server_id, "sent": sent, "total": total }))))
     }
 
     /// The time that an uploaded (temporary) file stays staged; `UPLOAD_TTL_MS` unless a test shortens it.

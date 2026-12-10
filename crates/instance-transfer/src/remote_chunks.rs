@@ -3,7 +3,8 @@
 //! to 3 times (1, 2 and 4 seconds apart) unless the server refused it; the whole file has its SHA-256 as well.
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use codebot_app_catalog::agent_text::text;
 use codebot_app_catalog::error::{ChannelError, Outcome};
@@ -148,8 +149,61 @@ fn read_at(path: &Path, position: u64, length: u64) -> std::io::Result<Vec<u8>> 
     Ok(bytes)
 }
 
+/// `onProgress(sent, total)` of `uploadTransferInParts`.
+pub type UploadProgress = Arc<dyn Fn(u64, u64) + Send + Sync>;
+
+/// `PROGRESS_INTERVAL_MS`.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(200);
+
+struct ReporterState {
+    reported: Option<u64>,
+    reported_at: Option<Instant>,
+}
+
+/// `progressReporter(size, report)`: a count is reported when it is above the last one reported and 200 ms have
+/// passed since that report (`force` skips the wait); the count is capped at the size.
+#[derive(Clone)]
+struct ProgressReporter {
+    size: u64,
+    report: Option<UploadProgress>,
+    state: Arc<Mutex<ReporterState>>,
+}
+
+impl ProgressReporter {
+    fn new(size: u64, report: Option<UploadProgress>) -> Self {
+        Self { size, report, state: Arc::new(Mutex::new(ReporterState { reported: None, reported_at: None })) }
+    }
+
+    fn call(&self, sent: u64, force: bool) {
+        let Some(report) = &self.report else { return };
+        {
+            let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            if state.reported.is_some_and(|last| sent <= last) {
+                return;
+            }
+            let now = Instant::now();
+            if !force && state.reported_at.is_some_and(|at| now.duration_since(at) < PROGRESS_INTERVAL) {
+                return;
+            }
+            state.reported = Some(sent);
+            state.reported_at = Some(now);
+        }
+        report(sent.min(self.size), self.size);
+    }
+}
+
 /// `uploadTransferInParts(remote, serverId, path)`: the preview of the staged file.
 pub async fn upload_in_parts(servers: &dyn RemoteServers, server_id: &str, path: &Path) -> Outcome<Value> {
+    upload_in_parts_with_progress(servers, server_id, path, None).await
+}
+
+/// `uploadTransferInParts(remote, serverId, path, onProgress)`.
+pub async fn upload_in_parts_with_progress(
+    servers: &dyn RemoteServers,
+    server_id: &str,
+    path: &Path,
+    on_progress: Option<UploadProgress>,
+) -> Outcome<Value> {
     let info = std::fs::metadata(path).map_err(|error| plain(error.to_string()))?;
     if !info.is_file() || info.len() == 0 {
         return Err(plain(text("error.import.chooseZip")));
@@ -169,6 +223,10 @@ pub async fn upload_in_parts(servers: &dyn RemoteServers, server_id: &str, path:
     let upload_id = upload["uploadId"].as_str().unwrap_or_default().to_owned();
     let chunk = upload["chunkBytes"].as_u64().unwrap_or(CHUNK_BYTES);
     let received: Vec<u64> = upload["received"].as_array().into_iter().flatten().filter_map(Value::as_u64).collect();
+    let report = ProgressReporter::new(size, on_progress);
+    let part_length = |index: u64| chunk.min(size - index * chunk);
+    let mut done: u64 = received.iter().filter(|index| **index * chunk < size).map(|index| part_length(*index)).sum();
+    report.call(done, true);
     let mut index = 0u64;
     while index * chunk < size {
         if !received.contains(&index) {
@@ -179,10 +237,16 @@ pub async fn upload_in_parts(servers: &dyn RemoteServers, server_id: &str, path:
             })
             .await?;
             let part = json!({ "uploadId": upload_id, "index": index, "sha256": sha256_hex(&bytes) });
+            let before = done;
+            let length = bytes.len() as u64;
             retry_part(|| async {
-                servers.send_instance_transfer_part(server_id, part.clone(), bytes.clone(), None).await.map_err(service)
+                let part_report = report.clone();
+                let on_part: Box<dyn Fn(u64) + Send + Sync> = Box::new(move |sent| part_report.call(before + sent.min(length), false));
+                servers.send_instance_transfer_part(server_id, part.clone(), bytes.clone(), Some(on_part)).await.map_err(service)
             })
             .await?;
+            done += length;
+            report.call(done, true);
         }
         index += 1;
     }

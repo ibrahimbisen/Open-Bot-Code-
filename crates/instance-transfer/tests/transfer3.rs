@@ -918,7 +918,7 @@ impl RemoteServers for Parts {
             _ => Value::Null,
         })
     }
-    async fn send_instance_transfer_part(&self, _: &str, part: Value, bytes: Vec<u8>, _: Option<Box<dyn Fn(u64) + Send + Sync>>) -> Result<(), ServiceError> {
+    async fn send_instance_transfer_part(&self, _: &str, part: Value, bytes: Vec<u8>, on_progress: Option<Box<dyn Fn(u64) + Send + Sync>>) -> Result<(), ServiceError> {
         let mut tries = self.tries.lock().unwrap();
         *tries += 1;
         if self.refuse {
@@ -929,6 +929,10 @@ impl RemoteServers for Parts {
                 Some(reference) => ServiceError::with_reference("again", reference),
                 None => ServiceError::new("again"),
             });
+        }
+        if let Some(report) = on_progress {
+            report(bytes.len() as u64 / 2);
+            report(bytes.len() as u64);
         }
         self.sent.lock().unwrap().push((part["index"].as_u64().unwrap(), part["sha256"].as_str().unwrap().to_owned(), bytes.len()));
         Ok(())
@@ -966,6 +970,23 @@ async fn an_upload_in_parts_skips_what_the_host_has_and_retries_what_fails() {
     let broken = Parts { fail_sends: 99, ..Parts::default() };
     assert_eq!(upload_in_parts(&broken, "s", &file).await.unwrap_err().message, "again");
     assert_eq!(*broken.tries.lock().unwrap(), 4);
+}
+
+/// `progressReporter`: the start (what the host has) and the end of each part are always reported; the counts that
+/// come within 200 ms of the last report are dropped; the payload is `{ serverId, sent, total }` (the event
+/// `instance-transfer:upload-progress`).
+#[tokio::test]
+async fn an_upload_in_parts_reports_progress_like_ts() {
+    use codebot_instance_transfer::remote_chunks::upload_in_parts_with_progress;
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("t.zip");
+    std::fs::write(&file, b"0123456789").unwrap();
+    let remote = Parts { received: vec![1], ..Parts::default() };
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = std::sync::Arc::clone(&seen);
+    let report: codebot_instance_transfer::remote_chunks::UploadProgress = std::sync::Arc::new(move |sent, total| sink.lock().unwrap().push((sent, total)));
+    upload_in_parts_with_progress(&remote, "s", &file, Some(report)).await.unwrap();
+    assert_eq!(*seen.lock().unwrap(), vec![(4, 10), (8, 10), (10, 10)]);
 }
 
 #[tokio::test]

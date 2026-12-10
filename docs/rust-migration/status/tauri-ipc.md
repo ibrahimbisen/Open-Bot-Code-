@@ -287,12 +287,12 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 1002 |
+| TAURI | 1003 |
 | TAURI-FLAG | 0 |
-| PORT | 1 |
+| PORT | 0 |
 | SHELL-FEAT | 0 |
 
-Coverage: 1002 of 1003 channels in scope (99.9%) are TAURI. With TAURI-FLAG: 1002 (99.9%).
+Coverage: 1003 of 1003 channels in scope (100.0%) are TAURI. With TAURI-FLAG: 1003 (100.0%).
 
 Local server only: 99 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
@@ -361,7 +361,7 @@ Local server only: 99 of the TAURI rows are scoped requests of the core that no 
 | `mcpServers` | REV-BD | 19 | 0 | 19 | `main/ipc/mcp-server-handlers.ts` | db (`mcp.*`) + runtime (MCP router) | parts | 19 | 0 | 0 | 0 |  | all 19 channels are TAURI; the access store is Rust (REV-BD) |
 | `storage` | CORE3-B | 12 | 0 | 9 | `main/ipc/storage-handlers.ts` | os (machine) + core | parts | 12 | 0 | 0 | 0 |  | done: machine readings (shell); `channels/storage.rs`: disk, open location, removable runtimes; the storage scanner (`storage-usage.ts`), library folders and `open-file` are TS |
 | `agentImport` | CATALOG | 9 | 0 | 6 | `main/ipc/agent-import-handlers.ts` | core | none | 9 | 0 | 0 | 0 |  | `agent-import-service.ts`, Hermes import |
-| `instanceTransfer` | AUTH-B | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 7 | 0 | 1 | 0 | 6 | `instance-transfer-service.ts` |
+| `instanceTransfer` | AUTH-B | 7 | 1 | 6 | `main/ipc/instance-transfer-handlers.ts` | core | none | 8 | 0 | 0 | 0 | 6 | `instance-transfer-service.ts` |
 | `plugins` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/plugin-handlers.ts` | shell (deep links) | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: deep links |
 | `marketplace` | SHELL-FEAT | 1 | 1 | 0 | `main/ipc/marketplace-link-handlers.ts` | shell (deep links) | - | 2 | 0 | 0 | 0 |  | SHELL-FEAT: deep links |
 | `host` | SRV2 | 21 | 1 | 0 | `main/ipc/team-handlers.ts` | team (`TeamHost`) | parts | 22 | 0 | 0 | 0 |  | `host-service.ts` |
@@ -1308,7 +1308,7 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `instance-transfer:apply` | request | `instanceTransfer.apply` | yes | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` (local server only) | TAURI |
 | `instance-transfer:discard` | request | `instanceTransfer.discard` | yes | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` (local server only) | TAURI |
 | `instance-transfer:copy` | request | `instanceTransfer.copy` | yes | `main/ipc/instance-transfer-handlers.ts` | core `channels/instance_transfer.rs` (local server only) | TAURI |
-| `instance-transfer:upload-progress` | event | `instanceTransfer.uploadProgress` |  | `main/renderer-forwarders.ts` | - (target: core) | PORT |
+| `instance-transfer:upload-progress` | event | `instanceTransfer.uploadProgress` |  | `main/renderer-forwarders.ts` | core event | TAURI |
 | `plugins:take-pending-listing` | request | `plugins.takePendingListing` |  | `main/ipc/plugin-handlers.ts` | shell `features/` | TAURI (deep links) |
 | `plugins:open-listing` | event | `plugins.openListing` |  | `main/index.ts` | shell event | TAURI (deep links) |
 | `marketplace:take-pending-listing` | request | `marketplace.takePendingListing` |  | `main/ipc/marketplace-link-handlers.ts` | shell `features/` | TAURI (deep links) |
