@@ -1,9 +1,9 @@
-//! `providerDetection` (`IPC_ENDPOINTS.providerDetection`), owner CLIENT. Electron:
+//! `providerDetection` (`IPC_ENDPOINTS.providerDetection`), owners CLIENT (settings) and CLIENT-B (scans). Electron:
 //! `src/main/ipc/provider-detection-handlers.ts`.
 //!
-//! Ported: `get-settings` and `set-settings` (the store `provider-detection-settings-store.ts` and the parser
-//! `parseProviderDetectionSettings` of `provider-detection-inputs.ts`), local and remote. Not ported yet:
-//! `scan-model-servers`, `scan-agents`, `discover-models` (they need the model server probe and `scanAcpAgents`).
+//! All five channels, local and remote: `get-settings` and `set-settings` (the store
+//! `provider-detection-settings-store.ts` and the parser `parseProviderDetectionSettings`), and `scan-model-servers`,
+//! `scan-agents`, `discover-models` (`ProviderDiscovery` of `provider-detection.ts`, in `scan`).
 //!
 //! One difference: Electron stops at start when the settings file cannot be read (not missing, not bad JSON). Here
 //! the settings are read on first use, and such a file makes them read-only, as a file with bad JSON does.
@@ -21,8 +21,20 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 pub const GROUP: Group = Group {
     name: "providerDetection",
-    requests: &["provider-detection:get-settings", "provider-detection:set-settings"],
-    remote: &["provider-detection:get-settings", "provider-detection:set-settings"],
+    requests: &[
+        "provider-detection:scan-model-servers",
+        "provider-detection:scan-agents",
+        "provider-detection:discover-models",
+        "provider-detection:get-settings",
+        "provider-detection:set-settings",
+    ],
+    remote: &[
+        "provider-detection:scan-model-servers",
+        "provider-detection:scan-agents",
+        "provider-detection:discover-models",
+        "provider-detection:get-settings",
+        "provider-detection:set-settings",
+    ],
     events: &[],
     register,
 };
@@ -33,6 +45,11 @@ pub const SETTINGS_FILE: &str = "codebot-provider-detection-v1.json";
 pub const CAPABILITY: &str = "provider-detection-v1";
 pub const ROUTE_SETTINGS: &str = "/v1/admin/provider-detection/settings";
 pub const ROUTE_UPDATE_SETTINGS: &str = "/v1/admin/provider-detection/settings/update";
+pub const ROUTE_SCAN_MODEL_SERVERS: &str = "/v1/admin/provider-detection/scan-model-servers";
+pub const ROUTE_SCAN_AGENTS: &str = "/v1/admin/provider-detection/scan-agents";
+pub const ROUTE_DISCOVER_MODELS: &str = "/v1/admin/provider-detection/discover-models";
+
+pub mod scan;
 
 /// `PROVIDER_DETECTION_LIMITS`.
 const LIMIT_ENTRIES: usize = 16;
@@ -233,15 +250,159 @@ impl Store {
 }
 
 async fn remote(context: &Context, server: &str, route: &str, body: Value) -> Result<Value, RpcError> {
+    remote_decoded(context, server, route, body, decode_settings).await
+}
+
+async fn remote_decoded(
+    context: &Context,
+    server: &str,
+    route: &str,
+    body: Value,
+    decode: fn(&Value) -> Result<Value, String>,
+) -> Result<Value, RpcError> {
     let servers = context.services.servers();
     if !servers.supports_capability(server, CAPABILITY).await {
         return Err(plain(text::UNSUPPORTED));
     }
-    servers.request_decoded(server, route, RemoteRequestInit::post(body), decode_settings).await.map_err(RpcError::from)
+    servers.request_decoded(server, route, RemoteRequestInit::post(body), decode).await.map_err(RpcError::from)
+}
+
+/// `isDetectedModel`.
+fn is_detected_model(value: &Value) -> bool {
+    use codebot_provider_admin::custom::{is_context_window, is_inputs, is_max_output, is_model_efforts};
+    let Some(model) = value.as_object() else { return false };
+    let id = model.get("id").and_then(Value::as_str).unwrap_or_default();
+    let present = |key: &str| model.get(key).is_some();
+    !id.is_empty()
+        && utf16_len(id) <= 128
+        && model.get("inputs").is_none_or(is_inputs)
+        && model.get("contextWindow").is_none_or(is_context_window)
+        && model.get("maxOutput").is_none_or(|value| present("contextWindow") && is_max_output(value))
+        && model.get("reasoningEfforts").is_none_or(is_model_efforts)
+}
+
+fn is_detected_models(value: Option<&Value>) -> bool {
+    value.and_then(Value::as_array).is_some_and(|models| models.len() <= 256 && models.iter().all(is_detected_model))
+}
+
+fn bounded(value: Option<&Value>, limit: usize) -> bool {
+    value.and_then(Value::as_str).is_some_and(|text| utf16_len(text) <= limit)
+}
+
+/// `decodeDetectedModelServers`.
+fn decode_model_servers(value: &Value) -> Result<Value, String> {
+    let servers = value.get("servers").and_then(Value::as_array);
+    let valid = servers.is_some_and(|servers| {
+        servers.iter().all(|server| {
+            server.as_object().is_some_and(|server| {
+                !server.contains_key("apiKey")
+                    && !server.contains_key("headers")
+                    && server.get("id").is_some_and(codebot_provider_admin::custom::is_new_provider_id)
+                    && bounded(server.get("name"), 80)
+                    && bounded(server.get("baseUrl"), 2_048)
+                    && is_detected_models(server.get("models"))
+            })
+        })
+    });
+    if !valid || !value.is_object() {
+        return Err("Invalid model server list.".to_owned());
+    }
+    Ok(Value::Array(servers.cloned().unwrap_or_default()))
+}
+
+/// `decodeDetectedAgents`.
+fn decode_agents(value: &Value) -> Result<Value, String> {
+    let agents = value.get("agents").and_then(Value::as_array);
+    let valid = agents.is_some_and(|agents| {
+        agents.iter().all(|agent| {
+            agent.as_object().is_some_and(|agent| {
+                !agent.contains_key("env")
+                    && agent
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .is_some_and(codebot_services::custom_agents::is_new_custom_agent_id)
+                    && bounded(agent.get("name"), 80)
+                    && bounded(agent.get("command"), 1_024)
+                    && agent.get("args").and_then(Value::as_array).is_some_and(|args| {
+                        args.len() <= 32 && args.iter().all(|arg| bounded(Some(arg), 1_024))
+                    })
+            })
+        })
+    });
+    if !valid || !value.is_object() {
+        return Err("Invalid agent list.".to_owned());
+    }
+    Ok(Value::Array(agents.cloned().unwrap_or_default()))
+}
+
+/// `decodeDiscoveredModels`.
+fn decode_discovered(value: &Value) -> Result<Value, String> {
+    if !value.is_object() || !is_detected_models(value.get("models")) {
+        return Err("Invalid model list.".to_owned());
+    }
+    Ok(value.clone())
+}
+
+/// `ProviderDiscovery` of the app: the settings, the saved endpoints and custom agents, the real reader.
+fn detection(context: &Context) -> Arc<scan::Detection> {
+    struct Shared(Arc<scan::Detection>);
+    Arc::clone(
+        &context
+            .shared::<Shared>(|context| {
+                let settings = store(context);
+                let admin = super::provider_admin::provider_admin(context);
+                let providers = Arc::clone(admin.custom_providers());
+                let agents = super::custom_agents::custom_agents(context).store();
+                let reader: Arc<dyn codebot_services::model_servers::ServerReader + Send + Sync> =
+                    Arc::new(codebot_services::model_server_http::HttpServerReader);
+                let home = std::env::var("HOME").unwrap_or_default();
+                Shared(Arc::new(scan::Detection::new(scan::Sources {
+                    settings: Arc::new(move || settings.get()),
+                    custom_providers: Arc::new(move || providers.configs()),
+                    custom_agents: Arc::new(move || {
+                        let ids = agents
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .list()
+                            .iter()
+                            .filter_map(|agent| agent["id"].as_str().map(str::to_owned))
+                            .collect();
+                        Box::pin(async move { ids })
+                    }),
+                    probe: scan::probe_with(Arc::clone(&reader)),
+                    recognize: scan::recognize_with(reader),
+                    resolve: scan::app_resolve(),
+                    home,
+                    catalog: Some(super::local_model_servers::release_catalog(context)),
+                })))
+            })
+            .0,
+    )
 }
 
 async fn handle(context: &Context, channel: &str, params: &Value) -> Result<Value, RpcError> {
     match channel {
+        "provider-detection:scan-model-servers" => {
+            let server = inputs::agent_scope(params).map_err(plain)?;
+            if server == LOCAL_SERVER_ID {
+                return Ok(detection(context).scan_model_servers().await);
+            }
+            remote_decoded(context, &server, ROUTE_SCAN_MODEL_SERVERS, json!({}), decode_model_servers).await
+        }
+        "provider-detection:scan-agents" => {
+            let server = inputs::agent_scope(params).map_err(plain)?;
+            if server == LOCAL_SERVER_ID {
+                return Ok(detection(context).scan_agents().await);
+            }
+            remote_decoded(context, &server, ROUTE_SCAN_AGENTS, json!({}), decode_agents).await
+        }
+        "provider-detection:discover-models" => {
+            let (server, input) = inputs::agent_request(params, scan::parse_discover).map_err(plain)?;
+            if server == LOCAL_SERVER_ID {
+                return detection(context).discover_models(input).await.map_err(plain);
+            }
+            remote_decoded(context, &server, ROUTE_DISCOVER_MODELS, input.to_json(), decode_discovered).await
+        }
         "provider-detection:get-settings" => {
             let server = inputs::agent_scope(params).map_err(plain)?;
             if server == LOCAL_SERVER_ID {

@@ -1,0 +1,2427 @@
+{
+  "parsers": {
+    "test": [
+      {
+        "input": null,
+        "error": "Invalid local server."
+      },
+      {
+        "input": [],
+        "error": "Invalid local server."
+      },
+      {
+        "input": {},
+        "error": "Base URL is required."
+      },
+      {
+        "input": {
+          "baseUrl": "http://127.0.0.1:11434/v1"
+        },
+        "ok": {
+          "name": "",
+          "baseUrl": "http://127.0.0.1:11434/v1",
+          "apiKey": null,
+          "gpuStatusUrl": null,
+          "gpuStatusUsesKey": false
+        }
+      },
+      {
+        "input": {
+          "baseUrl": " http://127.0.0.1:11434/v1 ",
+          "name": "  My server  "
+        },
+        "ok": {
+          "name": "My server",
+          "baseUrl": " http://127.0.0.1:11434/v1 ",
+          "apiKey": null,
+          "gpuStatusUrl": null,
+          "gpuStatusUsesKey": false
+        }
+      },
+      {
+        "input": {
+          "baseUrl": "http://127.0.0.1:11434/v1",
+          "name": ""
+        },
+        "error": "Name is required."
+      },
+      {
+        "input": {
+          "baseUrl": "http://127.0.0.1:11434/v1",
+          "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "Name is too long."
+      },
+      {
+        "input": {
+          "baseUrl": "http://127.0.0.1:11434/v1",
+          "name": 3
+        },
+        "error": "Name is required."
+      },
+      {
+        "input": {
+          "baseUrl": "ftp://x"
+        },
+        "error": "The base URL must start with http:// or https://."
+      },
+      {
+        "input": {
+          "baseUrl": "http://u:p@host/v1"
+        },
+        "error": "The base URL must hold no username or password. Put the credential in a header."
+      },
+      {
+        "input": {
+          "baseUrl": "not a url"
+        },
+        "error": "The base URL is not a URL."
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "apiKey": "  sk-1  "
+        },
+        "ok": {
+          "name": "",
+          "baseUrl": "http://h/v1",
+          "apiKey": "sk-1",
+          "gpuStatusUrl": null,
+          "gpuStatusUsesKey": false
+        }
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "apiKey": ""
+        },
+        "ok": {
+          "name": "",
+          "baseUrl": "http://h/v1",
+          "apiKey": null,
+          "gpuStatusUrl": null,
+          "gpuStatusUsesKey": false
+        }
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "apiKey": 4
+        },
+        "error": "The API key is not text."
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "gpuStatusUrl": "http://h:9400/metrics",
+          "gpuStatusUsesKey": true
+        },
+        "error": "The API key can go to the GPU status URL only when that URL has the same origin as the base URL."
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "gpuStatusUrl": "http://other:9400/metrics",
+          "gpuStatusUsesKey": true
+        },
+        "error": "The API key can go to the GPU status URL only when that URL has the same origin as the base URL."
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "gpuStatusUrl": "http://other:9400/metrics",
+          "gpuStatusUsesKey": false
+        },
+        "ok": {
+          "name": "",
+          "baseUrl": "http://h/v1",
+          "apiKey": null,
+          "gpuStatusUrl": "http://other:9400/metrics",
+          "gpuStatusUsesKey": false
+        }
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "gpuStatusUrl": "  ",
+          "gpuStatusUsesKey": true
+        },
+        "ok": {
+          "name": "",
+          "baseUrl": "http://h/v1",
+          "apiKey": null,
+          "gpuStatusUrl": null,
+          "gpuStatusUsesKey": false
+        }
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "gpuStatusUrl": "ftp://x"
+        },
+        "error": "The GPU status URL must be an http or https address with no user name and no password."
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "gpuStatusUrl": 3
+        },
+        "error": "The GPU status URL must be an http or https address with no user name and no password."
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "gpuStatusUrl": "http://u:p@h/x"
+        },
+        "error": "The GPU status URL must be an http or https address with no user name and no password."
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "savedProviderId": "ok-id"
+        },
+        "ok": {
+          "name": "",
+          "baseUrl": "http://h/v1",
+          "apiKey": null,
+          "gpuStatusUrl": null,
+          "gpuStatusUsesKey": false,
+          "savedProviderId": "ok-id"
+        }
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "savedProviderId": "Bad Id"
+        },
+        "error": "A provider ID must be lowercase letters, digits, `-` or `_`."
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "savedProviderId": "codex"
+        },
+        "error": "A provider ID must be lowercase letters, digits, `-` or `_`."
+      },
+      {
+        "input": {
+          "baseUrl": "http://h/v1",
+          "savedProviderId": null
+        },
+        "error": "A provider ID must be lowercase letters, digits, `-` or `_`."
+      }
+    ],
+    "save": [
+      {
+        "input": null,
+        "error": "Invalid local server settings."
+      },
+      {
+        "input": {
+          "id": "srv"
+        },
+        "error": "Invalid local server settings."
+      },
+      {
+        "input": {
+          "id": "srv",
+          "settings": {}
+        },
+        "ok": {
+          "id": "srv",
+          "settings": {}
+        }
+      },
+      {
+        "input": {
+          "id": "srv",
+          "settings": {
+            "monitored": true
+          }
+        },
+        "ok": {
+          "id": "srv",
+          "settings": {
+            "monitored": true
+          }
+        }
+      },
+      {
+        "input": {
+          "id": "srv",
+          "settings": {
+            "monitored": "yes"
+          }
+        },
+        "error": "Invalid local server settings."
+      },
+      {
+        "input": {
+          "id": "srv",
+          "settings": {
+            "gpuStatusUrl": "http://h:9400/m",
+            "gpuStatusUsesKey": true,
+            "monitored": false
+          }
+        },
+        "ok": {
+          "id": "srv",
+          "settings": {
+            "monitored": false,
+            "gpuStatusUrl": "http://h:9400/m",
+            "gpuStatusUsesKey": true
+          }
+        }
+      },
+      {
+        "input": {
+          "id": "srv",
+          "settings": {
+            "gpuStatusUsesKey": true
+          }
+        },
+        "ok": {
+          "id": "srv",
+          "settings": {}
+        }
+      },
+      {
+        "input": {
+          "id": "srv",
+          "settings": {
+            "gpuStatusUrl": "http://h:9400/m",
+            "gpuStatusUsesKey": "x"
+          }
+        },
+        "error": "Invalid local server settings."
+      },
+      {
+        "input": {
+          "id": "srv",
+          "settings": {
+            "gpuStatusUrl": "",
+            "gpuStatusUsesKey": true
+          }
+        },
+        "ok": {
+          "id": "srv",
+          "settings": {}
+        }
+      },
+      {
+        "input": {
+          "id": "Bad",
+          "settings": {}
+        },
+        "error": "A provider ID must be lowercase letters, digits, `-` or `_`."
+      },
+      {
+        "input": {
+          "settings": {}
+        },
+        "error": "A provider ID must be lowercase letters, digits, `-` or `_`."
+      },
+      {
+        "input": {
+          "id": "srv",
+          "settings": []
+        },
+        "error": "Invalid local server settings."
+      }
+    ],
+    "scan": [
+      {
+        "input": null,
+        "error": "Invalid host."
+      },
+      {
+        "input": {},
+        "error": "Host is required."
+      },
+      {
+        "input": {
+          "host": ""
+        },
+        "error": "Host is required."
+      },
+      {
+        "input": {
+          "host": "  box.local  "
+        },
+        "ok": {
+          "host": "box.local"
+        }
+      },
+      {
+        "input": {
+          "host": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        "error": "Host is too long."
+      },
+      {
+        "input": {
+          "host": 3
+        },
+        "error": "Host is required."
+      }
+    ],
+    "refresh": [
+      {
+        "input": null,
+        "error": "Invalid refresh request."
+      },
+      {
+        "input": {},
+        "error": "A provider ID must be lowercase letters, digits, `-` or `_`."
+      },
+      {
+        "input": {
+          "id": null
+        },
+        "ok": {
+          "id": null
+        }
+      },
+      {
+        "input": {
+          "id": "srv"
+        },
+        "ok": {
+          "id": "srv"
+        }
+      },
+      {
+        "input": {
+          "id": "Bad"
+        },
+        "error": "A provider ID must be lowercase letters, digits, `-` or `_`."
+      },
+      {
+        "input": {
+          "id": 3
+        },
+        "error": "A provider ID must be lowercase letters, digits, `-` or `_`."
+      }
+    ],
+    "watch": [
+      {
+        "input": null,
+        "error": "Invalid watch request."
+      },
+      {
+        "input": {
+          "watchId": "w",
+          "mode": "visible"
+        },
+        "ok": {
+          "watchId": "w",
+          "mode": "visible"
+        }
+      },
+      {
+        "input": {
+          "watchId": "w",
+          "mode": "hidden"
+        },
+        "ok": {
+          "watchId": "w",
+          "mode": "hidden"
+        }
+      },
+      {
+        "input": {
+          "watchId": "w",
+          "mode": "off"
+        },
+        "ok": {
+          "watchId": "w",
+          "mode": "off"
+        }
+      },
+      {
+        "input": {
+          "watchId": "w",
+          "mode": "other"
+        },
+        "error": "Invalid watch request."
+      },
+      {
+        "input": {
+          "watchId": "",
+          "mode": "off"
+        },
+        "error": "Watch id is required."
+      },
+      {
+        "input": {
+          "watchId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "mode": "off"
+        },
+        "error": "Watch id is too long."
+      },
+      {
+        "input": {
+          "mode": "off"
+        },
+        "error": "Watch id is required."
+      }
+    ]
+  },
+  "helpers": {
+    "suggest": [
+      {
+        "name": "Ollama",
+        "id": "ollama-3"
+      },
+      {
+        "name": "My Server!!",
+        "id": "my-server"
+      },
+      {
+        "name": "--x--",
+        "id": "x"
+      },
+      {
+        "name": "",
+        "id": "server"
+      },
+      {
+        "name": "   ",
+        "id": "server"
+      },
+      {
+        "name": "Ünïcode Server",
+        "id": "n-code-server"
+      },
+      {
+        "name": "codex",
+        "id": "codex-2"
+      },
+      {
+        "name": "opencode",
+        "id": "opencode-2"
+      },
+      {
+        "name": "taken",
+        "id": "taken-2"
+      },
+      {
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-abc",
+        "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "name": "ollama-127.0.0.1",
+        "id": "ollama-127-0-0-1"
+      }
+    ],
+    "addresses": [
+      {
+        "address": "http://127.0.0.1:11434/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://127.0.0.1:11434/v1",
+        "key": "http://127.0.0.1:11434/v1"
+      },
+      {
+        "address": "http://localhost/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://localhost/v1",
+        "key": "http://127.0.0.1/v1"
+      },
+      {
+        "address": "http://10.1.2.3/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://10.1.2.3/v1",
+        "key": "http://10.1.2.3/v1"
+      },
+      {
+        "address": "http://172.16.0.1/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://172.16.0.1/v1",
+        "key": "http://172.16.0.1/v1"
+      },
+      {
+        "address": "http://172.32.0.1/v1",
+        "local": false,
+        "monitored": false,
+        "monitoredOff": false,
+        "display": "http://172.32.0.1/v1",
+        "key": "http://172.32.0.1/v1"
+      },
+      {
+        "address": "http://192.168.1.2/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://192.168.1.2/v1",
+        "key": "http://192.168.1.2/v1"
+      },
+      {
+        "address": "http://169.254.1.1/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://169.254.1.1/v1",
+        "key": "http://169.254.1.1/v1"
+      },
+      {
+        "address": "http://100.64.0.1/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://100.64.0.1/v1",
+        "key": "http://100.64.0.1/v1"
+      },
+      {
+        "address": "http://100.128.0.1/v1",
+        "local": false,
+        "monitored": false,
+        "monitoredOff": false,
+        "display": "http://100.128.0.1/v1",
+        "key": "http://100.128.0.1/v1"
+      },
+      {
+        "address": "http://8.8.8.8/v1",
+        "local": false,
+        "monitored": false,
+        "monitoredOff": false,
+        "display": "http://8.8.8.8/v1",
+        "key": "http://8.8.8.8/v1"
+      },
+      {
+        "address": "http://[::1]:8000/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://[::1]:8000/v1",
+        "key": "http://127.0.0.1:8000/v1"
+      },
+      {
+        "address": "http://[fd00::1]/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://[fd00::1]/v1",
+        "key": "http://[fd00::1]/v1"
+      },
+      {
+        "address": "http://[fe80::1]/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://[fe80::1]/v1",
+        "key": "http://[fe80::1]/v1"
+      },
+      {
+        "address": "http://[2001:db8::1]/v1",
+        "local": false,
+        "monitored": false,
+        "monitoredOff": false,
+        "display": "http://[2001:db8::1]/v1",
+        "key": "http://[2001:db8::1]/v1"
+      },
+      {
+        "address": "http://gpu-box/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://gpu-box/v1",
+        "key": "http://gpu-box/v1"
+      },
+      {
+        "address": "http://gpu.local/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://gpu.local/v1",
+        "key": "http://gpu.local/v1"
+      },
+      {
+        "address": "http://gpu.home.arpa/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://gpu.home.arpa/v1",
+        "key": "http://gpu.home.arpa/v1"
+      },
+      {
+        "address": "http://box.ts.net/v1",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://box.ts.net/v1",
+        "key": "http://box.ts.net/v1"
+      },
+      {
+        "address": "https://api.example.com/v1",
+        "local": false,
+        "monitored": false,
+        "monitoredOff": false,
+        "display": "https://api.example.com/v1",
+        "key": "https://api.example.com/v1"
+      },
+      {
+        "address": "ftp://x",
+        "local": false,
+        "monitored": false,
+        "monitoredOff": false,
+        "display": "ftp://x",
+        "key": null
+      },
+      {
+        "address": "not a url",
+        "local": false,
+        "monitored": false,
+        "monitoredOff": false,
+        "display": "not a url",
+        "key": null
+      },
+      {
+        "address": " http://box.lan:8080/v1/// ",
+        "local": true,
+        "monitored": true,
+        "monitoredOff": false,
+        "display": "http://box.lan:8080/v1",
+        "key": "http://box.lan:8080/v1"
+      },
+      {
+        "address": "https://Example.COM:443/v1/",
+        "local": false,
+        "monitored": false,
+        "monitoredOff": false,
+        "display": "https://example.com/v1",
+        "key": "https://example.com/v1"
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "name": "a watched server is read, then read again when due",
+      "steps": [
+        {
+          "do": "routes",
+          "routes": {
+            "GET /v1/models": {
+              "body": "{\"data\":[{\"id\":\"llama3:8b\"},{\"id\":\"qwen\",\"context_length\":32768}]}"
+            },
+            "GET /api/version": {
+              "body": "{\"version\":\"0.5.1\"}"
+            },
+            "GET /api/tags": {
+              "body": "{\"models\":[]}"
+            },
+            "GET /api/ps": {
+              "body": "{\"models\":[{\"name\":\"llama3:8b\",\"size\":100,\"size_vram\":50,\"expires_at\":\"2026-12-10T10:00:00Z\"}]}"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "entries",
+          "entries": [
+            {
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "apiKey": null,
+              "headers": [],
+              "settings": {}
+            },
+            {
+              "id": "far",
+              "name": "FAR",
+              "baseUrl": "https://api.example.com/v1",
+              "apiKey": null,
+              "headers": [],
+              "settings": {}
+            }
+          ],
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "clock",
+          "now": 1000,
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "statuses",
+          "result": {
+            "ok": [
+              {
+                "kind": null,
+                "version": null,
+                "error": null,
+                "responseMs": null,
+                "availableModels": null,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": false,
+                "monitored": true,
+                "settings": {},
+                "state": "unknown",
+                "checkedAt": null,
+                "lastOnlineAt": null
+              },
+              {
+                "kind": null,
+                "version": null,
+                "error": null,
+                "responseMs": null,
+                "availableModels": null,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "far",
+                "name": "FAR",
+                "baseUrl": "https://api.example.com/v1",
+                "hasApiKey": false,
+                "monitored": false,
+                "settings": {},
+                "state": "off",
+                "checkedAt": null,
+                "lastOnlineAt": null
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "subscribe",
+          "name": "a",
+          "visibility": "visible",
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [0],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "fire",
+          "emitted": 1,
+          "lastEmitted": [
+            {
+              "kind": "ollama",
+              "version": "0.5.1",
+              "error": null,
+              "responseMs": 0,
+              "availableModels": 2,
+              "loadedModels": [
+                {
+                  "name": "llama3:8b",
+                  "sizeBytes": 100,
+                  "vramBytes": 50,
+                  "expiresAt": 1796896800000
+                }
+              ],
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": 50,
+              "metrics": [],
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "hasApiKey": false,
+              "monitored": true,
+              "settings": {},
+              "state": "online",
+              "checkedAt": 1000,
+              "lastOnlineAt": 1000
+            },
+            {
+              "kind": null,
+              "version": null,
+              "error": null,
+              "responseMs": null,
+              "availableModels": null,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "id": "far",
+              "name": "FAR",
+              "baseUrl": "https://api.example.com/v1",
+              "hasApiKey": false,
+              "monitored": false,
+              "settings": {},
+              "state": "off",
+              "checkedAt": null,
+              "lastOnlineAt": null
+            }
+          ],
+          "scheduled": [10000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": [
+            "GET /api/ps accept=application/json",
+            "GET /api/tags accept=application/json",
+            "GET /api/v0/models accept=application/json",
+            "GET /api/version accept=application/json",
+            "GET /v1/models accept=application/json",
+            "GET /version accept=application/json"
+          ]
+        },
+        {
+          "do": "statuses",
+          "result": {
+            "ok": [
+              {
+                "kind": "ollama",
+                "version": "0.5.1",
+                "error": null,
+                "responseMs": 0,
+                "availableModels": 2,
+                "loadedModels": [
+                  {
+                    "name": "llama3:8b",
+                    "sizeBytes": 100,
+                    "vramBytes": 50,
+                    "expiresAt": 1796896800000
+                  }
+                ],
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": 50,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": false,
+                "monitored": true,
+                "settings": {},
+                "state": "online",
+                "checkedAt": 1000,
+                "lastOnlineAt": 1000
+              },
+              {
+                "kind": null,
+                "version": null,
+                "error": null,
+                "responseMs": null,
+                "availableModels": null,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "far",
+                "name": "FAR",
+                "baseUrl": "https://api.example.com/v1",
+                "hasApiKey": false,
+                "monitored": false,
+                "settings": {},
+                "state": "off",
+                "checkedAt": null,
+                "lastOnlineAt": null
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "clock",
+          "now": 5000,
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "subscribe",
+          "name": "b",
+          "visibility": "hidden",
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [6000],
+          "armed": true,
+          "subscribers": 2,
+          "requests": []
+        },
+        {
+          "do": "clock",
+          "now": 11000,
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": true,
+          "subscribers": 2,
+          "requests": []
+        },
+        {
+          "do": "fire",
+          "emitted": 2,
+          "lastEmitted": [
+            {
+              "kind": "ollama",
+              "version": "0.5.1",
+              "error": null,
+              "responseMs": 0,
+              "availableModels": 2,
+              "loadedModels": [
+                {
+                  "name": "llama3:8b",
+                  "sizeBytes": 100,
+                  "vramBytes": 50,
+                  "expiresAt": 1796896800000
+                }
+              ],
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": 50,
+              "metrics": [],
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "hasApiKey": false,
+              "monitored": true,
+              "settings": {},
+              "state": "online",
+              "checkedAt": 11000,
+              "lastOnlineAt": 11000
+            },
+            {
+              "kind": null,
+              "version": null,
+              "error": null,
+              "responseMs": null,
+              "availableModels": null,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "id": "far",
+              "name": "FAR",
+              "baseUrl": "https://api.example.com/v1",
+              "hasApiKey": false,
+              "monitored": false,
+              "settings": {},
+              "state": "off",
+              "checkedAt": null,
+              "lastOnlineAt": null
+            }
+          ],
+          "scheduled": [10000],
+          "armed": true,
+          "subscribers": 2,
+          "requests": ["GET /api/ps accept=application/json", "GET /v1/models accept=application/json"]
+        },
+        {
+          "do": "visibility",
+          "name": "a",
+          "visibility": "hidden",
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [60000],
+          "armed": true,
+          "subscribers": 2,
+          "requests": []
+        },
+        {
+          "do": "unsubscribe",
+          "name": "a",
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [60000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "unsubscribe",
+          "name": "b",
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "statuses",
+          "result": {
+            "ok": [
+              {
+                "kind": "ollama",
+                "version": "0.5.1",
+                "error": null,
+                "responseMs": 0,
+                "availableModels": 2,
+                "loadedModels": [
+                  {
+                    "name": "llama3:8b",
+                    "sizeBytes": 100,
+                    "vramBytes": 50,
+                    "expiresAt": 1796896800000
+                  }
+                ],
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": 50,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": false,
+                "monitored": true,
+                "settings": {},
+                "state": "online",
+                "checkedAt": 11000,
+                "lastOnlineAt": 11000
+              },
+              {
+                "kind": null,
+                "version": null,
+                "error": null,
+                "responseMs": null,
+                "availableModels": null,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "far",
+                "name": "FAR",
+                "baseUrl": "https://api.example.com/v1",
+                "hasApiKey": false,
+                "monitored": false,
+                "settings": {},
+                "state": "off",
+                "checkedAt": null,
+                "lastOnlineAt": null
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        }
+      ]
+    },
+    {
+      "name": "failures back off, a refresh resets them",
+      "steps": [
+        {
+          "do": "routes",
+          "routes": {
+            "GET /v1/models": {
+              "status": 500,
+              "body": "boom"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "entries",
+          "entries": [
+            {
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "apiKey": "sk-1",
+              "headers": [
+                {
+                  "name": "X-Team",
+                  "value": "t1"
+                }
+              ],
+              "settings": {}
+            }
+          ],
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "clock",
+          "now": 0,
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "subscribe",
+          "name": "a",
+          "visibility": "visible",
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [0],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "fire",
+          "emitted": 1,
+          "lastEmitted": [
+            {
+              "kind": null,
+              "version": null,
+              "error": "The model server at {host} answered with the HTTP status 500.",
+              "responseMs": null,
+              "availableModels": null,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "hasApiKey": true,
+              "monitored": true,
+              "settings": {},
+              "state": "offline",
+              "checkedAt": 0,
+              "lastOnlineAt": null
+            }
+          ],
+          "scheduled": [10000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": ["GET /v1/models accept=application/json authorization=Bearer sk-1 x-team=t1"]
+        },
+        {
+          "do": "clock",
+          "now": 10000,
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "fire",
+          "emitted": 1,
+          "lastEmitted": [
+            {
+              "kind": null,
+              "version": null,
+              "error": "The model server at {host} answered with the HTTP status 500.",
+              "responseMs": null,
+              "availableModels": null,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "hasApiKey": true,
+              "monitored": true,
+              "settings": {},
+              "state": "offline",
+              "checkedAt": 10000,
+              "lastOnlineAt": null
+            }
+          ],
+          "scheduled": [20000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": ["GET /v1/models accept=application/json authorization=Bearer sk-1 x-team=t1"]
+        },
+        {
+          "do": "clock",
+          "now": 30000,
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "fire",
+          "emitted": 1,
+          "lastEmitted": [
+            {
+              "kind": null,
+              "version": null,
+              "error": "The model server at {host} answered with the HTTP status 500.",
+              "responseMs": null,
+              "availableModels": null,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "hasApiKey": true,
+              "monitored": true,
+              "settings": {},
+              "state": "offline",
+              "checkedAt": 30000,
+              "lastOnlineAt": null
+            }
+          ],
+          "scheduled": [40000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": ["GET /v1/models accept=application/json authorization=Bearer sk-1 x-team=t1"]
+        },
+        {
+          "do": "clock",
+          "now": 70000,
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "fire",
+          "emitted": 1,
+          "lastEmitted": [
+            {
+              "kind": null,
+              "version": null,
+              "error": "The model server at {host} answered with the HTTP status 500.",
+              "responseMs": null,
+              "availableModels": null,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "hasApiKey": true,
+              "monitored": true,
+              "settings": {},
+              "state": "offline",
+              "checkedAt": 70000,
+              "lastOnlineAt": null
+            }
+          ],
+          "scheduled": [60000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": ["GET /v1/models accept=application/json authorization=Bearer sk-1 x-team=t1"]
+        },
+        {
+          "do": "clock",
+          "now": 130000,
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "fire",
+          "emitted": 1,
+          "lastEmitted": [
+            {
+              "kind": null,
+              "version": null,
+              "error": "The model server at {host} answered with the HTTP status 500.",
+              "responseMs": null,
+              "availableModels": null,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "hasApiKey": true,
+              "monitored": true,
+              "settings": {},
+              "state": "offline",
+              "checkedAt": 130000,
+              "lastOnlineAt": null
+            }
+          ],
+          "scheduled": [60000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": ["GET /v1/models accept=application/json authorization=Bearer sk-1 x-team=t1"]
+        },
+        {
+          "do": "routes",
+          "routes": {
+            "GET /v1/models": {
+              "body": "{\"data\":[{\"id\":\"m1\"}]}"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "refresh",
+          "id": "box",
+          "result": {
+            "ok": [
+              {
+                "kind": "openai",
+                "version": null,
+                "error": null,
+                "responseMs": 0,
+                "availableModels": 1,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": true,
+                "monitored": true,
+                "settings": {},
+                "state": "online",
+                "checkedAt": 130000,
+                "lastOnlineAt": 130000
+              }
+            ]
+          },
+          "emitted": 1,
+          "lastEmitted": [
+            {
+              "kind": "openai",
+              "version": null,
+              "error": null,
+              "responseMs": 0,
+              "availableModels": 1,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "hasApiKey": true,
+              "monitored": true,
+              "settings": {},
+              "state": "online",
+              "checkedAt": 130000,
+              "lastOnlineAt": 130000
+            }
+          ],
+          "scheduled": [10000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": [
+            "GET /api/tags accept=application/json authorization=Bearer sk-1 x-team=t1",
+            "GET /api/v0/models accept=application/json authorization=Bearer sk-1 x-team=t1",
+            "GET /api/version accept=application/json authorization=Bearer sk-1 x-team=t1",
+            "GET /metrics accept=text/plain, application/json authorization=Bearer sk-1 x-team=t1",
+            "GET /v1/models accept=application/json authorization=Bearer sk-1 x-team=t1",
+            "GET /version accept=application/json authorization=Bearer sk-1 x-team=t1"
+          ]
+        },
+        {
+          "do": "refresh",
+          "id": "other",
+          "result": {
+            "ok": [
+              {
+                "kind": "openai",
+                "version": null,
+                "error": null,
+                "responseMs": 0,
+                "availableModels": 1,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": true,
+                "monitored": true,
+                "settings": {},
+                "state": "online",
+                "checkedAt": 130000,
+                "lastOnlineAt": 130000
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [10000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": []
+        },
+        {
+          "do": "refresh",
+          "id": null,
+          "result": {
+            "ok": [
+              {
+                "kind": "openai",
+                "version": null,
+                "error": null,
+                "responseMs": 0,
+                "availableModels": 1,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": true,
+                "monitored": true,
+                "settings": {},
+                "state": "online",
+                "checkedAt": 130000,
+                "lastOnlineAt": 130000
+              }
+            ]
+          },
+          "emitted": 1,
+          "lastEmitted": [
+            {
+              "kind": "openai",
+              "version": null,
+              "error": null,
+              "responseMs": 0,
+              "availableModels": 1,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "hasApiKey": true,
+              "monitored": true,
+              "settings": {},
+              "state": "online",
+              "checkedAt": 130000,
+              "lastOnlineAt": 130000
+            }
+          ],
+          "scheduled": [10000],
+          "armed": true,
+          "subscribers": 1,
+          "requests": ["GET /v1/models accept=application/json authorization=Bearer sk-1 x-team=t1"]
+        },
+        {
+          "do": "close",
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "statuses",
+          "result": {
+            "ok": [
+              {
+                "kind": "openai",
+                "version": null,
+                "error": null,
+                "responseMs": 0,
+                "availableModels": 1,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": true,
+                "monitored": true,
+                "settings": {},
+                "state": "online",
+                "checkedAt": 130000,
+                "lastOnlineAt": 130000
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        }
+      ]
+    },
+    {
+      "name": "a changed address starts again, a removed server is forgotten, unwatched servers stay off",
+      "steps": [
+        {
+          "do": "routes",
+          "routes": {
+            "GET /v1/models": {
+              "body": "{\"data\":[{\"id\":\"m1\"}]}"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "entries",
+          "entries": [
+            {
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "apiKey": null,
+              "headers": [],
+              "settings": {}
+            },
+            {
+              "id": "cloud",
+              "name": "CLOUD",
+              "baseUrl": "{origin}/v1",
+              "apiKey": null,
+              "headers": [],
+              "settings": {
+                "monitored": false
+              }
+            }
+          ],
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "clock",
+          "now": 100,
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "refresh",
+          "id": null,
+          "result": {
+            "ok": [
+              {
+                "kind": "openai",
+                "version": null,
+                "error": null,
+                "responseMs": 0,
+                "availableModels": 1,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": false,
+                "monitored": true,
+                "settings": {},
+                "state": "online",
+                "checkedAt": 100,
+                "lastOnlineAt": 100
+              },
+              {
+                "kind": null,
+                "version": null,
+                "error": null,
+                "responseMs": null,
+                "availableModels": null,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "cloud",
+                "name": "CLOUD",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": false,
+                "monitored": false,
+                "settings": {
+                  "monitored": false
+                },
+                "state": "off",
+                "checkedAt": null,
+                "lastOnlineAt": null
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": [
+            "GET /api/tags accept=application/json",
+            "GET /api/v0/models accept=application/json",
+            "GET /api/version accept=application/json",
+            "GET /metrics accept=text/plain, application/json",
+            "GET /v1/models accept=application/json",
+            "GET /version accept=application/json"
+          ]
+        },
+        {
+          "do": "entries",
+          "entries": [
+            {
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1/",
+              "apiKey": null,
+              "headers": [],
+              "settings": {}
+            },
+            {
+              "id": "cloud",
+              "name": "CLOUD",
+              "baseUrl": "{origin}/v1",
+              "apiKey": null,
+              "headers": [],
+              "settings": {
+                "monitored": false
+              }
+            }
+          ],
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "statuses",
+          "result": {
+            "ok": [
+              {
+                "kind": null,
+                "version": null,
+                "error": null,
+                "responseMs": null,
+                "availableModels": null,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": false,
+                "monitored": true,
+                "settings": {},
+                "state": "unknown",
+                "checkedAt": null,
+                "lastOnlineAt": null
+              },
+              {
+                "kind": null,
+                "version": null,
+                "error": null,
+                "responseMs": null,
+                "availableModels": null,
+                "loadedModels": null,
+                "gpus": null,
+                "gpuFormat": null,
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "cloud",
+                "name": "CLOUD",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": false,
+                "monitored": false,
+                "settings": {
+                  "monitored": false
+                },
+                "state": "off",
+                "checkedAt": null,
+                "lastOnlineAt": null
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "entries",
+          "entries": [],
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "statuses",
+          "result": {
+            "ok": []
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "entries",
+          "entries": [
+            {
+              "id": "box",
+              "name": "BOX",
+              "baseUrl": "{origin}/v1",
+              "apiKey": "k",
+              "headers": [],
+              "settings": {
+                "monitored": true,
+                "gpuStatusUrl": "{origin}/gpu",
+                "gpuStatusUsesKey": true
+              }
+            }
+          ],
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "routes",
+          "routes": {
+            "GET /v1/models": {
+              "body": "{\"data\":[{\"id\":\"m1\"}]}"
+            },
+            "GET /gpu": {
+              "body": "{\"gpus\":[{\"index\":0,\"name\":\"A\",\"utilization\":50}]}"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "refresh",
+          "id": null,
+          "result": {
+            "ok": [
+              {
+                "kind": "openai",
+                "version": null,
+                "error": null,
+                "responseMs": 0,
+                "availableModels": 1,
+                "loadedModels": null,
+                "gpus": [
+                  {
+                    "index": 0,
+                    "name": "A",
+                    "utilizationPercent": 50,
+                    "memoryUsedBytes": null,
+                    "memoryTotalBytes": null
+                  }
+                ],
+                "gpuFormat": "json",
+                "gpuError": null,
+                "modelMemoryBytes": null,
+                "metrics": [],
+                "id": "box",
+                "name": "BOX",
+                "baseUrl": "{origin}/v1",
+                "hasApiKey": true,
+                "monitored": true,
+                "settings": {
+                  "monitored": true,
+                  "gpuStatusUrl": "{origin}/gpu",
+                  "gpuStatusUsesKey": true
+                },
+                "state": "online",
+                "checkedAt": 100,
+                "lastOnlineAt": 100
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": [
+            "GET /api/tags accept=application/json authorization=Bearer k",
+            "GET /api/v0/models accept=application/json authorization=Bearer k",
+            "GET /api/version accept=application/json authorization=Bearer k",
+            "GET /gpu accept=text/plain, application/json authorization=Bearer k",
+            "GET /metrics accept=text/plain, application/json authorization=Bearer k",
+            "GET /v1/models accept=application/json authorization=Bearer k",
+            "GET /version accept=application/json authorization=Bearer k"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the setup form test and the host scan",
+      "steps": [
+        {
+          "do": "routes",
+          "routes": {
+            "GET /v1/models": {
+              "body": "{\"data\":[{\"id\":\"llama3:8b\"},{\"id\":\"qwen\",\"context_length\":32768}]}"
+            },
+            "GET /api/version": {
+              "body": "{\"version\":\"0.5.1\"}"
+            },
+            "GET /api/tags": {
+              "body": "{\"models\":[]}"
+            },
+            "GET /api/ps": {
+              "body": "{\"models\":[{\"name\":\"llama3:8b\",\"size\":100,\"size_vram\":50,\"expires_at\":\"2026-12-10T10:00:00Z\"}]}"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "entries",
+          "entries": [
+            {
+              "id": "ollama",
+              "name": "OLLAMA",
+              "baseUrl": "{origin}/v1",
+              "apiKey": "saved-key",
+              "headers": [
+                {
+                  "name": "X-Saved",
+                  "value": "s"
+                }
+              ],
+              "settings": {}
+            }
+          ],
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "test",
+          "input": {
+            "baseUrl": "{origin}/v1"
+          },
+          "result": {
+            "ok": {
+              "kind": "ollama",
+              "version": "0.5.1",
+              "error": null,
+              "responseMs": 0,
+              "availableModels": 2,
+              "loadedModels": [
+                {
+                  "name": "llama3:8b",
+                  "sizeBytes": 100,
+                  "vramBytes": 50,
+                  "expiresAt": 1796896800000
+                }
+              ],
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": 50,
+              "metrics": [],
+              "online": true,
+              "models": [
+                {
+                  "id": "llama3:8b"
+                },
+                {
+                  "id": "qwen",
+                  "contextWindow": 32768
+                }
+              ],
+              "suggestedId": "ollama-2"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": [
+            "GET /api/ps accept=application/json",
+            "GET /api/tags accept=application/json",
+            "GET /api/v0/models accept=application/json",
+            "GET /api/version accept=application/json",
+            "GET /v1/models accept=application/json",
+            "GET /version accept=application/json"
+          ]
+        },
+        {
+          "do": "test",
+          "input": {
+            "baseUrl": "{origin}/v1",
+            "name": "Ollama",
+            "savedProviderId": "ollama"
+          },
+          "result": {
+            "ok": {
+              "kind": "ollama",
+              "version": "0.5.1",
+              "error": null,
+              "responseMs": 0,
+              "availableModels": 2,
+              "loadedModels": [
+                {
+                  "name": "llama3:8b",
+                  "sizeBytes": 100,
+                  "vramBytes": 50,
+                  "expiresAt": 1796896800000
+                }
+              ],
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": 50,
+              "metrics": [],
+              "online": true,
+              "models": [
+                {
+                  "id": "llama3:8b"
+                },
+                {
+                  "id": "qwen",
+                  "contextWindow": 32768
+                }
+              ],
+              "suggestedId": "ollama-2"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": [
+            "GET /api/ps accept=application/json authorization=Bearer saved-key x-saved=s",
+            "GET /api/tags accept=application/json authorization=Bearer saved-key x-saved=s",
+            "GET /api/v0/models accept=application/json authorization=Bearer saved-key x-saved=s",
+            "GET /api/version accept=application/json authorization=Bearer saved-key x-saved=s",
+            "GET /v1/models accept=application/json authorization=Bearer saved-key x-saved=s",
+            "GET /version accept=application/json authorization=Bearer saved-key x-saved=s"
+          ]
+        },
+        {
+          "do": "test",
+          "input": {
+            "baseUrl": "{origin}/v1",
+            "apiKey": "typed",
+            "savedProviderId": "ollama"
+          },
+          "result": {
+            "ok": {
+              "kind": "ollama",
+              "version": "0.5.1",
+              "error": null,
+              "responseMs": 0,
+              "availableModels": 2,
+              "loadedModels": [
+                {
+                  "name": "llama3:8b",
+                  "sizeBytes": 100,
+                  "vramBytes": 50,
+                  "expiresAt": 1796896800000
+                }
+              ],
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": 50,
+              "metrics": [],
+              "online": true,
+              "models": [
+                {
+                  "id": "llama3:8b"
+                },
+                {
+                  "id": "qwen",
+                  "contextWindow": 32768
+                }
+              ],
+              "suggestedId": "ollama-2"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": [
+            "GET /api/ps accept=application/json authorization=Bearer typed x-saved=s",
+            "GET /api/tags accept=application/json authorization=Bearer typed x-saved=s",
+            "GET /api/v0/models accept=application/json authorization=Bearer typed x-saved=s",
+            "GET /api/version accept=application/json authorization=Bearer typed x-saved=s",
+            "GET /v1/models accept=application/json authorization=Bearer typed x-saved=s",
+            "GET /version accept=application/json authorization=Bearer typed x-saved=s"
+          ]
+        },
+        {
+          "do": "test",
+          "input": {
+            "baseUrl": "http://127.0.0.1:9/v1",
+            "savedProviderId": "ollama"
+          },
+          "result": {
+            "ok": {
+              "kind": null,
+              "version": null,
+              "error": "The model server at 127.0.0.1:9 refused the connection. Start the model server on that machine.",
+              "responseMs": null,
+              "availableModels": null,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "online": false,
+              "models": [],
+              "suggestedId": "127-0-0-1"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "routes",
+          "routes": {
+            "GET /v1/models": {
+              "status": 401,
+              "body": "no"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "test",
+          "input": {
+            "baseUrl": "{origin}/v1",
+            "name": "Locked"
+          },
+          "result": {
+            "ok": {
+              "kind": null,
+              "version": null,
+              "error": "The model server at {host} needs an API key. Add the key of this machine.",
+              "responseMs": null,
+              "availableModels": null,
+              "loadedModels": null,
+              "gpus": null,
+              "gpuFormat": null,
+              "gpuError": null,
+              "modelMemoryBytes": null,
+              "metrics": [],
+              "online": false,
+              "models": [],
+              "suggestedId": "locked"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": ["GET /v1/models accept=application/json"]
+        },
+        {
+          "do": "scanHost",
+          "host": "{host}",
+          "result": {
+            "ok": [
+              {
+                "id": "server-127-0-0-1",
+                "name": "{host}",
+                "baseUrl": "{origin}/v1",
+                "kind": null,
+                "version": null,
+                "needsKey": true,
+                "responseMs": null,
+                "models": []
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": ["GET /v1/models accept=application/json"]
+        },
+        {
+          "do": "routes",
+          "routes": {
+            "GET /v1/models": {
+              "body": "{\"data\":[{\"id\":\"m1\"}]}"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "scanHost",
+          "host": "{origin}/v1",
+          "result": {
+            "ok": [
+              {
+                "id": "openai-127-0-0-1",
+                "name": "{host}",
+                "baseUrl": "{origin}/v1",
+                "kind": "openai",
+                "version": null,
+                "needsKey": false,
+                "responseMs": 0,
+                "models": [
+                  {
+                    "id": "m1"
+                  }
+                ]
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": [
+            "GET /api/tags accept=application/json",
+            "GET /api/v0/models accept=application/json",
+            "GET /api/version accept=application/json",
+            "GET /metrics accept=text/plain, application/json",
+            "GET /v1/models accept=application/json",
+            "GET /version accept=application/json"
+          ]
+        },
+        {
+          "do": "routes",
+          "routes": {
+            "GET /v1/models": {
+              "body": "{\"data\":[{\"id\":\"llama3:8b\"},{\"id\":\"qwen\",\"context_length\":32768}]}"
+            },
+            "GET /api/version": {
+              "body": "{\"version\":\"0.5.1\"}"
+            },
+            "GET /api/tags": {
+              "body": "{\"models\":[]}"
+            },
+            "GET /api/ps": {
+              "body": "{\"models\":[{\"name\":\"llama3:8b\",\"size\":100,\"size_vram\":50,\"expires_at\":\"2026-12-10T10:00:00Z\"}]}"
+            }
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "scanHost",
+          "host": "{host}",
+          "result": {
+            "ok": [
+              {
+                "id": "ollama-127-0-0-1",
+                "name": "Ollama (127.0.0.1)",
+                "baseUrl": "{origin}/v1",
+                "kind": "ollama",
+                "version": "0.5.1",
+                "needsKey": false,
+                "responseMs": 0,
+                "models": [
+                  {
+                    "id": "llama3:8b"
+                  },
+                  {
+                    "id": "qwen",
+                    "contextWindow": 32768
+                  }
+                ]
+              }
+            ]
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": [
+            "GET /api/ps accept=application/json",
+            "GET /api/tags accept=application/json",
+            "GET /api/v0/models accept=application/json",
+            "GET /api/version accept=application/json",
+            "GET /v1/models accept=application/json",
+            "GET /version accept=application/json"
+          ]
+        },
+        {
+          "do": "scanHost",
+          "host": "bad host",
+          "result": {
+            "error": "Enter a host name, an IP address, or an http or https address."
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        },
+        {
+          "do": "scanHost",
+          "host": "ftp://x",
+          "result": {
+            "error": "Enter a host name, an IP address, or an http or https address."
+          },
+          "emitted": 0,
+          "lastEmitted": null,
+          "scheduled": [],
+          "armed": false,
+          "subscribers": 0,
+          "requests": []
+        }
+      ]
+    }
+  ]
+}
