@@ -798,6 +798,11 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 06:03 SRV3 `e00de0c13` Team API vault routes (`host/src/api_routes/vault.rs:125`-`:167` =
+  `team-api/route-vault.ts:91`-`:130`): POST only, capability check before `require_admin`, admin before the body is
+  read, the v1 API-key delete refusal, reset only when `unreadable` (409), `codes` only on v3/v4, `reveal` gives
+  `{{ value }}`. Recorded against TS (`tests/fixtures/team-api-vault.json`). CORE3-B `8f3903d56`: the new trait
+  defaults fail with "not ready" (visible), not silent no-ops.
 - 2026-12-10 05:48 TEAM-PROTO `d11576c61` host key handovers (`team/src/client/host_key_handover.rs:97`-`:119`) =
   `packages/team-client/src/host-key-handover.ts:17`-`:36` step by step (same host only, chain from the trusted
   fingerprint, both keys must sign, any bad signature stops with false). Its lax base64url tail bits match Node and
