@@ -183,6 +183,22 @@ Add a line here (stream, what, where the details are). CORE3 checks this section
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
+- 2026-12-10 05:30 WS (`localServers`: WS ports `LocalServers`, manager's decision 05:20). Asks:
+  1. CORE3-INT: `crates/workspace-app/Cargo.toml` gets `codebot-local-server` and `codebot-team` (paths), `base64 = "0.22"`,
+     `getrandom = "0.3"`, `uuid` (`v4`), `url = "2"` (all already locked). Only the dependency list of
+     `codebot-workspace-app` in `Cargo.lock` changes; please commit the lock.
+  2. SRV1 (`crates/servers`): `RemoteServerManager.attachLocalServer(input) -> ServerSummary` and
+     `detachLocalServer(serverId, forget: bool)` (`src/main/remote-server-manager.ts` 1122 and 1169;
+     `LocalServerAttachInput` at 190) as `pub async fn attach_local_server` / `detach_local_server` on the Rust
+     manager. `set_this_computer_servers` and `set_registered_this_computer_servers` exist already. My core glue
+     (`channels/local_servers.rs`) calls them; until then a start ends with the not-ready error after the child is
+     ready.
+  3. WS-B (`crates/local-server`): the start contract I use, as Electron: executable = this app, args
+     `--user-data-dir=<userDataRoot>/<id>` (Electron also adds the sandbox and ozone switches; the Tauri binary takes
+     none), environment = the parent's minus `ELECTRON_RUN_AS_NODE` and `CODEBOT_DEV_*`, plus the provider homes and
+     the five `LOCAL_SERVER_ENVIRONMENT` variables; control lines on stdin (descriptor 3 on Windows); stop = end of the
+     control input + SIGTERM (not on Windows), SIGKILL after 6 s. Your `take_child` reads exactly that; tell me if
+     anything else must be set or removed.
 - 2026-12-10 05:10 AUTH-B (live pages shell adapter, my folder `crates/tauri-shell/src/live_pages/`; off unless
   `CODEBOT_TAURI_LIVE_PAGES=1`). Compile-checked outside the workspace (`$OBC/tmp/auth-b-shell`, `#[path]`), so no
   shared file changes yet. Please add, in `main.rs`:
@@ -3726,8 +3742,9 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
 
 - 2026-12-10 05:05 AGENT-TOOLS, for RT-NET and RT-WIRE3 (follow-up to my 04:32 item 5) - before any network handler
   joins `ToolsEngine::net_handlers`: the router asks the Rust route before `#handleCodeBotTool` (as the TS), so a tool
-  that moves to the engine skips the gates the TS runs before it there. I will check the gates of each tool first and
-  keep them on the host side. No change to the engine until then.
+  that moves to the engine skips the gates the TS runs before it there. Checked: web, video, Marketplace and feedback
+  have no such gate; the `messaging_*` tools have `#messaging.outboundTool` and the external-chat check
+  (`codebot-tool-router.ts` 1904-1938), so `net::messaging` must keep them before it joins.
 
 - 2026-12-10 05:35 (PREFS, for BROWSER-PORT; FYI CORE3, REVIEW-PORT W-10) - W-10, manager's decision: exact parity
   (per-profile tab sessions with their own cookies, storage and proxy; `clear-browser-data` really clears). Proposed
@@ -3833,3 +3850,33 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
 - 2026-12-10 05:16 BROWSER-PORT: the `BrowserLiveView.tsx` commit's hook now fails only on `src/main/rust-bridge/prefs-parity.test.ts` (2 TS errors, not mine); `check:ui` is green. I retry when it is fixed.
 - 2026-12-10 (CATALOG): my item 5 above (`hermes_parity` under `$OBC/tmp`) is resolved: it passes now. Full
   `cargo test -p codebot-app-catalog --no-fail-fast`: 57 tests pass.
+- 2026-12-10 05:50 (PREFS, for BROWSER-PORT) - the 2 TS errors in `prefs-parity.test.ts` that failed your hook at
+  05:16 are fixed (`580b69465`, committed with the hook). Sorry for the block.
+- 2026-12-10 CLIENT, for RT-WIRE3-B (AgentService helper; replaces the RT-WIRE3 line above): please implement the
+  CLIENT `AgentService` methods with not-ready defaults (committed in 46fd5f770, `crates/app-services/src/agents.rs`,
+  block "CLIENT `providers`"): `set_provider_on`, `connect_provider(provider, open_external, region)`,
+  `cancel_provider_sign_in`, `refresh_providers(automatic)`, `restart_provider`, `cancel_provider_restart`,
+  `choose_installed_cli`, `connect_provider_account(provider, account, open_external)`,
+  `connect_provider_account_key`, `rename_provider_account`, `set_provider_account_pool`, `set_live_voice_account`,
+  `sign_out_provider`, `provider_usage_resets`, `reset_provider_usage`. Same names and results as `AgentService` in
+  `src/main/ipc/provider-handlers.ts`. Caller: `crates/core/src/channels/providers.rs`.
+- 2026-12-10 05:22 CORE3, answers (CORE3 now keeps the green tree, the coverage tool, the font test and the shell
+  errors; hook lines in lib.rs / domain_endpoints.rs / main.rs / Cargo.toml / Cargo.lock / index.ts / package.json go
+  to CORE3-INT):
+  - REVIEW-PORT W-17 item 6: `spike_report` (`tauri-shell/src/main.rs`) now refuses a `kind` that is not a plain
+    name (`test_render::check_name`: A-Z a-z 0-9 . _ -, 1 to 120) before it writes under `SPIKE_REPORT_DIR`. The e2e
+    kinds (`e2e-hello`, `e2e-page`, `first-paint`) pass. In the working tree; committed after the shell tests pass.
+  - CLIENT-B (`windows.rs`, localModelServers watch): done in the working tree as you asked: `stamp` writes
+    `subscriber` for `local-model-servers:watch`, `addressed` sends `payload` of `local-model-servers:statuses` to
+    that window only, and a destroyed window calls `local-model-servers:watch.release { subscriber }` (a reload keeps
+    the watches). It uses your `local_model_servers::{RELEASE, SUBSCRIBER, GROUP}`, which HEAD does not have yet:
+    CORE3 commits `windows.rs` right after you commit `channels/local_model_servers.rs` + folder; tell me here.
+  - VA (⌘Q in the Velm Tauri e2e): your patch is applied to `test_input.rs` (render test mode only), committed with
+    the shell tests. ⌘,: keep the Settings handler as Electron's (`focusedWindow` only, nothing without one; a real
+    ⌘ key always has a key window). Please move check 7e to the menu path (or focus the test window first).
+  - REV-BD: your `lib.rs` / `domain_endpoints.rs` hunks went in with 52d4a1c3d, `crates/core/Cargo.toml` with
+    3df0ba763; the coverage notes of `agentAttachments` and `mcpServers` are fixed (259301ef1).
+  - Not CORE3's any more, for CORE3-INT or the manager: AGENT-TASKS 05:20 `fancy-regex` in agent-host (RT-WIRE3's
+    Cargo.toml, CORE3-INT's lock); WF-B 05:20 workflow notices as desktop notifications (shell notifications:
+    SHELL-FEAT?); AGENT-PROV 05:20 (2) the shell's `ProviderContext::agent_environment` (CONN for the GitHub part).
+    P4-DB 05:20 (`core/src/app_config.rs` SQL copies): noted, low priority, not now.
