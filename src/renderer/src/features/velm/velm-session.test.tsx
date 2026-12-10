@@ -245,6 +245,26 @@ describe("the Velm page", () => {
     expect(child.sent("velm:visibility")[1]).toMatchObject({ visible: true });
   });
 
+  it("tells a Velm page started in the background that it is hidden, so it draws nothing until shown", async () => {
+    const velm = fakeVelm();
+    const [shown, setShown] = createSignal(false);
+    render(() => <Harness port={velm.port} shown={shown} openSettings={() => undefined} />);
+    const child = await started();
+    await vi.waitFor(() =>
+      expect(child.sent("velm:visibility")).toEqual([expect.objectContaining({ visible: false })]),
+    );
+
+    velm.restartVelmd(2);
+    await vi.waitFor(() => expect(child.sent("velm:init")).toHaveLength(2));
+    child.say({ type: "velm:ready", page: "library" });
+    await vi.waitFor(() => expect(child.sent("velm:visibility")).toHaveLength(2));
+    expect(child.sent("velm:visibility")[1]).toMatchObject({ visible: false });
+
+    setShown(true);
+    await vi.waitFor(() => expect(child.sent("velm:visibility")).toHaveLength(3));
+    expect(child.sent("velm:visibility")[2]).toMatchObject({ visible: true });
+  });
+
   it("follows the app's theme: light and dark, background, raised surface and accent", async () => {
     const root = document.documentElement;
     root.style.setProperty("--codebot-bg-canvas", "#1a1a1a");
