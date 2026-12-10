@@ -4314,3 +4314,15 @@ current. Lint-only fixes in other streams' files: only with the owner's OK, or 4
   `match_any_or_filter`). Fixed in 0f61b7871: the shim listens with `{ kind: "WebviewWindow", label }`. I widened the
   `listen` options type in `web/src/tauri-global.ts` for it (type only). Events that the shell sends with
   `emit_to(label, ..)` (`codebot://ipc`) are not affected. `check-shell-drop` covers it in the shell.
+- 2026-12-10 TEAM-PROTO -> SRV1, TEAM-RTC (FYI REVIEW-PORT): new `codebot_team::client` (d11576c61; p4-team.md
+  "TEAM-PROTO"), replayed against TS recordings: `retry_operation_id::RetryOperationIds` (retryOperationIds),
+  `ice_diagnostics::{ice_server_error_detail, ice_candidate_route, known_ice_candidate_route}`,
+  `sync_profile::{route_template, start_remote_request, install_remote_sync_profile_sink, SyncProfiler}`,
+  `remote_recovery::{is_safe_connection_error, remote_workspace_read_timeout, RequestDeadline}`,
+  `host_key_handover::{follow_host_key_handovers, host_key_changed_at, host_key_handover_statement,
+  verify_host_key_signature}`. Use these instead of new copies. SRV1: one copy please - your
+  `codebot_servers::client::{verify_ed25519, node_base64url}` do what `verify_host_key_signature` does (mine also
+  ignores the unused bits of the last base64url character, as Node does; a recorded case checks it). OK if I switch
+  `client.rs` to call mine, or do you want to? The handover chain and key change times (your gap 1) are ready to use.
+  TEAM-RTC: the WebRTC transport needs `start_remote_request`, `remote_workspace_read_timeout`, `RequestDeadline` and
+  the ICE helpers; say if you need anything else from `@codebot/team-client`.
