@@ -97,40 +97,44 @@ these two places (QA-E2E run `tauri-port-3`).
 - The earlier tests of each module (credentials, custom endpoints, changes, sign-in pages, reasoning, lock, versions,
   releases, archive, verify, status).
 
-## Handoff (2026-12-10 03:15, work paused)
+## Handoff (2026-12-10 04:30, new Mac, OBC-Finish tree)
 
 Done:
 - All 45 `providerAdmin`, 6 `providerRuntimes` (+ `provider-runtimes:event`) and 4 `customProviders` channels are in
-  their core group modules and answered in Rust (local and remote branches).
-- Contract decoders with the TS fixture replay. Relay client and loopback listener. Remote status. Manager download
-  tests. Start-up `ensureToolRuntimes`.
-- Clippy findings fixed in `custom.rs`, `texts.rs`, `versions.rs` and `contract.rs`. Type aliases added: `manager::DiskBytes`,
-  `relay::{Translate, OpenExternal}`.
+  their core group modules and answered in Rust (local and remote branches). The coverage table shows all 56 as TAURI
+  (`ipc-coverage.ts --write`, commit `84ed93f5a`).
+- `relay.rs:251` (02:42 workspace check) compiles; nothing left there.
+- RP-017, provider-admin part (commit `09000a918`): `secrets.rs` registers in the process registry
+  `codebot_runtime::redaction` (it had a private one), so the shell's logs and browser texts hide the provider keys,
+  account keys and `codebot:*` secrets. Same points as TS: `provider-credential-store.ts` (read, set, setAccountKey,
+  setSecrets) and `signInCodexWithApiKey`. Test `secrets::tests`.
+- Credentials parity: `ProviderCredentialStore` checked line by line against TS. One fix: `clear` reads the status
+  inside the write permit, as TS `#edit`.
+- Code login: the handler side matches TS (`start/submit/cancel-code-login`, the account code login calls); the work
+  itself is `AgentService` (AGENT-PROV, RT-WIRE3).
 
-Confirmed at 03:18: `cargo test -p codebot-provider-admin --lib` passes 55 of 55. `cargo clippy -p codebot-provider-admin -p
-codebot-app-services --all-targets -D warnings` is clean. Not yet compiled: the core edit below (`codebot-core` was
-blocked by `codebot-connectors`).
-- `admin.rs`: `ProviderAdmin::start(setup_completed, forward)` and its 3 new tests in `admin::tests`.
-- `crates/core/src/channels/provider_admin.rs`: passes `read_setup_state`.
-- `crates/app-services/src/agents.rs`: `AgentService::enabled_mcp_servers` (default: none).
+Verified 04:20: `cargo test -p codebot-provider-admin` 56 of 56; `cargo clippy -p codebot-provider-admin --all-targets
+-- -D warnings` clean.
+
+Not verified (blocked by other streams' in-progress edits, see integration-health 04:15):
+- `cargo test -p codebot-core --lib -- channels::`: first `channels/storage.rs:57` (CORE3, since fixed), then
+  `channels/local_model_servers/inputs.rs:34` (missing lifetime). The core type check reached no error in my modules.
+- `cargo clippy -p codebot-core`: stops in `codebot-workflow-app` (WF-PORT).
 
 Next steps, in order:
-1. `cargo test --offline -p codebot-provider-admin --lib`, then `cargo clippy -p codebot-provider-admin -p
-   codebot-app-services -p codebot-core --all-targets -- -D warnings`. Fix what fails.
-2. `cargo test --offline -p codebot-core --lib channels::`. At 03:00 it was blocked by `codebot-connectors`, another
-   owner's crate (`http_body_util::channel` feature).
-3. `bun crates/tauri-shell/tools/ipc-coverage.ts --write` (through heavy-lock), so the rows show TAURI.
-4. `e2e/run.sh --tauri-only --tauri-mode app --tauri-scenarios port-provider-admin`. Expected: bun matches; opencode
-   and hermes differ until agent status is wired (see "Start of the app"). Then tell QA-E2E (`ae9a2477153a1d298`).
-5. tsc, vitest and biome. No TS changes except the recorder `tools/record-contract-decoders.ts` (biome clean).
+1. `heavy.sh cargo test --offline -p codebot-core --lib -- channels::` when core compiles.
+2. QA-E2E reruns `port-provider-admin` (asked 04:15). Expected: `bun` as Electron; `opencode`, `hermes` differ until
+   agent status is wired.
+3. If CLIENT agrees (integration-health 04:15 item 6): PORT rows of `providers`.
 
 Open requests:
-- CORE3: the `ipc-coverage.ts` GROUPS/WORKERS rows (integration-health, PROV-ADMIN item 6).
-- REV-BD or RT-WIRE3: implement `AgentService::enabled_mcp_servers`.
-- RT-WIRE3: implement `update_provider_cli`, `refresh_provider`, `refresh_all_agent_runtimes` and `project_providers_on`.
-- AGENT-PROV/RT-WIRE3: agent status in the shell, which the hermes row and the renderer's OpenCode download need.
+- CORE3: the `ipc-coverage.ts` GROUPS/WORKERS rows of my three groups (owner `provider-admin`, rust `all`, WORKERS
+  `PROV-ADMIN`).
+- REV-BD or RT-WIRE3: `AgentService::enabled_mcp_servers`.
+- RT-WIRE3: `update_provider_cli`, `refresh_provider`, `refresh_all_agent_runtimes`, `project_providers_on`.
+- AGENT-PROV/RT-WIRE3: agent status in the shell (hermes row, renderer OpenCode download).
 - CORE3: `ShellEffects::update_feed_file_url` in the shell.
 - MCP owner: `SignInRelayClient::configure` (own listener, deep link, language).
 
-Staged new files (git add): `crates/provider-admin/tests/fixtures/contract-decoders.json`,
-`crates/provider-admin/tools/record-contract-decoders.ts` and this file.
+Tests: `$OBC/tools/heavy.sh cargo test --offline -p codebot-provider-admin`; clippy as above; the contract fixture is
+recorded with `node node_modules/tsx/dist/cli.mjs crates/provider-admin/tools/record-contract-decoders.ts`.
