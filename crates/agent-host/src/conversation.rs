@@ -23,12 +23,159 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
 pub mod ports;
 
-pub const METHODS: &[&str] = &[];
+const READ_CONVERSATION: &str = "agent:read-conversation";
+
+pub const METHODS: &[&str] = &[READ_CONVERSATION];
 
 /// `conversation.threadBound`: a provider thread was bound to an agent (the slash commands set it).
 pub type ThreadBound = Arc<dyn Fn(&Arc<AgentHost>, &str) + Send + Sync>;
 
-pub fn register(_registry: &mut Registry, _host: &Arc<AgentHost>) {}
+/// `agent:read-conversation` (`scopedHandler(parseAgentId)`, local: `host.readAgentConversation(agentId)`): the
+/// conversation of the agent with the read state of the current reader.
+pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
+    let host = Arc::clone(host);
+    registry.register(READ_CONVERSATION, move |call| {
+        let host = Arc::clone(&host);
+        async move {
+            host.remember(&call);
+            let payload = crate::request::scoped_payload(&call.params)?;
+            let agent_id = crate::request::agent_id(&payload)?;
+            Ok(host
+                .run(move |host| async move {
+                    let reader = crate::identity::current_reader_id(&host).await?;
+                    read_for(&host, &agent_id, &reader)
+                })
+                .await??)
+        }
+    });
+}
+
+/// `ConversationReader.read(agentId)`: the stored conversation of the agent's own thread; while a turn runs, merged
+/// with the live snapshot (`mergeConversationSnapshots`). The mailbox messages are synced into it, and it becomes the
+/// live snapshot (`setSnapshot`).
+pub fn read(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Value> {
+    let store = host.store()?;
+    let agent = store.existing(agent_id)?;
+    let thread_id = agent.get("threadId").and_then(Value::as_str).map(str::to_string);
+    let persisted = store
+        .database()
+        .with(|db| conversation_queries::read_conversation(db.connection(), agent_id, thread_id.as_deref()))?;
+    let live = host.conversation().with(host, |runtime| runtime.snapshot(agent_id)).and_then(|live| live).map_err(AgentError::new)?;
+    let mut snapshot = match live {
+        Some(live) if codebot_runtime::snapshot_cache::active_turn_id(&live).is_some() => {
+            merge_conversation_snapshots(&persisted, &live)
+        }
+        _ => persisted,
+    };
+    crate::mailbox::sync::sync_mailbox_messages(host, &mut snapshot);
+    host.conversation().with(host, |runtime| runtime.set_snapshot(agent_id, &snapshot)).map_err(AgentError::new)?;
+    Ok(snapshot)
+}
+
+/// `ConversationReader.readFor(agentId, memberId)`: [`read`] with `readState` of the member.
+pub fn read_for(host: &Arc<AgentHost>, agent_id: &str, member_id: &str) -> AgentResult<Value> {
+    let mut snapshot = read(host, agent_id)?;
+    let read_state = crate::reads::read_state(host, member_id, &snapshot)?;
+    if let Value::Object(fields) = &mut snapshot {
+        fields.insert("readState".into(), read_state);
+    }
+    Ok(snapshot)
+}
+
+/// `mergeConversationSnapshots(stored, live)` (`src/backend/conversation-snapshots.ts`): the live snapshot's ids, turn
+/// and revision, over the stored messages merged with the live ones.
+pub fn merge_conversation_snapshots(stored: &Value, live: &Value) -> Value {
+    let list = |snapshot: &Value| snapshot.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
+    let messages = merge_conversation_messages(&list(stored), &list(live));
+    let present = |value: Option<&Value>| value.filter(|value| !value.is_null()).cloned();
+    let mut merged = Map::new();
+    if let Some(agent_id) = live.get("agentId") {
+        merged.insert("agentId".into(), agent_id.clone());
+    }
+    // `live.threadId ?? stored.threadId`.
+    if let Some(thread_id) = present(live.get("threadId")).or_else(|| stored.get("threadId").cloned()) {
+        merged.insert("threadId".into(), thread_id);
+    }
+    for key in ["activeTurnId", "revision"] {
+        if let Some(value) = live.get(key) {
+            merged.insert(key.into(), value.clone());
+        }
+    }
+    merged.insert("messages".into(), Value::Array(messages));
+    Value::Object(merged)
+}
+
+/// `mergeConversationMessages(stored, live)`: by id, in the stored order with new live messages after; a message in
+/// both keeps the stored fields that the live one has not, its exchange when the live one has no deliveries, and its
+/// media; then `sortConversationMessages`.
+fn merge_conversation_messages(stored: &[Value], live: &[Value]) -> Vec<Value> {
+    let id = |message: &Value| message.get("id").map(key_of).unwrap_or_default();
+    let mut messages: Map<String, Value> = Map::new();
+    for message in stored {
+        messages.insert(id(message), message.clone());
+    }
+    for message in live {
+        let key = id(message);
+        let merged = match messages.get(&key) {
+            Some(previous) => merge_message(previous, message),
+            None => message.clone(),
+        };
+        // `Map.set` keeps the place of a known key.
+        messages.insert(key, merged);
+    }
+    let merged: Vec<Value> = messages.into_iter().map(|(_, message)| message).collect();
+    codebot_runtime::conversation_order::sort_conversation_messages(&merged)
+}
+
+/// The `Map` key of a message id (ids are strings; another value keeps its JSON text).
+fn key_of(id: &Value) -> String {
+    match id {
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// `{ ...previous, ...message, ...(exchange ? { exchange } : {}), attachments, imageGeneration, videoGeneration }`.
+/// A field whose value is `undefined` is left out, as the JSON of the TypeScript object leaves it out.
+fn merge_message(previous: &Value, message: &Value) -> Value {
+    let present = |value: Option<&Value>| value.filter(|value| !value.is_null()).cloned();
+    let has_deliveries = message
+        .get("exchange")
+        .and_then(|exchange| exchange.get("deliveries"))
+        .and_then(Value::as_array)
+        .is_some_and(|deliveries| !deliveries.is_empty());
+    // `message.exchange?.deliveries.length ? message.exchange : (previous?.exchange ?? message.exchange)`.
+    let exchange = if has_deliveries {
+        message.get("exchange").cloned()
+    } else {
+        present(previous.get("exchange")).or_else(|| message.get("exchange").cloned())
+    };
+    let mut merged = previous.as_object().cloned().unwrap_or_default();
+    if let Some(fields) = message.as_object() {
+        for (key, value) in fields {
+            merged.insert(key.clone(), value.clone());
+        }
+    }
+    // `...(exchange ? { exchange } : {})`: a truthy exchange (an object).
+    if let Some(exchange) = exchange.filter(|exchange| exchange.is_object()) {
+        merged.insert("exchange".into(), exchange);
+    }
+    let mut set = |key: &str, value: Option<Value>| match value {
+        Some(value) => {
+            merged.insert(key.into(), value);
+        }
+        None => {
+            merged.shift_remove(key);
+        }
+    };
+    set("attachments", present(message.get("attachments")).or_else(|| previous.get("attachments").cloned()));
+    set(
+        "imageGeneration",
+        conversation_writer::merge_image_generation(previous.get("imageGeneration"), message.get("imageGeneration")),
+    );
+    set("videoGeneration", present(message.get("videoGeneration")).or_else(|| previous.get("videoGeneration").cloned()));
+    Value::Object(merged)
+}
 
 /// What the conversation runtime needs of the agent store: `store.get(agentId)` (thread id and `updatedAt`),
 /// `ownsThread`, `ensureThreadIdNow` and `restoreThreadIdentity` (in memory, no write: it undoes an `ensure` in a
@@ -391,7 +538,6 @@ impl HostLiveSnapshots {
 
 /// Where `ensureSnapshot(agentId, threadId)` found its snapshot: the execution snapshot of the public thread, else the
 /// agent's own.
-/// The cache place of the live snapshot of `(agentId, threadId)` (after `ensure_snapshot`).
 pub(crate) fn live_target(
     runtime: &ConversationRuntime<HostConversationStore>,
     agent_id: &str,

@@ -338,6 +338,7 @@ enum Next {
 }
 
 /// The first part of `#applyItem` on the live snapshot: the message of the item, its media info and status.
+#[allow(clippy::too_many_arguments, reason = "the arguments of `#applyItem`, in its order")]
 fn apply_to_snapshot(
     snapshot: &mut Value,
     kind: Kind,

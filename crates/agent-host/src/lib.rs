@@ -20,27 +20,23 @@ pub mod agent_thread;
 pub mod attention;
 pub mod background_processes;
 pub mod channels;
-// RT-WIRE3: not yet compiled; on with the `rt-wire-wip` feature.
-#[cfg(feature = "rt-wire-wip")]
 pub mod client_ports;
 pub mod client_reader;
 pub mod compaction;
 pub mod contracts;
 pub mod conversation;
-// RT-WIRE3: not yet compiled; on with the `rt-wire-wip` feature.
-#[cfg(feature = "rt-wire-wip")]
 pub mod deltas;
 pub mod delivery;
+pub mod delivery_ports;
 pub mod engine_routes;
 pub mod engines;
 pub mod error;
 pub mod file_history;
 pub mod files;
+pub mod home_skills;
 pub mod host;
 pub mod identity;
 pub mod idle_sessions;
-// RT-WIRE3: not yet compiled; on with the `rt-wire-wip` feature.
-#[cfg(feature = "rt-wire-wip")]
 pub mod images;
 pub mod instructions;
 pub mod lifecycle;
@@ -57,6 +53,7 @@ pub mod request;
 pub mod service;
 pub mod service_hooks;
 pub mod service_parts;
+pub mod startup;
 pub mod status;
 pub mod store;
 pub mod texts;
@@ -64,8 +61,6 @@ pub mod threads;
 pub mod tools;
 pub mod turns;
 pub mod usage_limits;
-// RT-WIRE3: not yet compiled; on with the `rt-wire-wip` feature.
-#[cfg(feature = "rt-wire-wip")]
 pub mod usage_collect;
 pub mod waits;
 pub mod workspace_files;
@@ -78,14 +73,14 @@ use std::sync::Arc;
 /// The app events that the host sends to the renderer.
 pub const RENDERER_EVENTS: &[&str] = &[host::AGENT_EVENT];
 
-const MODULES: &[&[&str]] = &[
+/// The modules of the `agent` group (`IPC_ENDPOINTS.agent`).
+const AGENT_MODULES: &[&[&str]] = &[
     status::METHODS,
     lifecycle::METHODS,
     conversation::METHODS,
     delivery::METHODS,
     attention::METHODS,
     profile::METHODS,
-    background_processes::METHODS,
     threads::METHODS,
     channels::METHODS,
     waits::METHODS,
@@ -97,7 +92,17 @@ const MODULES: &[&[&str]] = &[
 
 /// Every app channel that the host answers.
 pub fn renderer_methods() -> impl Iterator<Item = &'static str> {
-    MODULES.iter().flat_map(|methods| methods.iter().copied())
+    agent_methods().chain(background_process_methods())
+}
+
+/// The channels of the `agent` group that the host answers (the core's `channels::agent` lists them).
+pub fn agent_methods() -> impl Iterator<Item = &'static str> {
+    AGENT_MODULES.iter().flat_map(|methods| methods.iter().copied())
+}
+
+/// The channels of the `backgroundProcesses` group that the host answers (the core's `channels::background_processes`).
+pub fn background_process_methods() -> impl Iterator<Item = &'static str> {
+    background_processes::METHODS.iter().copied()
 }
 
 /// True when the host answers the app channel `method` (the Tauri shell's allow-list).
@@ -110,7 +115,6 @@ pub fn renderer_may_receive(event: &str) -> bool {
     RENDERER_EVENTS.contains(&event)
 }
 
-/// Registers every channel of [`renderer_methods`].
 /// The setup of a new host, in the order of the `AgentService` constructor: each part connects to the others (the agent
 /// store gives its thread identity to the conversation runtime, ...), registers its answers to the engines' ports
 /// (`host.ports().answer(..)`), and adds its stages of `#emit` in the TypeScript order (`#emit` of agent-service.ts:
@@ -129,19 +133,17 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
     // The engines' `conversation.*` ports (the turn loop here; AGENT-ENGINES adds drain, boot and threads).
     conversation::ports::register_ports(host, turns::SCOPE);
     file_history::register_ports(host, turns::SCOPE);
+    // The `store.database.*` reads of the turn loop (`readActiveTurnId`, ...), as for the other scopes.
+    ports::database::register_ports(host, turns::SCOPE);
     service_hooks::register_ports(host, turns::SCOPE);
     instructions::register_ports(host, turns::SCOPE);
     host.usage_limits().start(host);
     usage_limits::register_ports(host, turns::SCOPE);
     host.compaction().start(host);
     compaction::register_ports(host, turns::SCOPE);
-    #[cfg(feature = "rt-wire-wip")]
     client_ports::register_ports(host, turns::SCOPE);
-    #[cfg(feature = "rt-wire-wip")]
     deltas::register_ports(host, turns::SCOPE);
-    #[cfg(feature = "rt-wire-wip")]
     images::register_ports(host, turns::SCOPE);
-    #[cfg(feature = "rt-wire-wip")]
     usage_collect::register_ports(host, turns::SCOPE);
     // `AgentMemories.#stateChanged`: a memory change unloads the agent's provider threads (REV-BD).
     memories::install(host);
@@ -161,6 +163,10 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
     lifecycle::register_ports(host, turns::SCOPE);
     // `hooks.liveVoiceRelayed` of the drain scheduler (VOICE-B): the requests that live voice relayed.
     live_voice::install(host);
+    // RT-WIRE3's answers of the delivery start (`personAccounts`, `sessionSettings`, `deliveryContent`, ...).
+    delivery_ports::register_ports(host, "drain");
+    // The `homeSkills.*` ports of the thread lifecycle (RT-WIRE3).
+    home_skills::register_ports(host, "threads");
     // The drain, boot and thread routes (their scopes and their `turns` ports).
     engine_routes::install(host);
     // The mailbox (AGENT-MAILBOX): the app's redactor for its texts, and its `mailbox.*` and `mailboxSync.*` ports.
@@ -171,14 +177,20 @@ pub(crate) fn install_parts(host: &Arc<AgentHost>) {
     turns::install(host);
 }
 
+/// Registers every channel of [`renderer_methods`].
 pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
+    register_agent(registry, host);
+    register_background_processes(registry, host);
+}
+
+/// Registers the channels of [`agent_methods`] (the core's `agent` group).
+pub fn register_agent(registry: &mut Registry, host: &Arc<AgentHost>) {
     status::register(registry, host);
     lifecycle::register(registry, host);
     conversation::register(registry, host);
     delivery::register(registry, host);
     attention::register(registry, host);
     profile::register(registry, host);
-    background_processes::register(registry, host);
     threads::register(registry, host);
     channels::register(registry, host);
     waits::register(registry, host);
@@ -186,6 +198,11 @@ pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
     reads::register(registry, host);
     admin::register(registry, host);
     mailbox::channels::register(registry, host);
+}
+
+/// Registers the channels of [`background_process_methods`] (the core's `backgroundProcesses` group).
+pub fn register_background_processes(registry: &mut Registry, host: &Arc<AgentHost>) {
+    background_processes::register(registry, host);
 }
 
 #[cfg(test)]

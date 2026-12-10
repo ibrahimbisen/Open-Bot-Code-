@@ -56,6 +56,9 @@ pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
         let host = weak.clone();
         ports.answer(scope, name, move |request| handler(&host_of(&host)?, request));
     };
+    // `conversationTurnEnded: (..) => this.#memoryReview.turnEnded(..)`. GAP (RT-WIRE3): `memory-review.ts` is not ported,
+    // so no memory review runs after turns; the turn ends as in TypeScript.
+    answer("hooks.conversationTurnEnded", |_, _| Ok(Value::Null));
     // `emit: (event) => this.#emit(event)`.
     answer("hooks.emit", |host, request| {
         host.emit(request.arg(0).clone());

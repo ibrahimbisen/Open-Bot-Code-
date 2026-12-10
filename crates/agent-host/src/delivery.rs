@@ -1,11 +1,811 @@
-//! `agent:send-message`, the queue (`list-queue`, `list-active-queues`, cancel, steer, edit, update, reorder), the waits, `agent:interrupt` and `agent:acknowledge-failed-turn`.
+//! `agent:send-message`, `agent:acknowledge-failed-turn` and `agent:interrupt` (`src/main/ipc/agent-handlers.ts`),
+//! over `AgentService.sendMessage` / `#sendMessageOnce` / `#sendUserMessage`, `acknowledgeFailedTurn` and
+//! `interrupt` / `#interruptTurn` / `#steerAfterFailedStop` (`src/backend/agent-service.ts`), in the TypeScript order
+//! and with its error texts.
+//!
+//! Not here yet (gaps of this module, listed in `docs/rust-migration/status/agent-host.md`):
+//! - `#steerWhenBusy` with a turn to steer: the message stays queued and runs after the turn (the drain), where
+//!   TypeScript steers it into the running turn (`#steerSentMessage`). `#steersAfterTurnStart` is not kept either.
+//! - `agent:steer-queued-message` (`queue.steer`).
+//! - `#deliveryThreadId` of a channel delivery (AGENT-TASKS' channel store) and of a messaging delivery (MSG): an
+//!   interrupt of an orphaned turn finds the thread of a task delivery only.
+//! - `routines.noteDeliveryTimezone` (REV-BD): the renderer's send has no time zone anyway.
 //!
 //! Owner: RT-WIRE3. Each channel is added to [`METHODS`] when its handler is registered here (the Tauri shell passes
 //! only these names to the core).
-use crate::host::AgentHost;
+use crate::error::{AgentError, AgentResult};
+use crate::host::{AgentHost, ReportedError};
+use crate::mailbox::Io;
+use crate::mailbox::ops::EnqueueInput;
+use crate::request::{IDENTIFIER_LIMIT, require_string, scoped_payload};
+use crate::texts::text;
+use crate::threads::store::ThreadRecord;
+use crate::threads::tasks;
 use codebot_bridge::server::Registry;
-use std::sync::Arc;
+use codebot_runtime::conversation_runtime::Target;
+use codebot_runtime::display_references::{DisplayOptions, display_message_references};
+use codebot_runtime::js_text::{js_trim, utf16_len};
+use serde_json::{Map, Value, json};
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex, PoisonError};
+use tokio::sync::oneshot;
 
-pub const METHODS: &[&str] = &[];
+const SEND_MESSAGE: &str = "agent:send-message";
+const ACKNOWLEDGE_FAILED_TURN: &str = "agent:acknowledge-failed-turn";
+const INTERRUPT: &str = "agent:interrupt";
 
-pub fn register(_registry: &mut Registry, _host: &Arc<AgentHost>) {}
+pub const METHODS: &[&str] = &[SEND_MESSAGE, ACKNOWLEDGE_FAILED_TURN, INTERRUPT];
+
+/// `INPUT_LIMITS.attachments`.
+const ATTACHMENTS_LIMIT: usize = 10;
+/// `INPUT_LIMITS.messageText`.
+const MESSAGE_TEXT_LIMIT: usize = 100_000;
+/// `USER_SEND_RETRY_WINDOW_MS`: how long a client message id gives the receipt of its first send.
+const USER_SEND_RETRY_WINDOW_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
+/// `FROM_CHROME_LIMIT`.
+const FROM_CHROME_LIMIT: usize = 200;
+
+/// `SendMessageInput`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SendMessageInput {
+    pub agent_id: String,
+    pub text: String,
+    pub attachment_draft_ids: Vec<String>,
+    pub reply_to_message_id: Option<String>,
+    pub client_message_id: Option<String>,
+    pub task_id: Option<String>,
+    pub voice_recording_draft_id: Option<String>,
+}
+
+impl SendMessageInput {
+    /// The input as another part of the host gives it (a JSON `SendMessageInput`; `null` is `undefined`).
+    pub fn from_value(value: &Value) -> Self {
+        let text_of = |key: &str| value.get(key).and_then(Value::as_str).map(str::to_string);
+        Self {
+            agent_id: text_of("agentId").unwrap_or_default(),
+            text: text_of("text").unwrap_or_default(),
+            attachment_draft_ids: value
+                .get("attachmentDraftIds")
+                .and_then(Value::as_array)
+                .map(|ids| ids.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                .unwrap_or_default(),
+            reply_to_message_id: text_of("replyToMessageId"),
+            client_message_id: text_of("clientMessageId"),
+            task_id: text_of("taskId"),
+            voice_recording_draft_id: text_of("voiceRecordingDraftId"),
+        }
+    }
+}
+
+/// The state of the sends (`AgentService` fields).
+#[derive(Default)]
+pub struct Delivery {
+    state: Mutex<State>,
+}
+
+#[derive(Default)]
+struct State {
+    /// `#pendingUserSends`: the callers that wait for a send with the same idempotency key.
+    pending_user_sends: HashMap<String, Vec<oneshot::Sender<AgentResult<Value>>>>,
+    /// `#stoppedTurns`: the main-chat turn that a stop ended, by agent.
+    stopped_turns: HashMap<String, String>,
+    /// `#failedStops`: the turn whose stop failed, by `stopKey(agentId, taskId)`.
+    failed_stops: HashMap<String, String>,
+    /// `#fromChrome`: the deliveries sent from the app's browser bar (oldest first, at most [`FROM_CHROME_LIMIT`]).
+    from_chrome: VecDeque<String>,
+}
+
+impl Delivery {
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// `#fromChrome.has(deliveryId)`.
+    pub fn from_chrome(&self, delivery_id: &str) -> bool {
+        self.state().from_chrome.iter().any(|id| id == delivery_id)
+    }
+
+    /// `#noteFromChrome(deliveryIds)`: a JavaScript `Set` that drops its oldest ids past [`FROM_CHROME_LIMIT`].
+    fn note_from_chrome(&self, delivery_ids: &[String]) {
+        let mut state = self.state();
+        for id in delivery_ids {
+            if !state.from_chrome.contains(id) {
+                state.from_chrome.push_back(id.clone());
+            }
+        }
+        while state.from_chrome.len() > FROM_CHROME_LIMIT {
+            state.from_chrome.pop_front();
+        }
+    }
+
+    /// `#stoppedTurn(agentId, taskId)`.
+    fn stopped_turn(&self, host: &Arc<AgentHost>, agent_id: &str, task_id: Option<&str>) -> Option<String> {
+        match task_id {
+            None => self.state().stopped_turns.get(agent_id).cloned(),
+            Some(task_id) => tasks::stopped_turn(host, task_id),
+        }
+    }
+
+    /// `#stopHolds(agentId, taskId, turnId)`: a stop ended this turn, and the stop did not fail.
+    pub fn stop_holds(&self, host: &Arc<AgentHost>, agent_id: &str, task_id: Option<&str>, turn_id: &str) -> bool {
+        let stopped = self.stopped_turn(host, agent_id, task_id);
+        stopped.as_deref() == Some(turn_id)
+            && self.state().failed_stops.get(&stop_key(agent_id, task_id)).map(String::as_str) != Some(turn_id)
+    }
+}
+
+/// `stopKey(agentId, taskId)`.
+fn stop_key(agent_id: &str, task_id: Option<&str>) -> String {
+    match task_id {
+        None => agent_id.to_string(),
+        Some(task_id) => format!("{agent_id}\u{0}{task_id}"),
+    }
+}
+
+/// `userSendKey(sender, agentId, clientMessageId)`.
+pub fn user_send_key(sender: Option<&Value>, agent_id: &str, client_message_id: &str) -> String {
+    let sender_id = sender.and_then(|sender| sender.get("id")).filter(|id| !id.is_null()).cloned().unwrap_or(Value::Null);
+    let text = serde_json::to_string(&json!([sender_id, agent_id, client_message_id])).unwrap_or_default();
+    format!("user-send:{}", codebot_runtime::thread_lifecycle::ctx::sha256_hex(&text))
+}
+
+/// A string of at most `INPUT_LIMITS.identifier` UTF-16 units, not empty.
+fn identifier(value: &Value) -> Option<&str> {
+    value.as_str().filter(|text| !text.is_empty() && utf16_len(text) <= IDENTIFIER_LIMIT)
+}
+
+/// `parseSendMessage(value)`: the checks in their order, with Electron's texts.
+pub fn parse_send_message(value: &Value) -> AgentResult<SendMessageInput> {
+    let object = value.as_object().ok_or_else(|| AgentError::invalid("Invalid send message request."))?;
+    let drafts = match object.get("attachmentDraftIds") {
+        None | Some(Value::Null) => Some(Vec::new()),
+        Some(Value::Array(items)) if items.len() <= ATTACHMENTS_LIMIT => items
+            .iter()
+            .map(|item| item.as_str().filter(|text| utf16_len(text) <= IDENTIFIER_LIMIT).map(str::to_string))
+            .collect::<Option<Vec<String>>>(),
+        Some(_) => None,
+    };
+    let drafts = drafts.ok_or_else(|| AgentError::invalid("Invalid attachment drafts."))?;
+    let message = object.get("text").and_then(Value::as_str).ok_or_else(|| AgentError::invalid("text is required."))?;
+    if utf16_len(message) > MESSAGE_TEXT_LIMIT {
+        return Err(AgentError::invalid(text("error.agent.messageTooLong")));
+    }
+    if js_trim(message).is_empty() && drafts.is_empty() {
+        return Err(AgentError::invalid(text("error.agent.messageOrAttachmentRequired")));
+    }
+    let reply_to_message_id = match object.get("replyToMessageId") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(reply)) if utf16_len(reply) <= IDENTIFIER_LIMIT => {
+            Some(js_trim(reply).to_string()).filter(|reply| !reply.is_empty())
+        }
+        Some(_) => return Err(AgentError::invalid("Invalid reply target.")),
+    };
+    let client_message_id = match object.get("clientMessageId") {
+        None => None,
+        Some(id) => Some(identifier(id).ok_or_else(|| AgentError::invalid("Invalid client message id."))?.to_string()),
+    };
+    let task_id = match object.get("taskId") {
+        None => None,
+        Some(id) => Some(identifier(id).ok_or_else(|| AgentError::invalid("Invalid task id."))?.to_string()),
+    };
+    let voice_recording_draft_id = match object.get("voiceRecordingDraftId") {
+        None => None,
+        Some(id) => Some(
+            identifier(id)
+                .filter(|id| !drafts.iter().any(|draft| draft == id))
+                .ok_or_else(|| AgentError::invalid("Invalid voice recording draft."))?
+                .to_string(),
+        ),
+    };
+    Ok(SendMessageInput {
+        agent_id: require_string(object.get("agentId"), "agentId", IDENTIFIER_LIMIT)?,
+        text: message.to_string(),
+        attachment_draft_ids: drafts,
+        reply_to_message_id,
+        client_message_id,
+        task_id,
+        voice_recording_draft_id,
+    })
+}
+
+/// `parseInterrupt(value)`: the agent and the turn.
+pub fn parse_interrupt(value: &Value) -> AgentResult<(String, String)> {
+    let object = value.as_object().ok_or_else(|| AgentError::invalid("Invalid interrupt request."))?;
+    Ok((
+        require_string(object.get("agentId"), "agentId", IDENTIFIER_LIMIT)?,
+        require_string(object.get("turnId"), "turnId", IDENTIFIER_LIMIT)?,
+    ))
+}
+
+/// `parseAcknowledgeFailedTurn(value)`: the agent and the turn.
+pub fn parse_acknowledge_failed_turn(value: &Value) -> AgentResult<(String, String)> {
+    let object = value.as_object().ok_or_else(|| AgentError::invalid("Invalid failed turn acknowledgement."))?;
+    Ok((
+        require_string(object.get("agentId"), "agentId", IDENTIFIER_LIMIT)?,
+        require_string(object.get("turnId"), "turnId", IDENTIFIER_LIMIT)?,
+    ))
+}
+
+pub fn register(registry: &mut Registry, host: &Arc<AgentHost>) {
+    // `sendMessage: scopedHandler(parseSendMessage, { local: service.sendMessage(input, host.conversationSender()) })`.
+    let sending = Arc::clone(host);
+    registry.register(SEND_MESSAGE, move |call| {
+        let host = Arc::clone(&sending);
+        async move {
+            host.remember(&call);
+            let input = parse_send_message(&scoped_payload(&call.params)?)?;
+            Ok(host
+                .run(move |host| async move {
+                    crate::startup::ready(&host).await;
+                    let sender = crate::identity::conversation_sender(&host).await?;
+                    send_message(&host, input, sender, None, false).await
+                })
+                .await??)
+        }
+    });
+    // `acknowledgeFailedTurn: scopedHandler(parseAcknowledgeFailedTurn, { local: service.acknowledgeFailedTurn(..) })`.
+    let acknowledging = Arc::clone(host);
+    registry.register(ACKNOWLEDGE_FAILED_TURN, move |call| {
+        let host = Arc::clone(&acknowledging);
+        async move {
+            host.remember(&call);
+            let (agent_id, turn_id) = parse_acknowledge_failed_turn(&scoped_payload(&call.params)?)?;
+            host.run(move |host| async move { host.turns().acknowledge_failed_turn(&host, &agent_id, &turn_id) })
+                .await?;
+            Ok(Value::Null)
+        }
+    });
+    // `interrupt: scopedHandler(parseInterrupt, { local: service.interrupt(agentId, turnId) })`.
+    let interrupting = Arc::clone(host);
+    registry.register(INTERRUPT, move |call| {
+        let host = Arc::clone(&interrupting);
+        async move {
+            host.remember(&call);
+            let (agent_id, turn_id) = parse_interrupt(&scoped_payload(&call.params)?)?;
+            host.run(move |host| async move { interrupt(&host, &agent_id, &turn_id).await }).await??;
+            Ok(Value::Null)
+        }
+    });
+}
+
+/// `AgentService.interrupt(agentId, turnId)` of the main chat: the stop is remembered (`#stoppedTurns`), the plan
+/// continuation ends, then the turn stops; a stop that fails lets the next message steer the turn again.
+pub async fn interrupt(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str) -> AgentResult<()> {
+    host.delivery().state().stopped_turns.insert(agent_id.to_string(), turn_id.to_string());
+    crate::engine_routes::drain::end_plan_continuation(host, agent_id, None).await?;
+    steer_after_failed_stop(host, agent_id, None, turn_id, interrupt_turn(host, agent_id, turn_id)).await.map(drop)
+}
+
+/// `#steerAfterFailedStop(agentId, taskId, turnId, stop)`: a stop that fails (or does not stop) is noted in
+/// `#failedStops`, so the stop no longer holds the turn.
+pub async fn steer_after_failed_stop(
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    task_id: Option<&str>,
+    turn_id: &str,
+    stop: impl std::future::Future<Output = AgentResult<bool>>,
+) -> AgentResult<bool> {
+    let key = stop_key(agent_id, task_id);
+    host.delivery().state().failed_stops.remove(&key);
+    let stopped = stop.await;
+    if !matches!(stopped, Ok(true)) {
+        host.delivery().state().failed_stops.insert(key, turn_id.to_string());
+    }
+    stopped
+}
+
+/// `#interruptTurn(agentId, turnId)` of the main chat: the working Codex subagents of a turn that already ended, an
+/// orphaned turn (only in the snapshot, or ended), or `turn/interrupt` to the provider. False when there is nothing to
+/// stop.
+pub async fn interrupt_turn(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str) -> AgentResult<bool> {
+    let store = host.store()?;
+    let agent = store.existing(agent_id)?;
+    let turns = host.turns();
+    let children = turns.working_codex_children(host, agent_id, turn_id);
+    if !children.is_empty() && turns.turn_started_at(turn_id).is_none() {
+        let mut failures = Vec::new();
+        for (thread_id, child_turn_id, client) in &children {
+            let params = json!({ "threadId": thread_id, "turnId": child_turn_id });
+            if let Err(error) = provider_request(host, client, "turn/interrupt", params).await {
+                failures.push(error);
+            }
+        }
+        if failures.len() == children.len()
+            && let Some(first) = failures.into_iter().next()
+        {
+            return Err(first);
+        }
+        return Ok(true);
+    }
+    if turns.turn_started_at(turn_id).is_none() && !turns.is_completing(turn_id) {
+        let owner = host
+            .conversation()
+            .with(host, |runtime| runtime.snapshot_with_turn(agent_id, turn_id))
+            .map_err(AgentError::new)?;
+        if owner.is_none() || turns.has_ended(turn_id) {
+            let deliveries = host.mailbox().with(|mailbox| mailbox.find_deliveries_by_turn(agent_id, turn_id))?;
+            if owner.is_some() || !deliveries.is_empty() {
+                let owner_thread = owner.as_ref().and_then(|owner| owner.get("threadId")).and_then(Value::as_str).map(str::to_string);
+                let thread_id = match owner_thread {
+                    Some(thread) => Some(thread),
+                    None => match deliveries.first().and_then(|first| first.get("delivery")?.get("id")?.as_str()) {
+                        Some(delivery_id) => tasks::thread_for_delivery(host, delivery_id)?,
+                        None => None,
+                    },
+                };
+                turns.settle_orphaned_turn(host, agent_id, thread_id.as_deref(), turn_id, "interrupted").await;
+                return Ok(true);
+            }
+        }
+    }
+    let agent_value = Value::Object(agent.clone());
+    let client = host.providers().require_ready_client_for_agent(&agent_value).map_err(AgentError::from)?;
+    let snapshot = host
+        .conversation()
+        .with(host, |runtime| {
+            runtime
+                .active_snapshots()
+                .into_iter()
+                .find(|(id, snapshot)| id == agent_id && codebot_runtime::snapshot_cache::active_turn_id(snapshot) == Some(turn_id))
+                .map(|(_, snapshot)| snapshot)
+        })
+        .map_err(AgentError::new)?;
+    let Some(snapshot) = snapshot else { return Ok(false) };
+    let target_thread_id = snapshot.get("threadId").and_then(Value::as_str).map(str::to_string);
+    let Some(session) = running_session(host, &agent, target_thread_id.as_deref())? else { return Ok(false) };
+    host.images().interrupt(host, agent_id, &session, turn_id);
+    let response = provider_request(host, &client, "turn/interrupt", json!({ "threadId": session, "turnId": turn_id })).await?;
+    if response.get("turnActive") == Some(&Value::Bool(false)) && turn_runs_only_in_snapshot(host, agent_id, turn_id)? {
+        tracing::warn!(agent_id, turn_id, "Stop found a chat turn that its provider does not run. It ends as interrupted.");
+        turns.settle_orphaned_turn(host, agent_id, target_thread_id.as_deref(), turn_id, "interrupted").await;
+    }
+    Ok(true)
+}
+
+/// `client.request(method, params, decodeRecordResponse)` on a provider client of the port table.
+async fn provider_request(
+    host: &Arc<AgentHost>,
+    client: &crate::ports::SharedClient,
+    method: &str,
+    params: Value,
+) -> AgentResult<Value> {
+    let runtime_client = host
+        .providers()
+        .runtime_client(client)
+        .ok_or_else(|| AgentError::new("The provider client has stopped."))?;
+    let response = runtime_client
+        .request(method, params, None)
+        .await
+        .map_err(|failure| AgentError::from(crate::providers::runtime::ProviderError::Client(failure)))?;
+    Ok(if response.is_object() { response } else { json!({}) })
+}
+
+/// `#runningSession(agent, threadId)`: the routine session of the thread, else the provider's active session of it.
+pub(crate) fn running_session(host: &Arc<AgentHost>, agent: &Map<String, Value>, thread_id: Option<&str>) -> AgentResult<Option<String>> {
+    let agent_id = crate::store::agent::id(agent);
+    let public_thread = thread_id.or_else(|| agent.get("threadId").and_then(Value::as_str));
+    let Some(public_thread) = public_thread.filter(|thread| !thread.is_empty()) else { return Ok(None) };
+    let routine = host
+        .conversation()
+        .with(host, |runtime| runtime.registry.routine_session(agent_id, public_thread))
+        .map_err(AgentError::new)?;
+    if routine.is_some() {
+        return Ok(routine);
+    }
+    let provider = agent.get("provider").and_then(Value::as_str).unwrap_or_default();
+    let session = host
+        .store()?
+        .database()
+        .with(|db| codebot_db::thread_misc::ProviderSessions::new(db).active(public_thread, provider))?;
+    Ok(session.and_then(|session| session.get("externalSessionId").and_then(Value::as_str).map(str::to_string)))
+}
+
+/// `#turnRunsOnlyInSnapshot(agentId, turnId)`.
+fn turn_runs_only_in_snapshot(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str) -> AgentResult<bool> {
+    let turns = host.turns();
+    if turns.turn_started_at(turn_id).is_some() || turns.is_completing(turn_id) || turns.has_ended(turn_id) {
+        return Ok(false);
+    }
+    host.conversation()
+        .with(host, |runtime| runtime.snapshot_with_turn(agent_id, turn_id).is_some())
+        .map_err(AgentError::new)
+}
+
+/// `AgentService.sendMessage(input, sender, timezone, fromChrome)`: the receipt of the queued message.
+pub async fn send_message(
+    host: &Arc<AgentHost>,
+    input: SendMessageInput,
+    sender: Option<Value>,
+    timezone: Option<String>,
+    from_chrome: bool,
+) -> AgentResult<Value> {
+    let receipt = send_message_once(host, input, sender, timezone).await?;
+    if from_chrome {
+        host.delivery().note_from_chrome(&delivery_ids(&receipt));
+    }
+    Ok(receipt)
+}
+
+/// The ids of `receipt.deliveries`.
+fn delivery_ids(receipt: &Value) -> Vec<String> {
+    receipt
+        .get("deliveries")
+        .and_then(Value::as_array)
+        .map(|deliveries| deliveries.iter().filter_map(|delivery| delivery.get("id")?.as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
+}
+
+fn now_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |since| since.as_millis() as f64)
+}
+
+/// `#sendMessageOnce(input, sender, timezone)`: a client message id sends once; a second send with the same id (while
+/// the first runs, or within a day) gets the first receipt.
+async fn send_message_once(
+    host: &Arc<AgentHost>,
+    input: SendMessageInput,
+    sender: Option<Value>,
+    timezone: Option<String>,
+) -> AgentResult<Value> {
+    let Some(client_message_id) = input.client_message_id.clone() else {
+        return send_user_message(host, &input, sender.as_ref(), timezone.as_deref(), None).await;
+    };
+    let key = user_send_key(sender.as_ref(), &input.agent_id, &client_message_id);
+    let stored = host.mailbox().with(|mailbox| {
+        mailbox.forget_idempotency_keys("user-send:", now_ms() - USER_SEND_RETRY_WINDOW_MS);
+        mailbox.receipt_for_key(&key)
+    })?;
+    if let Some(stored) = stored {
+        return Ok(stored);
+    }
+    let waiting = host.delivery().state().pending_user_sends.get_mut(&key).map(|waiters| {
+        let (sender, receiver) = oneshot::channel();
+        waiters.push(sender);
+        receiver
+    });
+    if let Some(receiver) = waiting {
+        return receiver.await.unwrap_or_else(|_| Err(AgentError::text("error.app.notReady")));
+    }
+    host.delivery().state().pending_user_sends.insert(key.clone(), Vec::new());
+    let result = send_user_message(host, &input, sender.as_ref(), timezone.as_deref(), Some(&key)).await;
+    let waiters = host.delivery().state().pending_user_sends.remove(&key).unwrap_or_default();
+    for waiter in waiters {
+        let _ = waiter.send(result.clone());
+    }
+    result
+}
+
+/// `#sendUserMessage(input, sender, timezone, idempotencyKey)` of a person's message (not a welcome, an agent setup,
+/// a relayed voice message or a late answer).
+async fn send_user_message(
+    host: &Arc<AgentHost>,
+    input: &SendMessageInput,
+    sender: Option<&Value>,
+    _timezone: Option<&str>,
+    idempotency_key: Option<&str>,
+) -> AgentResult<Value> {
+    let agent_ids = [input.agent_id.clone()];
+    let prepared = host.mailbox().with(|mailbox| mailbox.prepare_delivery(&agent_ids))?;
+    if host.lifecycle().is_pending(&input.agent_id) {
+        return Err(AgentError::new(crate::texts::text_with(
+            "error.agent.unknown",
+            &[("id", crate::texts::Param::Text(&input.agent_id))],
+        )));
+    }
+    let store = host.store()?;
+    let agent = store.get_or_create(&input.agent_id, None, None).await?;
+    let agent_id = crate::store::agent::id(&agent).to_string();
+    let provider = crate::providers::runtime::provider_for_agent(&Value::Object(agent.clone()));
+    ensure_provider(host, &provider).await?;
+    host.mailbox().with(|mailbox| mailbox.validate_delivery(&prepared))?;
+    let task = match &input.task_id {
+        Some(task_id) => Some(find_task(host, &agent, &agent_id, task_id)?),
+        None => None,
+    };
+    let receipt = host
+        .mailbox()
+        .enqueue(
+            EnqueueInput {
+                sender: json!({ "kind": "user" }),
+                sender_member: sender.cloned(),
+                task_id: task.as_ref().map(|task| task.task_id.clone()),
+                recipient_agent_ids: vec![agent_id.clone()],
+                text: input.text.clone(),
+                draft_ids: Some(input.attachment_draft_ids.clone()),
+                voice_recording_draft_id: input.voice_recording_draft_id.clone(),
+                reply_to_message_id: input.reply_to_message_id.clone(),
+                idempotency_key: idempotency_key.map(str::to_string),
+                ..EnqueueInput::default()
+            },
+            Io::Spawn,
+        )
+        .await?;
+    let queued = delivery_ids(&receipt).into_iter().next();
+    let context = match &queued {
+        Some(id) => host.mailbox().with(|mailbox| mailbox.get_delivery(id))?,
+        None => None,
+    };
+    let Some(delivery) = context.as_ref().and_then(|context| context.get("delivery")).cloned() else {
+        return Err(AgentError::text("error.agent.queuedMessageCreateFailed"));
+    };
+    let delivery_id = delivery.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+    if let Some(task) = &task
+        && tasks::thread_id(host, &task.task_id)?.is_none()
+    {
+        crate::mailbox::queue_controls::cancel(host, &agent_id, &delivery_id)
+            .map_err(|failure| AgentError::new(failure.message))?;
+        if let Some(key) = idempotency_key {
+            host.mailbox().with(|mailbox| mailbox.forget_idempotency_key(key));
+        }
+        return Err(AgentError::text("error.backend.threadArchived"));
+    }
+    let target_thread_id = match &task {
+        Some(task) => Some(task.thread_id.clone()),
+        None => agent.get("threadId").and_then(Value::as_str).map(str::to_string),
+    };
+    let (target, snapshot) = live_snapshot(host, &agent_id, target_thread_id.as_deref())?;
+    let snapshot = if task.is_none() { sync_live_snapshot(host, &target, snapshot)? } else { snapshot };
+    if task.is_none() {
+        update_preview(host, &store, &agent_id, &delivery);
+    }
+    let waiting_turn_id = codebot_runtime::snapshot_cache::active_turn_id(&snapshot).map(str::to_string);
+    let task_id = task.as_ref().map(|task| task.task_id.clone());
+    let release = {
+        let host = Arc::clone(host);
+        let agent_id = agent_id.clone();
+        let thread_id = target_thread_id.clone();
+        move || release_questions(&host, &agent_id, task_id.as_deref(), thread_id.as_deref(), waiting_turn_id.as_deref())
+    };
+    if provider == "claude" {
+        steer_when_busy(host, &agent, task.as_ref(), &snapshot, &delivery_id, Some(Box::new(release)));
+    } else {
+        release();
+        steer_when_busy(host, &agent, task.as_ref(), &snapshot, &delivery_id, None);
+    }
+    if task.is_none() {
+        crate::lifecycle::emit_agents_changed(host)?;
+        host.conversation()
+            .with(host, |runtime| runtime.emit_conversation(&target, None, None))
+            .and_then(|emitted| emitted)
+            .map_err(AgentError::new)?;
+    }
+    crate::mailbox::sync::emit_queue(host, &agent_id);
+    host.usage_limits().retry(&agent_id);
+    host.schedule_drain(&agent_id);
+    Ok(receipt)
+}
+
+/// `#providers.ensureProvider(provider)`, where a sign-in that waits for its recheck does not fail the send (the
+/// failure is then the provider's own status message).
+async fn ensure_provider(host: &Arc<AgentHost>, provider: &str) -> AgentResult<()> {
+    let providers = host.providers();
+    let Err(error) = providers.ensure_provider(provider).await else {
+        return Ok(());
+    };
+    let message = error.message();
+    let status = providers.status();
+    let shown = status
+        .get("providers")
+        .and_then(Value::as_array)
+        .and_then(|rows| rows.iter().find(|row| row.get("id").and_then(Value::as_str) == Some(provider)))
+        .and_then(|row| row.get("message"))
+        .and_then(Value::as_str);
+    if providers.sign_in_recheck_pending(provider) && providers.sign_in_required(provider) && shown == Some(message.as_str()) {
+        return Ok(());
+    }
+    Err(AgentError::from(error))
+}
+
+/// `find message task`: a closed thread of a project agent opens again; the thread must be open.
+fn find_task(host: &Arc<AgentHost>, agent: &Map<String, Value>, agent_id: &str, task_id: &str) -> AgentResult<ThreadRecord> {
+    if agent.contains_key("projectId") && tasks::has(host, agent_id, task_id)? {
+        let known = tasks::require(host, agent_id, task_id)?;
+        if known.closed_at.is_some() {
+            tasks::reopen(host, &known)?;
+        }
+    }
+    tasks::require_open(host, agent_id, task_id)
+}
+
+/// `#conversation.ensureSnapshot(agentId, threadId)`: the live snapshot and its place in the cache.
+fn live_snapshot(host: &Arc<AgentHost>, agent_id: &str, thread_id: Option<&str>) -> AgentResult<(Target, Value)> {
+    host.conversation()
+        .with(host, |runtime| {
+            let snapshot = runtime.ensure_snapshot(agent_id, thread_id)?;
+            Ok((crate::conversation::live_target(runtime, agent_id, thread_id), snapshot))
+        })
+        .and_then(|found: Result<(Target, Value), String>| found)
+        .map_err(AgentError::new)
+}
+
+/// `#mailboxSync.syncMailboxMessages(snapshot)` on the live snapshot (synced outside the conversation lock, as the
+/// mailbox sync reads the conversation itself).
+fn sync_live_snapshot(host: &Arc<AgentHost>, target: &Target, mut snapshot: Value) -> AgentResult<Value> {
+    crate::mailbox::sync::sync_mailbox_messages(host, &mut snapshot);
+    let stored = snapshot.clone();
+    host.conversation().with(host, |runtime| runtime.edit_snapshot(target, |live| *live = stored)).map_err(AgentError::new)?;
+    Ok(snapshot)
+}
+
+/// `#store.updatePreview(agentId, displayMessageReferences(..) || attachment names)`; a failure is reported
+/// (`message_preview_failed`), not thrown.
+fn update_preview(host: &Arc<AgentHost>, store: &crate::store::AgentStore, agent_id: &str, delivery: &Value) {
+    let attachments: Vec<(String, String)> = delivery
+        .get("attachments")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| {
+                    let field = |key: &str| item.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
+                    (field("id"), field("name"))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let names: HashMap<String, String> = store
+        .list()
+        .iter()
+        .map(|agent| {
+            let name = agent.get("name").and_then(Value::as_str).unwrap_or_default().to_string();
+            (crate::store::agent::id(agent).to_string(), name)
+        })
+        .collect();
+    let message = delivery.get("text").and_then(Value::as_str).unwrap_or_default();
+    let options = DisplayOptions { file_headings: false, ..DisplayOptions::default() };
+    let shown = display_message_references(&host.parts().redactor(), message, &attachments, &names, &options);
+    let preview = if shown.is_empty() {
+        attachments.iter().map(|(_, name)| name.as_str()).collect::<Vec<_>>().join(", ")
+    } else {
+        shown
+    };
+    if let Err(error) = store.update_preview(agent_id, &preview) {
+        host.emit_error("message_preview_failed", &ReportedError::from(&error), Some(agent_id), None, None);
+    }
+}
+
+/// `releaseQuestions` of `#sendUserMessage`: the person's message closes the questions that no turn waits for, and
+/// releases the ones of the turn it answers (unless a stop ended that turn).
+fn release_questions(
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    task_id: Option<&str>,
+    thread_id: Option<&str>,
+    waiting_turn_id: Option<&str>,
+) {
+    let Some(thread_id) = thread_id else { return };
+    let closed = crate::attention::step(host, |registry, ports| {
+        registry.close_detached_for_user_message(ports, agent_id, thread_id);
+    });
+    if let Err(error) = closed {
+        tracing::warn!(agent_id, error = %error.message, "The questions of the chat were not closed.");
+    }
+    if let Some(turn_id) = waiting_turn_id
+        && !host.delivery().stop_holds(host, agent_id, task_id, turn_id)
+    {
+        let released = crate::attention::step(host, |registry, ports| {
+            registry.release_for_user_message(ports, agent_id, thread_id, turn_id);
+        });
+        if let Err(error) = released {
+            tracing::warn!(agent_id, error = %error.message, "The questions of the turn were not released.");
+        }
+    }
+}
+
+/// `#steerWhenBusy(agent, task, snapshot, deliveryId, explain: true, wait: false, afterSteer)`: without a turn to
+/// steer, the message waits in the queue. A turn to steer is a gap (see the module text): the message also waits.
+fn steer_when_busy(
+    host: &Arc<AgentHost>,
+    agent: &Map<String, Value>,
+    task: Option<&ThreadRecord>,
+    snapshot: &Value,
+    delivery_id: &str,
+    after_steer: Option<Box<dyn FnOnce()>>,
+) {
+    let agent_id = crate::store::agent::id(agent);
+    let task_id = task.map(|task| task.task_id.as_str());
+    let steer_turn_id = codebot_runtime::snapshot_cache::active_turn_id(snapshot)
+        .filter(|turn_id| !host.delivery().stop_holds(host, agent_id, task_id, turn_id));
+    if let Some(turn_id) = steer_turn_id {
+        tracing::debug!(agent_id, turn_id, delivery_id, "The message waits for the running turn (no steer yet).");
+    }
+    if let Some(after_steer) = after_steer {
+        after_steer();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn invalid(value: Value) -> String {
+        parse_send_message(&value).unwrap_err().message
+    }
+
+    #[test]
+    fn the_send_message_checks_are_the_ones_of_electron_in_their_order() {
+        assert_eq!(invalid(json!("text")), "Invalid send message request.");
+        assert_eq!(invalid(json!({ "attachmentDraftIds": "a" })), "Invalid attachment drafts.");
+        let eleven: Vec<String> = (0..11).map(|n| n.to_string()).collect();
+        assert_eq!(invalid(json!({ "attachmentDraftIds": eleven })), "Invalid attachment drafts.");
+        assert_eq!(invalid(json!({ "attachmentDraftIds": ["x".repeat(129)] })), "Invalid attachment drafts.");
+        assert_eq!(invalid(json!({ "agentId": "a" })), "text is required.");
+        assert_eq!(invalid(json!({ "text": "x".repeat(100_001) })), text("error.agent.messageTooLong"));
+        assert_eq!(invalid(json!({ "text": " \n" })), text("error.agent.messageOrAttachmentRequired"));
+        assert_eq!(invalid(json!({ "text": "hi", "replyToMessageId": 3 })), "Invalid reply target.");
+        assert_eq!(invalid(json!({ "text": "hi", "clientMessageId": "" })), "Invalid client message id.");
+        assert_eq!(invalid(json!({ "text": "hi", "clientMessageId": null })), "Invalid client message id.");
+        assert_eq!(invalid(json!({ "text": "hi", "taskId": "" })), "Invalid task id.");
+        assert_eq!(
+            invalid(json!({ "text": "hi", "attachmentDraftIds": ["d"], "voiceRecordingDraftId": "d" })),
+            "Invalid voice recording draft."
+        );
+        assert_eq!(invalid(json!({ "text": "hi" })), "agentId is required.");
+    }
+
+    #[test]
+    fn a_send_message_input_keeps_what_electron_keeps() {
+        let input = parse_send_message(&json!({
+            "agentId": "a",
+            "text": "",
+            "attachmentDraftIds": ["d"],
+            "replyToMessageId": "  ",
+            "clientMessageId": "c",
+        }))
+        .unwrap();
+        assert_eq!(
+            input,
+            SendMessageInput {
+                agent_id: "a".into(),
+                text: String::new(),
+                attachment_draft_ids: vec!["d".into()],
+                reply_to_message_id: None,
+                client_message_id: Some("c".into()),
+                task_id: None,
+                voice_recording_draft_id: None,
+            }
+        );
+        let replied = parse_send_message(&json!({ "agentId": "a", "text": "hi", "replyToMessageId": " m1 " })).unwrap();
+        assert_eq!(replied.reply_to_message_id.as_deref(), Some("m1"));
+        assert!(replied.attachment_draft_ids.is_empty());
+        assert_eq!(SendMessageInput::from_value(&json!({ "agentId": "a", "text": "hi", "taskId": "t" })).task_id.as_deref(), Some("t"));
+    }
+
+    #[test]
+    fn the_failed_turn_acknowledgement_checks() {
+        let message = |value: Value| parse_acknowledge_failed_turn(&value).unwrap_err().message;
+        assert_eq!(message(json!([])), "Invalid failed turn acknowledgement.");
+        assert_eq!(message(json!({ "turnId": "t" })), "agentId is required.");
+        assert_eq!(message(json!({ "agentId": "a" })), "turnId is required.");
+        assert_eq!(parse_acknowledge_failed_turn(&json!({ "agentId": "a", "turnId": "t" })).unwrap(), ("a".into(), "t".into()));
+    }
+
+    #[test]
+    fn the_interrupt_checks() {
+        let message = |value: Value| parse_interrupt(&value).unwrap_err().message;
+        assert_eq!(message(json!("a")), "Invalid interrupt request.");
+        assert_eq!(message(json!({ "turnId": "t" })), "agentId is required.");
+        assert_eq!(message(json!({ "agentId": "a", "turnId": " " })), "turnId is required.");
+        assert_eq!(parse_interrupt(&json!({ "agentId": "a", "turnId": "t" })).unwrap(), ("a".into(), "t".into()));
+    }
+
+    #[test]
+    fn the_send_and_stop_keys_are_the_ones_of_electron() {
+        // `user-send:` + sha256 of `JSON.stringify([sender?.id ?? null, agentId, clientMessageId])`.
+        let key = user_send_key(None, "a", "c");
+        assert_eq!(key, format!("user-send:{}", codebot_runtime::thread_lifecycle::ctx::sha256_hex(r#"[null,"a","c"]"#)));
+        let member = json!({ "id": "m" });
+        assert_ne!(user_send_key(Some(&member), "a", "c"), key);
+        assert_eq!(stop_key("a", Some("t")), "a\u{0}t");
+        assert_eq!(stop_key("a", None), "a");
+    }
+
+    #[test]
+    fn the_browser_bar_deliveries_keep_the_newest_ones() {
+        let delivery = Delivery::default();
+        let ids: Vec<String> = (0..=FROM_CHROME_LIMIT).map(|n| format!("d{n}")).collect();
+        delivery.note_from_chrome(&ids);
+        assert!(!delivery.from_chrome("d0"));
+        assert!(delivery.from_chrome("d1") && delivery.from_chrome(&format!("d{FROM_CHROME_LIMIT}")));
+    }
+}

@@ -1,9 +1,214 @@
-//! `agent` (`IPC_ENDPOINTS.agent`), owner RT-WIRE3. Electron: `src/main/ipc/agent-handlers.ts`.
+//! `agent` (`IPC_ENDPOINTS.agent`), owner RT-WIRE3. Electron: `src/main/ipc/agent-handlers.ts` over `AgentService`
+//! (`src/backend/agent-service.ts`).
+//!
+//! One `codebot_agent_host::AgentHost` per app ([`host`]; `backgroundProcesses` shares it): the app's data folder,
+//! database and shared services, and the provider settings of the start (`providerUse`, the setup state). It is the
+//! app's `AgentService` (`context.services.install_agents`). Its start (`AgentService.initialize`) runs at the first
+//! renderer call of an agent channel; its stop is `TEARDOWN_ORDER.service` (110).
+//!
+//! The requests are channels whose handler the host has (`codebot_agent_host::agent_methods`). A part of the host
+//! that adds a channel asks RT-WIRE3 to list it here (the test checks that each listed channel has its handler).
 //!
 //! How to add a channel: `docs/rust-migration/status/tauri-ipc.md`, "How to add a channel".
 use super::{Context, Group};
+use codebot_agent_host::host::HostHooks;
+use codebot_agent_host::providers::runtime::ProviderRuntimeOptions;
+use codebot_agent_host::{AgentHost, AgentHostConfig};
 use codebot_bridge::server::Registry;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::sync::Arc;
 
-pub const GROUP: Group = Group { name: "agent", requests: &[], remote: &[], events: &[], register };
+pub const GROUP: Group = Group {
+    name: "agent",
+    requests: &[
+        // status (AGENT-PROV)
+        "agent:get-status",
+        "agent:get-runtime-snapshot",
+        "agent:list-models",
+        // lifecycle (AGENT-STORE)
+        "agent:list",
+        "agent:update",
+        "agent:set-avatar",
+        "agent:delete",
+        "agent:clear-context",
+        "agent:delete-history",
+        "agent:compact-context",
+        // conversation and delivery (RT-WIRE3)
+        "agent:read-conversation",
+        "agent:send-message",
+        "agent:acknowledge-failed-turn",
+        "agent:interrupt",
+        // attention (AGENT-ATTN)
+        "agent:respond-to-prompt",
+        "agent:respond-to-approval",
+        "agent:read-pending-approval",
+        "agent:list-pending-prompts",
+        "agent:respond-to-browser-secret",
+        "agent:respond-to-browser-takeover",
+        // tasks (AGENT-TASKS)
+        "agent:tasks:list",
+        "agent:tasks:list-archived",
+        "agent:tasks:read",
+        "agent:tasks:read-page",
+        "agent:tasks:read-around",
+        "agent:tasks:start",
+        "agent:tasks:run-queued-message",
+        "agent:tasks:branch",
+        "agent:tasks:stop",
+        "agent:tasks:close",
+        "agent:tasks:reopen",
+        "agent:tasks:rename",
+        "agent:tasks:delete",
+        "agent:tasks:reads",
+        "agent:tasks:mark-read",
+        "agent:tasks:compact-context",
+        // waits and pins (AGENT-TASKS)
+        "agent:list-waits",
+        "agent:cancel-wait",
+        "agent:list-pinned-messages",
+        "agent:set-message-pinned",
+        // reads (AGENT-STORE)
+        "agent:read-conversation-page",
+        "agent:search-conversation-messages",
+        "agent:search-conversation-files",
+        "agent:open-message-link",
+        "agent:paste-message-link",
+        "agent:cancel-message-link",
+        "agent:list-conversation-reads",
+        "agent:mark-conversation-read",
+        "agent:mark-conversation-unread",
+        "agent:delete-conversation-message",
+        // admin (AGENT-STORE)
+        "agent:get-sidebar-layout",
+        "agent:mutate-sidebar-layout",
+        "agent:sidebar-pins:get",
+        "agent:sidebar-pins:set",
+        "agent:sidebar-pins:seed",
+        "agent:hidden:list",
+        "agent:hidden:set",
+        "agent:notification-levels:list",
+        "agent:notification-levels:set",
+        // queue (AGENT-MAILBOX)
+        "agent:list-queue",
+        "agent:list-active-queues",
+        "agent:cancel-queued-message",
+        "agent:edit-queued-message",
+        "agent:update-queued-message",
+        "agent:reorder-queue",
+    ],
+    remote: &[],
+    events: &["agent:event"],
+    register,
+};
 
-fn register(_registry: &mut Registry, _context: &Context) {}
+/// `TEARDOWN_ORDER.service`: the agent service stops after the parts that use it.
+const TEARDOWN_ORDER: f64 = 110.0;
+
+/// The app's agent host (one per app, [`Context::shared`]).
+struct AppAgentHost(Arc<AgentHost>);
+
+/// The agent host of the app: made once (the groups register one after the other), installed as the app's
+/// `AgentService`. The first renderer call of an agent channel starts it (`HostHooks::start_on_first_call`: the
+/// renderer reads the agents at its launch); a core without a renderer (a test) starts no provider.
+pub fn host(context: &Context) -> Arc<AgentHost> {
+    let made = context.shared(|context| {
+        let host = AgentHost::with_hooks(config(context), hooks(context));
+        context.services.install_agents(Arc::clone(&host) as Arc<dyn codebot_app_services::AgentService>);
+        let stopping = Arc::clone(&host);
+        context.on_shutdown(TEARDOWN_ORDER, "the agent service", move || async move {
+            let host = Arc::clone(&stopping);
+            let stopped = stopping.run(move |_| async move { codebot_agent_host::startup::stop(&host).await }).await;
+            if let Err(error) = stopped {
+                tracing::warn!(error = %error.message, "The agent service did not stop in order.");
+            }
+        });
+        AppAgentHost(host)
+    });
+    Arc::clone(&made.0)
+}
+
+fn config(context: &Context) -> AgentHostConfig {
+    AgentHostConfig {
+        user_data: context.user_data.clone(),
+        home: agent_home(context).0,
+        app_version: context.app_version.clone().unwrap_or_default(),
+        db: Arc::clone(&context.db),
+        services: context.services.clone(),
+    }
+}
+
+/// `os.homedir()`, the folder of `~/CodeBot`, and whether it is the account's own. A development run (not packaged:
+/// a test, a QA run of the shell) whose `HOME` is the account's own keeps its agent folder in the data folder
+/// (`<userData>/home`) and starts no provider by itself, so it never writes the user's `~/CodeBot` nor starts the
+/// user's own CLIs. Such a run sets `HOME` (and `CODEX_HOME`, `CODEBOT_CODEX_PATH`) to test folders, as
+/// `e2e/harness/tauri-session.ts` does. The packaged app uses the home of Electron.
+fn agent_home(context: &Context) -> (PathBuf, bool) {
+    let home = PathBuf::from(codebot_workspace_app::folders::home_dir());
+    if !context.packaged && codebot_agent_host::startup::is_account_home(&home) {
+        return (context.user_data.join("home"), true);
+    }
+    (home, false)
+}
+
+/// The provider settings of the start: `offProviders` and `installedCliProviders` (`providerUse`), the preferred
+/// provider and model (`setupState`), and `developmentDefaults` (`appVariant === "dev"`).
+fn hooks(context: &Context) -> HostHooks {
+    let (off_providers, installed_cli_providers) = codebot_provider_admin::admin::read_provider_use(
+        &context.user_data.join(codebot_provider_admin::admin::PROVIDER_USE_FILE),
+    );
+    let setup = crate::app_prefs::read_setup_state(context.preferences.folder()).unwrap_or(Value::Null);
+    let text = |key: &str| setup.get(key).and_then(Value::as_str).map(str::to_string);
+    HostHooks {
+        providers: ProviderRuntimeOptions {
+            off_providers,
+            installed_cli_providers,
+            preferred_provider: text("preferredProvider").unwrap_or_else(|| "codex".into()),
+            preferred_model: text("preferredModel"),
+            development_defaults: app_variant(context.packaged) == "dev",
+            ..ProviderRuntimeOptions::default()
+        },
+        start_on_first_call: !agent_home(context).1,
+        ..HostHooks::default()
+    }
+}
+
+/// `readAppVariant(process.env.CODEBOT_APP_VARIANT, app.isPackaged)`.
+fn app_variant(packaged: bool) -> String {
+    match std::env::var("CODEBOT_APP_VARIANT").ok().as_deref() {
+        Some(variant @ ("production" | "dev" | "preview")) => variant.to_owned(),
+        _ if packaged => "production".to_owned(),
+        _ => "dev".to_owned(),
+    }
+}
+
+fn register(registry: &mut Registry, context: &Context) {
+    codebot_agent_host::register_agent(registry, &host(context));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn the_group_lists_the_agent_channels_of_the_host() {
+        let answered: BTreeSet<&str> = codebot_agent_host::agent_methods().collect();
+        let listed: BTreeSet<&str> = GROUP.requests.iter().copied().collect();
+        let missing: Vec<_> = listed.difference(&answered).collect();
+        assert!(missing.is_empty(), "listed without a handler in the host: {missing:?}");
+        // A channel that a part of the host added since: listed here by RT-WIRE3 (`status/integration-health.md`).
+        let unlisted: Vec<_> = answered.difference(&listed).collect();
+        if !unlisted.is_empty() {
+            eprintln!("agent channels of the host that the group does not list yet: {unlisted:?}");
+        }
+    }
+
+    #[test]
+    fn the_app_variant_is_the_one_of_electron() {
+        if std::env::var_os("CODEBOT_APP_VARIANT").is_none() {
+            assert_eq!(app_variant(false), "dev");
+            assert_eq!(app_variant(true), "production");
+        }
+    }
+}

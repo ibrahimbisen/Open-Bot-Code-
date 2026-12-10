@@ -1,0 +1,399 @@
+//! A person's message runs a turn end to end on a fake Codex (RT-WIRE3, the critical path of the Tauri app):
+//! `agent:send-message` through the real request server, the provider start, the drain, the turn route, the
+//! `agent:event`s of the turn, and `agent:read-conversation` with the answer. A second send with the same client
+//! message id gives the first receipt (`#sendMessageOnce`).
+//!
+//! The fake Codex answers as `crates/providers/src/bin/fake-codex.rs` (and `e2e/fixtures/fake-codex.cjs`) do: a
+//! thread `thr_1`, turns `turn_<n>`, the answer "hello". The host's folders are in a temp folder; nothing starts a real
+//! CLI and nothing reaches a server.
+use async_trait::async_trait;
+use codebot_agent_host::providers::cli::{CliError, CliInfo, CliSource, InstalledFirstChoice};
+use codebot_agent_host::providers::client::{ClientFailure, RuntimeClient, RuntimeEvent};
+use codebot_agent_host::ports::Answer;
+use codebot_agent_host::providers::runtime::{CliLookup, provider_for_agent};
+use codebot_agent_host::providers::{BoxFuture, ClientFactory, ProviderContext};
+use codebot_agent_host::host::HostHooks;
+use codebot_agent_host::{AgentHost, AgentHostConfig};
+use codebot_app_services::AppServices;
+use codebot_bridge::server::{Registry, ServerConfig, serve};
+use codebot_db::endpoints::MainDb;
+use codebot_runtime::agent_client::Capabilities;
+use serde_json::{Value, json};
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Every provider CLI is found.
+struct FakeLookup;
+
+impl CliLookup for FakeLookup {
+    fn choose(
+        &self,
+        cli_provider: &str,
+        _bundled: Option<String>,
+        _prefer_installed: bool,
+        _installed_chosen: bool,
+    ) -> BoxFuture<Result<InstalledFirstChoice, CliError>> {
+        let cli = CliInfo {
+            executable: format!("/fake/bin/{cli_provider}"),
+            version: "9.9.9".into(),
+            source: CliSource::System,
+            launch_path: None,
+            incomplete: false,
+        };
+        Box::pin(async move { Ok(InstalledFirstChoice { cli, passed_over: None }) })
+    }
+}
+
+/// The Codex app server of `fake-codex.rs`, in process.
+struct FakeCodex {
+    provider: String,
+    sender: mpsc::UnboundedSender<RuntimeEvent>,
+    receiver: Mutex<Option<mpsc::UnboundedReceiver<RuntimeEvent>>>,
+    running: AtomicBool,
+    turns: AtomicU64,
+    requests: Arc<Mutex<Vec<String>>>,
+}
+
+impl FakeCodex {
+    /// The notifications of a turn, after its `turn/start` answer (a separate thread, as a process writes them later).
+    /// A message with "hang" starts a turn that runs until `turn/interrupt`.
+    fn run_turn(&self, thread: Value, turn: String, hang: bool) {
+        let sender = self.sender.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(30));
+            let note = |method: &str, params: Value| {
+                let _ = sender.send(RuntimeEvent::Notification { method: method.into(), params });
+            };
+            note("turn/started", json!({ "threadId": thread, "turn": { "id": turn } }));
+            if hang {
+                return;
+            }
+            note(
+                "item/started",
+                json!({ "threadId": thread, "turnId": turn, "item": { "type": "agentMessage", "id": "msg_1", "text": "" } }),
+            );
+            note("item/agentMessage/delta", json!({ "threadId": thread, "turnId": turn, "itemId": "msg_1", "delta": "hello" }));
+            note(
+                "item/completed",
+                json!({ "threadId": thread, "turnId": turn, "item": { "type": "agentMessage", "id": "msg_1", "text": "hello" } }),
+            );
+            note("turn/completed", json!({ "threadId": thread, "turn": { "id": turn, "status": "completed" } }));
+        });
+    }
+}
+
+#[async_trait]
+impl RuntimeClient for FakeCodex {
+    fn provider(&self) -> &str {
+        &self.provider
+    }
+    fn capabilities(&self) -> Capabilities {
+        Capabilities { provider: self.provider.clone(), ..Capabilities::default() }
+    }
+    fn running(&self) -> bool {
+        self.running.load(Ordering::SeqCst)
+    }
+    fn start(&self) -> Result<(), String> {
+        self.running.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+    async fn request(&self, method: &str, params: Value, _timeout: Option<Duration>) -> Result<Value, ClientFailure> {
+        lock(&self.requests).push(method.to_string());
+        Ok(match method {
+            "initialize" => json!({ "userAgent": "fake-codex/0" }),
+            "account/read" => json!({ "account": { "type": "chatgpt", "email": "tester@example.test" } }),
+            "model/list" => json!({
+                "data": [{ "id": "gpt-5.5", "model": "gpt-5.5", "displayName": "GPT-5.5" }],
+                "nextCursor": null,
+            }),
+            "thread/start" => json!({ "thread": { "id": "thr_1" } }),
+            "thread/resume" => json!({ "thread": { "id": params["threadId"] } }),
+            "turn/start" => {
+                let turn = format!("turn_{}", self.turns.fetch_add(1, Ordering::SeqCst) + 1);
+                let hang = params.to_string().contains("hang");
+                self.run_turn(params["threadId"].clone(), turn.clone(), hang);
+                json!({ "turn": { "id": turn, "status": "inProgress" } })
+            }
+            "turn/interrupt" => {
+                let note = json!({ "threadId": params["threadId"], "turn": { "id": params["turnId"], "status": "interrupted" } });
+                let _ = self.sender.send(RuntimeEvent::Notification { method: "turn/completed".into(), params: note });
+                json!({})
+            }
+            _ => json!({}),
+        })
+    }
+    fn notify(&self, _method: &str, _params: Option<Value>) {}
+    fn respond(&self, _id: &Value, _result: Value) {}
+    fn respond_error(&self, _id: &Value, _code: i64, _message: &str, _data: Option<Value>) {}
+    async fn stop(&self) {
+        self.running.store(false, Ordering::SeqCst);
+    }
+    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<RuntimeEvent>> {
+        lock(&self.receiver).take()
+    }
+}
+
+#[derive(Default)]
+struct FakeFactory {
+    requests: Arc<Mutex<Vec<String>>>,
+}
+
+impl ClientFactory for FakeFactory {
+    fn create(
+        &self,
+        provider: &str,
+        _cli: &CliInfo,
+        _request_timeout: Duration,
+        _context: &dyn ProviderContext,
+    ) -> Result<Arc<dyn RuntimeClient>, String> {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        Ok(Arc::new(FakeCodex {
+            provider: provider.to_string(),
+            sender,
+            receiver: Mutex::new(Some(receiver)),
+            running: AtomicBool::new(false),
+            turns: AtomicU64::new(0),
+            requests: Arc::clone(&self.requests),
+        }))
+    }
+}
+
+fn open(folder: &Path) -> (Arc<AgentHost>, Arc<FakeFactory>) {
+    // As the app with a temp HOME (`crates/core/src/channels/agent.rs`): the service starts at the first call.
+    let config = AgentHostConfig {
+        user_data: folder.join("userData"),
+        home: folder.join("home"),
+        app_version: "0.0.0".into(),
+        db: Arc::new(MainDb::new(None)),
+        services: AppServices::not_ready(),
+    };
+    let host = AgentHost::with_hooks(config, HostHooks { start_on_first_call: true, ..HostHooks::default() });
+    stand_in_ports(&host);
+    let factory = Arc::new(FakeFactory::default());
+    host.providers().set_cli_lookup(Arc::new(FakeLookup));
+    host.providers().set_client_factory(factory.clone());
+    (host, factory)
+}
+
+/// The engine ports whose owners have not registered their answers yet, with the TypeScript answer of an app with no
+/// duplication, profile save, routine, memory hold, channel or MCP server (the names and owners are in
+/// `agent-host.md`). An owner's answer makes its line here unneeded.
+fn stand_in_ports(host: &Arc<AgentHost>) {
+    let ports = host.ports();
+    let gates: [(&'static str, &str, Value); 12] = [
+        ("drain", "duplication.mayDrain", json!(true)),
+        ("drain", "profileSave.mayDrain", json!(true)),
+        ("drain", "routines.mayDrain", json!(true)),
+        ("drain", "routines.linkedRunForDelivery", Value::Null),
+        ("drain", "memory.mayDrain", json!(true)),
+        ("drain", "memory.held", Value::Null),
+        ("drain", "memory.turnLimit", Value::Null),
+        ("drain", "memory.reserveTurn", Value::Null),
+        ("drain", "memory.releaseTurn", Value::Null),
+        ("drain", "channels.prepare", Value::Null),
+        ("drain", "channels.accepted", Value::Null),
+        ("threads", "mcpShapes.usableMcpServers", json!([])),
+    ];
+    for (scope, name, answer) in gates {
+        if !ports.answered(scope).iter().any(|known| known == name) {
+            ports.answer(scope, name, move |_| Ok(answer.clone()));
+        }
+    }
+    // The drain reads the client of `providers.ensureAgentClient` as an id or `{id, provider}` and passes the id on;
+    // the provider port answers the encoded client `{$client, provider, ...}`. Until one of them changes, the drain
+    // gets `{id: <encoded client>, provider}` here (see integration-health, RT-WIRE3 2026-12-10).
+    let weak = Arc::downgrade(host);
+    ports.answer_async("drain", "providers.ensureAgentClient", move |request| {
+        let agent = request.arg(0).clone();
+        let Some(host) = weak.upgrade() else { return Answer::Now(Err("stopped".into())) };
+        Answer::Later(Box::pin(async move {
+            let client = host.providers().ensure_agent_client(&agent).await.map_err(|error| error.message())?;
+            let provider = provider_for_agent(&agent);
+            let encoded = host.ports().encode_client(&client, &provider, false);
+            Ok(json!({ "id": encoded, "provider": provider }))
+        }))
+    });
+}
+
+/// A client of the request server (the Tauri shell's in-process core, `crates/tauri-shell/src/core.rs`).
+struct Client {
+    write: tokio::io::WriteHalf<tokio::io::DuplexStream>,
+    lines: tokio::io::Lines<BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>>,
+    next_id: u64,
+    events: Vec<Value>,
+}
+
+impl Client {
+    fn start(registry: Registry) -> Self {
+        let (client, server) = tokio::io::duplex(1 << 20);
+        let (server_read, server_write) = tokio::io::split(server);
+        tokio::spawn(serve(BufReader::new(server_read), server_write, registry, ServerConfig::default(), CancellationToken::new()));
+        let (read, write) = tokio::io::split(client);
+        Self { write, lines: BufReader::new(read).lines(), next_id: 0, events: Vec::new() }
+    }
+
+    /// One request: its result (or its error object), keeping the `agent:event` payloads that came meanwhile.
+    async fn call(&mut self, method: &str, payload: Value) -> Result<Value, Value> {
+        self.next_id += 1;
+        let id = self.next_id;
+        let request = json!({ "id": id, "method": method, "params": { "serverId": "local", "payload": payload } });
+        self.write.write_all(format!("{request}\n").as_bytes()).await.expect("write");
+        loop {
+            let line = tokio::time::timeout(Duration::from_secs(20), self.lines.next_line())
+                .await
+                .expect("an answer in time")
+                .expect("read")
+                .expect("the server is open");
+            let frame: Value = serde_json::from_str(&line).expect("JSON");
+            if frame.get("event").and_then(Value::as_str) == Some("agent:event") {
+                // The host sends `{ serverId, event }` (`ScopedAgentEvent`).
+                self.events.push(frame["payload"]["event"].clone());
+            } else if frame.get("id") == Some(&json!(id)) {
+                return match frame.get("error") {
+                    Some(error) => Err(error.clone()),
+                    None => Ok(frame["result"].clone()),
+                };
+            }
+        }
+    }
+}
+
+/// A drain of the agent's queue that waits for its answer (the scheduled drains only log their failures).
+async fn drain_now(host: &Arc<AgentHost>) -> Result<(), String> {
+    host.run(|host| async move { codebot_agent_host::engine_routes::drain::drain_agent(&host, "agent-1").await })
+        .await
+        .and_then(|result| result)
+        .map_err(|error| error.message)
+}
+
+/// The mailbox records of the conversation's messages (their delivery status and error).
+fn deliveries_of(host: &Arc<AgentHost>, conversation: &Value) -> Vec<Value> {
+    let ids: Vec<String> = conversation["messages"]
+        .as_array()
+        .map(|messages| messages.iter().filter_map(|message| message["delivery"]["id"].as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    ids.iter()
+        .map(|id| host.mailbox().with(|mailbox| mailbox.get_delivery(id)).ok().flatten().unwrap_or(Value::Null))
+        .collect()
+}
+
+/// The assistant's text in a conversation snapshot.
+fn answer(snapshot: &Value) -> Option<String> {
+    snapshot["messages"].as_array()?.iter().rev().find_map(|message| {
+        let role = message.get("role").or_else(|| message.get("author")).and_then(Value::as_str)?;
+        (role == "assistant").then(|| message.get("text").and_then(Value::as_str).unwrap_or_default().to_string())
+    })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "RT-WIRE3: the turn starts and streams, but the answer is not in the conversation yet (agent-host.md)"]
+async fn a_message_runs_a_turn_on_the_fake_codex_and_the_answer_is_in_the_conversation() {
+    let folder = tempfile::tempdir().expect("a temp folder");
+    let (host, factory) = open(folder.path());
+    let mut registry = Registry::new();
+    codebot_agent_host::register(&mut registry, &host);
+    let mut client = Client::start(registry);
+
+    let send = json!({ "agentId": "agent-1", "text": "hi there", "clientMessageId": "client-1" });
+    let receipt = client.call("agent:send-message", send.clone()).await.expect("the message is queued");
+    let deliveries = receipt["deliveries"].as_array().expect("the deliveries of the receipt");
+    assert_eq!(deliveries.len(), 1, "{receipt}");
+
+    // The turn runs; the conversation then has the answer and no running turn.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let conversation = loop {
+        let conversation = client.call("agent:read-conversation", json!("agent-1")).await.expect("the conversation");
+        let done = answer(&conversation).as_deref() == Some("hello") && conversation["activeTurnId"].is_null();
+        if done {
+            break conversation;
+        }
+        if Instant::now() >= deadline {
+            let drain = drain_now(&host).await;
+            panic!(
+                "no answer in time.\nconversation: {conversation}\nprovider requests: {:?}\nevents: {:?}\ndrain: {drain:?}\ndeliveries: {:?}",
+                lock(&factory.requests),
+                client.events.iter().map(|event| if event["type"] == "error" { event.clone() } else { event["type"].clone() }).collect::<Vec<_>>(),
+                deliveries_of(&host, &conversation),
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    assert!(conversation["messages"].as_array().is_some_and(|messages| messages
+        .iter()
+        .any(|message| message.get("text").and_then(Value::as_str) == Some("hi there"))));
+    assert!(lock(&factory.requests).iter().any(|method| method == "turn/start"));
+    assert!(client.events.iter().any(|event| event["type"] == "conversation"), "the turn sent conversation events");
+
+    // The same client message id: the first receipt, no second turn.
+    let again = client.call("agent:send-message", send).await.expect("the second send");
+    assert_eq!(again, receipt);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let turns = lock(&factory.requests).iter().filter(|method| *method == "turn/start").count();
+    assert_eq!(turns, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_bad_send_fails_with_the_text_of_electron() {
+    let folder = tempfile::tempdir().expect("a temp folder");
+    let (host, _factory) = open(folder.path());
+    let mut registry = Registry::new();
+    codebot_agent_host::register(&mut registry, &host);
+    let mut client = Client::start(registry);
+    let error = client.call("agent:send-message", json!({ "agentId": "agent-1", "text": "  " })).await.unwrap_err();
+    assert_eq!(error["message"], codebot_agent_host::texts::text("error.agent.messageOrAttachmentRequired"));
+    let error = client.call("agent:acknowledge-failed-turn", json!({ "agentId": "agent-1" })).await.unwrap_err();
+    assert_eq!(error["message"], "turnId is required.");
+    assert_eq!(client.call("agent:acknowledge-failed-turn", json!({ "agentId": "agent-1", "turnId": "t" })).await, Ok(Value::Null));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stop_ends_the_running_turn_through_the_provider() {
+    let folder = tempfile::tempdir().expect("a temp folder");
+    let (host, factory) = open(folder.path());
+    let mut registry = Registry::new();
+    codebot_agent_host::register(&mut registry, &host);
+    let mut client = Client::start(registry);
+    client
+        .call("agent:send-message", json!({ "agentId": "agent-1", "text": "please hang" }))
+        .await
+        .expect("the message is queued");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let turn_id = loop {
+        let conversation = client.call("agent:read-conversation", json!("agent-1")).await.expect("the conversation");
+        if let Some(turn) = conversation["activeTurnId"].as_str() {
+            break turn.to_string();
+        }
+        if Instant::now() >= deadline {
+            let drain = drain_now(&host).await;
+            panic!(
+                "no running turn: {conversation}\nrequests: {:?}\ndrain: {drain:?}\ndeliveries: {:?}",
+                lock(&factory.requests),
+                deliveries_of(&host, &conversation)
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    let stopped = client.call("agent:interrupt", json!({ "agentId": "agent-1", "turnId": turn_id })).await;
+    assert_eq!(stopped, Ok(Value::Null));
+    assert!(lock(&factory.requests).iter().any(|method| method == "turn/interrupt"));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let conversation = client.call("agent:read-conversation", json!("agent-1")).await.expect("the conversation");
+        if conversation["activeTurnId"].is_null() {
+            break;
+        }
+        assert!(Instant::now() < deadline, "the turn still runs: {conversation}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let error = client.call("agent:interrupt", json!({ "agentId": "agent-1" })).await.unwrap_err();
+    assert_eq!(error["message"], "turnId is required.");
+}

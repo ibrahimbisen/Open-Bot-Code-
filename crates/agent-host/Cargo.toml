@@ -52,10 +52,8 @@ url = "2"
 [target.'cfg(unix)'.dependencies]
 # `kill` and `getuid` of the background processes, without `unsafe` (AGENT-ATTN).
 nix = { version = "0.30", features = ["signal", "user", "fs"] }
-
-[features]
-# RT-WIRE3: client_ports, deltas, images and usage_collect while they are not yet compiled (removed once they are).
-rt-wire-wip = []
+# The home skill folders of the thread lifecycle (`homeSkills.*` ports, `home_skills.rs`; RT-WIRE3).
+codebot-catalog = { path = "../catalog" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }

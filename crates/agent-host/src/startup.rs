@@ -1,0 +1,132 @@
+//! `AgentService.initialize` and `AgentService.stop` (`src/backend/agent-service.ts`) of the host: the start of the
+//! app's agent service (the agent store, the mailbox, the provider session files, the recovery of the turns of the last
+//! run, the providers, the queues) and its stop, in the TypeScript order.
+//!
+//! The app starts the host once ([`start`], `AgentInitializationGate.start` of `application-services.ts`; the core
+//! asks for it at the first renderer call of an agent channel); a failed start is tried again at the next [`start`].
+//! `agent:send-message` waits for a running start with [`ready`].
+//!
+//! Steps of other parts that the host does not have yet are not run (a comment at their place names the owner): the
+//! channel links and the MCP catalog rows (AGENT-TASKS, AGENT-ATTN), the routines (REV-BD), the memory hold and the
+//! live voice (REV-BD, VOICE-B).
+//!
+//! Owner: RT-WIRE3.
+use crate::error::{AgentError, AgentResult};
+use crate::host::AgentHost;
+use crate::mailbox::Io;
+use serde_json::json;
+use std::path::Path;
+use std::sync::Arc;
+
+/// `path` is the home folder of the account that runs the app (the passwd entry, not `HOME`). A development run whose
+/// `HOME` is this folder would write the user's own `~/CodeBot`; the core keeps its agent folder in the data folder
+/// instead. Not known on Windows (false).
+pub fn is_account_home(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use nix::unistd::{Uid, User};
+        let account = User::from_uid(Uid::effective()).ok().flatten().map(|user| user.dir);
+        let same = |a: &Path, b: &Path| a == b || a.canonicalize().ok().is_some_and(|a| b.canonicalize().ok() == Some(a));
+        account.is_some_and(|account| same(path, &account))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        false
+    }
+}
+
+/// `PLAN_CONTINUATION_LIMIT`.
+const PLAN_CONTINUATION_LIMIT: u32 = 5;
+
+/// `new AgentLifecycleFailed({ operation, cause })`: the cause is what the app shows (`runCauseEffect`); the
+/// operation goes to the log.
+fn failed(operation: &'static str) -> impl FnOnce(AgentError) -> AgentError {
+    move |cause| {
+        tracing::error!(operation, error = %cause.message, "The agent service could not start.");
+        cause
+    }
+}
+
+/// Starts the service once (`agentInitialization.start()`): a caller while it runs waits for the same start; after a
+/// failure the next call tries again.
+pub async fn start(host: &Arc<AgentHost>) -> AgentResult<()> {
+    let mut started = host.initialization().lock().await;
+    if *started {
+        return Ok(());
+    }
+    initialize(host).await?;
+    *started = true;
+    Ok(())
+}
+
+/// Waits until a running start ends (whatever its outcome); starts nothing. `agent:send-message` waits so that its
+/// message goes to a mailbox that has read its state. Never call it from a step of [`initialize`].
+pub async fn ready(host: &Arc<AgentHost>) {
+    drop(host.initialization().lock().await);
+}
+
+/// `AgentService.initialize(options)`. Runs on the agent thread.
+pub async fn initialize(host: &Arc<AgentHost>) -> AgentResult<()> {
+    host.set_stopping(false);
+    let store = host.store().map_err(failed("initialize agent store"))?;
+    host.mailbox().initialize(Io::Spawn).await.map_err(failed("initialize mailbox"))?;
+    // `restore channel links`: `mailbox.useMessagingLane`, `mcp.migrateCatalogRows`, `channelRequestReturns.restore`,
+    // `channels.restoreDeliveryLinks`, `channels.removeDeletedMembers` (AGENT-TASKS, AGENT-ATTN: their install sets
+    // them on the host's parts).
+    crate::engine_routes::thread_calls::request(host, "reconcileProviderSessionFiles", json!({}))
+        .await
+        .map_err(failed("reconcile provider sessions"))?;
+    // `rust.plan.init(PLAN_CONTINUATION_LIMIT)`.
+    host.engine_call("runtime:planContinuation.init", json!({ "limit": PLAN_CONTINUATION_LIMIT }))
+        .await
+        .map_err(|error| failed("initialize plan continuation")(AgentError::new(error.message)))?;
+    // `recover agent state`: `#boot.recoverPersistedTurns()`; the routines' `pauseForAgentsHiddenBeforeWork` and
+    // `skipMissed` are REV-BD's.
+    crate::engine_routes::boot::recover_persisted_turns(host).await.map_err(failed("recover agent state"))?;
+    host.providers().start().await.map_err(|error| failed("start providers")(AgentError::from(error)))?;
+    // `publish queues`.
+    for agent in store.list() {
+        crate::mailbox::sync::emit_queue(host, crate::store::agent::id(&agent));
+    }
+    // `#tasks.releaseAfterLostWork(taskId)` of every open task.
+    for agent in store.list() {
+        for task_id in crate::threads::tasks::open_task_ids(host, crate::store::agent::id(&agent))? {
+            crate::threads::tasks::release_after_lost_work(host, &task_id).await?;
+        }
+    }
+    Ok(())
+}
+
+/// `AgentService.stop()`: what the host has of it, in the TypeScript order.
+pub async fn stop(host: &Arc<AgentHost>) {
+    host.set_stopping(true);
+    host.compaction().dispose();
+    host.deltas().dispose();
+    host.idle_sessions().dispose();
+    let clients = host.providers().dispose();
+    // The media of the running turns stop as interrupted (`#images.interrupt` of each active snapshot).
+    let active = host.conversation().with(host, |runtime| runtime.active_snapshots()).unwrap_or_default();
+    if let Ok(store) = host.store() {
+        for (agent_id, snapshot) in active {
+            let (Some(turn_id), Some(thread_id)) = (
+                codebot_runtime::snapshot_cache::active_turn_id(&snapshot),
+                snapshot.get("threadId").and_then(serde_json::Value::as_str),
+            ) else {
+                continue;
+            };
+            let Some(agent) = store.get(&agent_id) else { continue };
+            if let Ok(Some(session)) = crate::delivery::running_session(host, &agent, Some(thread_id)) {
+                host.images().interrupt(host, &agent_id, &session, turn_id);
+            }
+        }
+    }
+    host.turns().dispose(host).await;
+    host.usage_limits().dispose();
+    crate::mailbox::queue_controls::dispose(host);
+    for client in &clients {
+        client.client.stop().await;
+    }
+    host.images().dispose().await;
+    host.providers().mark_stopped();
+}

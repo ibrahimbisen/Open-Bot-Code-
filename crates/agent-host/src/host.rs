@@ -59,6 +59,9 @@ pub struct HostHooks {
     /// The provider settings at the start (`offProviders`, `installedCliProviders`, the preferred provider and model,
     /// the request timeouts) of the provider runtime.
     pub providers: crate::providers::runtime::ProviderRuntimeOptions,
+    /// The app's host: the first renderer call of an agent channel starts the service ([`crate::startup::start`], the
+    /// `agentInitialization.start()` of the app's launch). False in tests: nothing starts the providers by itself.
+    pub start_on_first_call: bool,
 }
 
 impl Default for HostHooks {
@@ -67,6 +70,7 @@ impl Default for HostHooks {
             close_chat_notifications: Box::new(|_, _| {}),
             owner_member_id: Box::new(|| None),
             providers: crate::providers::runtime::ProviderRuntimeOptions::default(),
+            start_on_first_call: false,
         }
     }
 }
@@ -163,12 +167,10 @@ pub struct AgentHost {
     /// The context compaction (RT-WIRE3, [`crate::compaction`]).
     compaction: crate::compaction::Compaction,
     /// The streamed text buffer (RT-WIRE3, [`crate::deltas`]).
-    #[cfg(feature = "rt-wire-wip")]
     deltas: crate::deltas::Deltas,
     /// The agent memories of the turns (REV-BD, [`crate::memories`]).
     memories: crate::memories::Memories,
     /// The image and video generation of the turns (RT-WIRE3, [`crate::images`]).
-    #[cfg(feature = "rt-wire-wip")]
     images: crate::images::Images,
     /// `#drain.scheduleDrain(agentId)`, set by the drain route (AGENT-ENGINES).
     schedule_drain: OnceLock<ScheduleDrain>,
@@ -178,6 +180,12 @@ pub struct AgentHost {
     tools: crate::tools::Tools,
     /// The mailbox: messages, deliveries, queues and attachment files (AGENT-MAILBOX, [`crate::mailbox`]).
     mailbox: crate::mailbox::Mailbox,
+    /// The start of the service (`AgentInitializationGate`, RT-WIRE3: [`crate::startup`]).
+    initialization: tokio::sync::Mutex<bool>,
+    /// The state of the sends (RT-WIRE3, [`crate::delivery`]).
+    delivery: crate::delivery::Delivery,
+    /// The first renderer call asked for the start ([`HostHooks::start_on_first_call`]).
+    start_requested: std::sync::atomic::AtomicBool,
 }
 
 /// `#mcp.redact`: a text with the MCP gateway's secret values hidden.
@@ -245,14 +253,15 @@ impl AgentHost {
             instructions: crate::instructions::InstructionsChanges::default(),
             usage_limits: crate::usage_limits::UsageLimits::default(),
             compaction: crate::compaction::Compaction::default(),
-            #[cfg(feature = "rt-wire-wip")]
             deltas: crate::deltas::Deltas::default(),
             memories: crate::memories::Memories::default(),
-            #[cfg(feature = "rt-wire-wip")]
             images: crate::images::Images::default(),
             schedule_drain: OnceLock::new(),
             tools: crate::tools::Tools::default(),
             mailbox,
+            initialization: tokio::sync::Mutex::new(false),
+            delivery: crate::delivery::Delivery::default(),
+            start_requested: std::sync::atomic::AtomicBool::new(false),
         });
         host.providers.attach_host(&host);
         crate::install_parts(&host);
@@ -466,6 +475,16 @@ impl AgentHost {
         &self.mailbox
     }
 
+    /// The start of the service ([`crate::startup::start`]): held while it runs, true once it succeeded.
+    pub(crate) fn initialization(&self) -> &tokio::sync::Mutex<bool> {
+        &self.initialization
+    }
+
+    /// The state of the sends (`#pendingUserSends`, `#stoppedTurns`, `#failedStops`, `#fromChrome`).
+    pub fn delivery(&self) -> &crate::delivery::Delivery {
+        &self.delivery
+    }
+
     /// The live conversation snapshots (`ConversationRuntime`).
     pub fn conversation(&self) -> &crate::conversation::Conversation {
         &self.conversation
@@ -516,7 +535,6 @@ impl AgentHost {
     }
 
     /// The image and video generation of the turns ([`crate::images`]).
-    #[cfg(feature = "rt-wire-wip")]
     pub fn images(&self) -> &crate::images::Images {
         &self.images
     }
@@ -527,7 +545,6 @@ impl AgentHost {
     }
 
     /// The streamed text buffer ([`crate::deltas`]).
-    #[cfg(feature = "rt-wire-wip")]
     pub fn deltas(&self) -> &crate::deltas::Deltas {
         &self.deltas
     }
@@ -602,6 +619,16 @@ impl AgentHost {
     /// Keeps the event sink of a renderer call: the host sends its events there (the core has one client).
     pub fn remember(&self, call: &Call) {
         *lock(&self.events) = Some(call.events.clone());
+        if self.hooks.start_on_first_call
+            && !self.start_requested.swap(true, std::sync::atomic::Ordering::SeqCst)
+            && let Some(host) = self.me.upgrade()
+        {
+            host.spawn(|host| async move {
+                if let Err(error) = crate::startup::start(&host).await {
+                    tracing::error!(error = %error.message, "Unable to initialize the local agent backend.");
+                }
+            });
+        }
     }
 
     /// Adds a stage that sees each event before it is sent (`recordAgentRestartActivity`, the usage pools, live voice,
