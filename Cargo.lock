@@ -880,6 +880,7 @@ dependencies = [
  "async-trait",
  "codebot-app-services",
  "codebot-bridge",
+ "codebot-catalog",
  "codebot-contracts",
  "codebot-db",
  "codebot-providers",
@@ -1139,6 +1140,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "codebot-account",
+ "codebot-agent-host",
  "codebot-app-catalog",
  "codebot-app-services",
  "codebot-bridge",
@@ -1148,9 +1150,13 @@ dependencies = [
  "codebot-db",
  "codebot-host",
  "codebot-host-admin",
+ "codebot-mcp",
  "codebot-messaging",
+ "codebot-messaging-app",
  "codebot-os",
  "codebot-provider-admin",
+ "codebot-providers",
+ "codebot-remote",
  "codebot-runtime",
  "codebot-servers",
  "codebot-services",
@@ -1172,6 +1178,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "url",
  "uuid",
 ]
 
@@ -1204,6 +1211,7 @@ dependencies = [
  "codebot-team",
  "codebot-workflows",
  "futures-util",
+ "icu_collator",
  "ring",
  "serde",
  "serde_json",
@@ -1241,6 +1249,29 @@ name = "codebot-line-json"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "codebot-local-server"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "codebot-account",
+ "codebot-app-services",
+ "codebot-bridge",
+ "codebot-host-admin",
+ "codebot-line-json",
+ "codebot-migrate",
+ "codebot-os",
+ "codebot-team",
+ "codebot-workspace",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
@@ -1519,6 +1550,7 @@ dependencies = [
  "codebot-catalog",
  "codebot-core",
  "codebot-db",
+ "codebot-local-server",
  "codebot-messaging",
  "codebot-migrate",
  "codebot-os",
@@ -1526,6 +1558,7 @@ dependencies = [
  "codebot-velm-host",
  "codebot-voice",
  "codebot-workspace",
+ "dirs",
  "dispatch2",
  "futures-util",
  "gdkx11",
@@ -1570,7 +1603,10 @@ dependencies = [
  "base64 0.22.1",
  "codebot-line-json",
  "codebot-workflows",
+ "futures-util",
  "http-body-util",
+ "hyper",
+ "hyper-util",
  "regex",
  "ring",
  "scrypt",
@@ -1580,6 +1616,7 @@ dependencies = [
  "subtle",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
  "tower",
  "unicode-normalization",
  "url",

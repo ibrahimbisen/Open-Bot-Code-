@@ -30,12 +30,16 @@ codebot-team = { path = "../team" }
 codebot-host = { path = "../host" }
 # The remote servers (`channels::servers`, `remote_desktop`, `host_borrow`; owners SRV1, SRV1-B).
 codebot-servers = { path = "../servers" }
+# The Computer Use driver (`channels::computer_use`, `codebot_remote::supervisor`; owner WS-B).
+codebot-remote = { path = "../remote" }
 # The account (`channels::auth`, the shared `CentralAuth`; owner AUTH).
 codebot-account = { path = "../account" }
 codebot-cloud-sync = { path = "../cloud-sync" }
 # The host settings of every server (`channels::host_admin`; owner HOSTADMIN).
 codebot-host-admin = { path = "../host-admin" }
 codebot-provider-admin = { path = "../provider-admin" }
+# CLIENT: the OpenCode server setting of `channels::providers` (`codebot_providers::opencode_server`).
+codebot-providers = { path = "../providers" }
 # The `VoiceModels` adapter of `channels::host_admin` (a trait of `codebot-host-admin`).
 async-trait = "0.1"
 # Agent folders, channel folders, macOS Automation, local servers (`channels::agent_folders`, ...; owner WS).
@@ -44,6 +48,8 @@ codebot-voice = { path = "../voice" }
 codebot-connectors = { path = "../connectors" }
 codebot-messaging = { path = "../messaging", features = ["db", "keyring"] }
 codebot-whatsapp = { path = "../whatsapp" }
+# The `messaging` channels (`channels::messaging`): the TS `MessagingService` and its 65 channels (owner MSG3).
+codebot-messaging-app = { path = "../messaging-app" }
 codebot-velm-host = { path = "../velm-host" }
 # The agents' Velm tools: `velm:tools.*` (main process and tool routers only) and the locator that finds velmd through
 # velm-host for the whole process (also for the runtime's tool router).
@@ -58,6 +64,11 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 tracing = "0.1"
 # The message rules of `errorReference` (packages/user-errors) for the agent data channels (`agent_groups`).
 regex = "1"
+# The `mcpServers` channels (`agent_groups::mcp_servers`, owner REV-BD): `needsManagedRuntime` of the MCP shapes, the
+# sign-in page check (`new URL(...)`) and the stop of a relayed sign-in.
+codebot-mcp = { path = "../mcp" }
+url = "2"
+tokio-util = { version = "0.7", features = ["rt"] }
 # Data frames of the egress links travel as base64 in the line protocol (`team:egress.*`).
 base64 = "0.22"
 # The theme palette folder of the appearance preference is followed (`fs.watch` in the Electron app).
@@ -74,7 +85,8 @@ name = "codebot-core"
 path = "src/main.rs"
 
 [dev-dependencies]
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time", "net"] }
+# `test-util`: the paused clock of the MCP sign-in tests (`agent_groups::mcp_servers`, REV-BD).
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time", "net", "test-util"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tempfile = "3"
 # Test doubles of the shared services (`agent_groups::routines`).
