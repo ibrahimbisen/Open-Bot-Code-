@@ -221,7 +221,7 @@ describe("files the Velm page asks the app to save", () => {
     const child = fakeChild();
     const saving = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
       ...listener(),
-      saveFile: async () => true,
+      saveFile: async () => ({ saved: true }),
     });
     const plain = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, listener());
     saving.init(connection, theme);
@@ -239,8 +239,9 @@ describe("files the Velm page asks the app to save", () => {
     const bridge = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
       ...listener(),
       saveFile: async (file) => {
+        if (file === null) return { saved: false, error: "unreadable" };
         saved.push({ name: file.name, mime: file.mime, bytes: [...new Uint8Array(file.bytes)] });
-        return file.name !== "Plan.velm";
+        return file.name === "Plan.velm" ? { saved: false } : { saved: true };
       },
     });
     for (const [index, file] of EXPORTS.entries()) {
@@ -259,11 +260,14 @@ describe("files the Velm page asks the app to save", () => {
     bridge.stop();
   });
 
-  it("answers not saved when the save fails, when the app cannot save, and when the file is unusable", async () => {
+  it("passes on why a save failed, and answers not saved when the app cannot save or the file is unusable", async () => {
     const child = fakeChild();
     const failing = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
       ...listener(),
-      saveFile: () => Promise.reject(new Error("disk full")),
+      saveFile: async (file) =>
+        file === null
+          ? { saved: false, error: "The file could not be read." }
+          : { saved: false, error: `  Disk full\n  while writing ${file.name}  ` },
     });
     child.say({
       type: "velm:save-file",
@@ -275,8 +279,20 @@ describe("files the Velm page asks the app to save", () => {
     });
     child.say({ type: "velm:save-file", protocol: 1, id: "b", name: "x.png", mime: "image/png", bytes: [1, 2] });
     await vi.waitFor(() => expect(child.received).toHaveLength(2));
-    expect(child.received).toContainEqual({ type: "velm:file-saved", protocol: 1, id: "a", saved: false });
-    expect(child.received).toContainEqual({ type: "velm:file-saved", protocol: 1, id: "b", saved: false });
+    expect(child.received).toContainEqual({
+      type: "velm:file-saved",
+      protocol: 1,
+      id: "a",
+      saved: false,
+      error: "Disk full while writing x.png",
+    });
+    expect(child.received).toContainEqual({
+      type: "velm:file-saved",
+      protocol: 1,
+      id: "b",
+      saved: false,
+      error: "The file could not be read.",
+    });
     failing.stop();
 
     const plain = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, listener());
@@ -295,7 +311,7 @@ describe("files the Velm page asks the app to save", () => {
 
   it("ignores a save asked by another window or origin", async () => {
     const child = fakeChild();
-    const saveFile = vi.fn(async () => true);
+    const saveFile = vi.fn(async () => ({ saved: true as const }));
     const bridge = connectVelmFrame(() => child.frame.contentWindow, window.location.origin, {
       ...listener(),
       saveFile,

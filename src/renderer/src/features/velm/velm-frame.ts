@@ -6,6 +6,7 @@ import {
   type VelmFileToSave,
   type VelmFrameErrorCode,
   type VelmHostMessage,
+  type VelmSaveOutcome,
   type VelmTheme,
   velmFileSavedMessage,
   velmFlushMessage,
@@ -29,7 +30,7 @@ export interface VelmFrameListener {
   readonly state: (board: VelmBoard | null, unsaved: boolean) => void;
   readonly error: (error: VelmFrameError) => void;
   readonly openLink: (url: string) => void;
-  readonly saveFile?: (file: VelmFileToSave) => Promise<boolean>;
+  readonly saveFile?: (file: VelmFileToSave | null) => Promise<VelmSaveOutcome>;
 }
 
 export interface VelmFrameBridge {
@@ -72,13 +73,13 @@ export function connectVelmFrame(
 
   const answerSave = (id: string, file: VelmFileToSave | null) => {
     const save = listener.saveFile;
-    if (!save || file === null) {
-      post(velmFileSavedMessage(id, false));
+    if (!save) {
+      post(velmFileSavedMessage(id, { saved: false }));
       return;
     }
     save(file).then(
-      (saved) => post(velmFileSavedMessage(id, saved)),
-      () => post(velmFileSavedMessage(id, false)),
+      (outcome) => post(velmFileSavedMessage(id, outcome)),
+      () => post(velmFileSavedMessage(id, { saved: false })),
     );
   };
 

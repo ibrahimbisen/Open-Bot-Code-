@@ -5,6 +5,7 @@ import {
   type VelmClock,
   type VelmFileToSave,
   type VelmFrameErrorCode,
+  type VelmSaveOutcome,
   type VelmTheme,
   velmEmbedOrigin,
   velmFrameUrl,
@@ -297,18 +298,19 @@ export function createVelmSession(
 
   let saving: Promise<unknown> = Promise.resolve();
 
-  const saveOnHost = (save: NonNullable<VelmHost["saveFile"]>) => (file: VelmFileToSave) => {
-    const next = saving.then(() =>
-      save({ name: file.name, mime: file.mime, bytes: new Uint8Array(file.bytes) }).catch((error: unknown) => {
-        const title = t("velm.saveFailed", { name: file.name });
-        const detail = errorMessage(error, title);
-        port.showError(title, detail === title ? null : detail);
-        return false;
-      }),
-    );
-    saving = next;
-    return next;
-  };
+  const saveOnHost =
+    (save: NonNullable<VelmHost["saveFile"]>) =>
+    (file: VelmFileToSave | null): Promise<VelmSaveOutcome> => {
+      if (file === null) return Promise.resolve({ saved: false, error: t("velm.saveUnreadable") });
+      const next = saving.then(() =>
+        save({ name: file.name, mime: file.mime, bytes: new Uint8Array(file.bytes) }).then(
+          (saved): VelmSaveOutcome => (saved ? { saved: true } : { saved: false }),
+          (error: unknown): VelmSaveOutcome => ({ saved: false, error: errorMessage(error, t("velm.saveFailed")) }),
+        ),
+      );
+      saving = next;
+      return next;
+    };
 
   const listener: VelmFrameListener = {
     ...(host?.saveFile ? { saveFile: saveOnHost(host.saveFile) } : {}),

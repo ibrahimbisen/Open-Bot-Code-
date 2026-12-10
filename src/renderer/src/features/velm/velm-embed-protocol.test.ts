@@ -204,12 +204,25 @@ describe("files Velm asks the app to save", () => {
   });
 
   it("answers a save, and says in init when the app saves files", () => {
-    expect(velmFileSavedMessage("file-1", true)).toEqual({
+    expect(velmFileSavedMessage("file-1", { saved: true })).toEqual({
       type: "velm:file-saved",
       protocol: 1,
       id: "file-1",
       saved: true,
     });
+    expect(velmFileSavedMessage("cancel", { saved: false })).toEqual({
+      type: "velm:file-saved",
+      protocol: 1,
+      id: "cancel",
+      saved: false,
+    });
+    expect(velmFileSavedMessage("blank", { saved: false, error: " \n " })).not.toHaveProperty("error");
+    expect(velmFileSavedMessage("failed", { saved: false, error: "EACCES:\npermission denied" })).toMatchObject({
+      saved: false,
+      error: "EACCES: permission denied",
+    });
+    const long = velmFileSavedMessage("long", { saved: false, error: `${"x".repeat(299)}😀 more` });
+    expect(long).toMatchObject({ error: "x".repeat(299) });
     const connection = { apiBase: "http://127.0.0.1:41234", token: "a".repeat(64) };
     expect(velmInitMessage(connection, theme, true)).toMatchObject({ type: "velm:init", files: "host" });
     expect(velmInitMessage(connection, theme)).not.toHaveProperty("files");

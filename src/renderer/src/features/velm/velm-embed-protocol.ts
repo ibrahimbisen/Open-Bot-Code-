@@ -24,6 +24,7 @@ const DEVICE_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu;
 const MIME_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$/u;
 
 export const VELM_SAVE_NAME_LIMIT = 200;
+export const VELM_SAVE_ERROR_LIMIT = 300;
 export const VELM_SAVE_BYTES_LIMIT = 512 * 1024 * 1024;
 
 export type VelmThemeMode = "dark" | "light";
@@ -69,6 +70,8 @@ export interface VelmFileToSave {
   readonly mime: string;
   readonly bytes: ArrayBuffer;
 }
+
+export type VelmSaveOutcome = { readonly saved: true } | { readonly saved: false; readonly error?: string };
 
 const VELM_FRAME_ERROR_CODES = [
   "init-timeout",
@@ -122,7 +125,7 @@ export type VelmHostMessage = VelmEnvelope &
     | { readonly type: "velm:open-board"; readonly id: string }
     | { readonly type: "velm:visibility"; readonly visible: boolean }
     | { readonly type: "velm:flush"; readonly id: string }
-    | { readonly type: "velm:file-saved"; readonly id: string; readonly saved: boolean }
+    | { readonly type: "velm:file-saved"; readonly id: string; readonly saved: boolean; readonly error?: string }
   );
 
 function boundedText(value: unknown, limit: number): string | null {
@@ -297,6 +300,17 @@ export function velmFlushMessage(id: string): VelmHostMessage {
   return { type: "velm:flush", protocol: VELM_EMBED_PROTOCOL, id };
 }
 
-export function velmFileSavedMessage(id: string, saved: boolean): VelmHostMessage {
-  return { type: "velm:file-saved", protocol: VELM_EMBED_PROTOCOL, id, saved };
+function oneLine(text: string, limit: number): string {
+  return withoutLoneHighSurrogate(text.replace(/\s+/gu, " ").trim().slice(0, limit)).trimEnd();
+}
+
+export function velmFileSavedMessage(id: string, outcome: VelmSaveOutcome): VelmHostMessage {
+  const error = outcome.saved ? "" : oneLine(outcome.error ?? "", VELM_SAVE_ERROR_LIMIT);
+  return {
+    type: "velm:file-saved",
+    protocol: VELM_EMBED_PROTOCOL,
+    id,
+    saved: outcome.saved,
+    ...(error ? { error } : {}),
+  };
 }

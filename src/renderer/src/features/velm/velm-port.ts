@@ -1,5 +1,4 @@
 import type { CodeBotDesktopApi, VelmConnectInfo, VelmOpenedBoard, VelmStatus } from "@codebot/contracts/ipc";
-import { actionToast } from "../../action-toast";
 import type { VelmBoard, VelmConnection } from "./velm-embed-protocol";
 import { isVelmStageManifest, VELM_STAGE_MANIFEST, velmStagePath } from "./velm-stage";
 
@@ -39,7 +38,6 @@ export interface VelmPort {
   readonly openUrl: (url: string) => Promise<void>;
   readonly readStage: () => Promise<boolean>;
   readonly probeGpu: () => Promise<VelmGpuSupport>;
-  readonly showError: (title: string, detail: string | null) => void;
 }
 
 type VelmBridge = CodeBotDesktopApi["velm"];
@@ -165,8 +163,5 @@ export function velmPort(): VelmPort {
     openUrl: (url) => api.openUrl(url),
     readStage,
     probeGpu,
-    showError: (title, detail) => {
-      actionToast.error(title, detail === null ? undefined : { description: detail });
-    },
   };
 }

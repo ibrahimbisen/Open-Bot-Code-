@@ -41,7 +41,6 @@ function fakeVelm(options: FakeVelmOptions = {}) {
   const openUrl = vi.fn(async () => undefined);
   const readStage = vi.fn(async () => options.stage ?? true);
   const probeGpu = vi.fn(async (): Promise<VelmGpuSupport> => options.gpu ?? "yes");
-  const showError = vi.fn();
   const saveFile = vi.fn(options.saveFile ?? (async (_file: VelmHostFile) => true));
   let pending = options.pending ?? null;
   const host: VelmHost = {
@@ -82,9 +81,8 @@ function fakeVelm(options: FakeVelmOptions = {}) {
   };
   return {
     host,
-    port: { host, openUrl, readStage, probeGpu, showError } satisfies VelmPort,
+    port: { host, openUrl, readStage, probeGpu } satisfies VelmPort,
     saveFile,
-    showError,
     connect,
     restart,
     flushDone,
@@ -526,26 +524,49 @@ describe("Velm requests from the rest of the app", () => {
         saved: file.name !== "Plan.velm",
       })),
     );
-    expect(velm.showError).not.toHaveBeenCalled();
   });
 
-  it("shows why a save failed, and tells Velm it was not saved", async () => {
-    const velm = fakeVelm({ saveFile: () => Promise.reject(new Error("The disk is full.")) });
+  it("tells Velm why a save failed, in the app's words, and nothing more on a cancel", async () => {
+    const answers: (() => Promise<boolean>)[] = [
+      () =>
+        Promise.reject(
+          new Error(
+            "Error invoking remote method 'velm:save-file': Error: EACCES: permission denied, open '/Locked/.Plan.pdf.1a2b.part'",
+          ),
+        ),
+      () => Promise.reject("Permission denied (os error 13)"),
+      () => Promise.reject(new Error("ENOSPC: no space left on device, write")),
+      () => Promise.reject(new TypeError("x is undefined")),
+      async () => false,
+    ];
+    const velm = fakeVelm({ saveFile: () => answers.shift()?.() ?? Promise.resolve(true) });
     render(() => <Harness port={velm.port} />);
     const child = await started();
 
-    child.say({
-      type: "velm:save-file",
-      id: "f",
-      name: "Plan.pdf",
-      mime: "application/pdf",
-      bytes: new ArrayBuffer(8),
-    });
+    for (const id of ["electron", "tauri", "full", "bug", "cancel"]) {
+      child.say({ type: "velm:save-file", id, name: "Plan.pdf", mime: "application/pdf", bytes: new ArrayBuffer(8) });
+    }
+    child.say({ type: "velm:save-file", id: "unreadable", name: "Plan.pdf", mime: "application/pdf", bytes: [1, 2] });
 
-    await vi.waitFor(() =>
-      expect(child.sent("velm:file-saved")).toEqual([{ type: "velm:file-saved", protocol: 1, id: "f", saved: false }]),
-    );
-    expect(velm.showError).toHaveBeenCalledWith("Plan.pdf was not saved.", "The disk is full.");
+    await vi.waitFor(() => expect(child.sent("velm:file-saved")).toHaveLength(6));
+    const answer = (id: string) => child.sent("velm:file-saved").find((message) => message.id === id);
+    expect(answer("electron")).toEqual({
+      type: "velm:file-saved",
+      protocol: 1,
+      id: "electron",
+      saved: false,
+      error:
+        "OpenBot Code does not have permission to complete this action. Check the file or folder permissions, then try again.",
+    });
+    expect(answer("tauri")).toMatchObject({ saved: false, error: "Permission denied (os error 13)" });
+    expect(answer("full")).toMatchObject({ saved: false, error: expect.stringContaining("not enough storage space") });
+    expect(answer("bug")).toMatchObject({ saved: false, error: "The file could not be written." });
+    expect(answer("cancel")).toEqual({ type: "velm:file-saved", protocol: 1, id: "cancel", saved: false });
+    expect(answer("unreadable")).toMatchObject({
+      saved: false,
+      error: "OpenBot Code could not read the file to save.",
+    });
+    expect(velm.saveFile).toHaveBeenCalledTimes(5);
   });
 
   it("saves one file at a time", async () => {
