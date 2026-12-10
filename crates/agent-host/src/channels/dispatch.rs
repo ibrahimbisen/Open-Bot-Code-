@@ -453,7 +453,6 @@ pub async fn idle(host: &AgentHost) {
 }
 
 /// What the routing of a task decided.
-#[allow(dead_code)] // `Stop` and `Owned` come with the routing turn
 pub(super) enum Routed {
     /// `continue`: the next task.
     Next,

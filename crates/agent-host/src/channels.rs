@@ -27,6 +27,7 @@ use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, PoisonError};
 
 pub mod assignment;
+pub mod builders;
 pub mod commands;
 pub mod complete;
 pub mod contract;
@@ -37,6 +38,7 @@ pub mod history;
 pub mod hooks;
 pub mod images;
 pub mod list;
+pub mod events;
 pub mod interrupt;
 pub mod markdown;
 pub mod renderer;

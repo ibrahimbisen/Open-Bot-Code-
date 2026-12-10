@@ -308,10 +308,26 @@ pub async fn steer_after_failed_stop(
 /// orphaned turn (only in the snapshot, or ended), or `turn/interrupt` to the provider. False when there is nothing to
 /// stop.
 pub async fn interrupt_turn(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str) -> AgentResult<bool> {
+    interrupt_turn_in(host, agent_id, turn_id, None).await
+}
+
+/// `AgentService.interrupt(agentId, turnId, executionThreadId)`: the turn of an execution thread (a channel member's
+/// turn) stops. It is not remembered in `#stoppedTurns`; the plan continuation ends only for a thread of a task.
+pub async fn interrupt_execution(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str, execution_thread: Option<&str>) -> AgentResult<()> {
+    let Some(thread) = execution_thread.filter(|thread| !thread.is_empty()) else { return interrupt(host, agent_id, turn_id).await };
+    let task_id = tasks::task_for_thread(host, thread)?;
+    if task_id.is_some() {
+        crate::engine_routes::drain::end_plan_continuation(host, agent_id, task_id.as_deref()).await?;
+    }
+    interrupt_turn_in(host, agent_id, turn_id, Some(thread)).await.map(drop)
+}
+
+/// `#interruptTurn(agentId, turnId, executionThreadId)`.
+pub async fn interrupt_turn_in(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str, execution_thread: Option<&str>) -> AgentResult<bool> {
     let store = host.store()?;
     let agent = store.existing(agent_id)?;
     let turns = host.turns();
-    let children = turns.working_codex_children(host, agent_id, turn_id);
+    let children = if execution_thread.is_some() { Vec::new() } else { turns.working_codex_children(host, agent_id, turn_id) };
     if !children.is_empty() && turns.turn_started_at(turn_id).is_none() {
         let mut failures = Vec::new();
         for (thread_id, child_turn_id, client) in &children {
@@ -335,7 +351,9 @@ pub async fn interrupt_turn(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str
         if owner.is_none() || turns.has_ended(turn_id) {
             let deliveries = host.mailbox().with(|mailbox| mailbox.find_deliveries_by_turn(agent_id, turn_id))?;
             if owner.is_some() || !deliveries.is_empty() {
-                let owner_thread = owner.as_ref().and_then(|owner| owner.get("threadId")).and_then(Value::as_str).map(str::to_string);
+                let owner_thread = execution_thread
+                    .map(str::to_string)
+                    .or_else(|| owner.as_ref().and_then(|owner| owner.get("threadId")).and_then(Value::as_str).map(str::to_string));
                 let thread_id = match owner_thread {
                     Some(thread) => Some(thread),
                     None => match deliveries.first().and_then(|first| first.get("delivery")?.get("id")?.as_str()) {
@@ -360,8 +378,12 @@ pub async fn interrupt_turn(host: &Arc<AgentHost>, agent_id: &str, turn_id: &str
                 .map(|(_, snapshot)| snapshot)
         })
         .map_err(AgentError::new)?;
-    let Some(snapshot) = snapshot else { return Ok(false) };
-    let target_thread_id = snapshot.get("threadId").and_then(Value::as_str).map(str::to_string);
+    if execution_thread.is_none() && snapshot.is_none() {
+        return Ok(false);
+    }
+    let target_thread_id = execution_thread
+        .map(str::to_string)
+        .or_else(|| snapshot.as_ref().and_then(|snapshot| snapshot.get("threadId")).and_then(Value::as_str).map(str::to_string));
     let Some(session) = running_session(host, &agent, target_thread_id.as_deref())? else { return Ok(false) };
     host.images().interrupt(host, agent_id, &session, turn_id);
     let response = provider_request(host, &client, "turn/interrupt", json!({ "threadId": session, "turnId": turn_id })).await?;

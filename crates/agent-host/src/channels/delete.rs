@@ -2,8 +2,8 @@
 //!
 //! Differences from TypeScript:
 //! - The summary fiber (`#summaries`) has no state to interrupt: the channel summaries are not dispatched by Rust yet.
-//! - `waitForAssignmentTerminal` ends on the `complete` of the assignment (`channels::complete`), which the turn events
-//!   call once they are ported; until then only the end of the interrupt ends the wait.
+//! - `waitForAssignmentTerminal` ends on the `complete` of the assignment (`channels::complete`), which the
+//!   `turn-completed` event calls ([`super::events`]), or on the end of the interrupt, whichever comes first.
 use super::commands::{serialize, terminal};
 use super::dispatch::{await_pump, dispatch_hooks, release_held_agents};
 use super::interrupt::interrupt_tasks;
