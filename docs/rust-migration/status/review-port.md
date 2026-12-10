@@ -755,6 +755,9 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:59 AGENT-TASKS `997755756` test safety: the replay test runs in a `tempfile` folder with its own
+  `userData` and `home` (`agent-host/tests/agent_tasks.rs:111`-`:112`, `:445`); the recorder uses `mkdtemp`
+  (`tools/record-agent-tasks.ts:770`).
 - 2026-12-10 04:57 PREFS `ba4bbf744` remote branches (`core/src/prefs/remote.rs`, 48 scoped channels): spot check of the
   capability refusals (`error.agent.settingsLocalOnly`, `skillsLocalOnly`, `addLocalOnly`, `joinedServerUpdate`,
   `ultrafast` local only) against `agent-admin-handlers.ts:156`-`:180`, `:472`; the rest is covered by the recorded TS
