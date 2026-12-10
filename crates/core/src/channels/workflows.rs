@@ -24,6 +24,12 @@ pub const GROUP: Group = Group {
         "workflows:versions",
         "workflows:version-graph",
         "workflows:restore-version",
+        "workflows:start-run",
+        "workflows:run-step",
+        "workflows:stop-step",
+        "workflows:stop-run",
+        "workflows:retry-step",
+        "workflows:decide",
         "workflows:runs",
         "workflows:run",
         "workflows:step-settings",
@@ -31,6 +37,7 @@ pub const GROUP: Group = Group {
         "workflows:github-catalog",
         "workflows:github-options",
         "workflows:github-history",
+        "workflows:github-run-last-event",
         "workflows:keep-picture",
         "workflows:media-providers",
         "workflows:media-credits",
@@ -39,7 +46,7 @@ pub const GROUP: Group = Group {
         "workflows:folders",
         "workflows:folder-action",
     ],
-    remote: &[],
+    remote: workflows::remote::REMOTE,
     events: &[],
     register,
 };
@@ -61,5 +68,8 @@ pub fn shared(context: &Context) -> Arc<Workflows> {
 struct WorkflowsService(Arc<Workflows>);
 
 fn register(registry: &mut Registry, context: &Context) {
-    workflows::register(registry, &shared(context));
+    let workflows = shared(context);
+    // The agent events wake the run engine (`workflowNoticeEvent`); the agent host runs the first `sweep()`.
+    workflows.start();
+    workflows::register(registry, &workflows);
 }
