@@ -3,7 +3,7 @@
 import { Effect, Scope } from "effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RustRuntime } from "../../main/rust-bridge/runtime";
-import { ContextBudgetState } from "./context-budget";
+import { type ClientCaps, type CompactionStatus, ContextBudgetState, type TokenComparison } from "./context-budget";
 import { rustBudget } from "./context-budget-port";
 import { ContextCompaction } from "./context-compaction";
 import { rustPlanContinuation } from "./plan-continuation-port";
@@ -252,6 +252,26 @@ function world(log: Entry[]) {
   return { deps, client, snapshot };
 }
 
+interface BudgetCall {
+  threadId: string;
+  agentId: string;
+  turnId: string;
+  usedTokens: number;
+  contextWindow: number;
+  windowTokens: number;
+  nativeManaged: boolean;
+  autoCompactAt?: number | null;
+  estimated: boolean;
+  characters: number;
+  status: CompactionStatus;
+  comparison?: TokenComparison;
+  manual: boolean;
+  hasReason: boolean;
+  client?: ClientCaps | null;
+  rotatesSession: boolean;
+  completed: boolean;
+}
+
 /** A sidecar that answers each budget call like Rust (the TypeScript class that the recorded traces prove equal), late. */
 function slowSidecar(delayMs: number) {
   const state = new ContextBudgetState();
@@ -271,7 +291,7 @@ function slowSidecar(delayMs: number) {
       generation: state.generation(threadId),
     };
   };
-  const apply = (name: string, p: Record<string, never>): unknown => {
+  const apply = (name: string, p: BudgetCall): unknown => {
     switch (name) {
       case "updateBudget":
         state.updateBudget(p.threadId, p.usedTokens, p.contextWindow);
@@ -351,7 +371,7 @@ function slowSidecar(delayMs: number) {
     }
   };
   const rpc = {
-    async request(method: string, params: Record<string, never>) {
+    async request(method: string, params: BudgetCall) {
       open += 1;
       try {
         await new Promise((resolve) => setTimeout(resolve, delayMs));

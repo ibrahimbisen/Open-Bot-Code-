@@ -2,11 +2,11 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { createInterface } from "node:readline";
 import { type DynamicRecord, isDynamicRecord } from "@codebot/contracts/runtime-values";
 import { sourceText } from "@codebot/i18n/source";
 import { createCodeBotLogger, registerSecretValue } from "@codebot/logging";
 import { Effect, Fiber } from "effect";
+import { onJsonLines } from "../main/rust-bridge/json-lines";
 import { cliSpawnTarget } from "./cli";
 import {
   type ProviderClientOperationError,
@@ -163,8 +163,9 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
       const exited = () => signInFailed(sourceText("error.provider.acpSignInStopped"));
       child.once("exit", exited);
       child.stdin.on("error", () => undefined);
-      const lines = createInterface({ input: child.stdout });
-      lines.on("line", (line) => {
+      // Not node:readline: it also ends a line at U+2028/U+2029, which agents write raw in JSON (serde_json in Rust
+      // agents, JSON.stringify in Node ones), and the cut message would be lost.
+      const stopLines = onJsonLines(child.stdout, (line) => {
         let message: unknown;
         try {
           message = JSON.parse(line);
@@ -249,7 +250,7 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
         clearTimeout(timer);
         clearInterval(poll);
         settled = true;
-        lines.close();
+        stopLines();
         child.removeListener("exit", exited);
         child.stdin.end();
       });
