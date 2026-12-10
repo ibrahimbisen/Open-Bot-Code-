@@ -1,0 +1,717 @@
+//! The agent service (`AgentService` of `src/backend/agent-service.ts`) as the other channel groups use it.
+//!
+//! Owner: RT-WIRE3 (lead) with REV-THREADS. The `agent:*` channels are the owner's own and do not go through this
+//! trait. The methods here are those that other groups call in the Electron app (their `Pick<AgentService, ...>` and
+//! `service.*` calls), grouped by the dependent. The team API of the host (`src/main/team-api/dependencies.ts`, SRV2)
+//! adds its methods when it needs them.
+//!
+//! Not ready (the defaults, [`NotReadyAgents`]): reads of lists give an empty list (no agents, memories, routines,
+//! tables, MCP servers, models), a few notifications do nothing, and every other call fails with
+//! [`ServiceError::not_ready`].
+use crate::ServiceError;
+use async_trait::async_trait;
+use serde_json::{Map, Value};
+use std::future::Future;
+use std::path::PathBuf;
+use std::pin::Pin;
+
+/// The write that a custom agent or custom provider change runs inside the agent service (TS `persist: () =>
+/// Effect<T>`): the service runs it while no agent of the changed definition starts, then restarts what uses it.
+pub type Persist = Pin<Box<dyn Future<Output = Result<Value, ServiceError>> + Send>>;
+
+/// A credential change that the agent service runs between stopping and starting the provider (TS `change: () =>
+/// Effect<void>`).
+pub type CredentialChange = Pin<Box<dyn Future<Output = Result<(), ServiceError>> + Send>>;
+
+fn not_ready<T>() -> Result<T, ServiceError> {
+    Err(ServiceError::not_ready())
+}
+
+#[async_trait]
+#[allow(unused_variables)]
+pub trait AgentService: Send + Sync {
+    // Agents (PREFS `agentAdmin`, `agentInstructions`; WS `agentFolders`, `channelFolders`; REV-BD `browser`; SRV1
+    // `hostBorrow`; HOSTADMIN `localAgentIds`; CORE3 `app`).
+
+    /// `listAgents(): AgentSummary[]`. Not ready: no agents.
+    async fn list_agents(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `listHiddenAgents(): HiddenAgentsSnapshot`. Not ready: fails.
+    async fn list_hidden_agents(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `updateAgent(input: AgentUpdate, initiatingAgentId?: string, queueWhileBusy?: boolean): AgentSummary`.
+    async fn update_agent(
+        &self,
+        input: Value,
+        initiating_agent_id: Option<&str>,
+        queue_while_busy: bool,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `deleteAgent(agentId)`.
+    async fn delete_agent(&self, agent_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `sharedRoot: string`: the agents' shared folder (`<agents root>/Shared`, agent-store.ts).
+    async fn shared_root(&self) -> Result<PathBuf, ServiceError> {
+        not_ready()
+    }
+
+    /// `listModels(): AgentModelOption[]`. Not ready: none.
+    async fn list_models(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `getStatus(): AgentStatus` (providers, accounts and sign-in state).
+    async fn get_status(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `agentDefaultsChanged(previous: AgentDefaults)`: the agent defaults changed (`agent-defaults-settings.ts`).
+    /// Not ready: nothing runs, so nothing to do.
+    async fn agent_defaults_changed(&self, previous: Value) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
+    /// `instructionsSaving(agentId, text): (written: boolean) => void`: called before an agent's instructions file is
+    /// written (`agent-instructions-files.ts`); the returned function is called after, with `written`. Not ready:
+    /// nothing to do.
+    fn instructions_saving(&self, agent_id: &str, text: &str) -> Box<dyn FnOnce(bool) + Send> {
+        Box::new(|_| {})
+    }
+
+    // Custom agents (CATALOG `customAgents`, `custom-agent-changes.ts`).
+
+    /// `customAgentUsage(): CustomAgentUsage[]`. Not ready: none.
+    async fn custom_agent_usage(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `reloadCustomAgents(): "restarted" | "skipped-busy" | "not-running"`. Not ready: `"not-running"`.
+    async fn reload_custom_agents(&self) -> Result<String, ServiceError> {
+        Ok("not-running".to_owned())
+    }
+
+    /// `saveCustomAgent(persist)`. Not ready: no agent runs, so `persist` runs alone.
+    async fn save_custom_agent(&self, persist: Persist) -> Result<Value, ServiceError> {
+        persist.await
+    }
+
+    /// `removeCustomAgent(customAgentId, persist)`. Not ready: `persist` runs alone.
+    async fn remove_custom_agent(&self, custom_agent_id: &str, persist: Persist) -> Result<Value, ServiceError> {
+        persist.await
+    }
+
+    // Custom providers (CLIENT `customProviders`, `custom-provider-changes.ts`). `harness`: `"opencode" | "pi"`.
+
+    /// `reloadCustomProviderConfig(harness): "restarted" | "skipped-busy" | "not-running"`. Not ready: `"not-running"`.
+    async fn reload_custom_provider_config(&self, harness: &str) -> Result<String, ServiceError> {
+        Ok("not-running".to_owned())
+    }
+
+    /// `saveCustomProvider(providerId, harness, persist)`. Not ready: `persist` runs alone.
+    async fn save_custom_provider(
+        &self,
+        provider_id: &str,
+        harness: &str,
+        persist: Persist,
+    ) -> Result<Value, ServiceError> {
+        persist.await
+    }
+
+    /// `updateCustomProvider(providerId, harness, removedModelIds, persist)`. Not ready: `persist` runs alone.
+    async fn update_custom_provider(
+        &self,
+        provider_id: &str,
+        harness: &str,
+        removed_model_ids: Vec<String>,
+        persist: Persist,
+    ) -> Result<Value, ServiceError> {
+        persist.await
+    }
+
+    /// `removeCustomProvider(providerId, persist)`. Not ready: `persist` runs alone.
+    async fn remove_custom_provider(&self, provider_id: &str, persist: Persist) -> Result<Value, ServiceError> {
+        persist.await
+    }
+
+    /// `startHarnessForMovedAgents(harness)`. Not ready: nothing to start.
+    async fn start_harness_for_moved_agents(&self, harness: &str) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
+    // Providers and accounts (CLIENT `providers`, `providerAdmin`). `provider`: a `ProviderId` (`"codex"`, ...).
+
+    /// `signInCodexWithApiKey(apiKey): AgentStatus`.
+    async fn sign_in_codex_with_api_key(&self, api_key: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `startProviderCodeLogin(provider, onThisComputer?): ProviderCodeLoginStart`.
+    async fn start_provider_code_login(&self, provider: &str, on_this_computer: bool) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `submitProviderCodeLogin(provider, code): AgentStatus`.
+    async fn submit_provider_code_login(&self, provider: &str, code: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `cancelProviderCodeLogin(provider): AgentStatus`.
+    async fn cancel_provider_code_login(&self, provider: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `startProviderAccountCodeLogin(provider, accountId: string | null): ProviderAccountCodeLoginStart`.
+    async fn start_provider_account_code_login(
+        &self,
+        provider: &str,
+        account_id: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `submitProviderAccountCodeLogin(provider, accountId, code): void`.
+    async fn submit_provider_account_code_login(
+        &self,
+        provider: &str,
+        account_id: &str,
+        code: &str,
+    ) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `providerAccountCodeLoginStatus(provider, accountId): ProviderAccountCodeLoginStatus`.
+    async fn provider_account_code_login_status(
+        &self,
+        provider: &str,
+        account_id: &str,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `cancelProviderAccountSignIn(provider, accountId): AgentStatus`.
+    async fn cancel_provider_account_sign_in(&self, provider: &str, account_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `changeProviderCredential(provider, change): AgentStatus`. Not ready: fails, and `change` does not run.
+    async fn change_provider_credential(
+        &self,
+        provider: &str,
+        change: CredentialChange,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `clearProviderCredential(provider, clear): AgentStatus`. Not ready: fails, and `clear` does not run.
+    async fn clear_provider_credential(&self, provider: &str, clear: CredentialChange) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `removeProviderAccount(provider, accountId): AgentStatus` (also SRV1 `hostBorrow`).
+    async fn remove_provider_account(&self, provider: &str, account_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    // Slash commands (CLIENT `slashCommands`).
+
+    /// `listSlashCommands(input: SlashCommandChatInput): SlashCommandList`.
+    async fn list_slash_commands(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `listResumableSessions(agentId): ResumableSessionList`.
+    async fn list_resumable_sessions(&self, agent_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `resumeAgentSession(input: ResumeSessionInput): ResumeSessionResult`.
+    async fn resume_agent_session(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    // Voice (VOICE `voice`).
+
+    /// `prepareVoiceRecording(audio: Uint8Array): AttachmentSummary[]`.
+    async fn prepare_voice_recording(&self, audio: Vec<u8>) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `startLiveVoice(input: VoiceLiveStart, voice: VoiceName | null, owner?)`: `owner` is the TS `LiveVoiceOwner`
+    /// (JSON, `Value::Null` when absent).
+    async fn start_live_voice(&self, input: Value, voice: Option<&str>, owner: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `stopLiveVoice(sessionId, memberId?: string | null)`. Not ready: no session runs, so nothing to stop.
+    async fn stop_live_voice(&self, session_id: &str, member_id: Option<&str>) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
+    // MCP servers (REV-BD `mcpServers`).
+
+    /// `listMcpServers(): McpServerConfig[]`. Not ready: none.
+    async fn list_mcp_servers(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `listMcpSignIns(): McpSignInState[]`. Not ready: none.
+    async fn list_mcp_sign_ins(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `saveMcpServer(input: SaveMcpServerInput): McpServerConfig[]`.
+    async fn save_mcp_server(&self, input: Value) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `removeMcpServer(input: RemoveMcpServerInput): McpServerConfig[]`.
+    async fn remove_mcp_server(&self, input: Value) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `setMcpServerEnabled(input: SetMcpServerEnabledInput): McpServerConfig[]`.
+    async fn set_mcp_server_enabled(&self, input: Value) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `testMcpServer(input: TestMcpServerInput, options?: TestMcpServerOptions): McpTestResult`.
+    async fn test_mcp_server(&self, input: Value, options: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `signInMcpServer(input: TestMcpServerInput, open?, deepLinkRedirectUrl?): McpTestResult`. `open` (the page
+    /// opener) is the caller's: the shell opens the sign-in page.
+    async fn sign_in_mcp_server(
+        &self,
+        input: Value,
+        deep_link_redirect_url: Option<&str>,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `signOutMcpServer(input: SignOutMcpServerInput): McpSignInState[]`.
+    async fn sign_out_mcp_server(&self, input: Value) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `cancelMcpSignIn(input: CancelMcpSignInInput): void`. Not ready: no sign-in runs, so nothing to cancel.
+    async fn cancel_mcp_sign_in(&self, input: Value) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
+    /// `mcpSignInLink(input: CancelMcpSignInInput): string | null`. Not ready: no sign-in runs, so no link.
+    async fn mcp_sign_in_link(&self, input: Value) -> Result<Option<String>, ServiceError> {
+        Ok(None)
+    }
+
+    /// `receiveMcpSignInAddress(input: CompleteMcpSignInRelayInput): McpSignInAddressOutcome`.
+    async fn receive_mcp_sign_in_address(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `mcpSignInApp(input: McpSignInAppInput): McpSignInAppState`.
+    async fn mcp_sign_in_app(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `saveMcpSignInApp(input: SaveMcpSignInAppInput): McpSignInAppState`.
+    async fn save_mcp_sign_in_app(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `removeMcpSignInApp(input: McpSignInAppInput): McpSignInAppState`.
+    async fn remove_mcp_sign_in_app(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    // Attachments (REV-BD `agentAttachments`, `attachmentImports`).
+
+    /// `prepareAttachments(paths: string[]): AttachmentSummary[]`.
+    async fn prepare_attachments(&self, paths: Vec<String>) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `prepareImportedAttachments(paths: string[], data: AttachmentDataInput[]): AttachmentSummary[]`.
+    async fn prepare_imported_attachments(
+        &self,
+        paths: Vec<String>,
+        data: Vec<Value>,
+    ) -> Result<Vec<Value>, ServiceError> {
+        not_ready()
+    }
+
+    /// `discardDraftAttachment(id)`.
+    async fn discard_draft_attachment(&self, id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `listLocalWorkspaceDirectory(agentId, inputPath): WorkspaceDirectory`.
+    async fn list_local_workspace_directory(&self, agent_id: &str, path: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `resolveLocalWorkspaceFile(agentId, inputPath, { exactPath? }): ResolvedWorkspaceFile`.
+    async fn resolve_local_workspace_file(
+        &self,
+        agent_id: &str,
+        path: &str,
+        exact_path: bool,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `resolveSharedFile(inputPath, { allowDirectory?, followLinks? }): ResolvedSharedFile`.
+    async fn resolve_shared_file(
+        &self,
+        path: &str,
+        allow_directory: bool,
+        follow_links: bool,
+    ) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    // Replies (PREFS `replies`).
+
+    /// `readTurnStepDetails(agentId, turnId): TurnStepDetails`.
+    async fn read_turn_step_details(&self, agent_id: &str, turn_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    // Agent memories (REV-BD `agentMemories`).
+
+    /// `listMemories(agentId): AgentMemory[]`. Not ready: none.
+    async fn list_memories(&self, agent_id: &str) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `createMemory(input: CreateAgentMemoryInput): AgentMemory`.
+    async fn create_memory(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `updateMemory(input: UpdateAgentMemoryInput): AgentMemory`.
+    async fn update_memory(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `deleteMemory(input: DeleteAgentMemoryInput)`.
+    async fn delete_memory(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `clearMemories(agentId)`.
+    async fn clear_memories(&self, agent_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `setMemoryInclusion(input: SetAgentMemoryInclusionInput): AgentMemorySelectionState`.
+    async fn set_memory_inclusion(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `getMemorySelection(agentId): AgentMemorySelectionState`.
+    async fn get_memory_selection(&self, agent_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    // Shared tables (REV-BD `sharedTables`).
+
+    /// `listTables(): SharedTable[]`. Not ready: none.
+    async fn list_tables(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `deleteTable(input: DeleteSharedTableInput)`.
+    async fn delete_table(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    // Channel memories (REV-BD `channelMemories`).
+
+    /// `listChannelMemories(channelId): ChannelMemory[]`. Not ready: none.
+    async fn list_channel_memories(&self, channel_id: &str) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `createChannelMemory(input: CreateChannelMemoryInput): ChannelMemory`.
+    async fn create_channel_memory(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `updateChannelMemory(input: UpdateChannelMemoryInput): ChannelMemory`.
+    async fn update_channel_memory(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `deleteChannelMemory(input: DeleteChannelMemoryInput)`.
+    async fn delete_channel_memory(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `clearChannelMemories(channelId)`.
+    async fn clear_channel_memories(&self, channel_id: &str) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    // Agent routines (REV-BD `agentRoutines`). `options`: the TS `RoutineMutationOptions` (`Value::Null` when absent).
+
+    /// `listRoutines(agentId): Routine[]`. Not ready: none.
+    async fn list_routines(&self, agent_id: &str) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `createRoutine(input: CreateRoutineInput, options?): Routine`.
+    async fn create_routine(&self, input: Value, options: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `updateRoutine(input: UpdateRoutineInput, options?): Routine`.
+    async fn update_routine(&self, input: Value, options: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `deleteRoutine(input: DeleteRoutineInput, options?)`.
+    async fn delete_routine(&self, input: Value, options: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `testRoutine(input: TestRoutineInput): RoutineRun`.
+    async fn test_routine(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `listRoutineRuns(input: ListRoutineRunsInput, withSkipped?): RoutineRun[]`. Not ready: none.
+    async fn list_routine_runs(&self, input: Value, with_skipped: bool) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    // Channel routines (REV-BD `channelRoutines`).
+
+    /// `listChannelRoutines(channelId): ChannelRoutine[]`. Not ready: none.
+    async fn list_channel_routines(&self, channel_id: &str) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `createChannelRoutine(input: CreateChannelRoutineInput): ChannelRoutine`.
+    async fn create_channel_routine(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `updateChannelRoutine(input: UpdateChannelRoutineInput): ChannelRoutine`.
+    async fn update_channel_routine(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `deleteChannelRoutine(input: DeleteChannelRoutineInput)`.
+    async fn delete_channel_routine(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `testChannelRoutine(input: TestChannelRoutineInput): ChannelRoutineRun`.
+    async fn test_channel_routine(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `listChannelRoutineRuns(input: ListChannelRoutineRunsInput, withSkipped?): ChannelRoutineRun[]`. Not ready: none.
+    async fn list_channel_routine_runs(&self, input: Value, with_skipped: bool) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    // Projects (WF-PORT `projects`, `src/backend/projects/project-service.ts`).
+
+    /// `listTasks(agentId): AgentTasksSnapshot`.
+    async fn list_tasks(&self, agent_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `startTask(input: StartAgentTaskInput, sender?: ConversationMessageSender, timezone?): AgentTask`. `sender`:
+    /// `Value::Null` when absent.
+    async fn start_task(&self, input: Value, sender: Value, timezone: Option<&str>) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `closeTask(input: AgentTaskInput)`.
+    async fn close_task(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `reopenTask(input: AgentTaskInput)`.
+    async fn reopen_task(&self, input: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// `createProjectAgent(input: ProjectAgentCreation): AgentSummary`.
+    async fn create_project_agent(&self, input: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `agentProjectChanged(agentIds)`: the project of these agents changed. Not ready: nothing to do.
+    async fn agent_project_changed(&self, agent_ids: Vec<String>) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
+    /// `attentionThreadIds(): Set<string>`. Not ready: none.
+    async fn attention_thread_ids(&self) -> Result<Vec<String>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `taskReadStates(memberId, threadIds, options?): Map<string, ConversationReadState>` (a JSON object by thread
+    /// id). Not ready: no read states.
+    async fn task_read_states(
+        &self,
+        member_id: &str,
+        thread_ids: Vec<String>,
+        options: Value,
+    ) -> Result<Map<String, Value>, ServiceError> {
+        Ok(Map::new())
+    }
+
+    /// `providerGloballyOn(provider): boolean`. Not ready: no provider is on.
+    async fn provider_globally_on(&self, provider: &str) -> Result<bool, ServiceError> {
+        Ok(false)
+    }
+
+    /// `setProjectProvidersOn(providers: ReadonlySet<ProviderId>)`.
+    async fn set_project_providers_on(&self, providers: Vec<String>) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
+    /// Not a method of the TypeScript service (there the service is ready when others use it): true when this is the
+    /// agent service of the app with its agents loaded, so `listAgents` is the whole list. The projects' `reconcile`
+    /// removes project agents that the list does not have, so it waits for this. Not ready: false.
+    fn agents_loaded(&self) -> bool {
+        false
+    }
+
+    // Host borrow (SRV1 `hostBorrow`, `host-borrow-service.ts`).
+
+    /// `workingAgentIds(): string[]`. Not ready: no agent works.
+    async fn working_agent_ids(&self) -> Result<Vec<String>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `stopTurns(agentIds): number` (how many turns stopped). Not ready: none.
+    async fn stop_turns(&self, agent_ids: Vec<String>) -> Result<u32, ServiceError> {
+        Ok(0)
+    }
+
+    /// `personAccountRows()`: the provider account rows of the person (`{ provider, id, label, state, ... }[]`).
+    /// Not ready: none.
+    async fn person_account_rows(&self) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `peopleChanged()`: the people of the host changed. Not ready: nothing to do.
+    async fn people_changed(&self) -> Result<(), ServiceError> {
+        Ok(())
+    }
+
+    // The host (SRV2 `host`, `host-service.ts`; `push-notifications.ts`).
+
+    /// `readTask(agentId, taskId): ConversationSnapshot`.
+    async fn read_task(&self, agent_id: &str, task_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `branchTask(input: BranchAgentTaskInput, readerId): AgentTask`.
+    async fn branch_task(&self, input: Value, reader_id: &str) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `listTaskReads(agentId, memberId, options?): AgentTaskReadState[]`. Not ready: none.
+    async fn list_task_reads(
+        &self,
+        agent_id: &str,
+        member_id: &str,
+        options: Value,
+    ) -> Result<Vec<Value>, ServiceError> {
+        Ok(Vec::new())
+    }
+
+    /// `markTaskRead(input: MarkAgentTaskReadInput, memberId, options?): AgentTaskReadState`.
+    async fn mark_task_read(&self, input: Value, member_id: &str, options: Value) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
+    /// `adoptConversationReads(sourceMemberId, targetMemberId)`.
+    async fn adopt_conversation_reads(
+        &self,
+        source_member_id: &str,
+        target_member_id: &str,
+    ) -> Result<(), ServiceError> {
+        not_ready()
+    }
+}
+
+/// The agent service before its owner installs it: every method keeps its default.
+pub struct NotReadyAgents;
+
+impl AgentService for NotReadyAgents {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn not_ready_reads_are_empty_and_other_calls_fail() {
+        let agents = NotReadyAgents;
+        assert_eq!(agents.list_agents().await, Ok(Vec::new()));
+        assert_eq!(agents.list_memories("a").await, Ok(Vec::new()));
+        assert_eq!(agents.list_routine_runs(json!({ "agentId": "a" }), false).await, Ok(Vec::new()));
+        assert_eq!(agents.reload_custom_agents().await.as_deref(), Ok("not-running"));
+        assert_eq!(agents.provider_globally_on("codex").await, Ok(false));
+        assert_eq!(agents.update_agent(json!({ "id": "a" }), None, false).await, Err(ServiceError::not_ready()));
+        assert_eq!(agents.create_memory(json!({})).await, Err(ServiceError::not_ready()));
+        assert_eq!(agents.shared_root().await, Err(ServiceError::not_ready()));
+        assert!(!agents.agents_loaded());
+        agents.instructions_saving("a", "text")(true);
+    }
+
+    #[tokio::test]
+    async fn a_custom_definition_is_saved_without_the_agent_service_and_a_credential_is_not() {
+        let agents = NotReadyAgents;
+        let saved = agents.save_custom_agent(Box::pin(async { Ok(json!({ "id": "custom" })) })).await;
+        assert_eq!(saved, Ok(json!({ "id": "custom" })));
+        let ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = std::sync::Arc::clone(&ran);
+        let change = Box::pin(async move {
+            flag.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        });
+        assert_eq!(agents.change_provider_credential("codex", change).await, Err(ServiceError::not_ready()));
+        assert!(!ran.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn the_methods_are_methods_of_the_typescript_agent_service() {
+        let source =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/backend/agent-service.ts"))
+                .unwrap();
+        let ours = include_str!("agents.rs");
+        let mut checked = 0;
+        for line in ours.lines() {
+            let Some(name) =
+                line.trim_start().strip_prefix("/// `").and_then(|rest| rest.split(['(', ':', '`']).next())
+            else {
+                continue;
+            };
+            if !name.chars().next().is_some_and(char::is_lowercase) || !name.chars().all(char::is_alphanumeric) {
+                continue;
+            }
+            let defined =
+                [format!("  {name}("), format!("  {name}<"), format!("  readonly {name} ="), format!("get {name}()")];
+            assert!(defined.iter().any(|needle| source.contains(needle.as_str())), "{name} is not in agent-service.ts");
+            checked += 1;
+        }
+        assert!(checked > 80, "only {checked} methods checked");
+    }
+}

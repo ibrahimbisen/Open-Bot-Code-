@@ -1,0 +1,215 @@
+//! The shared services of the app: the services that many channel groups call and that one worker each ports.
+//!
+//! | Service | Trait | TypeScript | Owner | Not ready (the default) |
+//! | --- | --- | --- | --- | --- |
+//! | agent service | [`AgentService`] | `src/backend/agent-service.ts` | RT-WIRE3 + REV-THREADS | [`NotReadyAgents`] |
+//! | account | [`CentralAuth`] | `src/main/central-auth-manager.ts` | AUTH | [`SignedOutAccount`] |
+//! | host | [`HostService`] | `src/main/host-service.ts` | SRV2 | [`NotReadyHost`] |
+//! | remote servers | [`RemoteServers`] | `src/main/remote-server-manager.ts` | SRV1 | [`NoRemoteServers`] |
+//!
+//! Rules (also in `docs/rust-migration/status/tauri-ipc.md`, "Cross-service dependencies"):
+//! - A dependent never keeps its own copy of these services. It reads the service from [`AppServices`] at the time of
+//!   each call (`services.agents()`), because the owner installs the real service later than the dependents register.
+//! - Every trait method has a default body: the answer of a not-ready (or signed-out) Electron app. Reads of lists give
+//!   an empty list, other calls fail with [`ServiceError::not_ready`] ("OpenBot Code is not ready."); the account is
+//!   signed out ([`ServiceError::sign_in_first`]); the remote servers know no server ([`ServiceError::server_not_found`]).
+//!   The doc of each method says which.
+//! - The owner implements the trait on its service and installs it with `install_*`, in its group's `register`
+//!   (`crates/core/src/channels/`). It overrides the methods it has ported; the others keep the default.
+//! - A dependent that needs a method that is not here adds it, with the TypeScript signature in its doc and a
+//!   not-ready default, and tells the owner in `docs/rust-migration/status/integration-health.md`.
+//! - Values are JSON in the shape of the TypeScript type named in the doc (`packages/contracts`), as on the IPC
+//!   channels. Ids and flags are plain Rust values.
+//! - Events: [`Events`]. The owner publishes on the service's event hub ([`AppServices::agent_events`], ...); the hub
+//!   stays the same when the service is installed, so a dependent can subscribe at its `register`.
+pub mod account;
+pub mod agents;
+pub mod error;
+pub mod events;
+pub mod host;
+pub mod servers;
+
+pub use account::{AuthRequest, CentralAuth, HostSiteCredential, SignedOutAccount};
+pub use agents::{AgentService, NotReadyAgents, Persist};
+pub use error::ServiceError;
+pub use events::{Events, Subscription};
+pub use host::{HostService, NotReadyHost};
+pub use servers::{NoRemoteServers, RemoteRequestInit, RemoteServers};
+
+use std::sync::{Arc, PoisonError, RwLock};
+
+/// The handles of the shared services. Cheap to clone; every clone sees the same services. Starts with the not-ready
+/// services ([`AppServices::not_ready`]).
+#[derive(Clone)]
+pub struct AppServices(Arc<Slots>);
+
+struct Slots {
+    agents: RwLock<Arc<dyn AgentService>>,
+    account: RwLock<Arc<dyn CentralAuth>>,
+    host: RwLock<Arc<dyn HostService>>,
+    servers: RwLock<Arc<dyn RemoteServers>>,
+    agent_events: Arc<Events>,
+    account_events: Arc<Events>,
+    host_events: Arc<Events>,
+    server_events: Arc<Events>,
+}
+
+impl Default for AppServices {
+    fn default() -> Self {
+        Self::not_ready()
+    }
+}
+
+fn read<T: ?Sized>(slot: &RwLock<Arc<T>>) -> Arc<T> {
+    Arc::clone(&slot.read().unwrap_or_else(PoisonError::into_inner))
+}
+
+fn write<T: ?Sized>(slot: &RwLock<Arc<T>>, service: Arc<T>) {
+    *slot.write().unwrap_or_else(PoisonError::into_inner) = service;
+}
+
+impl AppServices {
+    /// No service is ready: the agent service is not ready, the account is signed out, the host is not ready and no
+    /// remote server is known.
+    pub fn not_ready() -> Self {
+        Self(Arc::new(Slots {
+            agents: RwLock::new(Arc::new(NotReadyAgents)),
+            account: RwLock::new(Arc::new(SignedOutAccount)),
+            host: RwLock::new(Arc::new(NotReadyHost)),
+            servers: RwLock::new(Arc::new(NoRemoteServers)),
+            agent_events: Arc::default(),
+            account_events: Arc::default(),
+            host_events: Arc::default(),
+            server_events: Arc::default(),
+        }))
+    }
+
+    /// The agent service now (`AgentService` of `src/backend/agent-service.ts`).
+    pub fn agents(&self) -> Arc<dyn AgentService> {
+        read(&self.0.agents)
+    }
+
+    /// The account now (`CentralAuthManager`).
+    pub fn account(&self) -> Arc<dyn CentralAuth> {
+        read(&self.0.account)
+    }
+
+    /// The host now (`HostService`).
+    pub fn host(&self) -> Arc<dyn HostService> {
+        read(&self.0.host)
+    }
+
+    /// The remote servers now (`RemoteServerManager`).
+    pub fn servers(&self) -> Arc<dyn RemoteServers> {
+        read(&self.0.servers)
+    }
+
+    /// Installs the agent service (its owner, once).
+    pub fn install_agents(&self, service: Arc<dyn AgentService>) {
+        write(&self.0.agents, service);
+    }
+
+    /// Installs the account (its owner, once).
+    pub fn install_account(&self, service: Arc<dyn CentralAuth>) {
+        write(&self.0.account, service);
+    }
+
+    /// Installs the host (its owner, once).
+    pub fn install_host(&self, service: Arc<dyn HostService>) {
+        write(&self.0.host, service);
+    }
+
+    /// Installs the remote servers (its owner, once).
+    pub fn install_servers(&self, service: Arc<dyn RemoteServers>) {
+        write(&self.0.servers, service);
+    }
+
+    /// The events of the agent service (`AgentServiceEvents` of agent-service.ts: `on`/`off`).
+    pub fn agent_events(&self) -> &Arc<Events> {
+        &self.0.agent_events
+    }
+
+    /// The events of the account (`CentralAuthEvents`: `changed` with the new `CentralAuthState`).
+    pub fn account_events(&self) -> &Arc<Events> {
+        &self.0.account_events
+    }
+
+    /// The events of the host (`HostEvents` of host-service.ts, such as `changed` with the new `HostStatus`).
+    pub fn host_events(&self) -> &Arc<Events> {
+        &self.0.host_events
+    }
+
+    /// The events of the remote servers (`RemoteServerEvents` of remote-server-manager.ts).
+    pub fn server_events(&self) -> &Arc<Events> {
+        &self.0.server_events
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_trait::async_trait;
+    use serde_json::{Value, json};
+
+    struct TwoAgents;
+
+    #[async_trait]
+    impl AgentService for TwoAgents {
+        async fn list_agents(&self) -> Result<Vec<Value>, ServiceError> {
+            Ok(vec![json!({ "id": "a" }), json!({ "id": "b" })])
+        }
+    }
+
+    #[tokio::test]
+    async fn the_services_start_not_ready_and_an_installed_service_is_seen_by_every_clone() {
+        let services = AppServices::not_ready();
+        let dependent = services.clone();
+        assert_eq!(dependent.agents().list_agents().await, Ok(Vec::new()));
+        assert_eq!(dependent.agents().get_status().await, Err(ServiceError::not_ready()));
+        services.install_agents(Arc::new(TwoAgents));
+        assert_eq!(dependent.agents().list_agents().await.map(|agents| agents.len()), Ok(2));
+        // A method the owner has not ported keeps the not-ready answer.
+        assert_eq!(dependent.agents().get_status().await, Err(ServiceError::not_ready()));
+    }
+
+    #[tokio::test]
+    async fn the_account_is_signed_out_the_host_not_ready_and_no_server_is_known() {
+        let services = AppServices::default();
+        let account = services.account();
+        assert_eq!(account.get_state().await, Ok(json!({ "status": "signed_out" })));
+        assert!(!account.has_session().await);
+        assert_eq!(account.host_site_credential("h").await, None);
+        let refused = account.get_signed_in_user().await.unwrap_err();
+        assert_eq!(refused, ServiceError::sign_in_first());
+        assert_eq!(refused.reference.as_deref(), Some("http/401/unauthorized"));
+        assert_eq!(
+            account.request_authorized("/v2/skills", AuthRequest::get(), None).await,
+            Err(ServiceError::sign_in_first())
+        );
+        assert_eq!(services.host().get_status().await, Err(ServiceError::not_ready()));
+        assert_eq!(services.host().get_mobile_connect_host().await, None);
+        let servers = services.servers();
+        assert_eq!(servers.list().await, Vec::<Value>::new());
+        assert_eq!(servers.active_server_id().await, "local");
+        assert!(!servers.supports_capability("s1", "workflows").await);
+        assert_eq!(
+            servers.request("s1", "/api/team/v1/agents", RemoteRequestInit::default()).await,
+            Err(ServiceError::server_not_found())
+        );
+    }
+
+    #[test]
+    fn the_events_hub_stays_when_a_service_is_installed() {
+        let services = AppServices::not_ready();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let record = Arc::clone(&seen);
+        let subscription = services.account_events().subscribe(move |name, args| {
+            record.lock().unwrap().push((name.to_owned(), args.clone()));
+        });
+        services.install_account(Arc::new(SignedOutAccount));
+        services.account_events().publish("changed", &json!([{ "status": "signed_out" }]));
+        drop(subscription);
+        services.account_events().publish("changed", &json!([{ "status": "loading" }]));
+        assert_eq!(*seen.lock().unwrap(), vec![("changed".to_owned(), json!([{ "status": "signed_out" }]))]);
+    }
+}

@@ -1,0 +1,21 @@
+[package]
+name = "codebot-app-services"
+description = "The shared services of the app (agent service, account, host, remote servers): one trait each, the not-ready defaults and the handles"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# `RpcError`: a service error becomes the error of an app channel (`ServiceError` -> `RpcError`).
+codebot-bridge = { path = "../bridge" }
+async-trait = "0.1"
+serde_json = "1"
+# `new URL(path, base)` of `resolveApiUrl`.
+url = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
