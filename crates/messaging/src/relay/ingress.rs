@@ -1,17 +1,19 @@
-//! The relay ingress: the messaging part of `SignalIngress` (`src/main/signal-ingress.ts`). One websocket to the
-//! CodeBot signal service carries the Slack, Discord and Telegram deliveries of the connections that hold it, the
-//! Telegram Bot API calls, and the Discord session for the Discord API proxy.
+//! The relay ingress: `SignalIngress` (`src/main/signal-ingress.ts`). One websocket to the CodeBot signal service
+//! carries the Slack, Discord and Telegram deliveries of the connections that hold it, the Telegram Bot API calls,
+//! the Discord session for the Discord API proxy, and the webhook and GitHub deliveries of this host.
 //!
-//! The socket opens when the first connection holds the ingress and closes when the last one lets go. A platform
-//! that starts holding it makes the socket open again with that platform's route ticket. Each open asks the account
-//! (the app) for a ticket per held platform, then connects (through the proxy of Chromium's settings when there is
-//! one; once directly after the proxy failed to connect), sends `hello`, and waits 15 s for `ready`. A ready socket
-//! is pinged every 30 s and closed when no pong comes in 10 s. A closed socket opens again after a delay that
-//! doubles from 2 s to 5 minutes, with jitter.
+//! The socket opens when the first connection (or the webhooks, or GitHub) holds the ingress and closes when the last
+//! one lets go. A platform, the webhooks or GitHub starting to hold it make the socket open again with their route
+//! ticket. Each open asks the account (the app) for a ticket per held route, then connects (through the proxy of
+//! Chromium's settings when there is one; once directly after the proxy failed to connect), sends `hello`, and waits
+//! 15 s for `ready`. A ready socket is pinged every 30 s and closed when no pong comes in 10 s. A closed socket opens
+//! again after a delay that doubles from 2 s to 5 minutes, with jitter. A route ticket the account has not now
+//! (Telegram; webhooks or GitHub while another route is held) leaves its route out, and the socket opens again on
+//! that route's own backoff to ask for it again.
 //!
-//! Webhooks and GitHub deliveries are not taken here: this socket never asks for their routes (the TypeScript
-//! socket keeps them). A webhook or GitHub delivery that still comes is answered 503, as the TypeScript does with
-//! no handler.
+//! The webhook and GitHub deliveries go to their handlers, whose status goes back to the relay; the signature checks
+//! and the dedupe are the handlers' (the app's). GitHub also hears when its route was down while held, once it is
+//! ready again (`offline(from, to)`).
 use super::account::{RelayAccount, RouteTicket};
 use super::protocol::{self, ServerMessage, TelegramAnswer};
 use crate::backoff::random_fraction;
@@ -26,7 +28,7 @@ use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
 use tokio_tungstenite::tungstenite::Bytes;
@@ -77,8 +79,42 @@ impl Default for RelayTimings {
 
 /// Takes one delivery: the route id (Slack team, Discord guild or Telegram chat), the delivery, and whether the
 /// relay kept it while this host was away (`queued`). The answer of a Slack delivery goes back to Slack.
+///
+/// The ingress calls a handler at once, in the order the frames came (as the TypeScript ingress did); only the
+/// returned future is awaited apart. So a handler that starts its work in the call (the bridge sends the port call
+/// then) keeps the relay's order.
 pub type DeliveryHandler =
     Arc<dyn Fn(String, IngressDelivery, bool) -> BoxFuture<'static, IngressAnswer> + Send + Sync>;
+
+/// A webhook delivery (`WebhookIngressDelivery`), as the relay sent it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebhookDelivery {
+    pub route_id: String,
+    pub delivery_id: String,
+    pub timestamp: String,
+    pub signature: String,
+    pub body: Vec<u8>,
+    /// `standard-webhooks` when the relay sent that format.
+    pub format: Option<String>,
+}
+
+/// A GitHub delivery (`GitHubIngressDelivery`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GithubDelivery {
+    pub event: String,
+    pub delivery_id: String,
+    pub body: Vec<u8>,
+}
+
+/// Takes the webhook deliveries (`handleWebhooks`): the answer is the status that goes back to the relay.
+pub type WebhookHandler = Arc<dyn Fn(WebhookDelivery) -> BoxFuture<'static, u16> + Send + Sync>;
+
+/// Takes the GitHub deliveries (`handleGitHub`): the answer is the status that goes back to the relay.
+pub trait GithubHandler: Send + Sync {
+    fn deliver(&self, delivery: GithubDelivery) -> BoxFuture<'static, u16>;
+    /// The GitHub route was down while held, from `from` until it was ready again at `to` (ms since the epoch).
+    fn offline(&self, from: u64, to: u64) -> BoxFuture<'static, ()>;
+}
 
 /// What changed, for [`RelayIngress::on_change`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -90,6 +126,10 @@ pub enum IngressChange {
     Ready,
     /// The linked Discord guilds (their listeners heard).
     DiscordRoutes,
+    /// The webhook route became ready (`webhook-ready`), or is not any more (its socket closed).
+    WebhookReady,
+    /// The GitHub route became ready (`github-ready`), or is not any more.
+    GithubReady,
 }
 
 pub type ChangeListener = Arc<dyn Fn(IngressChange) + Send + Sync>;
@@ -103,6 +143,10 @@ pub struct IngressSnapshot {
     pub slack_routes: Option<Vec<String>>,
     pub telegram_routes: Option<Vec<String>>,
     pub discord_routes: Option<Vec<String>>,
+    /// `webhookReady()`.
+    pub webhook_ready: bool,
+    /// `githubReady()`.
+    pub github_ready: bool,
 }
 
 pub(super) struct DiscordSession {
@@ -182,14 +226,48 @@ pub(super) struct Shared {
     queue_key: Option<String>,
     queued_routes: HashMap<String, (u64, watch::Receiver<bool>)>,
     direct_next: bool,
+    webhook_holders: usize,
+    webhook_handler: Option<WebhookHandler>,
+    webhook_ready: bool,
+    webhook_missing: bool,
+    webhook_backoff: Duration,
+    github_holders: usize,
+    github_handler: Option<Arc<dyn GithubHandler>>,
+    github_ready: bool,
+    github_missing: bool,
+    github_backoff: Duration,
+    /// When the GitHub route went down while held (ms since the epoch), until it is ready again.
+    github_lost_at: Option<u64>,
 }
 
 impl Shared {
+    /// The holds of the messaging platforms.
     fn held(&self) -> usize {
         self.holders.values().sum()
     }
     fn unheld(&self) -> bool {
-        self.held() == 0
+        self.held() == 0 && self.webhook_holders == 0 && self.github_holders == 0
+    }
+    /// `#loseGitHub`: a ready GitHub route that is still held goes down now.
+    fn lose_github(&mut self) {
+        if self.github_ready && self.github_holders > 0 {
+            self.github_lost_at.get_or_insert_with(now_ms);
+        }
+        self.github_ready = false;
+    }
+    /// The socket is gone: the webhook route is not ready (`#webhookReady = false`), nor GitHub's (`#loseGitHub`).
+    /// Returns the readiness that changed.
+    fn lose_routes(&mut self) -> Vec<IngressChange> {
+        let mut changed = Vec::new();
+        if self.webhook_ready {
+            changed.push(IngressChange::WebhookReady);
+        }
+        if self.github_ready {
+            changed.push(IngressChange::GithubReady);
+        }
+        self.webhook_ready = false;
+        self.lose_github();
+        changed
     }
     pub(super) fn holds(&self, platform: Platform) -> bool {
         self.holders.get(&platform).copied().unwrap_or(0) > 0
@@ -227,6 +305,20 @@ pub(super) fn telegram_unavailable() -> AdapterError {
         description: "relay_unavailable".into(),
         retry_after: None,
     }
+}
+
+/// `Date.now()`.
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX))
+}
+
+/// What else than the messaging platforms holds the socket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RouteHold {
+    Webhooks,
+    Github,
 }
 
 fn jittered(delay: Duration) -> Duration {
@@ -377,7 +469,9 @@ impl Inner {
             let mut shared = self.lock();
             let before = shared.holders.get(&platform).copied().unwrap_or(0);
             shared.holders.insert(platform, before + 1);
-            (shared.held() == 1, before == 0)
+            let first =
+                shared.held() == 1 && shared.webhook_holders == 0 && shared.github_holders == 0;
+            (first, before == 0)
         };
         if first {
             self.spawn_open();
@@ -391,6 +485,48 @@ impl Inner {
                 let mut shared = me.lock();
                 if let Some(count) = shared.holders.get_mut(&platform) {
                     *count = count.saturating_sub(1);
+                }
+                shared.unheld()
+            };
+            if unheld {
+                me.close();
+            }
+        })
+    }
+
+    /// `acquireWebhooks` and `acquireGitHub`.
+    fn acquire_route(self: &Arc<Self>, route: RouteHold) -> Release {
+        let (first, new_route) = {
+            let mut shared = self.lock();
+            let count = match route {
+                RouteHold::Webhooks => &mut shared.webhook_holders,
+                RouteHold::Github => &mut shared.github_holders,
+            };
+            *count += 1;
+            let new_route = *count == 1;
+            let first = shared.held() == 0 && shared.webhook_holders + shared.github_holders == 1;
+            (first, new_route)
+        };
+        if first {
+            self.spawn_open();
+        } else if new_route {
+            self.reconnect();
+        }
+        let me = Arc::downgrade(self);
+        Release::new(move || {
+            let Some(me) = me.upgrade() else { return };
+            let unheld = {
+                let mut shared = me.lock();
+                match route {
+                    RouteHold::Webhooks => {
+                        shared.webhook_holders = shared.webhook_holders.saturating_sub(1);
+                    }
+                    RouteHold::Github => {
+                        shared.github_holders = shared.github_holders.saturating_sub(1);
+                        if shared.github_holders == 0 {
+                            shared.github_lost_at = None;
+                        }
+                    }
                 }
                 shared.unheld()
             };
@@ -441,14 +577,23 @@ impl Inner {
         true
     }
 
-    /// `#retryRoutes`: the Telegram route ticket was missing, so the socket opens again later to get it.
+    /// `#retryRoutes`: a route ticket was missing (webhooks first, then GitHub, then Telegram), so the socket opens
+    /// again later, on that route's backoff, to get it.
     fn retry_routes(self: &Arc<Self>) {
         let mut shared = self.lock();
         if shared.retry.is_some() {
             return;
         }
-        let delay = jittered(shared.telegram_backoff);
-        shared.telegram_backoff = (shared.telegram_backoff * 2).min(self.timings.backoff_limit);
+        let limit = self.timings.backoff_limit;
+        let backoff = if shared.webhook_missing {
+            &mut shared.webhook_backoff
+        } else if shared.github_missing {
+            &mut shared.github_backoff
+        } else {
+            &mut shared.telegram_backoff
+        };
+        let delay = jittered(*backoff);
+        *backoff = (*backoff * 2).min(limit);
         let id = shared.id();
         let me = Arc::clone(self);
         let handle = self.spawn(async move {
@@ -461,7 +606,7 @@ impl Inner {
     }
 
     fn close(self: &Arc<Self>) {
-        let (calls, socket, waiters) = {
+        let (calls, socket, waiters, routes) = {
             let mut shared = self.lock();
             shared.generation += 1;
             if let Some((_, retry)) = shared.retry.take() {
@@ -478,13 +623,14 @@ impl Inner {
             shared.discord_session = None;
             shared.discord_guilds = None;
             shared.linked = Linked::default();
+            let routes = shared.lose_routes();
             let waiters: Vec<_> = if shared.unheld() {
                 shared.session_waiters.drain().map(|(_, w)| w).collect()
             } else {
                 Vec::new()
             };
             shared.backoff = self.timings.backoff_start;
-            (calls, socket, waiters)
+            (calls, socket, waiters, routes)
         };
         for call in calls {
             let _ = call.send(relay_unavailable());
@@ -495,7 +641,21 @@ impl Inner {
         if let Some(socket) = socket {
             socket.close(1000);
         }
+        self.tell(&routes);
         self.set_state(IngressState::Unavailable);
+    }
+
+    /// Tells the change listeners what changed.
+    fn tell(&self, changed: &[IngressChange]) {
+        if changed.is_empty() {
+            return;
+        }
+        let listeners = self.lock().changes();
+        for change in changed {
+            for listener in &listeners {
+                listener(*change);
+            }
+        }
     }
 
     fn dispose(self: &Arc<Self>) {
@@ -511,6 +671,10 @@ impl Inner {
         shared.discord_listeners.clear();
         shared.change_listeners.clear();
         shared.handler = None;
+        shared.webhook_handler = None;
+        shared.webhook_holders = 0;
+        shared.github_handler = None;
+        shared.github_holders = 0;
     }
 
     async fn proxy_for(&self, signal_url: &str) -> Option<String> {
@@ -546,16 +710,22 @@ impl Inner {
             return self.wait(IngressState::NoHost);
         };
         self.set_state(IngressState::Connecting);
-        let (slack, discord, telegram) = {
+        let (slack, discord, telegram, webhooks, github) = {
             let shared = self.lock();
             (
                 shared.holds(Platform::Slack),
                 shared.holds(Platform::Discord),
                 shared.holds(Platform::Telegram),
+                shared.webhook_holders > 0,
+                shared.github_holders > 0,
             )
         };
+        // The webhook and GitHub tickets may be missing while another route holds the socket: it opens without them
+        // and again later for them. Alone, a missing one is a failed open.
+        let webhooks_tolerant = slack || discord || telegram || github;
+        let github_tolerant = slack || discord || telegram || webhooks;
         let account = &self.account;
-        let (bootstrap, slack_route, discord_route, telegram_route) = tokio::join!(
+        let (bootstrap, slack_route, discord_route, webhook_route, telegram_route, github_route) = tokio::join!(
             account.ticket(&host_id),
             async {
                 if slack {
@@ -572,10 +742,40 @@ impl Inner {
                 }
             },
             async {
+                if !webhooks {
+                    return Ok(None);
+                }
+                match account.webhook_route(&host_id).await {
+                    Ok(ticket) => Ok(Some(ticket)),
+                    Err(_) if webhooks_tolerant => {
+                        tracing::warn!(
+                            "The webhook route ticket is not available. The socket opens again later for webhooks."
+                        );
+                        Ok(None)
+                    }
+                    Err(error) => Err(error),
+                }
+            },
+            async {
                 if telegram {
                     account.telegram_route(&host_id).await
                 } else {
                     None
+                }
+            },
+            async {
+                if !github {
+                    return Ok(None);
+                }
+                match account.github_route(&host_id).await {
+                    Ok(ticket) => Ok(Some(ticket)),
+                    Err(_) if github_tolerant => {
+                        tracing::warn!(
+                            "The GitHub route ticket is not available. The socket opens again later for GitHub."
+                        );
+                        Ok(None)
+                    }
+                    Err(error) => Err(error),
                 }
             },
         );
@@ -584,9 +784,11 @@ impl Inner {
                 bootstrap?,
                 slack_route.transpose()?,
                 discord_route.transpose()?,
+                webhook_route?,
+                github_route?,
             ))
         })();
-        let (bootstrap, slack_route, discord_route) = match issued {
+        let (bootstrap, slack_route, discord_route, webhook_route, github_route) = match issued {
             Ok(issued) => issued,
             Err(error) => {
                 if current(&self) {
@@ -610,7 +812,9 @@ impl Inner {
         let routes = protocol::HelloRoutes {
             slack: slack_route.as_ref().map(|route| route.ticket.clone()),
             discord: discord_route.clone(),
+            webhook: webhook_route.clone(),
             telegram: telegram_route.as_ref().map(|route| route.ticket.clone()),
+            github: github_route.clone(),
         };
         let hello = protocol::hello(&bootstrap.ticket, &routes, queue_key.as_deref());
         let (out, outgoing) = mpsc::unbounded_channel();
@@ -626,6 +830,8 @@ impl Inner {
             if shared.generation != generation || shared.unheld() {
                 return;
             }
+            shared.webhook_missing = webhooks && webhook_route.is_none();
+            shared.github_missing = github && github_route.is_none();
             shared.telegram_missing = telegram && telegram_route.is_none();
             if telegram && telegram_route.is_some() {
                 shared.telegram_backoff = self.timings.backoff_start;
@@ -746,7 +952,7 @@ impl Inner {
 
     /// The socket ended (the `close` event).
     fn closed(self: &Arc<Self>, socket: &Arc<Socket>, opened: bool, proxied: bool) {
-        let (calls, held) = {
+        let (calls, held, routes) = {
             let mut shared = self.lock();
             if !shared.is_current(socket) {
                 return;
@@ -763,11 +969,13 @@ impl Inner {
             if let Some(deadline) = shared.ready_deadline.take() {
                 deadline.abort();
             }
-            (calls, !shared.unheld())
+            let routes = shared.lose_routes();
+            (calls, !shared.unheld(), routes)
         };
         for call in calls {
             let _ = call.send(relay_unavailable());
         }
+        self.tell(&routes);
         if held {
             self.wait(IngressState::Unavailable);
         }
@@ -897,17 +1105,83 @@ impl Inner {
                 self.ready(socket, capabilities);
                 None
             }
-            ServerMessage::WebhookDelivery { request_id } => {
-                if socket.is_open() {
-                    socket.send(protocol::route_result("webhook", &request_id, 503));
+            ServerMessage::WebhookReady => {
+                {
+                    let mut shared = self.lock();
+                    shared.webhook_ready = true;
+                    shared.webhook_backoff = self.timings.backoff_start;
                 }
+                self.tell(&[IngressChange::WebhookReady]);
                 None
             }
-            ServerMessage::GithubDelivery { request_id } => {
-                if socket.is_open() {
-                    socket.send(protocol::route_result("github", &request_id, 503));
+            ServerMessage::GithubReady => {
+                let (lost_at, handler) = {
+                    let mut shared = self.lock();
+                    shared.github_ready = true;
+                    shared.github_backoff = self.timings.backoff_start;
+                    (shared.github_lost_at.take(), shared.github_handler.clone())
+                };
+                self.tell(&[IngressChange::GithubReady]);
+                match (lost_at, handler) {
+                    (Some(from), Some(handler)) => Some(handler.offline(from, now_ms())),
+                    _ => None,
                 }
-                None
+            }
+            ServerMessage::WebhookDelivery {
+                request_id,
+                route_id,
+                delivery_id,
+                timestamp,
+                signature,
+                body,
+                format,
+            } => {
+                let handler = self.lock().webhook_handler.clone();
+                let answer = handler.map(|handler| {
+                    handler(WebhookDelivery {
+                        route_id,
+                        delivery_id,
+                        timestamp,
+                        signature,
+                        body,
+                        format,
+                    })
+                });
+                let socket = Arc::clone(socket);
+                Some(Box::pin(async move {
+                    let status = match answer {
+                        Some(answer) => answer.await,
+                        None => 503,
+                    };
+                    if socket.is_open() {
+                        socket.send(protocol::route_result("webhook", &request_id, status));
+                    }
+                }))
+            }
+            ServerMessage::GithubDelivery {
+                request_id,
+                event,
+                delivery_id,
+                body,
+            } => {
+                let handler = self.lock().github_handler.clone();
+                let answer = handler.map(|handler| {
+                    handler.deliver(GithubDelivery {
+                        event,
+                        delivery_id,
+                        body,
+                    })
+                });
+                let socket = Arc::clone(socket);
+                Some(Box::pin(async move {
+                    let status = match answer {
+                        Some(answer) => answer.await,
+                        None => 503,
+                    };
+                    if socket.is_open() {
+                        socket.send(protocol::route_result("github", &request_id, status));
+                    }
+                }))
             }
             ServerMessage::Error { code } => {
                 tracing::warn!(code, "Signal refused the ingress socket.");
@@ -930,8 +1204,9 @@ impl Inner {
             }
             ServerMessage::DiscordDelivery { guild_id, delivery } => {
                 let handler = self.handler()?;
+                let work = handler(guild_id, IngressDelivery::Discord(*delivery), queued);
                 Some(Box::pin(async move {
-                    handler(guild_id, IngressDelivery::Discord(*delivery), queued).await;
+                    work.await;
                 }))
             }
             ServerMessage::TelegramCallResult { request_id, answer } => {
@@ -956,8 +1231,9 @@ impl Inner {
                     body,
                     linked,
                 };
+                let work = handler(chat_id, delivery, queued);
                 Some(Box::pin(async move {
-                    handler(chat_id, delivery, queued).await;
+                    work.await;
                 }))
             }
             ServerMessage::SlackDelivery {
@@ -967,18 +1243,18 @@ impl Inner {
                 retry_num,
                 body,
             } => {
-                let handler = self.handler();
+                let answer = self.handler().map(|handler| {
+                    let delivery = IngressDelivery::Slack {
+                        kind,
+                        retry_num,
+                        body,
+                    };
+                    handler(team_id, delivery, queued)
+                });
                 let socket = Arc::clone(socket);
                 Some(Box::pin(async move {
-                    let answer = match handler {
-                        Some(handler) => {
-                            let delivery = IngressDelivery::Slack {
-                                kind,
-                                retry_num,
-                                body,
-                            };
-                            handler(team_id, delivery, queued).await
-                        }
+                    let answer = match answer {
+                        Some(answer) => answer.await,
                         None => IngressAnswer::status(503),
                     };
                     if queued || !socket.is_open() {
@@ -992,15 +1268,12 @@ impl Inner {
                     ));
                 }))
             }
-            ServerMessage::QueuedDelivery { .. }
-            | ServerMessage::WebhookReady
-            | ServerMessage::GithubReady
-            | ServerMessage::Other => None,
+            ServerMessage::QueuedDelivery { .. } | ServerMessage::Other => None,
         }
     }
 
     fn ready(self: &Arc<Self>, socket: &Arc<Socket>, capabilities: Vec<String>) {
-        let (routes, telegram_missing, changes) = {
+        let (routes, missing, changes) = {
             let mut shared = self.lock();
             if let Some(deadline) = shared.ready_deadline.take() {
                 deadline.abort();
@@ -1024,7 +1297,9 @@ impl Inner {
                     (Arc::clone(listener), ids)
                 })
                 .collect();
-            (routes, shared.telegram_missing, shared.changes())
+            let missing =
+                shared.webhook_missing || shared.github_missing || shared.telegram_missing;
+            (routes, missing, shared.changes())
         };
         for (listener, ids) in routes {
             listener(ids.as_ref());
@@ -1033,7 +1308,7 @@ impl Inner {
             change(IngressChange::Ready);
         }
         self.set_state(IngressState::Online);
-        if telegram_missing {
+        if missing {
             self.retry_routes();
         }
     }
@@ -1204,6 +1479,17 @@ impl RelayIngress {
                     queue_key: None,
                     queued_routes: HashMap::new(),
                     direct_next: false,
+                    webhook_holders: 0,
+                    webhook_handler: None,
+                    webhook_ready: false,
+                    webhook_missing: false,
+                    webhook_backoff: timings.backoff_start,
+                    github_holders: 0,
+                    github_handler: None,
+                    github_ready: false,
+                    github_missing: false,
+                    github_backoff: timings.backoff_start,
+                    github_lost_at: None,
                 }),
                 queued_jobs,
                 queue_key: tokio::sync::OnceCell::new(),
@@ -1219,6 +1505,37 @@ impl RelayIngress {
     /// Where the deliveries go (`handle`). `None`: Slack deliveries are answered 503, the others dropped.
     pub fn handle(&self, handler: Option<DeliveryHandler>) {
         self.inner.lock().handler = handler;
+    }
+
+    /// Holds the socket for this host's webhook routes (`acquireWebhooks`): it opens (again) with their ticket.
+    pub fn acquire_webhooks(&self) -> Release {
+        self.inner.acquire_route(RouteHold::Webhooks)
+    }
+
+    /// Holds the socket for the GitHub repositories this host follows (`acquireGitHub`).
+    pub fn acquire_github(&self) -> Release {
+        self.inner.acquire_route(RouteHold::Github)
+    }
+
+    /// Where the webhook deliveries go (`handleWebhooks`). `None`: they are answered 503.
+    pub fn handle_webhooks(&self, handler: Option<WebhookHandler>) {
+        self.inner.lock().webhook_handler = handler;
+    }
+
+    /// Where the GitHub deliveries and the times without them go (`handleGitHub`). `None`: deliveries are answered
+    /// 503.
+    pub fn handle_github(&self, handler: Option<Arc<dyn GithubHandler>>) {
+        self.inner.lock().github_handler = handler;
+    }
+
+    /// The relay takes this host's webhook deliveries now (`webhookReady`).
+    pub fn webhook_ready(&self) -> bool {
+        self.inner.lock().webhook_ready
+    }
+
+    /// The relay takes this host's GitHub deliveries now (`githubReady`).
+    pub fn github_ready(&self) -> bool {
+        self.inner.lock().github_ready
     }
 
     /// The relay keeps deliveries for this host while it is away (`queueReady`).
@@ -1255,6 +1572,8 @@ impl RelayIngress {
             slack_routes: sorted(shared.linked.slack.as_ref()),
             telegram_routes: sorted(shared.linked.telegram.as_ref()),
             discord_routes: sorted(shared.discord_guilds.as_ref()),
+            webhook_ready: shared.webhook_ready,
+            github_ready: shared.github_ready,
         }
     }
 

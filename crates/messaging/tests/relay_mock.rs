@@ -43,6 +43,8 @@ struct Account {
     host: Mutex<HostAccess>,
     tickets: AtomicUsize,
     ticket_fails: AtomicBool,
+    webhook_fails: AtomicBool,
+    github_fails: AtomicBool,
     slack_ids: Mutex<Option<Vec<String>>>,
     telegram_route: Mutex<Option<RouteTicket>>,
     queue_key: Mutex<Option<String>>,
@@ -61,6 +63,8 @@ impl Account {
             }),
             tickets: AtomicUsize::new(0),
             ticket_fails: AtomicBool::new(false),
+            webhook_fails: AtomicBool::new(false),
+            github_fails: AtomicBool::new(false),
             slack_ids: Mutex::new(None),
             telegram_route: Mutex::new(Some(RouteTicket {
                 ticket: "telegram-ticket".into(),
@@ -106,6 +110,20 @@ impl RelayAccount for Account {
     }
     async fn discord_route(&self, _host_id: &str) -> Result<String, String> {
         Ok("discord-ticket".into())
+    }
+    async fn webhook_route(&self, host_id: &str) -> Result<String, String> {
+        self.note(format!("webhookRoute {host_id}"));
+        if self.webhook_fails.load(Ordering::SeqCst) {
+            return Err("refused".into());
+        }
+        Ok("webhook-ticket".into())
+    }
+    async fn github_route(&self, host_id: &str) -> Result<String, String> {
+        self.note(format!("githubRoute {host_id}"));
+        if self.github_fails.load(Ordering::SeqCst) {
+            return Err("refused".into());
+        }
+        Ok("github-ticket".into())
     }
     async fn telegram_route(&self, _host_id: &str) -> Option<RouteTicket> {
         self.telegram_route.lock().unwrap().clone()
@@ -1217,7 +1235,7 @@ async fn changes_and_snapshots_follow_the_socket() {
     assert_eq!(seen.last(), Some(&IngressChange::State));
     assert_eq!(
         serde_json::to_value(&snapshot).unwrap(),
-        json!({"state": "online", "telegram": true, "slackRoutes": ["T1", "T2"], "telegramRoutes": ["-100"], "discordRoutes": null})
+        json!({"state": "online", "telegram": true, "slackRoutes": ["T1", "T2"], "telegramRoutes": ["-100"], "discordRoutes": null, "webhookReady": false, "githubReady": false})
     );
 }
 

@@ -16,9 +16,13 @@
 //! TypeScript side keeps the sign-in and the keys): `relayHost {}` (`{hostId, signedIn}`), `relayTicket {hostId}`
 //! (`{ticket, signalUrl}`), `relaySlackRoute {hostId}` and `relayTelegramRoute {hostId}` (`{ticket, ids}`; Telegram
 //! `null` when there is none), `relayDiscordRoute {hostId}` (the ticket), `relayQueueKey {}` (the public key or
-//! `null`), `relayOpenQueued {hostId, sealed}` (the opened frame or `null`), `relayProxy {url}` (Chromium's proxy rules);
-//! and its deliveries: `ingressDeliver {workspaceId, delivery}` (see [`delivery_json`]) answers
-//! `{status, contentType?, body?}`.
+//! `null`), `relayOpenQueued {hostId, sealed}` (the opened frame or `null`), `relayProxy {url}` (Chromium's proxy rules),
+//! `relayWebhookRoute {hostId}` and `relayGithubRoute {hostId}` (the ticket); and its deliveries:
+//! `ingressDeliver {workspaceId, delivery}` (see [`delivery_json`]) answers `{status, contentType?, body?}`;
+//! `ingressWebhook {delivery: {routeId, deliveryId, timestamp, signature, bodyBase64, format?}}` and
+//! `ingressGithub {delivery: {event, deliveryId, bodyBase64}}` answer `{status}` (the app's webhook and GitHub
+//! handlers check the signatures and drop the repeats); `ingressGithubOffline {from, to}` (ms since the epoch: the
+//! GitHub route was down while held). The deliveries' calls go out in the order the relay sent the deliveries.
 use super::engine::LiveUpdate;
 use super::ports::{
     AgentInfo, LoopStore, Mention, MentionResult, Origin, PortError, PortResult, ReceiveInput,
@@ -27,15 +31,20 @@ use super::ports::{
 use crate::discord::api::decode_discord_delivery;
 use crate::host::HostEvent;
 use crate::relay::protocol::{decode_base64, encode_base64};
-use crate::relay::{Bootstrap, HostAccess, RelayAccount, RouteTicket};
+use crate::relay::{
+    Bootstrap, GithubDelivery, GithubHandler, HostAccess, RelayAccount, RouteTicket,
+    WebhookDelivery,
+};
 use crate::store::{AllowedRole, ConnectionChanges, ConnectionRecord, Link, Ping, PingInput};
 use crate::types::{Decision, IngressAnswer, IngressDelivery, Platform, SlackDeliveryKind};
 use async_trait::async_trait;
+use futures_util::future::BoxFuture;
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
@@ -44,14 +53,41 @@ pub const SERVICE_EVENT: &str = "messaging:service";
 /// How long a port call may take. `receive` copies the message's files into the agent's inbox, so it is long.
 const CALL_TIMEOUT: Duration = Duration::from_secs(300);
 
+type Answered = oneshot::Receiver<Result<Value, String>>;
+
 pub struct BridgePorts {
     events: mpsc::Sender<HostEvent>,
     pending: Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>,
     next: AtomicU64,
     closed: AtomicBool,
+    /// The calls that go out in the order they were made (see [`Self::call_in_order`]), and the one task that sends
+    /// them; started by the first such call.
+    ordered: OnceLock<mpsc::UnboundedSender<(u64, HostEvent)>>,
 }
 
 const STOPPED: &str = "The messaging service stopped.";
+const BRIDGE_CLOSED: &str = "The messaging bridge is closed.";
+
+/// Sends the ordered calls one after the other. A call whose event cannot go out fails at once.
+async fn send_in_order(
+    ports: Weak<BridgePorts>,
+    events: mpsc::Sender<HostEvent>,
+    mut calls: mpsc::UnboundedReceiver<(u64, HostEvent)>,
+) {
+    while let Some((id, event)) = calls.recv().await {
+        if events.send(event).await.is_err()
+            && let Some(ports) = ports.upgrade()
+        {
+            ports.reply(id, Err(BRIDGE_CLOSED.into()));
+        }
+    }
+}
+
+/// The answer of a webhook or GitHub delivery.
+#[derive(Deserialize)]
+struct StatusAnswer {
+    status: u16,
+}
 
 impl BridgePorts {
     pub fn new(events: mpsc::Sender<HostEvent>) -> Self {
@@ -60,6 +96,7 @@ impl BridgePorts {
             pending: Mutex::default(),
             next: AtomicU64::new(1),
             closed: AtomicBool::new(false),
+            ordered: OnceLock::new(),
         }
     }
 
@@ -112,32 +149,51 @@ impl BridgePorts {
         }
     }
 
-    async fn call<T: DeserializeOwned>(&self, port: &str, args: Value) -> PortResult<T> {
+    /// A call waits for its answer from now on: its id, and where the answer comes.
+    fn register(&self) -> PortResult<(u64, Answered)> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (answer, answered) = oneshot::channel();
-        {
-            let mut pending = self.pending();
-            // Checked under the lock `close` drains, so no call starts waiting after it.
-            if self.closed.load(Ordering::Acquire) {
-                return Err(PortError(STOPPED.into()));
-            }
-            pending.insert(id, answer);
+        let mut pending = self.pending();
+        // Checked under the lock `close` drains, so no call starts waiting after it.
+        if self.closed.load(Ordering::Acquire) {
+            return Err(PortError(STOPPED.into()));
         }
-        let sent = self
+        pending.insert(id, answer);
+        Ok((id, answered))
+    }
+
+    fn call_event(id: u64, port: &str, args: Value) -> HostEvent {
+        HostEvent {
+            name: SERVICE_EVENT,
+            payload: json!({"type": "call", "callId": id, "port": port, "args": args}),
+        }
+    }
+
+    async fn call<T: DeserializeOwned>(&self, port: &str, args: Value) -> PortResult<T> {
+        let (id, answered) = self.register()?;
+        if self
             .events
-            .send(HostEvent {
-                name: SERVICE_EVENT,
-                payload: json!({"type": "call", "callId": id, "port": port, "args": args}),
-            })
-            .await;
-        if sent.is_err() {
+            .send(Self::call_event(id, port, args))
+            .await
+            .is_err()
+        {
             self.pending().remove(&id);
-            return Err(PortError("The messaging bridge is closed.".into()));
+            return Err(PortError(BRIDGE_CLOSED.into()));
         }
+        self.answer(id, port, answered).await
+    }
+
+    /// The answer of a call that went out.
+    async fn answer<T: DeserializeOwned>(
+        &self,
+        id: u64,
+        port: &str,
+        answered: Answered,
+    ) -> PortResult<T> {
         let value = match tokio::time::timeout(CALL_TIMEOUT, answered).await {
             Ok(Ok(Ok(value))) => value,
             Ok(Ok(Err(message))) => return Err(PortError(message)),
-            Ok(Err(_)) => return Err(PortError("The messaging bridge is closed.".into())),
+            Ok(Err(_)) => return Err(PortError(BRIDGE_CLOSED.into())),
             Err(_) => {
                 self.pending().remove(&id);
                 return Err(PortError(format!("The app did not answer {port} in time.")));
@@ -148,6 +204,35 @@ impl BridgePorts {
                 "The app answered {port} with a wrong value: {error}"
             ))
         })
+    }
+
+    /// A call made now, whose event goes out behind the ordered calls made before it, whatever the tasks that wait
+    /// for the answers do: the relay deliveries reach the app in the order the relay sent them (the TypeScript
+    /// ingress called its handlers in that order). The future only waits for the answer. Call it in a tokio runtime.
+    pub fn call_in_order<T: DeserializeOwned + Send + 'static>(
+        self: &Arc<Self>,
+        port: &'static str,
+        args: Value,
+    ) -> BoxFuture<'static, PortResult<T>> {
+        let (id, answered) = match self.register() {
+            Ok(registered) => registered,
+            Err(error) => return Box::pin(async move { Err(error) }),
+        };
+        let lane = self.ordered.get_or_init(|| {
+            let (lane, calls) = mpsc::unbounded_channel();
+            tokio::spawn(send_in_order(
+                Arc::downgrade(self),
+                self.events.clone(),
+                calls,
+            ));
+            lane
+        });
+        if lane.send((id, Self::call_event(id, port, args))).is_err() {
+            self.pending().remove(&id);
+            return Box::pin(async { Err(PortError(BRIDGE_CLOSED.into())) });
+        }
+        let me = Arc::clone(self);
+        Box::pin(async move { me.answer(id, port, answered).await })
     }
 }
 
@@ -429,25 +514,109 @@ pub fn delivery_from_json(value: &Value) -> Result<(IngressDelivery, bool), Stri
     Ok((delivery, queued))
 }
 
+/// `ingressWebhook`'s delivery: the fields of `WebhookIngressDelivery`, the body in base64.
+pub fn webhook_json(delivery: &WebhookDelivery) -> Value {
+    let mut fields = serde_json::Map::new();
+    fields.insert("routeId".into(), json!(delivery.route_id));
+    fields.insert("deliveryId".into(), json!(delivery.delivery_id));
+    fields.insert("timestamp".into(), json!(delivery.timestamp));
+    fields.insert("signature".into(), json!(delivery.signature));
+    fields.insert("bodyBase64".into(), json!(encode_base64(&delivery.body)));
+    if let Some(format) = &delivery.format {
+        fields.insert("format".into(), json!(format));
+    }
+    Value::Object(fields)
+}
+
+/// `ingressGithub`'s delivery: the fields of `GitHubIngressDelivery`, the body in base64.
+pub fn github_json(delivery: &GithubDelivery) -> Value {
+    json!({
+        "event": delivery.event,
+        "deliveryId": delivery.delivery_id,
+        "bodyBase64": encode_base64(&delivery.body),
+    })
+}
+
 impl BridgePorts {
     /// Hands a relay delivery to the app's service (`deliver` of `MessagingService`), which finds its connection;
-    /// a connection of the loop comes back as `messaging:service.deliver`. Without an answer it is 503.
-    pub async fn ingress_deliver(
-        &self,
+    /// a connection of the loop comes back as `messaging:service.deliver`. Without an answer it is 503. The call goes
+    /// out now, in order ([`Self::call_in_order`]).
+    pub fn ingress_deliver(
+        self: &Arc<Self>,
         workspace_id: &str,
         delivery: &IngressDelivery,
         queued: bool,
-    ) -> IngressAnswer {
-        let answer = self
-            .call::<IngressAnswer>(
-                "ingressDeliver",
-                json!({ "workspaceId": workspace_id, "delivery": delivery_json(delivery, queued) }),
-            )
-            .await;
-        answer.unwrap_or_else(|error| {
-            tracing::warn!(error = %error.0, "The app did not take a relay delivery.");
-            IngressAnswer::status(503)
+    ) -> BoxFuture<'static, IngressAnswer> {
+        let answer = self.call_in_order::<IngressAnswer>(
+            "ingressDeliver",
+            json!({ "workspaceId": workspace_id, "delivery": delivery_json(delivery, queued) }),
+        );
+        Box::pin(async move {
+            answer.await.unwrap_or_else(|error| {
+                tracing::warn!(error = %error.0, "The app did not take a relay delivery.");
+                IngressAnswer::status(503)
+            })
         })
+    }
+
+    /// Hands a webhook delivery to the app's webhook handler (`handleWebhooks`): its status, or 503 (the app had no
+    /// handler, its handler failed, or the app did not answer), as the TypeScript ingress answered.
+    pub fn ingress_webhook(self: &Arc<Self>, delivery: &WebhookDelivery) -> BoxFuture<'static, u16> {
+        let answer = self.call_in_order::<StatusAnswer>(
+            "ingressWebhook",
+            json!({ "delivery": webhook_json(delivery) }),
+        );
+        Box::pin(async move {
+            answer.await.map_or_else(
+                |error| {
+                    tracing::warn!(error = %error.0, "The app did not take a webhook delivery.");
+                    503
+                },
+                |answer| answer.status,
+            )
+        })
+    }
+
+    /// Hands a GitHub delivery to the app's GitHub handler (`handleGitHub`): its status, or 503.
+    pub fn ingress_github(self: &Arc<Self>, delivery: &GithubDelivery) -> BoxFuture<'static, u16> {
+        let answer = self.call_in_order::<StatusAnswer>(
+            "ingressGithub",
+            json!({ "delivery": github_json(delivery) }),
+        );
+        Box::pin(async move {
+            answer.await.map_or_else(
+                |error| {
+                    tracing::warn!(error = %error.0, "The app did not take a GitHub delivery.");
+                    503
+                },
+                |answer| answer.status,
+            )
+        })
+    }
+
+    /// Tells the app's GitHub handler that the GitHub route was down while held, from `from` to `to`.
+    pub fn ingress_github_offline(self: &Arc<Self>, from: u64, to: u64) -> BoxFuture<'static, ()> {
+        let told = self.call_in_order::<Value>(
+            "ingressGithubOffline",
+            json!({ "from": from, "to": to }),
+        );
+        Box::pin(async move {
+            if let Err(error) = told.await {
+                tracing::warn!(error = %error.0, "The time without GitHub events did not reach the app.");
+            }
+        })
+    }
+}
+
+/// The app's GitHub handler, over the bridge.
+pub struct BridgeGithub(pub Arc<BridgePorts>);
+
+impl GithubHandler for BridgeGithub {
+    fn deliver(&self, delivery: GithubDelivery) -> BoxFuture<'static, u16> {
+        self.0.ingress_github(&delivery)
+    }
+    fn offline(&self, from: u64, to: u64) -> BoxFuture<'static, ()> {
+        self.0.ingress_github_offline(from, to)
     }
 }
 
@@ -471,6 +640,16 @@ impl RelayAccount for BridgePorts {
     }
     async fn discord_route(&self, host_id: &str) -> Result<String, String> {
         self.call("relayDiscordRoute", json!({ "hostId": host_id }))
+            .await
+            .map_err(|error| error.0)
+    }
+    async fn webhook_route(&self, host_id: &str) -> Result<String, String> {
+        self.call("relayWebhookRoute", json!({ "hostId": host_id }))
+            .await
+            .map_err(|error| error.0)
+    }
+    async fn github_route(&self, host_id: &str) -> Result<String, String> {
+        self.call("relayGithubRoute", json!({ "hostId": host_id }))
             .await
             .map_err(|error| error.0)
     }

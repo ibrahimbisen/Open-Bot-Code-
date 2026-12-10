@@ -19,13 +19,17 @@
 //! loop) and `.reply` (the answer of a port call).
 //!
 //! With `relay: true` the loop also runs the relay connections of Slack, Discord and Telegram, on the Rust relay
-//! ingress ([`crate::relay::RelayIngress`]; its account is the app's, over the bridge). The app's view of it:
-//! `.ingress` (`{version, snapshot}`), `.ingressAcquire {platform}` (`{holdId, version, snapshot}`: the state after
-//! the hold), `.ingressRelease {holdId}`, `.ingressReconnect`, `.ingressTelegram {botId, method, params}`,
-//! `.ingressTelegramDownload {fileToken, destination, maxBytes}`, `.ingressTelegramUpload {uploadToken, path}` (the
-//! message id) and `.ingressDiscord {request, file?: {bytesBase64, mimeType}}`; and the `messaging:service` events
-//! `{type: "ingress", change, version, snapshot}` (`change`: `state`, `ready` or `discordRoutes`; a lower `version` is
-//! older). When the relay ingress comes online, the loop's queued deliveries wait their full time again.
+//! ingress ([`crate::relay::RelayIngress`]; its account is the app's, over the bridge). That ingress is this host's
+//! one socket to the relay: the app's ingress (`SignalIngress`) opens none then, and hands it its holds, among them
+//! the webhook and GitHub ones, whose deliveries come back to the app's handlers (`ingressWebhook`, `ingressGithub`
+//! and `ingressGithubOffline` ports of [`crate::service::bridge`]). The app's view of it: `.ingress`
+//! (`{version, snapshot}`), `.ingressAcquire {platform}` or `{route: "webhooks" | "github"}` (`{holdId, version,
+//! snapshot}`: the state after the hold), `.ingressRelease {holdId}`, `.ingressReconnect` (`{version, snapshot}`),
+//! `.ingressTelegram {botId, method, params}`, `.ingressTelegramDownload {fileToken, destination, maxBytes}`,
+//! `.ingressTelegramUpload {uploadToken, path}` (the message id) and `.ingressDiscord {request, file?: {bytesBase64,
+//! mimeType}}`; and the `messaging:service` events `{type: "ingress", change, version, snapshot}` (`change`: `state`,
+//! `ready`, `discordRoutes`, `webhookReady` or `githubReady`; a lower `version` is older). When the relay ingress
+//! comes online, the loop's queued deliveries wait their full time again.
 //!
 //! The core registers every name of [`METHODS`] and calls [`MessagingHost::call`]; it forwards the events of the
 //! channel it gave to [`MessagingHost::new`] to the client that called last (like `os:launcher`).
@@ -39,7 +43,7 @@ use crate::history::{MessagingHistoryStore, matches_history_filter};
 use crate::ingress::{Ingress, Release};
 use crate::relay::protocol::decode_base64;
 use crate::relay::{IngressChange, RelayAccount, RelayIngress};
-use crate::service::bridge::{BridgePorts, SERVICE_EVENT, delivery_from_json};
+use crate::service::bridge::{BridgeGithub, BridgePorts, SERVICE_EVENT, delivery_from_json};
 use crate::service::drivers::DriverRegistry;
 use crate::service::engine::{
     HistoryScope, MessagingService, OutboundSend, ServiceError, ServiceOptions,
@@ -184,12 +188,13 @@ pub struct ServiceSettings {
     pub downloads_root: std::path::PathBuf,
     pub status_path: Option<std::path::PathBuf>,
     pub import_path: Option<std::path::PathBuf>,
-    /// The loop runs the relay connections of Slack, Discord and Telegram on the Rust relay ingress.
+    /// The loop runs the relay connections of Slack, Discord and Telegram on the Rust relay ingress, which also carries
+    /// the app's webhook and GitHub routes.
     pub relay: bool,
 }
 
-/// The relay ingress of the service loop, the holds the app took on it (its link flows), and the number of its
-/// newest `ingress` event.
+/// The relay ingress of the service loop, the holds the app took on it (its link flows, its webhooks and GitHub), and
+/// the number of its newest `ingress` event.
 struct RelaySlot {
     ingress: RelayIngress,
     holds: Mutex<HashMap<u64, Release>>,
@@ -200,8 +205,8 @@ struct RelaySlot {
 }
 
 impl RelaySlot {
-    /// The ingress, with the app as its account and its deliveries going to the app's service. When it comes online,
-    /// the loop's queued deliveries wait their full time again.
+    /// The ingress, with the app as its account and its deliveries going to the app's service, webhook handler and
+    /// GitHub handler. When it comes online, the loop's queued deliveries wait their full time again.
     fn open(
         ports: &Arc<BridgePorts>,
         service: &MessagingService,
@@ -210,13 +215,13 @@ impl RelaySlot {
         let ingress = RelayIngress::new(Arc::clone(ports) as Arc<dyn RelayAccount>);
         let deliver = Arc::clone(ports);
         ingress.handle(Some(Arc::new(move |workspace_id, delivery, queued| {
-            let ports = Arc::clone(&deliver);
-            Box::pin(async move {
-                ports
-                    .ingress_deliver(&workspace_id, &delivery, queued)
-                    .await
-            })
+            deliver.ingress_deliver(&workspace_id, &delivery, queued)
         })));
+        let webhooks = Arc::clone(ports);
+        ingress.handle_webhooks(Some(Arc::new(move |delivery| {
+            webhooks.ingress_webhook(&delivery)
+        })));
+        ingress.handle_github(Some(Arc::new(BridgeGithub(Arc::clone(ports)))));
         let version: Arc<Mutex<u64>> = Arc::default();
         let numbered = Arc::clone(&version);
         let watched = ingress.downgrade();
@@ -1059,18 +1064,26 @@ async fn ingress_call(
     match method {
         "messaging:service.ingress" => Ok(relay.current()),
         "messaging:service.ingressAcquire" => {
-            let platform: Platform = arg(params, "platform")?;
-            if platform == Platform::Whatsapp {
-                return Err(invalid("WhatsApp does not use the relay ingress."));
-            }
+            let route: Option<String> = opt_arg(params, "route")?;
+            let hold = match route.as_deref() {
+                Some("webhooks") => ingress.acquire_webhooks(),
+                Some("github") => ingress.acquire_github(),
+                Some(other) => return Err(invalid(format!("Unknown relay route {other}"))),
+                None => {
+                    let platform: Platform = arg(params, "platform")?;
+                    if platform == Platform::Whatsapp {
+                        return Err(invalid("WhatsApp does not use the relay ingress."));
+                    }
+                    ingress.acquire(platform)
+                }
+            };
             let id = relay.next_hold.fetch_add(1, Ordering::Relaxed);
-            let hold = ingress.acquire(platform);
             relay
                 .holds
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .insert(id, hold);
-            // The state after the hold: a new platform has closed the socket to open it again with its ticket.
+            // The state after the hold: a new route has closed the socket to open it again with its ticket.
             let mut answer = relay.current();
             answer["holdId"] = json!(id);
             Ok(answer)
@@ -1088,7 +1101,8 @@ async fn ingress_call(
         }
         "messaging:service.ingressReconnect" => {
             ingress.reconnect();
-            Ok(Value::Null)
+            // The state after it: the socket closed to open again.
+            Ok(relay.current())
         }
         "messaging:service.ingressTelegram" => {
             let bot_id: String = arg(params, "botId")?;

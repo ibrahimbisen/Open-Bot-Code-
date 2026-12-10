@@ -81,9 +81,19 @@ pub enum ServerMessage {
     GithubReady,
     WebhookDelivery {
         request_id: String,
+        route_id: String,
+        delivery_id: String,
+        timestamp: String,
+        signature: String,
+        body: Vec<u8>,
+        /// [`STANDARD_WEBHOOKS_FORMAT`] when the relay sent it; none for the CodeBot signature.
+        format: Option<String>,
     },
     GithubDelivery {
         request_id: String,
+        event: String,
+        delivery_id: String,
+        body: Vec<u8>,
     },
     Other,
 }
@@ -386,17 +396,25 @@ pub fn decode_server_message(value: &Value) -> Decoded<Option<ServerMessage>> {
                 _ => return Err(Invalid),
             };
             let request_id = identifier(field("requestId"))?;
-            matching(field("routeId"), &WEBHOOK_ROUTE_ID)?;
-            matching(field("timestamp"), &WEBHOOK_TIMESTAMP)?;
-            matching(field("deliveryId"), &WEBHOOK_DELIVERY_ID)?;
-            let signature = if standard {
+            let route_id = matching(field("routeId"), &WEBHOOK_ROUTE_ID)?;
+            let timestamp = matching(field("timestamp"), &WEBHOOK_TIMESTAMP)?;
+            let delivery_id = matching(field("deliveryId"), &WEBHOOK_DELIVERY_ID)?;
+            let pattern = if standard {
                 &*STANDARD_WEBHOOK_SIGNATURE
             } else {
                 &*WEBHOOK_SIGNATURE
             };
-            matching(field("signature"), signature)?;
-            delivery_body(field("bodyBase64"), WEBHOOK_DELIVERY_BODY_BYTES_LIMIT)?;
-            ServerMessage::WebhookDelivery { request_id }
+            let signature = matching(field("signature"), pattern)?;
+            let body = delivery_body(field("bodyBase64"), WEBHOOK_DELIVERY_BODY_BYTES_LIMIT)?;
+            ServerMessage::WebhookDelivery {
+                request_id,
+                route_id,
+                delivery_id,
+                timestamp,
+                signature,
+                body,
+                format: standard.then(|| STANDARD_WEBHOOKS_FORMAT.to_string()),
+            }
         }
         "discord-session" => ServerMessage::DiscordSession {
             token: identifier(field("token"))?,
@@ -404,13 +422,12 @@ pub fn decode_server_message(value: &Value) -> Decoded<Option<ServerMessage>> {
         },
         "webhook-ready" => ServerMessage::WebhookReady,
         "github-ready" => ServerMessage::GithubReady,
-        "github-delivery" => {
-            let request_id = identifier(field("requestId"))?;
-            matching(field("event"), &GITHUB_EVENT)?;
-            matching(field("deliveryId"), &GITHUB_DELIVERY_ID)?;
-            delivery_body(field("bodyBase64"), GITHUB_DELIVERY_BODY_BYTES_LIMIT)?;
-            ServerMessage::GithubDelivery { request_id }
-        }
+        "github-delivery" => ServerMessage::GithubDelivery {
+            request_id: identifier(field("requestId"))?,
+            event: matching(field("event"), &GITHUB_EVENT)?,
+            delivery_id: matching(field("deliveryId"), &GITHUB_DELIVERY_ID)?,
+            body: delivery_body(field("bodyBase64"), GITHUB_DELIVERY_BODY_BYTES_LIMIT)?,
+        },
         "discord-delivery" => {
             let guild_id = identifier(field("guildId"))?;
             let delivery =
@@ -486,7 +503,9 @@ pub fn clip_utf16(text: &str, limit: usize) -> String {
 pub struct HelloRoutes {
     pub slack: Option<String>,
     pub discord: Option<String>,
+    pub webhook: Option<String>,
     pub telegram: Option<String>,
+    pub github: Option<String>,
 }
 
 /// `hello` (peer `ingress`). Keys in the order of `signal-ingress.ts`.
@@ -502,8 +521,14 @@ pub fn hello(token: &str, routes: &HelloRoutes, queue_key: Option<&str>) -> Stri
     if let Some(ticket) = &routes.discord {
         frame.insert("discordRoute".into(), json!(ticket));
     }
+    if let Some(ticket) = &routes.webhook {
+        frame.insert("webhookRoute".into(), json!(ticket));
+    }
     if let Some(ticket) = &routes.telegram {
         frame.insert("telegramRoute".into(), json!(ticket));
+    }
+    if let Some(ticket) = &routes.github {
+        frame.insert("githubRoute".into(), json!(ticket));
     }
     if let Some(key) = queue_key {
         frame.insert("queueKey".into(), json!(key));
@@ -789,18 +814,33 @@ mod tests {
         assert_eq!(
             decode(webhook),
             Ok(Some(ServerMessage::WebhookDelivery {
-                request_id: "q".into()
+                request_id: "q".into(),
+                route_id: "r1".into(),
+                delivery_id: "d".into(),
+                timestamp: "12".into(),
+                signature: format!("sha256={}", "a".repeat(64)),
+                body: Vec::new(),
+                format: None,
             }))
         );
         let wrong = json!({"type": "webhook-delivery", "version": 1, "requestId": "q", "routeId": "r1", "timestamp": "12", "deliveryId": "d", "signature": "v1,abc", "bodyBase64": ""});
         assert_eq!(decode(wrong), Err(Invalid));
-        let standard = json!({"type": "webhook-delivery", "version": 1, "requestId": "q", "routeId": "r1", "timestamp": "12", "deliveryId": "d", "signature": "v1,abc", "bodyBase64": "", "format": "standard-webhooks"});
-        assert!(decode(standard).is_ok());
+        let standard = json!({"type": "webhook-delivery", "version": 1, "requestId": "q", "routeId": "r1", "timestamp": "12", "deliveryId": "d", "signature": "v1,abc", "bodyBase64": "e30=", "format": "standard-webhooks"});
+        let Ok(Some(ServerMessage::WebhookDelivery { format, body, .. })) = decode(standard) else {
+            panic!("a standard webhook delivery");
+        };
+        assert_eq!(format.as_deref(), Some(STANDARD_WEBHOOKS_FORMAT));
+        assert_eq!(body, b"{}");
+        let other = json!({"type": "webhook-delivery", "version": 1, "requestId": "q", "routeId": "r1", "timestamp": "12", "deliveryId": "d", "signature": "v1,abc", "bodyBase64": "", "format": "other"});
+        assert_eq!(decode(other), Err(Invalid));
         let github = json!({"type": "github-delivery", "version": 1, "requestId": "q", "event": "push", "deliveryId": "d-1", "bodyBase64": ""});
         assert_eq!(
             decode(github),
             Ok(Some(ServerMessage::GithubDelivery {
-                request_id: "q".into()
+                request_id: "q".into(),
+                event: "push".into(),
+                delivery_id: "d-1".into(),
+                body: Vec::new(),
             }))
         );
     }
@@ -838,11 +878,24 @@ mod tests {
         let routes = HelloRoutes {
             slack: Some("s".into()),
             discord: None,
+            webhook: None,
             telegram: Some("t".into()),
+            github: None,
         };
         assert_eq!(
             hello("tok", &routes, Some("key")),
             r#"{"type":"hello","version":1,"peer":"ingress","token":"tok","slackRoute":"s","telegramRoute":"t","queueKey":"key","webhookFormats":["standard-webhooks"]}"#
+        );
+        let every = HelloRoutes {
+            slack: Some("s".into()),
+            discord: Some("d".into()),
+            webhook: Some("w".into()),
+            telegram: Some("t".into()),
+            github: Some("g".into()),
+        };
+        assert_eq!(
+            hello("tok", &every, None),
+            r#"{"type":"hello","version":1,"peer":"ingress","token":"tok","slackRoute":"s","discordRoute":"d","webhookRoute":"w","telegramRoute":"t","githubRoute":"g","webhookFormats":["standard-webhooks"]}"#
         );
         assert_eq!(
             slack_result("q", 200, Some("application/json"), Some("{}")),

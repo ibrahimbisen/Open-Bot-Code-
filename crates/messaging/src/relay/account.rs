@@ -1,6 +1,6 @@
 //! What the relay ingress needs from the signed-in account (`SignalIngressOptions` of `signal-ingress.ts`). The
 //! account, its tickets, the ingress queue key and the proxy settings stay in the app (TypeScript): the app answers
-//! these over the bridge (`service::bridge::BridgeAccount`).
+//! these over the bridge (`service::bridge::BridgePorts`).
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -41,6 +41,10 @@ pub trait RelayAccount: Send + Sync {
     async fn slack_route(&self, host_id: &str) -> Result<RouteTicket, String>;
     /// `issueDiscordRoute`.
     async fn discord_route(&self, host_id: &str) -> Result<String, String>;
+    /// `issueWebhookRoute`: the ticket of this host's webhook routes.
+    async fn webhook_route(&self, host_id: &str) -> Result<String, String>;
+    /// `issueGitHubRoute`: the ticket of the GitHub repositories this host follows.
+    async fn github_route(&self, host_id: &str) -> Result<String, String>;
     /// `issueTelegramRoute`. `None` when the account has none now: the socket opens without Telegram and tries
     /// again later.
     async fn telegram_route(&self, host_id: &str) -> Option<RouteTicket>;

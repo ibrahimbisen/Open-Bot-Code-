@@ -1,8 +1,9 @@
 //! The relay ingress of the service loop, through the host (`messaging:service.open {relay: true}`). The app's side
 //! of the bridge is played here like `src/main/rust-bridge/messaging-service.ts` does it: it answers the relay
 //! account's ports, routes the relay's deliveries (back to a connection of the loop with `messaging:service.deliver`),
-//! and keeps the `ingress` events. The JSON shapes are the ones `src/main/rust-bridge/messaging-ingress.ts` reads. The
-//! signal service is the local mock of `relay_support`: no real service is called.
+//! hands the webhook and GitHub deliveries to its handlers, and keeps the `ingress` events. The JSON shapes are the
+//! ones `src/main/rust-bridge/messaging-ingress.ts` reads. The signal service is the local mock of `relay_support`:
+//! no real service is called.
 mod common;
 mod relay_support;
 
@@ -17,6 +18,7 @@ use relay_support::{Peer, Signal};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
 use tokio::sync::mpsc;
 
 /// The app's side of the bridge: what it was asked and what the core told it.
@@ -25,6 +27,8 @@ struct App {
     tickets: AtomicUsize,
     /// The port calls, in the order they came: `(port, args)`.
     calls: Mutex<Vec<(String, Value)>>,
+    /// The port calls in the order their events came, before any was answered.
+    arrived: Mutex<Vec<(String, Value)>>,
     /// The `ingress` events.
     ingress: Mutex<Vec<Value>>,
     /// The `live` events.
@@ -119,6 +123,16 @@ async fn answer(
         "relayTelegramRoute" => json!({ "ticket": "telegram-ticket", "ids": ["-100"] }),
         "relayQueueKey" | "relayOpenQueued" => Value::Null,
         "relayProxy" => json!("DIRECT"),
+        "relayWebhookRoute" => json!("webhook-ticket"),
+        "relayGithubRoute" => json!("github-ticket"),
+        // The app's webhook handler checks the signature: a delivery of the route `forged` does not pass.
+        "ingressWebhook" => match args["delivery"]["routeId"].as_str() {
+            Some("forged") => json!({ "status": 401 }),
+            Some("broken") => return Err("The event service is gone.".into()),
+            _ => json!({ "status": 202 }),
+        },
+        "ingressGithub" => json!({ "status": 202 }),
+        "ingressGithubOffline" => Value::Null,
         "ingressDeliver" => {
             let delivery = &args["delivery"];
             match delivery["platform"].as_str() {
@@ -153,6 +167,10 @@ async fn respond(mut events: mpsc::Receiver<HostEvent>, app: Arc<App>, host: Wea
             Some("ingress") => app.ingress.lock().unwrap().push(payload),
             Some("live") => app.lives.lock().unwrap().push(payload),
             Some("call") => {
+                app.arrived.lock().unwrap().push((
+                    payload["port"].as_str().unwrap_or_default().to_string(),
+                    payload["args"].clone(),
+                ));
                 let (app, host) = (Arc::clone(&app), host.clone());
                 tokio::spawn(async move {
                     let Some(host) = host.upgrade() else { return };
@@ -199,6 +217,7 @@ impl Setup {
             signal_url: signal.url.clone(),
             tickets: AtomicUsize::new(0),
             calls: Mutex::default(),
+            arrived: Mutex::default(),
             ingress: Mutex::default(),
             lives: Mutex::default(),
         });
@@ -274,7 +293,8 @@ async fn the_loop_runs_its_telegram_connection_on_the_relay_ingress() {
             .await
             .unwrap(),
         json!({ "version": 0, "snapshot": {
-            "state": "unavailable", "telegram": false, "slackRoutes": null, "telegramRoutes": null, "discordRoutes": null
+            "state": "unavailable", "telegram": false, "slackRoutes": null, "telegramRoutes": null, "discordRoutes": null,
+            "webhookReady": false, "githubReady": false
         }})
     );
 
@@ -337,7 +357,7 @@ async fn the_loop_runs_its_telegram_connection_on_the_relay_ingress() {
     let newest = events.last().unwrap().clone();
     assert_eq!(
         newest["snapshot"],
-        json!({ "state": "online", "telegram": true, "slackRoutes": null, "telegramRoutes": ["-100"], "discordRoutes": null })
+        json!({ "state": "online", "telegram": true, "slackRoutes": null, "telegramRoutes": ["-100"], "discordRoutes": null, "webhookReady": false, "githubReady": false })
     );
     assert_eq!(
         setup
@@ -663,4 +683,203 @@ async fn a_new_open_replaces_the_relay_ingress_and_without_relay_there_is_none()
         vec![Platform::Slack, Platform::Discord, Platform::Telegram]
     );
     setup.host.shutdown().await;
+}
+
+/// What the app's `SignalIngress` does once it is attached to the loop's relay ingress: it holds this host's webhook
+/// and GitHub routes there (`ingressAcquire {route}`), next to the loop's own holds and the app's link flows. The host
+/// keeps one socket, whatever holds it, with every route ticket; each new route opens it again (the old one ends
+/// first), as the TypeScript ingress did. The webhook and GitHub deliveries reach the app's handlers in the order the
+/// relay sent them, and their statuses go back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_socket_carries_the_messaging_webhook_and_github_routes() {
+    let mut setup = Setup::new(|_| Reply::bytes(404, b"")).await;
+    setup.open(true).await;
+    // The loop's Telegram connection holds the ingress from inside the core.
+    setup
+        .call(
+            "messaging:service.start",
+            json!({ "connectionIds": ["tg-1"] }),
+        )
+        .await
+        .unwrap();
+    setup
+        .call(
+            "messaging:service.startConnection",
+            json!({ "record": telegram_record() }),
+        )
+        .await
+        .unwrap();
+    let mut socket = setup.signal.peer().await;
+    let hello = socket.frame().await;
+    assert_eq!(hello["telegramRoute"], json!("telegram-ticket"));
+    socket.ready(&["telegram"]).await;
+    assert!(setup.app.shows("online").await);
+    let mut sockets = 1;
+
+    // The app's holds, one after the other: each new route ends the socket and opens the next with its ticket.
+    let mut holds = Vec::new();
+    for (hold, ready) in [
+        (json!({ "route": "webhooks" }), "webhook-ready"),
+        (json!({ "route": "github" }), "github-ready"),
+        (json!({ "platform": "slack" }), "github-ready"),
+    ] {
+        let before = setup.app.events().len();
+        let held = setup
+            .call("messaging:service.ingressAcquire", hold)
+            .await
+            .unwrap();
+        assert_ne!(held["snapshot"]["state"], json!("online"));
+        assert_eq!(held["snapshot"]["webhookReady"], json!(false));
+        assert_eq!(held["snapshot"]["githubReady"], json!(false));
+        holds.push(held["holdId"].as_u64().unwrap());
+        assert_eq!(socket.end().await, Some(1000), "the old socket ends");
+        socket = setup.signal.peer().await;
+        sockets += 1;
+        socket.frame().await;
+        socket.ready(&["telegram"]).await;
+        assert!(setup.app.shows_after(before, "online").await);
+        socket
+            .send(json!({ "type": "webhook-ready", "version": 1 }))
+            .await;
+        socket.send(json!({ "type": ready, "version": 1 })).await;
+    }
+    assert!(
+        wait_for(|| setup.app.events().last().is_some_and(|event| {
+            event["snapshot"]["webhookReady"] == json!(true)
+                && event["snapshot"]["githubReady"] == json!(true)
+        }))
+        .await,
+        "{:?}",
+        setup.app.events()
+    );
+    let changes: Vec<Value> = setup
+        .app
+        .events()
+        .iter()
+        .map(|event| event["change"].clone())
+        .collect();
+    assert!(changes.contains(&json!("webhookReady")));
+    assert!(changes.contains(&json!("githubReady")));
+    // GitHub was ready on the socket that the Slack hold closed: once it is ready again, the app hears how long it
+    // was down.
+    assert!(
+        wait_for(|| !setup.app.calls("ingressGithubOffline").is_empty()).await,
+        "the time without GitHub reaches the app"
+    );
+    let offline = setup.app.calls("ingressGithubOffline");
+    assert_eq!(offline.len(), 1);
+    let (from, to) = (
+        offline[0]["from"].as_u64().unwrap(),
+        offline[0]["to"].as_u64().unwrap(),
+    );
+    assert!(from > 0 && from <= to, "{offline:?}");
+
+    // The last socket has every route ticket, in the TypeScript key order; there is no other socket.
+    let tickets: Vec<Value> = setup.app.calls("relayTicket");
+    assert_eq!(tickets.len(), sockets);
+    assert!(setup.signal.quiet(Duration::from_millis(300)).await);
+
+    // Webhook deliveries in a row: the app gets them in the relay's order, and each status goes back.
+    let body = encode_base64(b"{\"event\":\"build\"}");
+    let signature = format!("sha256={}", "a".repeat(64));
+    for number in 1..=12 {
+        let route = match number {
+            5 => "forged",
+            9 => "broken",
+            _ => "route-1",
+        };
+        socket
+            .send(json!({
+                "type": "webhook-delivery", "version": 1, "requestId": format!("w{number}"), "routeId": route,
+                "timestamp": "1700000000", "deliveryId": format!("d-{number}"), "signature": signature,
+                "bodyBase64": body
+            }))
+            .await;
+    }
+    socket
+        .send(json!({
+            "type": "webhook-delivery", "version": 1, "requestId": "w13", "routeId": "route-1",
+            "timestamp": "1700000000", "deliveryId": "msg_13", "signature": "v1,c2ln", "bodyBase64": "",
+            "format": "standard-webhooks"
+        }))
+        .await;
+    socket
+        .send(json!({
+            "type": "github-delivery", "version": 1, "requestId": "g1", "event": "push", "deliveryId": "d-g1",
+            "bodyBase64": body
+        }))
+        .await;
+    let mut statuses = std::collections::BTreeMap::new();
+    for _ in 0..14 {
+        let frame = socket.frame().await;
+        statuses.insert(
+            frame["requestId"].as_str().unwrap().to_string(),
+            (frame["type"].clone(), frame["status"].clone()),
+        );
+    }
+    for number in 1..=13 {
+        let status = match number {
+            5 => 401,
+            9 => 503,
+            _ => 202,
+        };
+        assert_eq!(
+            statuses[&format!("w{number}")],
+            (json!("webhook-delivery-result"), json!(status)),
+            "w{number}"
+        );
+    }
+    assert_eq!(
+        statuses["g1"],
+        (json!("github-delivery-result"), json!(202))
+    );
+    let arrived: Vec<Value> = setup
+        .app
+        .arrived
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(port, _)| port == "ingressWebhook")
+        .map(|(_, args)| args["delivery"]["deliveryId"].clone())
+        .collect();
+    let expected: Vec<Value> = (1..=12)
+        .map(|number| json!(format!("d-{number}")))
+        .chain([json!("msg_13")])
+        .collect();
+    assert_eq!(arrived, expected, "the app gets them in the relay's order");
+    let standard = setup
+        .app
+        .calls("ingressWebhook")
+        .into_iter()
+        .find(|args| args["delivery"]["deliveryId"] == "msg_13")
+        .unwrap();
+    assert_eq!(
+        serde_json::to_string(&standard).unwrap(),
+        r#"{"delivery":{"routeId":"route-1","deliveryId":"msg_13","timestamp":"1700000000","signature":"v1,c2ln","bodyBase64":"","format":"standard-webhooks"}}"#
+    );
+    assert_eq!(
+        serde_json::to_string(&setup.app.calls("ingressGithub")[0]).unwrap(),
+        format!(r#"{{"delivery":{{"event":"push","deliveryId":"d-g1","bodyBase64":"{body}"}}}}"#)
+    );
+
+    // The app lets go of its holds: the loop's Telegram connection still holds the one socket.
+    for hold in holds {
+        assert_eq!(
+            setup
+                .call(
+                    "messaging:service.ingressRelease",
+                    json!({ "holdId": hold })
+                )
+                .await
+                .unwrap(),
+            json!(true)
+        );
+    }
+    assert!(socket.silent(Duration::from_millis(300)).await);
+    assert!(setup.signal.quiet(Duration::from_millis(10)).await);
+    setup
+        .call("messaging:service.stop", json!({}))
+        .await
+        .unwrap();
+    assert_eq!(socket.end().await, Some(1000));
 }
