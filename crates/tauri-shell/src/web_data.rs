@@ -9,12 +9,13 @@
 //! - Linux: the folder `tauri-web-data` in the data folder (the WebKitGTK data of the windows).
 //!
 //! The log gives the store once. With `CODEBOT_SHELL_TEST_DROP_WEB_DATA=1` too, the quit (`quit.rs`) closes every
-//! window and removes the store.
+//! window, waits until they are gone (at most 2 s), and removes the store; the log gives the time and, when the store
+//! stays, the windows that were still open.
 //! Outside the test mode the windows keep the default store of the system web view.
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager, Runtime, WebviewWindowBuilder};
 use uuid::Uuid;
@@ -26,6 +27,10 @@ pub const FOLDER_NAME: &str = "tauri-web-data";
 /// The waits before each try to remove the store: the system web view lets a store go shortly after its last
 /// window is closed.
 const REMOVE_WAITS_MS: [u64; 7] = [0, 50, 100, 200, 400, 800, 1600];
+/// How long the drop waits for the closed windows to be gone (a web view that still lives keeps its store in use).
+const CLOSE_WAIT: Duration = Duration::from_secs(2);
+/// The time between two looks at the windows while they close.
+const CLOSE_STEP: Duration = Duration::from_millis(20);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Store {
@@ -159,23 +164,50 @@ pub fn begin_drop<R: Runtime>(app: &AppHandle<R>) -> bool {
         && !DROP_BEGUN.swap(true, Ordering::SeqCst)
 }
 
-/// Closes every window (a store in use cannot be removed), then removes the store.
+/// Closes every window and waits until they are gone (a store in use cannot be removed), then removes the store.
 pub async fn drop_store(app: &AppHandle) {
     let Some(store) = store(app) else { return };
+    let started = Instant::now();
     crate::overlays::shutdown(app);
-    for window in app.webview_windows().into_values() {
-        if let Err(error) = window.destroy() {
-            tracing::warn!(%error, label = window.label(), "test mode: a window was not closed before the web data drop");
-        }
+    let open = close_windows(app).await;
+    if !open.is_empty() {
+        tracing::warn!(?open, "test mode: windows were still open at the web data drop");
     }
     let removed = match store {
         Store::Profile(id) => remove_profile(app, *id).await,
         Store::Folder(path) => remove_folder(path).await,
         Store::Incognito => Ok(()),
     };
+    let ms = started.elapsed().as_millis();
     match removed {
-        Ok(()) => tracing::info!(?store, "test mode: the web data was removed"),
-        Err(error) => tracing::warn!(%error, ?store, "test mode: the web data was not removed"),
+        Ok(()) => tracing::info!(?store, ?ms, "test mode: the web data was removed"),
+        Err(error) => {
+            let open: Vec<String> = app.webview_windows().into_keys().collect();
+            tracing::warn!(%error, ?store, ?ms, ?open, "test mode: the web data was not removed");
+        }
+    }
+}
+
+/// Destroys the windows until none is left, for at most [`CLOSE_WAIT`]: a window goes from the app's list when its
+/// web view is gone (on the main thread, after the destroy), and a window that something opens during the quit is
+/// destroyed too. Gives the labels of the windows that are still there.
+async fn close_windows(app: &AppHandle) -> Vec<String> {
+    let deadline = Instant::now() + CLOSE_WAIT;
+    let mut asked = std::collections::HashSet::new();
+    loop {
+        let windows = app.webview_windows();
+        if windows.is_empty() || Instant::now() >= deadline {
+            return windows.into_keys().collect();
+        }
+        for (label, window) in windows {
+            // Once per window: its destroy is under way.
+            if asked.insert(label.clone())
+                && let Err(error) = window.destroy()
+            {
+                tracing::warn!(%error, %label, "test mode: a window was not closed before the web data drop");
+            }
+        }
+        tokio::time::sleep(CLOSE_STEP).await;
     }
 }
 

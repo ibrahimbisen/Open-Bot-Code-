@@ -299,3 +299,12 @@ async fn the_groups_share_one_instance_of_a_shared_service() {
     assert_eq!(*other, 7);
     assert!(Arc::ptr_eq(&context.shared(|_| Other), &context.clone().shared(|_| Other)));
 }
+
+/// The explorer has no group module; its scoped channels reach the other server's team API (WS, RP-013), so the shell
+/// lets a call for another server through (`routes_remote`).
+#[test]
+fn the_scoped_explorer_channels_route_other_servers() {
+    for channel in codebot_workspace::handlers::SCOPED_EXPLORER {
+        assert!(routes_remote(channel), "{channel}");
+    }
+}

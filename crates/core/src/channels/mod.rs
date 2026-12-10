@@ -454,9 +454,12 @@ pub fn renderer_may_receive(event: &str) -> bool {
     GROUPS.iter().any(|group| group.events.contains(&event))
 }
 
-/// True when the handler of the scoped channel routes a call for another server itself ([`Group::remote`]).
+/// True when the handler of the scoped channel routes a call for another server itself ([`Group::remote`]). The
+/// explorer has no group module: its 15 scoped channels go to the other server's team API
+/// (`codebot_workspace_app::explorer_remote`, installed by `agent_folders`; WS, RP-013).
 pub fn routes_remote(channel: &str) -> bool {
     GROUPS.iter().any(|group| group.remote.contains(&channel))
+        || codebot_workspace::handlers::SCOPED_EXPLORER.contains(&channel)
 }
 
 /// The group of a channel name, by the module lists.

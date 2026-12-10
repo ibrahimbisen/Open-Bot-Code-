@@ -80,21 +80,8 @@ pub const RENDERER_METHODS: &[&str] = &[
     "app:set-external-link-preference",
     "app:get-appearance-preference",
     "app:set-appearance-preference",
-    // `crate::agent_groups::METHODS` (a test compares them).
-    "agent:get-memory-selection",
-    "agent:set-memory-inclusion",
-    "agent:list-memories",
-    "agent:create-memory",
-    "agent:update-memory",
-    "agent:delete-memory",
-    "agent:clear-memories",
-    "agent:channel-memories:list",
-    "agent:channel-memories:create",
-    "agent:channel-memories:update",
-    "agent:channel-memories:delete",
-    "agent:channel-memories:clear",
-    "shared:list-tables",
-    "shared:delete-table",
+    // The agent data channels (`crate::agent_groups`) are in the channel groups `agentMemories`, `channelMemories`
+    // and `sharedTables` (REV-BD, RP-013: their handlers route other servers).
 ];
 
 /// Core events that are ALSO app IPC events of the renderer (`event<...>()("<channel>")` in
@@ -373,9 +360,10 @@ mod tests {
 
     #[test]
     fn the_agent_data_channels_are_renderer_channels() {
-        let groups: Vec<&str> =
-            RENDERER_METHODS.iter().copied().filter(|m| crate::agent_groups::METHODS.contains(m)).collect();
-        assert_eq!(groups, crate::agent_groups::METHODS);
+        for method in crate::agent_groups::METHODS {
+            assert!(renderer_may_call(method), "{method}");
+            assert!(crate::channels::routes_remote(method), "{method} routes other servers");
+        }
         for event in crate::agent_groups::EVENTS {
             assert!(renderer_may_receive(event), "{event}");
         }

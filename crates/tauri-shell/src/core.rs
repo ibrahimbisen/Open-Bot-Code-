@@ -47,6 +47,8 @@ pub struct Core {
     next_id: AtomicU64,
     stop: CancellationToken,
     methods: Vec<String>,
+    /// The channel groups' context (see [`Core::context`]).
+    context: Option<codebot_core::channels::Context>,
 }
 
 /// Folders for the in-process core. Order: the real agents of the app data in `CODEBOT_USER_DATA` (a copy or a test
@@ -81,7 +83,7 @@ impl Core {
         let pending: Pending = Arc::default();
         // The app events of the channel groups outside of a call go to the renderer the same way.
         let config = if config.app_events.is_none() { config.with_app_events(on_event.clone()) } else { config };
-        let (background, registry, methods) = {
+        let (background, registry, methods, context) = {
             let _guard = runtime.enter();
             let services = Services::register_with(config);
             // The renderer may call only the registered methods that are app channels themselves (the explorer);
@@ -92,7 +94,7 @@ impl Core {
                 .into_iter()
                 .filter(|m| codebot_core::domain_endpoints::renderer_may_call(m))
                 .collect();
-            (services.background, services.registry, methods)
+            (services.background, services.registry, methods, services.context)
         };
         let (server_read, server_write) = tokio::io::split(server);
         let token = stop.clone();
@@ -125,12 +127,21 @@ impl Core {
         Arc::new(Self {
             runtime,
             background,
+            context,
             writer: tokio::sync::Mutex::new(client_write),
             pending,
             next_id: AtomicU64::new(1),
             stop,
             methods,
         })
+    }
+
+    /// The context of the core's channel groups (`None` without an app data folder): the shell's own features read
+    /// the groups' shared state through it (`codebot_core::channels::Context::shared`), for example the preview pages
+    /// of `codebot-visual://` or the workflow notices. Call it on any thread; nothing here blocks.
+    #[allow(dead_code, reason = "for SHELL-FEAT's visual scheme and workflow notices, which are not written yet")]
+    pub fn context(&self) -> Option<&codebot_core::channels::Context> {
+        self.context.as_ref()
     }
 
     /// The core's tokio runtime, for the work of the local server child (HEADLESS: `codebot_local_server`), which

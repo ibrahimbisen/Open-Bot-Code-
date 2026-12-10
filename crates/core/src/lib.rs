@@ -28,6 +28,8 @@ use codebot_whatsapp::host::WhatsAppHost;
 use codebot_workspace::handlers::{Workspace, WorkspaceConfig};
 
 pub mod agent_groups;
+// The app's values behind the agent host's thread options (reply rule, working style).
+pub mod agent_wiring;
 pub mod app_config;
 pub mod app_prefs;
 pub mod appearance;
@@ -165,6 +167,10 @@ pub struct Services {
     pub registry: Registry,
     /// What runs in the background; [`Background::shutdown`] stops it at exit.
     pub background: Background,
+    /// The context of the channel groups (an app with a data folder, [`ServicesConfig::user_data`]; else `None`). The
+    /// Tauri shell reaches the groups' shared state through it (`channels::Context::shared`: for example the preview
+    /// pages of `codebot-visual://`, the workflow notices for desktop notifications).
+    pub context: Option<channels::Context>,
 }
 
 /// The stateful services of the registry. Each is idle until a call starts it.
@@ -233,7 +239,14 @@ impl Services {
         // With an app data folder (the Tauri shell) the one database of the process has every area; the sidecar of the
         // Electron app keeps the `CODEBOT_RUST_DB_*` switches.
         let main_db = match &config.user_data {
-            Some(folder) => Arc::new(codebot_db::endpoints::MainDb::new(Some(folder.clone()))),
+            Some(folder) => {
+                let db = Arc::new(codebot_db::endpoints::MainDb::new(Some(folder.clone())));
+                // Electron main opens `codebot.db` at its start, before any service reads it (`startRustMainDb({
+                // userData, appVersion })` of application-services.ts), so the backup before an upgrade has the app's
+                // version. Here too, before a group can call `db:init` without a version; their calls find it open.
+                agent_groups::open_db(&db, config.app_version.as_deref());
+                db
+            }
             None => db_endpoints::register_db(&mut registry),
         };
         if config.user_data.is_some() {
@@ -269,17 +282,8 @@ impl Services {
             preferences
         });
         let services = codebot_app_services::AppServices::not_ready();
-        // The agent data channels, for an app without a TypeScript main process. `codebot.db` opens now, off the
-        // runtime threads, as Electron main opens it at its start.
-        if let Some(preferences) = &app {
-            let folders = agent_groups::Folders { db: Arc::clone(&main_db), shared_root: agent_groups::codebot_root().join("Shared") };
-            let groups = agent_groups::AgentGroups::new(folders, Some(Arc::clone(&preferences.agent_memory_limit)))
-                .with_agent_events(Arc::clone(services.agent_events()));
-            let groups = Arc::new(groups);
-            agent_groups::register(&mut registry, &groups);
-            let version = config.app_version.clone();
-            tokio::task::spawn_blocking(move || groups.open(version.as_deref()));
-        }
+        // The agent data channels (`agent_groups`) are the channel groups `agentMemories`, `channelMemories` and
+        // `sharedTables` (`channels::agent_memories::agent_data` opens `codebot.db` at the start, as before).
         let teardown = channels::Teardown::default();
         let background = Background { workspace, routines, messaging, whatsapp, egress, velm, app, services, teardown };
         // The renderer's app channels of the groups (`channels`, one module per contract group), for an app without a
@@ -304,8 +308,9 @@ impl Services {
                 },
             );
             channels::register(&mut registry, &context);
+            return Self { registry, background, context: Some(context) };
         }
-        Self { registry, background }
+        Self { registry, background, context: None }
     }
 }
 
