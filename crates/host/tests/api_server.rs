@@ -1,8 +1,17 @@
 //! The Team API server of the host (`api_server.rs`) through a real loopback socket and raw HTTP/1.1, as
 //! `scripts/team-api-routes-e2e.ts` drives the TS `TeamApiServer`: the start and stop, the headers and body of
 //! `#json`, the protocol check, the public routes, sign in, the member routes, the 401/404/413 answers, the presence,
-//! and the refused upgrades.
+//! the refused upgrades, and the `/v1/events` socket (replayed against the TS recording).
+// `HostError` mirrors the JS error fields (as the crate's own allow in `lib.rs`).
+#![allow(clippy::result_large_err)]
+
 use std::sync::{Arc, Mutex};
+
+use futures_util::{SinkExt, StreamExt};
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 use codebot_host::api_server::{LoopbackTeamApi, served_capabilities};
 use codebot_host::chat::{MainChatDb, TeamChatStore};
@@ -491,7 +500,137 @@ async fn the_answers_match_the_typescript_recording() {
             _ => {}
         }
     }
+    let events = fixture["events"].as_array().expect("the event socket steps");
+    differences.extend(replay_events(&api, port, events, &mut values).await);
     assert!(differences.is_empty(), "{} differences:\n{}", differences.len(), differences.join("\n"));
     assert_eq!(checked, fixture["entries"].as_array().map_or(0, Vec::len));
     api.stop().await.expect("stop");
+}
+
+/// One `/v1/events` client of the replay: the text frames it got and how the server closed it.
+struct Peer {
+    frames: Arc<std::sync::Mutex<Vec<String>>>,
+    closed: Arc<std::sync::Mutex<Option<(u16, String)>>>,
+    out: tokio::sync::mpsc::UnboundedSender<Message>,
+}
+
+async fn open_peer(port: u16, token: &str) -> Peer {
+    let mut request = format!("ws://127.0.0.1:{port}/v1/events").into_client_request().expect("a request");
+    let protocols = format!("codebot-team-v1, codebot-token.{token}");
+    request.headers_mut().insert("Sec-WebSocket-Protocol", protocols.parse().expect("a header"));
+    let (socket, response) = tokio_tungstenite::connect_async(request).await.expect("the socket opens");
+    assert_eq!(
+        response.headers().get("sec-websocket-protocol").and_then(|value| value.to_str().ok()),
+        Some("codebot-team-v1")
+    );
+    let frames = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let closed = Arc::new(std::sync::Mutex::new(None));
+    let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<Message>();
+    let (got, close) = (Arc::clone(&frames), Arc::clone(&closed));
+    tokio::spawn(async move {
+        let (mut sink, mut stream) = socket.split();
+        loop {
+            tokio::select! {
+                frame = stream.next() => match frame {
+                    Some(Ok(Message::Text(text))) => got.lock().unwrap().push(text.as_str().to_string()),
+                    Some(Ok(Message::Close(frame))) => {
+                        *close.lock().unwrap() =
+                            Some(frame.map_or((1005, String::new()), |frame| (u16::from(frame.code), frame.reason.to_string())));
+                        let _ = sink.close().await;
+                    }
+                    Some(Ok(_)) => {}
+                    Some(Err(_)) | None => break,
+                },
+                message = outgoing.recv() => match message {
+                    Some(message) => {
+                        let _ = sink.send(message).await;
+                    }
+                    None => break,
+                },
+            }
+        }
+    });
+    Peer { frames, closed, out }
+}
+
+/// Replays the `events` steps of the recording: the same frames (in order, per client) and the same closes.
+async fn replay_events(api: &LoopbackTeamApi, port: u16, steps: &[Value], values: &mut Values) -> Vec<String> {
+    let mut differences = Vec::new();
+    let mut peers: std::collections::HashMap<String, Peer> = std::collections::HashMap::new();
+    for step in steps {
+        let name = step["name"].as_str().unwrap_or_default();
+        if let Some(entry) = step.get("http") {
+            let headers: Vec<(String, String)> = entry["headers"]
+                .as_object()
+                .expect("headers")
+                .iter()
+                .map(|(key, value)| (key.clone(), values.fill(value.as_str().unwrap_or_default())))
+                .collect();
+            let header_refs: Vec<(&str, &str)> = headers.iter().map(|(key, value)| (key.as_str(), value.as_str())).collect();
+            let body = entry["body"].as_str().map(|text| values.fill(text).into_bytes());
+            let target = values.fill(entry["target"].as_str().unwrap_or("/"));
+            let answer = send(port, entry["method"].as_str().unwrap_or("GET"), &target, &header_refs, body.as_deref()).await;
+            if entry["name"] == json!("sign in again") {
+                values.0.push(("<token2>".into(), answer.json()["sessionToken"].as_str().expect("a token").into()));
+            }
+            let actual = session_placeholders(&placeholders(&values.unfill(&answer.body)));
+            let expected = step["responseBody"].as_str().unwrap_or_default();
+            if i64::from(answer.status) != step["status"].as_i64().unwrap_or_default() || actual != expected {
+                differences.push(format!("{name}: {} {actual} (TS {} {expected})", answer.status, step["status"]));
+            }
+        } else if step["stop"] == json!(true) {
+            api.stop().await.expect("stop");
+        } else if let Some(who) = step["open"].as_str() {
+            let token = values.fill(step["token"].as_str().unwrap_or_default());
+            peers.insert(who.to_string(), open_peer(port, &token).await);
+        } else {
+            let peer = peers.get(step["socket"].as_str().unwrap_or_default()).expect("an open socket");
+            let message = if let Some(text) = step["text"].as_str() {
+                Message::text(values.fill(text))
+            } else if step["binary"] == json!(true) {
+                Message::binary(vec![1u8, 2, 3])
+            } else {
+                Message::Close(Some(CloseFrame { code: CloseCode::Normal, reason: "".into() }))
+            };
+            peer.out.send(message).expect("the socket task runs");
+        }
+        // Wait for the recorded frames and closes, then a little longer for any extra frame.
+        let expected_count = |who: &str| step["frames"][who].as_array().map_or(0, Vec::len);
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(3);
+        loop {
+            let done = ["owner", "member"].iter().all(|who| {
+                peers.get(*who).is_none_or(|peer| {
+                    peer.frames.lock().unwrap().len() >= expected_count(who)
+                        && (step["closed"].get(*who).is_none() || peer.closed.lock().unwrap().is_some())
+                })
+            });
+            if done || tokio::time::Instant::now() > deadline {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        for who in ["owner", "member"] {
+            let (frames, closed) = peers.get(who).map_or((Vec::new(), None), |peer| {
+                (std::mem::take(&mut *peer.frames.lock().unwrap()), peer.closed.lock().unwrap().take())
+            });
+            let frames: Vec<String> = frames.iter().map(|frame| placeholders(&values.unfill(frame))).collect();
+            let expected: Vec<String> = step["frames"][who]
+                .as_array()
+                .expect("frames")
+                .iter()
+                .map(|frame| frame.as_str().unwrap_or_default().to_string())
+                .collect();
+            if frames != expected {
+                differences.push(format!("{name}: {who} frames\n  rust {frames:?}\n  ts   {expected:?}"));
+            }
+            let expected_close = step["closed"].get(who).map(|close| {
+                (close[0].as_u64().unwrap_or_default() as u16, close[1].as_str().unwrap_or_default().to_string())
+            });
+            if closed != expected_close {
+                differences.push(format!("{name}: {who} closed {closed:?} (TS {expected_close:?})"));
+            }
+        }
+    }
+    differences
 }

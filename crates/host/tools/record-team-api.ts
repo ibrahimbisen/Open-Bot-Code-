@@ -642,13 +642,133 @@ for (const entry of entries) {
   });
   process.stderr.write(`${entry.name}: ${answer.status}\n`);
 }
-await Effect.runPromise(server.stop());
+// The `/v1/events` socket: each step, then the frames each open socket got and how it closed.
+const { WebSocket } = await import("ws");
+type Who = "owner" | "member";
+type Step =
+  | { name: string; open: Who; token: string }
+  | { name: string; socket: Who; text: string }
+  | { name: string; socket: Who; binary: true }
+  | { name: string; socket: Who; close: true }
+  | { name: string; http: Entry }
+  | { name: string; stop: true };
+const OWNER_CAPS = ["direct-messages", "chat-colors-v1", "host-appearance-v1"];
+const MEMBER_CAPS = [...OWNER_CAPS, "open-providers-v1", "local-providers-v3", "local-providers-v2", "local-providers"];
+const scope = (capabilities: string[]) =>
+  JSON.stringify({ type: "agent-event-scope", includeConversations: false, capabilities });
+const typing = (recipientMemberId: string, typing: boolean) =>
+  JSON.stringify({ type: "team-direct-typing", recipientMemberId, typing });
+const steps: Step[] = [
+  {
+    name: "owner signs in again",
+    http: { name: "sign in again", method: "POST", target: "/v1/auth/login", headers: V9, body: login },
+  },
+  { name: "owner opens the socket", open: "owner", token: "<token2>" },
+  { name: "owner declares its capabilities", socket: "owner", text: scope(OWNER_CAPS) },
+  { name: "member opens the socket", open: "member", token: "<memberToken>" },
+  { name: "member declares its capabilities", socket: "member", text: scope(MEMBER_CAPS) },
+  { name: "member starts typing to the owner", socket: "member", text: typing("<owner>", true) },
+  { name: "member types again", socket: "member", text: typing("<owner>", true) },
+  {
+    name: "owner sends a direct message",
+    http: {
+      name: "direct message over the socket",
+      method: "POST",
+      target: "/v1/direct/messages",
+      headers: { ...V9, Authorization: "Bearer <token2>" },
+      body: send_("<member>", "Hello over the socket", "socket-1"),
+    },
+  },
+  { name: "member stops typing", socket: "member", text: typing("<owner>", false) },
+  { name: "member types to itself", socket: "member", text: typing("<member>", true) },
+  { name: "member reopens the socket", open: "member", token: "<memberToken>" },
+  {
+    name: "member types in an agent chat",
+    socket: "member",
+    text: '{"type":"team-typing","botId":"agent-x","typing":true}',
+  },
+  {
+    name: "member types there again",
+    socket: "member",
+    text: '{"type":"team-typing","botId":"agent-x","typing":true}',
+  },
+  {
+    name: "member stops typing in the agent chat",
+    socket: "member",
+    text: '{"type":"team-typing","botId":null,"typing":false}',
+  },
+  {
+    name: "member types without an agent",
+    socket: "member",
+    text: '{"type":"team-typing","botId":null,"typing":true}',
+  },
+  { name: "member reopens the socket after the typing state", open: "member", token: "<memberToken>" },
+  { name: "member sends a binary frame", socket: "member", binary: true },
+  { name: "member reopens the socket again", open: "member", token: "<memberToken>" },
+  { name: "member sends text that is not JSON", socket: "member", text: "not json" },
+  { name: "member opens a socket once more", open: "member", token: "<memberToken>" },
+  { name: "member declares its capabilities again", socket: "member", text: scope(MEMBER_CAPS) },
+  { name: "owner closes the socket", socket: "owner", close: true },
+  {
+    name: "member signs out with the socket open",
+    http: { name: "member sign out", method: "POST", target: "/v1/auth/logout", headers: MEMBER_AUTH },
+  },
+  { name: "owner opens the socket again", open: "owner", token: "<token2>" },
+  { name: "the host stops", stop: true },
+];
+const sockets = new Map<Who, InstanceType<typeof WebSocket>>();
+const frames: Record<Who, string[]> = { owner: [], member: [] };
+const closes: Partial<Record<Who, [number, string]>> = {};
+const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+const recordedEvents = [];
+for (const step of steps) {
+  let http: { status: number; body: string } | undefined;
+  if ("http" in step) {
+    const answer = await send(step.http);
+    if (step.http.name === "sign in again") values.set("<token2>", JSON.parse(answer.body).sessionToken);
+    http = { status: answer.status, body: normalize(answer.body) };
+  } else if ("stop" in step) {
+    await Effect.runPromise(server.stop());
+  } else if ("open" in step) {
+    const who = step.open;
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/v1/events`, [
+      "codebot-team-v1",
+      `codebot-token.${fill(step.token)}`,
+    ]);
+    socket.on("message", (data) => frames[who].push(String(data)));
+    socket.on("close", (code, reason) => {
+      closes[who] = [code, String(reason)];
+    });
+    await new Promise((resolve, reject) => {
+      socket.once("open", resolve);
+      socket.once("error", reject);
+    });
+    sockets.set(who, socket);
+  } else {
+    const socket = sockets.get(step.socket);
+    if (!socket) throw new Error(`No socket for ${step.socket}`);
+    if ("text" in step) socket.send(fill(step.text));
+    else if ("binary" in step) socket.send(Buffer.from([1, 2, 3]), { binary: true });
+    else socket.close(1000);
+  }
+  await settle();
+  recordedEvents.push({
+    ...step,
+    ...(http ? { status: http.status, responseBody: http.body } : {}),
+    frames: { owner: frames.owner.splice(0).map(normalize), member: frames.member.splice(0).map(normalize) },
+    closed: { ...closes },
+  });
+  for (const who of Object.keys(closes) as Who[]) delete closes[who];
+  process.stderr.write(`${step.name}\n`);
+}
+for (const socket of sockets.values()) socket.terminate();
+
 await runCauseEffect(agents.stop());
 database.close();
 chatDatabase.close();
 writeFileSync(
   join(import.meta.dirname, "../tests/fixtures/team-api.json"),
-  `${JSON.stringify({ appVersion: APP_VERSION, owner: OWNER, inviteTokens: Object.fromEntries([...values].filter(([name]) => name.endsWith("nvite>"))), teamFile: teamFileText, entries: recorded }, null, 1)}\n`,
+  `${JSON.stringify({ appVersion: APP_VERSION, owner: OWNER, inviteTokens: Object.fromEntries([...values].filter(([name]) => name.endsWith("nvite>"))), teamFile: teamFileText, entries: recorded, events: recordedEvents }, null, 1)}\n`,
 );
 rmSync(root, { recursive: true, force: true });
 process.exit(0);

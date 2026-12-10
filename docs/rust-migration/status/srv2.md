@@ -33,9 +33,11 @@ Owner: SRV2. Groups: `host` (21 requests and the event `host:event`) and `events
   `tests/fixtures/events.json` (recorded by `tools/record-events.ts`; the same cases in `tests/events.rs`).
 - `cargo test -p codebot-team --offline`: the account layer of the team store and the v1 import.
 - `tests/api_server.rs`: the Team API over a real loopback socket (raw HTTP), and
-  `the_answers_match_the_typescript_recording`: 34 requests replayed against `tests/fixtures/team-api.json`, which
-  `tools/record-team-api.ts` records from a real TS `TeamApiServer` (`$OBC/tools/heavy.sh ~/.bun/bin/bun
-  crates/host/tools/record-team-api.ts`). Capability lists are left out of the comparison on purpose (below).
+  `the_answers_match_the_typescript_recording`: the HTTP requests (base protocol, 33 direct message cases, 12
+  account cases, upgrades) and 21 `/v1/events` socket steps (frames per client, in order, and close codes) replayed
+  against `tests/fixtures/team-api.json`, which `tools/record-team-api.ts` records from a real TS `TeamApiServer`
+  (`$OBC/tools/heavy.sh ~/.bun/bin/bun crates/host/tools/record-team-api.ts`). Capability lists are compared as a
+  support-window check: the Rust host advertises only what the TS host has and what it serves.
 - Core: `cargo test -p codebot-core --offline --lib -- channels::host channels::events` (`host:get-status` and
   `host:get-presence` answer through the core).
 
@@ -44,12 +46,15 @@ Owner: SRV2. Groups: `host` (21 requests and the event `host:event`) and `events
 1. WebRTC gateway (owner S10): `host:start` signed in ends with phase `error` and `error.host.webRtcNotConfigured`
    after the owner check, as an Electron host without a bridge.
 2. Remote desktop runtime: no sessions; `ready` is false; locked-screen access is `unsupported`.
-3. Team API server: the loopback server answers the base protocol only (compatibility, identity, invitations,
-   join, sign in, me, presence, members, invitations, sessions, leave, sign out, password, logo). The route groups
-   after `#routeTeamFront` (agents, channels, workflows, browser, ...) answer 404, so `#servedCapabilities` is empty
-   (a client hides those features, as with an older host). The event socket (`/v1/events` upgrade) answers 503: no
-   WebSocket crate is in `Cargo.lock` (CORE3). Account routes (`/v1/join/account`, `/v1/auth/account`) answer 401
-   `signInRequired` until AUTH ports `redeemTeamAuthTicket`.
+3. Team API server: served are the base protocol (compatibility, identity, invitations, join, sign in, me,
+   presence, members, sessions, leave, sign out, password, logo), direct messages (`/v1/direct/*`, capability
+   `direct-messages`), the account routes (`/v1/join/account`, `/v1/auth/account`; they need AUTH's
+   `redeem_team_auth_ticket`, until then its not-ready text), and the `/v1/events` socket. The socket carries
+   presence (per the client's protocol encoder, v1 or v4..v8), direct messages and typing, agent typing (no agent
+   access store: every agent is open, as TS without `agentAccess`), chat colors (members only) and host appearance.
+   Not on the socket yet: runtime snapshots, agent events, agent colors, host restart, browser and machine alert
+   events, session use and live voice cleanup. The other route groups (agents, channels, workflows, browser, files,
+   MCP, vault, providers, storage, machine, admin, ...) answer 404 and their capabilities are not advertised.
 4. Signal ingress (owner MSG3): `NoIngress`; `events:get-status` says `connected: false`, and no delivery arrives.
 5. Workflow webhooks (owner WF-PORT): no port yet; a delivery to a workflow route is `gone`.
 6. A damaged team file stops the Electron start; the Rust app logs it and keeps the host unconfigured.
@@ -76,15 +81,22 @@ Done (this pass):
 - Fixed stale tests: `tests/host.rs` start (TS answers a status with phase `error`), fake account
   `end_remote_session` (the recorder has none), team store write failure (`ENOSPC`).
 
+Third pass (2026-12-10): direct message routes (`f856a4941`), account routes with the store's
+`acceptInviteWithAccount` / `loginWithAccount` (`1a621a2f8`), and the `/v1/events` socket: `codebot_team::server`
+accepts the upgrade (hyper upgrade + tokio-tungstenite, `maxPayload` 256 KiB) and hands an `EventSocket` to the
+host; `crates/host/src/api_events.rs` (a child module of `api_server`) ports `#connectEvents` (client state, `agent-event-scope`, typing timers, close
+cleanup with the browser control release of the session). Lock: CORE3 commits the new dependency lines.
+
 Next steps:
-1. Event socket `/v1/events` once CORE3 adds a WebSocket crate (axum `ws`); then advertise capabilities as route
-   groups are ported (each group and its capability together, never one without the other).
-2. Account routes after AUTH ports `redeemTeamAuthTicket` (+ store `acceptInviteWithAccount`/`loginWithAccount`).
+1. The remaining route groups: each needs its service port in `crates/app-services` (agents, channels, workflows,
+   browser, files, MCP, connectors, vault, providers, storage, machine, admin). Port a group, record it with
+   `tools/record-team-api.ts`, and advertise its capability in `served_capabilities` in the same commit.
+2. Socket events that need the agent service: runtime snapshots, agent events, agent colors.
 3. Rerun QA-E2E `e2e/run.sh --tauri-only --tauri-mode app --tauri-scenarios port-servers` in a shell build.
 
 How to test: `$OBC/tools/heavy.sh cargo test -p codebot-host --offline --no-fail-fast`, `-p codebot-team`, and the
 core line above; `cargo clippy -p codebot-host -p codebot-team --all-targets -- -D warnings` (clean). Clippy of
 `codebot-core` stops in `app-catalog` and `agent-host` (other streams, reported in integration-health.md). The host
 crate allows `clippy::result_large_err` (`HostError` mirrors the JS error fields). Last results: host 42 tests,
-team store 24, core `channels::host`/`channels::events` 3, all passing. Commits are made with `--no-verify` because
-the pre-commit `check:ui` fails on another stream's `BrowserLiveView.tsx`.
+team store 24, core `channels::host`/`channels::events` 3, all passing. The pre-commit hook passes again; commits no longer use
+`--no-verify`.

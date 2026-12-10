@@ -4,7 +4,9 @@
 //! [`Handler`]. The routes live in the handler (`codebot_host::api_server`); this module never decides an answer.
 //!
 //! WebSocket upgrades are passed to the handler with `upgrade` set: it answers with a plain status (`401`, `404`,
-//! `426`), as the TS `upgrade` listener writes `HTTP/1.1 <status>\r\nConnection: close` and destroys the socket.
+//! `426`), as the TS `upgrade` listener writes `HTTP/1.1 <status>\r\nConnection: close` and destroys the socket, or
+//! accepts the socket ([`HttpResponse::accept_socket`], `webSockets.handleUpgrade`): then the handler gets an
+//! [`EventSocket`] (text frames in, text frames and a close out).
 use std::future::Future;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -16,12 +18,20 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderName, HeaderValue, Request, Response, StatusCode, header};
+use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Role, WebSocketConfig};
 use tokio::task::JoinHandle;
 
 /// `JSON_LIMIT` of the TS routes: a request body is read up to this size.
 pub const BODY_LIMIT: usize = 1024 * 1024;
+/// `EVENT_PAYLOAD_LIMIT`: the largest frame a client may send on a socket.
+pub const SOCKET_PAYLOAD_LIMIT: usize = 256 * 1024;
 /// How long `stop` waits for the requests in flight before it drops their connections.
 const STOP_GRACE: Duration = Duration::from_secs(5);
 
@@ -54,17 +64,92 @@ pub struct HttpResponse {
     pub status: u16,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// The upgrade is accepted: the socket goes to this callback.
+    pub accept: Option<SocketAccept>,
+}
+
+/// An accepted WebSocket upgrade: the protocol the server picks and what gets the open socket.
+#[derive(Clone)]
+pub struct SocketAccept {
+    /// `client.protocol`: the first protocol the client offered (`ws` picks the first one).
+    pub protocol: Option<String>,
+    pub on_open: Arc<dyn Fn(EventSocket) + Send + Sync>,
+}
+
+impl std::fmt::Debug for SocketAccept {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("SocketAccept").field("protocol", &self.protocol).finish_non_exhaustive()
+    }
+}
+
+impl PartialEq for SocketAccept {
+    fn eq(&self, other: &Self) -> bool {
+        self.protocol == other.protocol && Arc::ptr_eq(&self.on_open, &other.on_open)
+    }
+}
+
+impl Eq for SocketAccept {}
+
+/// A frame from the client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SocketMessage {
+    Text(String),
+    /// A binary frame (`isBinary`).
+    Binary,
+}
+
+enum Outgoing {
+    Text(String),
+    Ping,
+    Close(u16, String),
+}
+
+/// What the server writes to an open socket (cheap to clone; a send after the close is dropped).
+#[derive(Clone)]
+pub struct SocketSender(mpsc::UnboundedSender<Outgoing>);
+
+impl SocketSender {
+    /// `client.send(text)`. False when the socket is closed.
+    pub fn send_text(&self, text: String) -> bool {
+        self.0.send(Outgoing::Text(text)).is_ok()
+    }
+
+    /// `client.ping()` (the heartbeat).
+    pub fn ping(&self) {
+        let _ = self.0.send(Outgoing::Ping);
+    }
+
+    /// `client.close(code, reason)`.
+    pub fn close(&self, code: u16, reason: &str) {
+        let _ = self.0.send(Outgoing::Close(code, reason.to_string()));
+    }
+
+    /// The socket is still open (`readyState === OPEN`, as far as the server knows).
+    pub fn is_open(&self) -> bool {
+        !self.0.is_closed()
+    }
+}
+
+/// An open WebSocket: the client's frames (the receiver ends when the socket closes) and the sender.
+pub struct EventSocket {
+    pub incoming: mpsc::UnboundedReceiver<SocketMessage>,
+    pub sender: SocketSender,
 }
 
 impl HttpResponse {
     /// `response.writeHead(status); response.end()`.
     pub fn empty(status: u16) -> Self {
-        Self { status, headers: Vec::new(), body: Vec::new() }
+        Self { status, headers: Vec::new(), body: Vec::new(), accept: None }
     }
 
     /// The answer of a refused upgrade: `HTTP/1.1 <status>` with `Connection: close` and no body.
     pub fn refused_upgrade(status: u16) -> Self {
-        Self { status, headers: vec![("connection".into(), "close".into())], body: Vec::new() }
+        Self { status, headers: vec![("connection".into(), "close".into())], body: Vec::new(), accept: None }
+    }
+
+    /// `webSockets.handleUpgrade`: `101 Switching Protocols`, then the socket goes to `on_open`.
+    pub fn accept_socket(protocol: Option<String>, on_open: Arc<dyn Fn(EventSocket) + Send + Sync>) -> Self {
+        Self { status: 101, headers: Vec::new(), body: Vec::new(), accept: Some(SocketAccept { protocol, on_open }) }
     }
 }
 
@@ -136,9 +221,11 @@ pub async fn listen_loopback(handler: Arc<dyn Handler>, preferred_port: Option<u
 async fn serve(
     State(handler): State<Arc<dyn Handler>>,
     ConnectInfo(address): ConnectInfo<SocketAddr>,
-    request: Request<Body>,
+    mut request: Request<Body>,
 ) -> Response<Body> {
+    let on_upgrade = request.extensions_mut().remove::<hyper::upgrade::OnUpgrade>();
     let (parts, body) = request.into_parts();
+    let socket_key = parts.headers.get(header::SEC_WEBSOCKET_KEY).map(|key| derive_accept_key(key.as_bytes()));
     let mut headers: Vec<(String, String)> = Vec::new();
     for (name, value) in &parts.headers {
         // Node reads header bytes as Latin-1.
@@ -164,6 +251,17 @@ async fn serve(
         upgrade,
     };
     let answer = handler.handle(request).await;
+    if let Some(accept) = answer.accept {
+        return match (on_upgrade, socket_key) {
+            (Some(on_upgrade), Some(accept_key)) => open_socket(on_upgrade, accept_key, accept),
+            // Not a WebSocket handshake (no key, or a connection hyper cannot upgrade).
+            _ => {
+                let mut response = Response::new(Body::empty());
+                *response.status_mut() = StatusCode::BAD_REQUEST;
+                response
+            }
+        };
+    }
     let mut response = Response::new(Body::from(answer.body));
     *response.status_mut() = StatusCode::from_u16(answer.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     for (name, value) in answer.headers {
@@ -172,4 +270,91 @@ async fn serve(
         }
     }
     response
+}
+
+/// `101 Switching Protocols`, then the frames of the socket in a task of their own.
+fn open_socket(on_upgrade: hyper::upgrade::OnUpgrade, accept_key: String, accept: SocketAccept) -> Response<Body> {
+    let mut response = Response::new(Body::empty());
+    *response.status_mut() = StatusCode::SWITCHING_PROTOCOLS;
+    let headers = response.headers_mut();
+    headers.insert(header::CONNECTION, HeaderValue::from_static("Upgrade"));
+    headers.insert(header::UPGRADE, HeaderValue::from_static("websocket"));
+    if let Ok(value) = HeaderValue::try_from(accept_key) {
+        headers.insert(header::SEC_WEBSOCKET_ACCEPT, value);
+    }
+    if let Some(protocol) = accept.protocol.as_deref().and_then(|protocol| HeaderValue::try_from(protocol).ok()) {
+        headers.insert(header::SEC_WEBSOCKET_PROTOCOL, protocol);
+    }
+    tokio::spawn(async move {
+        let Ok(upgraded) = on_upgrade.await else { return };
+        // `maxPayload: EVENT_PAYLOAD_LIMIT` of the TS socket server.
+        let config = WebSocketConfig::default().max_message_size(Some(SOCKET_PAYLOAD_LIMIT)).max_frame_size(Some(SOCKET_PAYLOAD_LIMIT));
+        let socket =
+            WebSocketStream::from_raw_socket(hyper_util::rt::TokioIo::new(upgraded), Role::Server, Some(config)).await;
+        pump(socket, accept.on_open).await;
+    });
+    response
+}
+
+/// Moves frames between the socket and the handler until either side closes.
+async fn pump<S>(socket: WebSocketStream<S>, on_open: Arc<dyn Fn(EventSocket) + Send + Sync>)
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    let (incoming_tx, incoming) = mpsc::unbounded_channel();
+    let (outgoing_tx, mut outgoing) = mpsc::unbounded_channel();
+    on_open(EventSocket { incoming, sender: SocketSender(outgoing_tx) });
+    let (mut sink, mut stream) = socket.split();
+    loop {
+        tokio::select! {
+            frame = stream.next() => match frame {
+                Some(Ok(Message::Text(text))) => {
+                    let _ = incoming_tx.send(SocketMessage::Text(text.as_str().to_string()));
+                }
+                Some(Ok(Message::Binary(_))) => {
+                    let _ = incoming_tx.send(SocketMessage::Binary);
+                }
+                Some(Ok(Message::Close(_))) => {
+                    // Sends the close reply tungstenite queued (`ws` echoes the client's code).
+                    let _ = sink.close().await;
+                    break;
+                }
+                Some(Err(_)) | None => break,
+                // Pings are answered by the protocol layer.
+                Some(Ok(_)) => {}
+            },
+            command = outgoing.recv() => match command {
+                Some(Outgoing::Text(text)) => {
+                    if sink.send(Message::text(text)).await.is_err() {
+                        break;
+                    }
+                }
+                Some(Outgoing::Ping) => {
+                    if sink.send(Message::Ping(Vec::new().into())).await.is_err() {
+                        break;
+                    }
+                }
+                Some(Outgoing::Close(code, reason)) => {
+                    let frame = CloseFrame { code: CloseCode::from(code), reason: reason.into() };
+                    let _ = sink.send(Message::Close(Some(frame))).await;
+                    // Wait for the client's close frame (or the end of the stream), as `ws` does.
+                    let _ = tokio::time::timeout(Duration::from_secs(5), async {
+                        while let Some(Ok(frame)) = stream.next().await {
+                            if matches!(frame, Message::Close(_)) {
+                                break;
+                            }
+                        }
+                    })
+                    .await;
+                    break;
+                }
+                // The handler dropped its sender: close normally.
+                None => {
+                    let _ = sink.send(Message::Close(None)).await;
+                    break;
+                }
+            },
+        }
+    }
+    // Dropping `incoming_tx` ends the handler's receiver: the socket is closed.
 }

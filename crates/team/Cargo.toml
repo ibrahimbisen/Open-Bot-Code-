@@ -34,6 +34,11 @@ ring = "0.17"
 scrypt = { version = "0.11", default-features = false }
 uuid = { version = "1", features = ["v4"] }
 unicode-normalization = "0.1"
+# The `/v1/events` WebSocket of the host (`server.rs`): the HTTP upgrade (hyper, as axum gives it) and the frames.
+hyper = "1"
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio-tungstenite = "0.30"
+futures-util = "0.3"
 
 [dev-dependencies]
 tempfile = "3"

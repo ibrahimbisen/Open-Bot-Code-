@@ -5,11 +5,11 @@
     "password": "correct horse battery"
   },
   "inviteTokens": {
-    "<invite>": "J9D1b89al4Ou7TN46QxSI3WvX0FXoiYAHrVaZapXQ00",
-    "<emailInvite>": "JIeTz1jwNgsSINasKIaLP8LHXjrzJgkm6LelI7LXvmM",
-    "<accountInvite>": "zfgPgbXYM_RcrR-Y9wGzD0r73tgqzb4E4K2rfajOUSY"
+    "<invite>": "e9jS6G0pmGTtLYCshBIGCK5H-ti3R731wOWkcbiFW_g",
+    "<emailInvite>": "jErwx_1VzQ8WR7dG1KTx1FcphZvsFf9EnT_13qtD3eo",
+    "<accountInvite>": "CTL95kM3C-mjG2Yw1o_1E_3MzUbbkW5Vkuiqnc4FclU"
   },
-  "teamFile": "{\"version\":2,\"activeAccountId\":null,\"hosts\":[{\"version\":1,\"serverId\":\"34edd167-91a3-4303-b61d-fc312a179aa5\",\"serverName\":\"Test Server\",\"enabledOnLaunch\":false,\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAVJS1sMEOFqbSpDnKGwsjuHzxI80yRcH7mYdjo9fxT58=\\n-----END PUBLIC KEY-----\\n\",\"privateKey\":\"-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIDk1CMJUvjzkMDIyDniiLQxxKYSh39bH22fcCPXZFxPx\\n-----END PRIVATE KEY-----\\n\",\"members\":[{\"id\":\"fe1eae6c-0ef5-4317-b220-d906a3587762\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"disabled\":false,\"createdAt\":\"2026-12-10T10:48:14.389Z\",\"passwordSalt\":\"f3VVc_2W7s_F_4YkMScZ0Q\",\"passwordHash\":\"cX3-cXzvBoRcnYUKP-6ZwUPJjfMfPerp-Nf0GATH-3bZFapl68hKMBWcyHBbjs5mYcx0sni2txaYy4CPlm6wPg\"}],\"invites\":[{\"id\":\"781a3e29-b2bf-429a-b61a-7886bd984d96\",\"tokenHash\":\"V-c1gKkwMypPmhU32L8BvYTPw6HdvxkMunCo1aWhV9w\",\"role\":\"member\",\"expiresAt\":\"2026-12-11T10:48:14.424Z\",\"usedAt\":null,\"email\":null,\"permanent\":false,\"useCount\":0},{\"id\":\"99151a37-51c3-4ef3-aaa4-b630c7d83741\",\"tokenHash\":\"faA-T0QnDuk7ycPG6kGuf7NASVa-SXqdB-d8av2-0KM\",\"role\":\"admin\",\"expiresAt\":\"2026-12-11T10:48:14.426Z\",\"usedAt\":null,\"email\":\"invited@example.test\",\"permanent\":false,\"useCount\":0},{\"id\":\"67b69000-7a39-4033-b3ae-6fbe68c3c9e2\",\"tokenHash\":\"Y8GK6gpwOlw9sr-Du0baSjqjNvM3HQ5Q1EZ0YGytsd8\",\"role\":\"member\",\"expiresAt\":\"2026-12-11T10:48:14.428Z\",\"usedAt\":null,\"email\":null,\"permanent\":false,\"useCount\":0}],\"sessions\":[]}]}\n",
+  "teamFile": "{\"version\":2,\"activeAccountId\":null,\"hosts\":[{\"version\":1,\"serverId\":\"175af156-57e0-437e-94eb-e52a71558937\",\"serverName\":\"Test Server\",\"enabledOnLaunch\":false,\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAvA67c4vgjIazpxphIR+ijeRHV4byOg3grpEcHkO3Ccc=\\n-----END PUBLIC KEY-----\\n\",\"privateKey\":\"-----BEGIN PRIVATE KEY-----\\nMC4CAQAwBQYDK2VwBCIEIB0rfEsowG2ZPmCpnWEeYUyU1aoutN8COzfdNjDl98GC\\n-----END PRIVATE KEY-----\\n\",\"members\":[{\"id\":\"7223baba-443d-4888-9b22-02af24b72a48\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"disabled\":false,\"createdAt\":\"2026-12-10T11:14:56.861Z\",\"passwordSalt\":\"iQWv-nhY-hjLr2NnfpR3BQ\",\"passwordHash\":\"96NgoWVxdWuYBvxX6BkaYBhs3JVlLO9SFicxnEf8K13Ng6yQjhLC5MW_87ECs88aRYLH_k8mJlnKWt2s199nwA\"}],\"invites\":[{\"id\":\"f067fdd3-c7e8-4bcf-852e-45909971d7a6\",\"tokenHash\":\"EIqYCbFar2dYAVY2GM0i7dHU1SYOWHhRKsoGAByfRro\",\"role\":\"member\",\"expiresAt\":\"2026-12-11T11:14:56.865Z\",\"usedAt\":null,\"email\":null,\"permanent\":false,\"useCount\":0},{\"id\":\"c8d4c094-c602-43d6-b063-bd2d123533bf\",\"tokenHash\":\"O5duyP9enjAwqps1Ml7IFFCt6R4wmDa69_Iipao4pKk\",\"role\":\"admin\",\"expiresAt\":\"2026-12-11T11:14:56.866Z\",\"usedAt\":null,\"email\":\"invited@example.test\",\"permanent\":false,\"useCount\":0},{\"id\":\"16b548b6-1c8f-45d0-8001-eb1b210c6ca4\",\"tokenHash\":\"77-ppChZM8EJB6suiu_er5Mx-J6_glGq1s-WdthEznM\",\"role\":\"member\",\"expiresAt\":\"2026-12-11T11:14:56.867Z\",\"usedAt\":null,\"email\":null,\"permanent\":false,\"useCount\":0}],\"sessions\":[]}]}\n",
   "entries": [
     {
       "name": "compatibility without headers",
@@ -99,7 +99,7 @@
         "cache-control": "no-store",
         "x-content-type-options": "nosniff"
       },
-      "responseBody": "{\"serverId\":\"<uuid>\",\"serverName\":\"Test Server\",\"fingerprint\":\"EvOzJXWdu7VrkhnpulAxR-Io7N43NjXmjoS6KVTynGM\",\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAVJS1sMEOFqbSpDnKGwsjuHzxI80yRcH7mYdjo9fxT58=\\n-----END PUBLIC KEY-----\\n\",\"enabledOnLaunch\":false,\"logoVersion\":null}\n"
+      "responseBody": "{\"serverId\":\"<uuid>\",\"serverName\":\"Test Server\",\"fingerprint\":\"BmpjD2JfCKp7P145Wn1pj9vZJ4VBPHERGjSNxNRkX1Q\",\"publicKey\":\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAvA67c4vgjIazpxphIR+ijeRHV4byOg3grpEcHkO3Ccc=\\n-----END PUBLIC KEY-----\\n\",\"enabledOnLaunch\":false,\"logoVersion\":null}\n"
     },
     {
       "name": "identity proof",
@@ -1362,6 +1362,365 @@
         "x-content-type-options": "nosniff"
       },
       "responseBody": "{\"error\":\"Authentication required.\"}\n"
+    }
+  ],
+  "events": [
+    {
+      "name": "owner signs in again",
+      "http": {
+        "name": "sign in again",
+        "method": "POST",
+        "target": "/v1/auth/login",
+        "headers": {
+          "CodeBot-Protocol-Version": "9",
+          "CodeBot-App-Version": "1.2.3"
+        },
+        "body": "{\"username\":\"owner\",\"password\":\"correct horse battery\"}"
+      },
+      "status": 200,
+      "responseBody": "{\"member\":{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false},\"sessionToken\":\"<token2>\",\"sessionExpiresAt\":\"<time>\"}\n",
+      "frames": {
+        "owner": [],
+        "member": []
+      },
+      "closed": {}
+    },
+    {
+      "name": "owner opens the socket",
+      "open": "owner",
+      "token": "<token2>",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": []
+      },
+      "closed": {}
+    },
+    {
+      "name": "owner declares its capabilities",
+      "socket": "owner",
+      "text": "{\"type\":\"agent-event-scope\",\"includeConversations\":false,\"capabilities\":[\"direct-messages\",\"chat-colors-v1\",\"host-appearance-v1\"]}",
+      "frames": {
+        "owner": [
+          "{\"type\":\"chat-colors-changed\",\"agents\":[],\"members\":[{\"memberId\":\"<uuid>\",\"color\":\"#1a2b3c\"}]}",
+          "{\"type\":\"host-appearance\",\"serverId\":\"<uuid>\",\"appearance\":null}"
+        ],
+        "member": []
+      },
+      "closed": {}
+    },
+    {
+      "name": "member opens the socket",
+      "open": "member",
+      "token": "<memberToken>",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member declares its capabilities",
+      "socket": "member",
+      "text": "{\"type\":\"agent-event-scope\",\"includeConversations\":false,\"capabilities\":[\"direct-messages\",\"chat-colors-v1\",\"host-appearance-v1\",\"open-providers-v1\",\"local-providers-v3\",\"local-providers-v2\",\"local-providers\"]}",
+      "frames": {
+        "owner": [],
+        "member": [
+          "{\"type\":\"chat-colors-changed\",\"agents\":[],\"members\":[{\"memberId\":\"<uuid>\",\"color\":\"#1a2b3c\"}]}",
+          "{\"type\":\"host-appearance\",\"serverId\":\"<uuid>\",\"appearance\":null}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member starts typing to the owner",
+      "socket": "member",
+      "text": "{\"type\":\"team-direct-typing\",\"recipientMemberId\":\"<owner>\",\"typing\":true}",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-direct-typing\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"typing\":true}"
+        ],
+        "member": [
+          "{\"type\":\"team-direct-typing\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"typing\":true}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member types again",
+      "socket": "member",
+      "text": "{\"type\":\"team-direct-typing\",\"recipientMemberId\":\"<owner>\",\"typing\":true}",
+      "frames": {
+        "owner": [],
+        "member": []
+      },
+      "closed": {}
+    },
+    {
+      "name": "owner sends a direct message",
+      "http": {
+        "name": "direct message over the socket",
+        "method": "POST",
+        "target": "/v1/direct/messages",
+        "headers": {
+          "CodeBot-Protocol-Version": "9",
+          "CodeBot-App-Version": "1.2.3",
+          "Authorization": "Bearer <token2>"
+        },
+        "body": "{\"memberId\":\"<member>\",\"text\":\"Hello over the socket\",\"clientMessageId\":\"socket-1\"}"
+      },
+      "status": 201,
+      "responseBody": "{\"id\":\"socket-1\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"Hello over the socket\",\"createdAt\":\"<time>\",\"sequence\":6}\n",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-direct-message\",\"message\":{\"id\":\"socket-1\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"Hello over the socket\",\"createdAt\":\"<time>\",\"sequence\":6},\"memberIds\":[\"<owner>\",\"<member>\"]}"
+        ],
+        "member": [
+          "{\"type\":\"team-direct-message\",\"message\":{\"id\":\"socket-1\",\"threadId\":\"<thread>\",\"senderMemberId\":\"<owner>\",\"recipientMemberId\":\"<member>\",\"text\":\"Hello over the socket\",\"createdAt\":\"<time>\",\"sequence\":6},\"memberIds\":[\"<owner>\",\"<member>\"]}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member stops typing",
+      "socket": "member",
+      "text": "{\"type\":\"team-direct-typing\",\"recipientMemberId\":\"<owner>\",\"typing\":false}",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-direct-typing\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"typing\":false}"
+        ],
+        "member": [
+          "{\"type\":\"team-direct-typing\",\"senderMemberId\":\"<member>\",\"recipientMemberId\":\"<owner>\",\"typing\":false}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member types to itself",
+      "socket": "member",
+      "text": "{\"type\":\"team-direct-typing\",\"recipientMemberId\":\"<member>\",\"typing\":true}",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": []
+      },
+      "closed": {
+        "member": [1003, "Invalid team event payload"]
+      }
+    },
+    {
+      "name": "member reopens the socket",
+      "open": "member",
+      "token": "<memberToken>",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member types in an agent chat",
+      "socket": "member",
+      "text": "{\"type\":\"team-typing\",\"botId\":\"agent-x\",\"typing\":true}",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":\"agent-x\"},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":\"agent-x\"},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member types there again",
+      "socket": "member",
+      "text": "{\"type\":\"team-typing\",\"botId\":\"agent-x\",\"typing\":true}",
+      "frames": {
+        "owner": [],
+        "member": []
+      },
+      "closed": {}
+    },
+    {
+      "name": "member stops typing in the agent chat",
+      "socket": "member",
+      "text": "{\"type\":\"team-typing\",\"botId\":null,\"typing\":false}",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member types without an agent",
+      "socket": "member",
+      "text": "{\"type\":\"team-typing\",\"botId\":null,\"typing\":true}",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": []
+      },
+      "closed": {
+        "member": [1003, "Invalid team event payload"]
+      }
+    },
+    {
+      "name": "member reopens the socket after the typing state",
+      "open": "member",
+      "token": "<memberToken>",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member sends a binary frame",
+      "socket": "member",
+      "binary": true,
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": []
+      },
+      "closed": {
+        "member": [1003, "Text events are required"]
+      }
+    },
+    {
+      "name": "member reopens the socket again",
+      "open": "member",
+      "token": "<memberToken>",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member sends text that is not JSON",
+      "socket": "member",
+      "text": "not json",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": []
+      },
+      "closed": {
+        "member": [1003, "Invalid team event payload"]
+      }
+    },
+    {
+      "name": "member opens a socket once more",
+      "open": "member",
+      "token": "<memberToken>",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "member declares its capabilities again",
+      "socket": "member",
+      "text": "{\"type\":\"agent-event-scope\",\"includeConversations\":false,\"capabilities\":[\"direct-messages\",\"chat-colors-v1\",\"host-appearance-v1\",\"open-providers-v1\",\"local-providers-v3\",\"local-providers-v2\",\"local-providers\"]}",
+      "frames": {
+        "owner": [],
+        "member": [
+          "{\"type\":\"chat-colors-changed\",\"agents\":[],\"members\":[{\"memberId\":\"<uuid>\",\"color\":\"#1a2b3c\"}]}",
+          "{\"type\":\"host-appearance\",\"serverId\":\"<uuid>\",\"appearance\":null}"
+        ]
+      },
+      "closed": {}
+    },
+    {
+      "name": "owner closes the socket",
+      "socket": "owner",
+      "close": true,
+      "frames": {
+        "owner": [],
+        "member": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ]
+      },
+      "closed": {
+        "owner": [1000, ""]
+      }
+    },
+    {
+      "name": "member signs out with the socket open",
+      "http": {
+        "name": "member sign out",
+        "method": "POST",
+        "target": "/v1/auth/logout",
+        "headers": {
+          "CodeBot-Protocol-Version": "9",
+          "CodeBot-App-Version": "1.2.3",
+          "Authorization": "Bearer <memberToken>"
+        }
+      },
+      "status": 204,
+      "responseBody": "",
+      "frames": {
+        "owner": [],
+        "member": []
+      },
+      "closed": {
+        "member": [1008, "Team access was revoked"]
+      }
+    },
+    {
+      "name": "owner opens the socket again",
+      "open": "owner",
+      "token": "<token2>",
+      "frames": {
+        "owner": [
+          "{\"type\":\"team-presence\",\"snapshot\":{\"serverId\":\"<uuid>\",\"members\":[{\"id\":\"<owner>\",\"username\":\"owner\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"owner\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":true,\"typingBotId\":null},{\"id\":\"<member>\",\"username\":\"member.one\",\"email\":null,\"name\":null,\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null},{\"id\":\"<uuid>\",\"username\":\"new.person@example.test\",\"email\":\"new.person@example.test\",\"name\":\"New Person\",\"avatarUrl\":null,\"role\":\"member\",\"createdAt\":\"<time>\",\"disabled\":false,\"online\":false,\"typingBotId\":null}],\"updatedAt\":\"<time>\"}}"
+        ],
+        "member": []
+      },
+      "closed": {}
+    },
+    {
+      "name": "the host stops",
+      "stop": true,
+      "frames": {
+        "owner": [],
+        "member": []
+      },
+      "closed": {
+        "owner": [1001, "Server stopped"]
+      }
     }
   ]
 }

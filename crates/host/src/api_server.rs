@@ -38,6 +38,10 @@ use codebot_team::webrtc_adapter::{HttpCodecOptions, team_http_codec};
 use serde_json::{Map, Value, json};
 
 use crate::error::HostError;
+
+#[path = "api_events.rs"]
+mod api_events;
+use api_events::{EventClients, encode_for};
 use crate::chat::TeamChatStore;
 use crate::ports::{
     BoxFuture, BrowserControl, ControlHolder, HostResult, RemoteScreen, TeamApi, direct_messages_unavailable,
@@ -92,6 +96,8 @@ pub struct LoopbackTeamApi {
     inner: Arc<Inner>,
     server: tokio::sync::Mutex<Option<LoopbackServer>>,
     port: Mutex<Option<u16>>,
+    /// `#heartbeat`.
+    heartbeat: Mutex<Option<tokio::task::JoinHandle<()>>>,
 }
 
 struct Inner {
@@ -109,6 +115,8 @@ struct Inner {
     on_direct: OnceLock<DirectListener>,
     /// `options.redeemCentralTicket`.
     redeem: OnceLock<RedeemTicket>,
+    /// `#eventClients`: the open `/v1/events` sockets.
+    events: EventClients,
 }
 
 #[derive(Default)]
@@ -140,9 +148,11 @@ impl LoopbackTeamApi {
                 chat: OnceLock::new(),
                 on_direct: OnceLock::new(),
                 redeem: OnceLock::new(),
+                events: EventClients::default(),
             }),
             server: tokio::sync::Mutex::new(None),
             port: Mutex::new(None),
+            heartbeat: Mutex::new(None),
         }
     }
 
@@ -196,11 +206,12 @@ impl Inner {
         self.store.lock().owner_member_id().is_some_and(|owner| member_ids.contains(&owner.as_str()))
     }
 
-    /// `#publishDirectMessage(message)` (no event clients yet: the owner's app only).
+    /// `#publishDirectMessage(message)`.
     fn publish_direct_message(&self, message: &Value) {
         let sender = message.get("senderMemberId").and_then(Value::as_str).unwrap_or_default();
         let recipient = message.get("recipientMemberId").and_then(Value::as_str).unwrap_or_default();
         let event = json!({ "type": "team-direct-message", "message": message, "memberIds": [sender, recipient] });
+        self.send_to_members(&[sender, recipient], &event);
         if self.owner_among(&[sender, recipient])
             && let Some(listener) = self.on_direct.get()
         {
@@ -209,13 +220,14 @@ impl Inner {
     }
 
     /// `#publishDirectTyping(sender, recipient, typing)`.
-    fn publish_direct_typing(&self, sender: &str, recipient: &str, typing: bool) {
+    pub(crate) fn publish_direct_typing(&self, sender: &str, recipient: &str, typing: bool) {
         let event = json!({
             "type": "team-direct-typing",
             "senderMemberId": sender,
             "recipientMemberId": recipient,
             "typing": typing,
         });
+        self.send_to_members(&[sender, recipient], &event);
         if self.owner_among(&[sender, recipient])
             && let Some(listener) = self.on_direct.get()
         {
@@ -233,27 +245,54 @@ impl Inner {
         self.host.get().and_then(Weak::upgrade)
     }
 
-    /// `getPresence()` (no event clients yet: the owner is online while the server runs).
+    /// `getPresence()`: a member is online with an open event socket (the owner also while the server runs).
     fn presence(&self) -> Value {
         let store = self.store.lock();
         let identity = store.identity();
         let members = if store.configured() { store.list_members().unwrap_or_default() } else { Vec::new() };
         drop(store);
         let live = self.live();
-        presence_snapshot(
+        let mut snapshot = presence_snapshot(
             identity.as_ref().map(|identity| identity.server_id.as_str()),
             &members,
             live.running,
             live.typing_agent_id.clone(),
             now_iso(),
-        )
+        );
+        drop(live);
+        self.mark_connections(&mut snapshot);
+        snapshot
+    }
+
+    /// The members with an open event socket are online; their typing agent shows when the owner's is not set.
+    fn mark_connections(&self, snapshot: &mut Value) {
+        let online = self.events.online_members();
+        if let Some(list) = snapshot.get_mut("members").and_then(Value::as_array_mut) {
+            for entry in list {
+                let id = entry.get("id").and_then(Value::as_str).map(str::to_string);
+                if let (Some(id), Some(entry)) = (id, entry.as_object_mut()) {
+                    if online.contains(&id) {
+                        entry.insert("online".into(), Value::Bool(true));
+                    }
+                    if entry.get("typingAgentId").is_none_or(Value::is_null)
+                        && let Some(agent) = self.events.typing_agent(&id)
+                    {
+                        entry.insert("typingAgentId".into(), Value::String(agent));
+                    }
+                }
+            }
+        }
     }
 
     /// `#publishPresence()`.
-    fn publish_presence(&self) {
+    pub(crate) fn publish_presence(&self) {
+        self.broadcast_chat_colors();
+        let snapshot = self.presence();
         if let Some(listener) = &self.on_presence {
-            listener(&self.presence());
+            listener(&snapshot);
         }
+        let event = json!({ "type": "team-presence", "snapshot": snapshot });
+        self.events.send_each(|capabilities, _| encode_for(&event, capabilities));
     }
 }
 
@@ -277,6 +316,19 @@ impl TeamApi for LoopbackTeamApi {
             *slot = Some(listening);
             *self.port.lock().unwrap_or_else(PoisonError::into_inner) = Some(port);
             self.inner.live().running = true;
+            let inner = Arc::downgrade(&self.inner);
+            let heartbeat = tokio::spawn(async move {
+                let mut ticks = tokio::time::interval(api_events::HEARTBEAT);
+                ticks.tick().await;
+                loop {
+                    ticks.tick().await;
+                    let Some(inner) = inner.upgrade() else { return };
+                    inner.close_revoked(true);
+                }
+            });
+            if let Some(old) = self.heartbeat.lock().unwrap_or_else(PoisonError::into_inner).replace(heartbeat) {
+                old.abort();
+            }
             drop(slot);
             self.inner.publish_presence();
             Ok(Some(port))
@@ -290,6 +342,10 @@ impl TeamApi for LoopbackTeamApi {
                 let mut live = self.inner.live();
                 live.typing_agent_id = None;
             }
+            if let Some(heartbeat) = self.heartbeat.lock().unwrap_or_else(PoisonError::into_inner).take() {
+                heartbeat.abort();
+            }
+            self.inner.events.close_all();
             if let Some(running) = running {
                 running.stop().await;
             }
@@ -306,11 +362,22 @@ impl TeamApi for LoopbackTeamApi {
 
     fn presence(&self, server_id: Option<&str>, members: &[MemberSummary], now_iso: String) -> Value {
         let live = self.inner.live();
-        presence_snapshot(server_id, members, live.running, live.typing_agent_id.clone(), now_iso)
+        let mut snapshot = presence_snapshot(server_id, members, live.running, live.typing_agent_id.clone(), now_iso);
+        drop(live);
+        self.inner.mark_connections(&mut snapshot);
+        snapshot
     }
 
     fn refresh_presence(&self) {
-        self.inner.publish_presence();
+        self.inner.refresh_presence();
+    }
+
+    fn refresh_identity(&self) {
+        self.inner.refresh_identity();
+    }
+
+    fn refresh_appearance(&self) {
+        self.inner.refresh_appearance();
     }
 
     fn set_local_typing(&self, agent_id: Option<String>, typing: bool) -> bool {
@@ -417,14 +484,14 @@ impl Inner {
         let route = RouteInfo::of(&request);
         match self.route(&request).await {
             Ok(Answer::Json(status, value)) => encode(&route, status, &value),
-            Ok(Answer::Empty(status)) => HttpResponse { status, headers: base_headers(), body: Vec::new() },
+            Ok(Answer::Empty(status)) => HttpResponse { status, headers: base_headers(), body: Vec::new(), accept: None },
             Ok(Answer::Raw(response)) => response,
             Err(error) => encode(&route, error.status, &json!({ "error": error.message })),
         }
     }
 
     /// `server.on("upgrade")`.
-    fn upgrade(&self, request: &HttpRequest) -> HttpResponse {
+    fn upgrade(self: &Arc<Self>, request: &HttpRequest) -> HttpResponse {
         let path = split_target(&request.target).map_or_else(|| "/".to_string(), |(path, _)| path);
         let protocols: Vec<String> = request
             .header("sec-websocket-protocol")
@@ -443,8 +510,21 @@ impl Inner {
         }
         let legacy = self.app_version.is_none() && TEST_LEGACY_PROTOCOLS.iter().any(|name| offers(name));
         if path == EVENTS_ROUTE && (offers(WEBSOCKET_PROTOCOL) || legacy) {
-            // The event socket (`#connectEvents`) is not served by the Rust host yet.
-            return HttpResponse::refused_upgrade(503);
+            // `handleProtocols`: the current protocol first, then the test protocols.
+            let protocol = [WEBSOCKET_PROTOCOL, TEST_LEGACY_PROTOCOLS[0], TEST_LEGACY_PROTOCOLS[1]]
+                .into_iter()
+                .find(|name| offers(name))
+                .map(str::to_string);
+            let inner = Arc::clone(self);
+            let token = token.to_string();
+            let member_id = member.map(|member| member.id).unwrap_or_default();
+            let chosen = protocol.clone();
+            return HttpResponse::accept_socket(
+                protocol,
+                Arc::new(move |socket| {
+                    inner.connect_events(socket, token.clone(), member_id.clone(), chosen.clone());
+                }),
+            );
         }
         if path == REMOTE_DESKTOP_UPGRADE_ROUTE {
             return HttpResponse::refused_upgrade(426);
@@ -496,7 +576,7 @@ impl Inner {
         for effect in effects {
             let done = match effect {
                 Effect::RefreshPresence => {
-                    self.publish_presence();
+                    self.refresh_presence();
                     Ok(())
                 }
                 Effect::RevokeRemoteScreenMember { member_id } => self.screen.revoke_member(member_id).await,
@@ -726,6 +806,7 @@ impl Inner {
                 ("x-content-type-options".into(), "nosniff".into()),
             ],
             body: bytes,
+            accept: None,
         }))
     }
 }
@@ -828,5 +909,5 @@ fn encode(route: &RouteInfo, status: u16, value: &Value) -> HttpResponse {
     };
     let mut headers = base_headers();
     headers.push(("content-type".into(), "application/json; charset=utf-8".into()));
-    HttpResponse { status, headers, body: format!("{body}\n").into_bytes() }
+    HttpResponse { status, headers, body: format!("{body}\n").into_bytes(), accept: None }
 }
