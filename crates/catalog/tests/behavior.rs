@@ -59,12 +59,8 @@ fn workspace_folder_skills_report_problems() {
 #[test]
 fn plugin_catalog_validates_and_loads() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources/plugin-catalog");
-    // Finding: six checked-in detail files (honcho, hindsight, mem0, paper, apple-apps, trypost) no longer
-    // hash to the `detailSha256` in catalog.json (the file was edited after `marketplace:build:plugins`, or
-    // a formatter touched it). Everything else must be valid.
     let problems = plugins::validate_catalog(&root);
-    assert!(problems.iter().all(|p| p.contains("detailSha256 does not match")), "{problems:?}");
-    assert!(problems.len() <= 6, "{problems:?}");
+    assert!(problems.is_empty(), "{problems:?}");
     let servers = plugins::load_catalog_plugin_servers(&root);
     assert!(servers.len() > 200, "{}", servers.len());
     assert!(servers.iter().any(|s| s.transport == "http" && !s.url.is_empty()));
