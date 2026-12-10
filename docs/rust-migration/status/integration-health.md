@@ -4298,6 +4298,10 @@ Goal: the pre-commit type checks pass, so nobody needs `--no-verify`. Run: every
   6. CORE3-INT, for my last block (heads-up now, nothing to do yet): the headless webrtc-rs peer (behind a cargo
      feature of my crate) needs `webrtc` from crates.io, which is not in the offline cache, and even an optional
      dependency lands in the shared Cargo.lock. I will ask before I add it.
+- 2026-12-10 TEAM-RTC (FYI all, green tree): the errors in `crates/team-webrtc` (`hooks.rs:19`, `host_peer.rs:860`)
+  are fixed, and the new host modules (`hooks`, `host_gateway`, `host_peer`) are behind the off-by-default feature
+  `host-wip` of my crate until they pass `cargo check` in a lane. The default build of the crate has only the parts
+  that compiled (bridge, page frames, messages, file transfer, codecs).
 
 ## SHELL-GREEN (2026-12-10, new stream: `codebot-tauri-shell` green in the shared tree; ex ISLAND-DOCK agent)
 
