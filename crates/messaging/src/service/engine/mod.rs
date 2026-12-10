@@ -1234,6 +1234,19 @@ impl MessagingService {
         }
     }
 
+    /// The first step of `#deliverTelegram`: the connection's transport takes the delivery when there is one (a
+    /// queued delivery waits for it while the connection starts, as [`MessagingService::deliver`]). `None` when no
+    /// transport took it (the caller then checks whether the bot left the chat).
+    pub async fn deliver_to_transport(
+        &self,
+        record: &ConnectionRecord,
+        delivery: IngressDelivery,
+        queued: bool,
+    ) -> Option<IngressAnswer> {
+        let transport = self.transport_for(record, queued).await?;
+        Some(transport.deliver(delivery).await)
+    }
+
     /// `#transportFor`: the running transport, or (for a queued delivery while the connection starts) the one it
     /// gets within a minute.
     async fn transport_for(

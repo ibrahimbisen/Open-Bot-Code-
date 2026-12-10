@@ -9,6 +9,7 @@ use crate::store::{
     MessagingStore, Ping, PingInput, SenderKind, StoreError,
 };
 use crate::types::{ContextEntry, HistoryFilter, InboundFile, Platform};
+use codebot_db::endpoints::MainDb;
 use codebot_db::messaging;
 use codebot_db::store::CodeBotDb;
 use serde_json::{Value, json};
@@ -20,16 +21,42 @@ const RECENT_PAGE: usize = 200;
 
 /// One database connection shared by both stores (a SQLite connection is used by one thread at a time).
 #[derive(Clone)]
-pub struct SharedDb(Arc<Mutex<CodeBotDb>>);
+pub struct SharedDb(Connection);
+
+#[derive(Clone)]
+enum Connection {
+    /// A connection of the stores' own.
+    Own(Arc<Mutex<CodeBotDb>>),
+    /// The app's one connection (`codebot.db` of the core, `MainDb`), opened at the first call.
+    Main(Arc<MainDb>),
+}
 
 impl SharedDb {
     pub fn new(db: CodeBotDb) -> Self {
-        Self(Arc::new(Mutex::new(db)))
+        Self(Connection::Own(Arc::new(Mutex::new(db))))
+    }
+
+    /// The stores over the app's main database (the app without TypeScript, `codebot-messaging-app`). It opens the
+    /// file in the app data folder at the first call (`db:init`), if it is not open yet.
+    pub fn over_main(db: Arc<MainDb>) -> Self {
+        Self(Connection::Main(db))
     }
 
     fn call(&self, op: &str, input: &Value) -> Result<Value, StoreError> {
-        let db = self.0.lock().unwrap();
-        messaging::call(&db, op, input).map_err(|e| StoreError::Failed(e.to_string()))
+        match &self.0 {
+            Connection::Own(db) => {
+                let db = db.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                messaging::call(&db, op, input).map_err(|e| StoreError::Failed(e.to_string()))
+            }
+            Connection::Main(main) => {
+                if main.with_db(|_| ()).is_none() {
+                    main.call("db:init", &Value::Null)
+                        .map_err(|e| StoreError::Failed(e.message.clone()))?;
+                }
+                main.with_db(|db| messaging::call(db, op, input).map_err(|e| StoreError::Failed(e.to_string())))
+                    .unwrap_or_else(|| Err(StoreError::Failed("The database is not open.".to_string())))
+            }
+        }
     }
 
     /// One catalogue statement: rows for `all`, a row or null for `get`, the change count for `run`.
