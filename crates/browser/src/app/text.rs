@@ -12,6 +12,8 @@ use std::sync::OnceLock;
 pub const SOURCE_TEXTS: &[(&str, &str)] = &[
     ("error.advanced.browserOff", "The browser is off. The user can turn it on in Settings > General > Browser."),
     ("error.backend.browserUrlRequired", "A browser URL is required."),
+    ("error.backend.browserProfileMissing", "The browser profile of this agent no longer exists. Choose another profile in the agent settings."),
+    ("error.backend.browserSessionInUse", "A tab still uses this browser session. Try again."),
     ("error.backend.browserUrlTooLong", "The browser URL is too long."),
     ("error.backend.browserUrlProtocol", "Only HTTP(S) browser URLs are allowed."),
     ("error.backend.browserTabLimit", "The browser can have up to {limit} open tabs."),

@@ -215,6 +215,13 @@ pub async fn import(b: &Browser, user_data: PathBuf, partition: String, profile:
     Ok(counts)
 }
 
+/// The marker of a profile whose data the person cleared (`clearTabSession`): the Electron cookies of its partition are
+/// not imported into it again.
+pub fn mark_cleared(profile: &Path) -> Res<()> {
+    std::fs::create_dir_all(profile)?;
+    write_marker(profile, &Counts::default())
+}
+
 /// Written atomically (temporary file, then rename): a crash leaves either no marker or a whole one.
 fn write_marker(profile: &Path, counts: &Counts) -> Res<()> {
     let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());

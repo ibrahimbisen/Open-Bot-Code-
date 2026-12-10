@@ -5,6 +5,7 @@
 <select id=blank aria-label="Blank"><option value=x>Xray</option><option value=""></option></select>
 <div id=slot><select id=swap aria-label="Swap" onchange="swap(this)"><option value=1>One</option><option value=2>Two</option><option value=3>Three</option></select></div>
 <select id=multi aria-label="Multi" multiple size=4 onchange="window.__log.push('multi:' + [...this.selectedOptions].map(o => o.value).join(','))"><option value=r>Red</option><option value=g>Green</option><option value=b>Blue</option><option value=y>Yellow</option></select>
+<select id=focus aria-label="Focus" onfocus="window.__log.push('focused')"><option value=1>One</option><option value=2>Two</option></select>
 <select id=dup aria-label="Dup"><option value=1>Same</option><option value=2>Same</option></select>
 <script>
 let swapped = false;

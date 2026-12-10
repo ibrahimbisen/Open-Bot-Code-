@@ -105,6 +105,14 @@ struct Control {
     running: std::collections::HashSet<String>,
 }
 
+/// The address of a `proxyConnection` launch option (the `profileProxy` of a profile, its password opened).
+fn proxy_connection_address(c: &Value) -> Option<profiles::ProxyAddress> {
+    let text = |name: &str| c[name].as_str().filter(|v| !v.is_empty()).map(String::from);
+    let port = c["port"].as_u64().filter(|p| (1..=65_535).contains(p))? as u32;
+    let host = text("host")?;
+    Some(profiles::ProxyAddress { scheme: profiles::ProxyScheme::parse(c["scheme"].as_str()?)?, host, port, username: text("username"), password: text("password") })
+}
+
 /// The session of `launch` (`session: {kind: "profile", profileId} | {kind: "agent", key}`), if any.
 fn session_of(p: &Value) -> Option<TabSession> {
     let kind = p["session"]["kind"].as_str()?;
@@ -456,10 +464,15 @@ impl Host {
             (exe, _) => exe,
         };
         let profile = self.profile_of(&p)?;
-        // Proxy: a ready `--proxy-server` value, or a stored address text (`proxyAddress`).
+        // Proxy: a ready `--proxy-server` value, a stored address text (`proxyAddress`), or a profile's proxy
+        // (`proxyConnection`: `{scheme, host, port, username, password}`, the tab sessions of the app).
         let (mut proxy, mut proxy_sign_in) = (p["proxy"].as_str().map(String::from), None);
-        if let Some(text) = p["proxyAddress"].as_str() {
-            let address = profiles::parse_proxy_address(text).ok_or("The proxy address is not valid.")?;
+        let address = match (p["proxyAddress"].as_str(), p.get("proxyConnection").filter(|c| c.is_object())) {
+            (Some(text), _) => Some(profiles::parse_proxy_address(text).ok_or("The proxy address is not valid.")?),
+            (None, Some(c)) => Some(proxy_connection_address(c).ok_or("The proxy address is not valid.")?),
+            (None, None) => None,
+        };
+        if let Some(address) = address {
             match profiles::proxy_plan(&ProxyConnection::Address { proxy_id: String::new(), address: address.clone() }) {
                 ProxyPlan::Direct { rules, sign_in } => (proxy, proxy_sign_in) = (Some(rules), sign_in),
                 ProxyPlan::NeedsRelay => {

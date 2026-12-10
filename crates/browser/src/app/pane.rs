@@ -5,7 +5,8 @@
 //! -> host `viewport` with the display scale factor and a screencast box that matches. One host call at a time.
 use super::inputs::{LiveViewDrop, MAX_DROPPED_FILES, VIEW_MAX_CLIPBOARD_TEXT, ViewInput};
 use super::text::{AppError, AppResult, random_uuid};
-use crate::host::{Host, PaneFrame};
+use super::sessions::Hosts;
+use crate::host::PaneFrame;
 use crate::screencast::Frame;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -148,7 +149,7 @@ struct PaneState {
 
 pub struct Pane {
     me: Weak<Pane>,
-    host: Arc<Host>,
+    hosts: Arc<Hosts>,
     hooks: Arc<dyn PaneHooks>,
     state: Mutex<PaneState>,
     chain: tokio::sync::Mutex<()>,
@@ -209,12 +210,12 @@ fn same_geometry(a: Option<Geometry>, b: Option<Geometry>) -> bool {
 }
 
 impl Pane {
-    pub fn new(host: Arc<Host>, hooks: Arc<dyn PaneHooks>) -> Arc<Pane> {
-        Arc::new_cyclic(|me| Pane { me: me.clone(), host, hooks, state: Mutex::default(), chain: tokio::sync::Mutex::new(()) })
+    pub(crate) fn new(hosts: Arc<Hosts>, hooks: Arc<dyn PaneHooks>) -> Arc<Pane> {
+        Arc::new_cyclic(|me| Pane { me: me.clone(), hosts, hooks, state: Mutex::default(), chain: tokio::sync::Mutex::new(()) })
     }
 
     async fn call(&self, method: &str, params: Value) -> AppResult<Value> {
-        self.host.handle(method, params).await.map_err(AppError::from)
+        self.hosts.handle(method, params).await.map_err(AppError::from)
     }
 
     /// The pane is wanted by a window (it may not run yet).

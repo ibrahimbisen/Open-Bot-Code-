@@ -57,6 +57,10 @@ async fn select_uses_keys_and_clicks_like_ts() {
     assert_eq!(tab.eval("document.getElementById('swapped')?.value ?? null").await.unwrap(), json!("3"));
     assert_eq!(tab.eval("window.__log.filter(e => e.startsWith('swap:')).join(' ')").await.unwrap(), json!("swap:3"));
 
+    // The page gets the focus events of a focus (as in TS: focus emulation, the tab's page counts as focused).
+    assert_eq!(tab.select_target(&css("#focus"), &values(&["2"])).await.unwrap(), values(&["2"]));
+    assert_eq!(tab.eval("window.__log.includes('focused')").await.unwrap(), json!(true));
+
     // Multi-select: a click on each option, the next ones with the platform's additive modifier.
     assert_eq!(tab.select_target(&css("#multi"), &values(&["b", "Red"])).await.unwrap(), values(&["r", "b"]));
     let log = tab.eval("window.__log.filter(e => e.startsWith('multi:')).join(' ')").await.unwrap();
