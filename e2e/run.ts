@@ -30,7 +30,7 @@ const { values } = parseArgs({
     "tauri-only": { type: "boolean", default: false },
     "tauri-mode": { type: "string" },
     "tauri-scenarios": { type: "string" },
-    "tauri-baseline": { type: "string", default: "all" },
+    "tauri-baseline": { type: "string", default: "off" },
   },
 });
 
@@ -82,7 +82,7 @@ if (values["tauri-only"]) {
       runId,
       electron: await ensureElectron(),
       profiles: [tauriBaseline],
-      buildRust: values["build-rust"] && !values["no-build-rust"],
+      buildRust: tauriBaseline !== "off" && values["build-rust"] && !values["no-build-rust"],
       buildApp: !values["no-build-app"],
     };
     writeFileSync(planPath(runDir), `${JSON.stringify(plan, null, 2)}\n`);

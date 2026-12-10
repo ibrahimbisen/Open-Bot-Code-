@@ -78,4 +78,10 @@ void (async () => {
 
   await w.write("shots.json", shots);
   await w.done(0);
-})();
+})().catch(async (error) => {
+  const w = window.__walk;
+  await w.step("walk-start", async () => {
+    throw error;
+  });
+  await w.done(1);
+});

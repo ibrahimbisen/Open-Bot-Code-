@@ -6,13 +6,12 @@
   const record = (kind, text) => {
     window.__runnerErrors.push({ kind, text: String(text).slice(0, 2000), at: performance.now() });
   };
-  window.addEventListener("error", (event) => record("error", event.error?.stack || event.message));
-  window.addEventListener("unhandledrejection", (event) =>
-    record("unhandledrejection", event.reason?.stack || event.reason),
-  );
+  const describe = (value) => (value instanceof Error ? `${value.message}\n${value.stack ?? ""}` : String(value));
+  window.addEventListener("error", (event) => record("error", event.error ? describe(event.error) : event.message));
+  window.addEventListener("unhandledrejection", (event) => record("unhandledrejection", describe(event.reason)));
   const consoleError = console.error.bind(console);
   console.error = (...args) => {
-    record("console.error", args.map((arg) => arg?.stack || arg).join(" "));
+    record("console.error", args.map((arg) => describe(arg)).join(" "));
     consoleError(...args);
   };
   const post = async (body) => {

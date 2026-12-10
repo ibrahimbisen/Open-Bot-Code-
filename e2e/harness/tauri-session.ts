@@ -8,7 +8,7 @@ import { startEgressProxy } from "../mocks/egress-proxy";
 import { startTelegramMock } from "../mocks/telegram";
 import { startWebMock } from "../mocks/web";
 import { SCENARIOS } from "../scenarios/index";
-import { makeFolders, writeCodexLauncher, writeProviderFakes } from "./environment";
+import { chromeRoot, makeFolders, writeCodexLauncher, writeProviderFakes } from "./environment";
 import type { FlagProfile } from "./flags";
 import { REPO } from "./paths";
 import { descendants, executableName, type ProcessInfo, processTable, stillRunning } from "./processes";
@@ -182,6 +182,9 @@ const env: NodeJS.ProcessEnv = {
   HTTPS_PROXY: egress.origin,
   ALL_PROXY: egress.origin,
   NO_PROXY: "127.0.0.1,localhost,::1",
+  ...(chromeRoot() ? { CODEBOT_CHROME_ROOT: chromeRoot() ?? "" } : {}),
+  CODEBOT_CHROME_DOWNLOAD: "0",
+  CODEBOT_BROWSER_SYSTEM: "0",
   RUST_BACKTRACE: "1",
 };
 

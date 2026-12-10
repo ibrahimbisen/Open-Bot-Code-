@@ -228,6 +228,87 @@ void (async () => {
     }
   });
 
+  await check("check-sidebar-row-drag", async () => {
+    await home();
+    const rows = () => w.all(".sidebar-agent-item[data-chat-id]").filter(w.visible);
+    const order = () => rows().map((row) => row.dataset.chatId);
+    const rowOf = (id) => rows().find((row) => row.dataset.chatId === id);
+    const before = order();
+    if (before.length < 2) throw new Error(`the sidebar has ${before.length} chat rows`);
+    const moved = before[0];
+    const last = before.at(-1);
+    if (rowOf(moved).getAttribute("draggable") !== "true")
+      throw new Error(`the first chat row is not draggable: ${rowOf(moved).getAttribute("draggable")}`);
+    const middle = (element, share) => {
+      const box = element.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height * share };
+    };
+    const drag = async (targetId, share, name) => {
+      const data = new DataTransfer();
+      const fire = (element, type, point) =>
+        element.dispatchEvent(
+          new DragEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            clientX: point.x,
+            clientY: point.y,
+            dataTransfer: data,
+            view: window,
+          }),
+        );
+      const under = (point) => document.elementFromPoint(point.x, point.y) ?? document.body;
+      const source = rowOf(moved);
+      const start = middle(source, 0.5);
+      fire(source, "dragstart", start);
+      if (data.getData("text/plain") !== `codebot-chat:${moved}`)
+        throw new Error(`the row's drag carries ${JSON.stringify(data.getData("text/plain"))}`);
+      fire(under(start), "dragover", start);
+      await w.settle(450);
+      if (!source.classList.contains("sidebar-agent-item-dragging"))
+        throw new Error("the dragged row is not marked as dragging");
+      let end = middle(rowOf(targetId), share);
+      let accepted = false;
+      for (let index = 1; index <= 6; index += 1) {
+        const point = { x: start.x, y: start.y + ((end.y - start.y) * index) / 6 };
+        accepted = !fire(under(point), "dragover", point);
+        await w.frame();
+      }
+      await w.settle(350);
+      end = middle(rowOf(targetId), share);
+      accepted = !fire(under(end), "dragover", end);
+      await w.settle(250);
+      if (!accepted) throw new Error("the sidebar did not accept the dragover");
+      if (name) await w.shot(name, { wait: 200 });
+      fire(under(end), "drop", end);
+      fire(source, "dragend", end);
+      await w.settle(450);
+    };
+    const api = window.codebot.agent;
+    const original = api.mutateSidebarLayout;
+    const calls = [];
+    api.mutateSidebarLayout = (action) => {
+      calls.push(action);
+      return original(action);
+    };
+    try {
+      await drag(last, 0.9, "sidebar-row-drag");
+    } finally {
+      api.mutateSidebarLayout = original;
+    }
+    const call = calls[0];
+    if (calls.length !== 1 || call.type !== "move-agent" || call.agentId !== moved || call.beforeAgentId !== null)
+      throw new Error(`the drop changed the layout with ${JSON.stringify(calls)}`);
+    const name = agents.find((agent) => agent.id === moved)?.name;
+    await w.waitFor(
+      () => w.all("[role=status], [aria-live]").some((element) => element.textContent.includes(`Moved ${name} in`)),
+      4_000,
+      `the move announced for ${name}`,
+    );
+    if (w.all(".sidebar-agent-item-dragging, .sidebar-drag-shifting, .sidebar-agent-drag-preview").length > 0)
+      throw new Error("drag marks stayed on the rows after the drop");
+  });
+
   const shellDrag = async (args) => {
     try {
       return { answer: await window.__TAURI__.core.invoke("shell_test_drag", args) };
@@ -568,6 +649,13 @@ void (async () => {
           const tab = (await settingsTabs()).find((element) => w.label(element) === label);
           if (!tab) throw new Error(`settings tab ${label} is gone`);
           await w.click(tab, { wait: 700 });
+          if (label === "Velm") {
+            try {
+              await w.waitFor(() => !w.find(".velm-settings-state"), 30_000, "the Velm settings");
+            } catch {
+              throw new Error(`the Velm settings did not load: ${w.find(".velm-settings-state")?.textContent}`);
+            }
+          }
         },
         { home: false },
       );
@@ -863,9 +951,9 @@ void (async () => {
 
   if (wanted("velm")) {
     await home();
-    if (!w.find("button", "Velm")) await skipAll(["page-velm"], "no Velm tab in this host (CODEBOT_VELM and velmd)");
+    if (!w.find("button", "Velm")) await skipAll(["velm-page"], "no Velm tab in this host (CODEBOT_VELM and velmd)");
     else
-      await screen("page-velm", async () => {
+      await screen("velm-page", async () => {
         await w.click(await needButton("Velm"), { wait: 900 });
         const frame = await w.waitFor(() => w.find("iframe.velm-frame"), 15_000, "Velm frame");
         await w.waitFor(
@@ -916,4 +1004,10 @@ void (async () => {
 
   await w.write("shots.json", shots);
   await w.done(0);
-})();
+})().catch(async (error) => {
+  const w = window.__walk;
+  await w.step("walk-start", async () => {
+    throw error;
+  });
+  await w.done(1);
+});

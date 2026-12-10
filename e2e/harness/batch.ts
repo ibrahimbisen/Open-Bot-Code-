@@ -20,7 +20,7 @@ const { values } = parseArgs({
     tauri: { type: "boolean", default: false },
     "tauri-mode": { type: "string" },
     "tauri-scenarios": { type: "string" },
-    "tauri-baseline": { type: "string", default: "all" },
+    "tauri-baseline": { type: "string", default: "off" },
   },
 });
 
