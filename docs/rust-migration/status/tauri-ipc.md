@@ -287,12 +287,12 @@ Totals: 1003 channels of `IPC_ENDPOINTS` (931 requests, 72 events; 513 are scope
 
 | Status | Channels |
 | --- | --- |
-| TAURI | 957 |
+| TAURI | 959 |
 | TAURI-FLAG | 0 |
-| PORT | 44 |
+| PORT | 42 |
 | SHELL-FEAT | 2 |
 
-Coverage: 957 of 1001 channels in scope (95.6%) are TAURI. With TAURI-FLAG: 957 (95.6%).
+Coverage: 959 of 1001 channels in scope (95.8%) are TAURI. With TAURI-FLAG: 959 (95.8%).
 
 Local server only: 75 of the TAURI rows are scoped requests of the core that no group routes to another server (no `GROUP.remote`), so the shell refuses every other server. 0 of them are RP-013 rows: Electron sends them to the other server (column "Local only", and "(local server only; RP-013)" in the list below).
 
@@ -308,7 +308,7 @@ Local server only: 75 of the TAURI rows are scoped requests of the core that no 
 | `dynamicIsland` | ISLAND-DOCK | 11 | 4 | 0 | `main/ipc/dynamic-island-handlers.ts` | shell `overlays/` + runtime | parts | 15 | 0 | 0 | 0 |  | agent actions through the core's `agent:*` methods (`overlays/agents.rs`) |
 | `browserDock` | ISLAND-DOCK | 4 | 3 | 0 | `main/ipc/browser-dock-handlers.ts` | shell `overlays/` + browser | all | 7 | 0 | 0 | 0 |  | inline dock in the page; no overlay view (the Rust browser is a pane) |
 | `agentDock` | ISLAND-DOCK | 9 | 4 | 0 | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` + runtime | parts | 13 | 0 | 0 | 0 |  | agent actions through the core's `agent:*` methods (`overlays/agents.rs`) |
-| `hiddenReload` | WS | 1 | 1 | 0 | `main/ipc/hidden-reload-handlers.ts` | shell (`ws_groups/`) | parts | 0 | 0 | 2 | 0 |  | `memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` (Tauri: `shell:process-memory`) |
+| `hiddenReload` | WS | 1 | 1 | 0 | `main/ipc/hidden-reload-handlers.ts` | shell (`ws_groups/`) | parts | 2 | 0 | 0 | 0 |  | `memoryMb` in the preload uses Electron's `process.getProcessMemoryInfo` (Tauri: `shell:process-memory`) |
 | `computerUse` | WS | 6 | 1 | 0 | `main/ipc/computer-use-handlers.ts` | remote + os | parts | 1 | 0 | 6 | 0 |  | cua supervision is Rust (`CODEBOT_RUST_REMOTE`, off by decision); the permission panes are OS links |
 | `macAutomation` | WS | 1 | 0 | 0 | `main/ipc/mac-automation-handlers.ts` | os | all | 1 | 0 | 0 | 0 |  | Apple Events permission request |
 | `backgroundProcesses` | RT-WIRE3 | 2 | 0 | 2 | `main/ipc/background-process-handlers.ts` | runtime | none | 2 | 0 | 0 | 0 | 2 | `background-processes.ts` |
@@ -376,7 +376,7 @@ Local server only: 75 of the TAURI rows are scoped requests of the core that no 
 
 | Channel | Kind | Electron | Status | Note |
 | --- | --- | --- | --- | --- |
-| `shell:process-memory` | invoke | none: the preload calls `process.getProcessMemoryInfo()` | PORT | `memoryMb` of the calling page for the shim (WS, `ws_groups/`) |
+| `shell:process-memory` | invoke | none: the preload calls `process.getProcessMemoryInfo()` | TAURI | `memoryMb` of the calling page for the shim (WS, `ws_groups/`) |
 | `codebot-live-page:seed` | sendSync | `main/live-pages/live-page-host.ts` | PORT | live page preload (`src/preload/live-page.ts`) |
 | `codebot-live-page:link` | sendSync | `main/live-pages/live-page-host.ts` | PORT | live page preload |
 | `codebot-live-page:message` | send | `main/live-pages/live-page-host.ts` | PORT | live page preload |
@@ -540,8 +540,8 @@ Shell-only channels (the shell page calls them; Electron has no such channel):
 | `agent-dock:list-displays` | request | `agentDock.listDisplays` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
 | `agent-dock:drag` | request | `agentDock.drag` |  | `main/ipc/agent-dock-handlers.ts` | shell `overlays/` | TAURI |
 | `agent-dock:moved` | event | `agentDock.moved` |  | `main/agent-dock-window.ts` | shell `overlays/` event | TAURI |
-| `hidden-reload:request` | event | `hiddenReload.request` |  | `main/main-window-hidden-reload.ts` | - (target: shell (`ws_groups/`)) | PORT |
-| `hidden-reload:answer` | request | `hiddenReload.answer` |  | `main/ipc/hidden-reload-handlers.ts` | - (target: shell (`ws_groups/`)) | PORT |
+| `hidden-reload:request` | event | `hiddenReload.request` |  | `main/main-window-hidden-reload.ts` | shell event | TAURI |
+| `hidden-reload:answer` | request | `hiddenReload.answer` |  | `main/ipc/hidden-reload-handlers.ts` | shell `ws_groups/` | TAURI |
 | `computer-use:get-state` | request | `computerUse.getState` |  | `main/ipc/computer-use-handlers.ts` | core `channels/computer_use.rs` | TAURI |
 | `computer-use:open-permission-pane` | request | `computerUse.openPermissionPane` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |
 | `computer-use:close-permission-help` | request | `computerUse.closePermissionHelp` |  | `main/ipc/computer-use-handlers.ts` | - (target: remote + os) | PORT |

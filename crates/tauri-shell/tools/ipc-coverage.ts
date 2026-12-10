@@ -561,8 +561,29 @@ for (const channel of stringsOfConst("crates/tauri-shell/src/features/mod.rs", "
   tauriRequests.set(channel, "shell `features/`");
 // WS's shell groups (the hidden reload, `shell:process-memory`), once the folder is in main.rs's module tree.
 const WS_GROUPS = "crates/tauri-shell/src/ws_groups/mod.rs";
-if (shellSources.some((source) => source.path === WS_GROUPS))
-  for (const channel of stringsOfConst(WS_GROUPS, "CHANNELS")) tauriRequests.set(channel, "shell `ws_groups/`");
+// The list names its channels as constants (`hidden_reload::ANSWER_CHANNEL`): `const NAME: &str = "..."` of the
+// shell's own files or of the window-free crate (`crates/workspace-app/src/hidden_reload.rs`).
+const wsConstText = [
+  ...shellSources.filter((source) => source.path.includes("/ws_groups/")).map((source) => source.text),
+  read("crates/workspace-app/src/hidden_reload.rs"),
+].join("\n");
+const wsString = (name: string): string | null =>
+  new RegExp(`const ${name}:\\s*&(?:'static\\s+)?str\\s*=\\s*"([^"]+)"`).exec(wsConstText)?.[1] ?? null;
+const wsRequestEvents = new Set<string>();
+if (shellSources.some((source) => source.path === WS_GROUPS)) {
+  const list = read(WS_GROUPS).match(/const CHANNELS:[^=]*=\s*&\[([^\]]*)\]/)?.[1] ?? "";
+  for (const item of list
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)) {
+    const channel = item.startsWith('"') ? item.slice(1, -1) : wsString(item.split("::").pop() ?? "");
+    if (channel) tauriRequests.set(channel, "shell `ws_groups/`");
+    else warn(`${item} is not a string constant of ws_groups/ (the list CHANNELS)`);
+  }
+  // `hidden-reload:request` is sent by the shell's watch (`ws_groups/hidden_reload.rs`, `REQUEST_EVENT`).
+  const requestEvent = wsString("REQUEST_EVENT");
+  if (requestEvent && wsConstText.includes("REQUEST_EVENT")) wsRequestEvents.add(requestEvent);
+}
 for (const channel of stringsOfConst("crates/core/src/domain_endpoints.rs", "RENDERER_METHODS"))
   tauriRequests.set(channel, "core renderer method");
 const groupModules = channelGroups();
@@ -617,6 +638,7 @@ function localOnly(endpoint: Endpoint, tauri: string | null): { rp013: boolean }
 function tauriAnswer(endpoint: Endpoint): string | null {
   if (endpoint.kind === "request") return tauriRequests.get(endpoint.channel) ?? null;
   if (rendererEvents.has(endpoint.channel)) return "core event";
+  if (wsRequestEvents.has(endpoint.channel)) return "shell event";
   const emitters = shellSources.filter((source) => source.text.includes(`"${endpoint.channel}"`));
   if (emitters.length === 0) return null;
   return emitters.every((source) => source.path.includes("/overlays/")) ? "shell `overlays/` event" : "shell event";
