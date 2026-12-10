@@ -535,7 +535,9 @@ Done (committed):
   - file sizes are measured with the temp folder written as `<root>` (before, they depended on the length of the
     temp folder's path);
   - the spaced UUID form of a made-up agent name ("Agent 298e609d F96c ...") is normalized like a UUID.
-  Against the earlier recording, only those 20 lines changed.
+  Against the earlier recording, only those 20 lines changed (checked as parsed JSON). The pre-commit hook's
+  formatter rewrote the fixture and `record-store.ts` (layout only) before that commit, so after a new recording run
+  `biome format --write` on the fixture, or the diff covers the whole file.
 - Known deviation (marked in `tests/store.rs`): `userData/` has mode 755 in TS but not in Rust, because codebot-db
   `open_with` sets the user data folder to 0700 (TS keeps the mode of a folder that already exists). Request in
   integration-health.md, AGENT-STORE 03:55.
@@ -557,50 +559,58 @@ Done (committed):
   - `8c9c2b15e`: `<userData>/Partitions/codebot-browser-agent-<sha256(id)[..32]>` (`clear_agent_browser_session`,
     BROWSER-PORT's answer: the Tauri browser has no session per agent). A failure here is only logged.
   - Still seams: messaging lanes and channel contexts (MSG3), approval automation, step details, library folders.
+- `f745d4b99`: the provider process hooks of the delete call AGENT-PROV's runtime: `stopAgentProcess`
+  (`providers().stop_agent_process`, then on Windows the shared OpenCode process) and, after an `EBUSY`,
+  `releaseFolderHolders` (Windows: `release_folder_processes`, else `release_shared_process`), with
+  `#folderProviders` and `#sharedProcessesToRelease` (`drain::holds_session_settings`). `agent:list-installed-skills`
+  forwards to CATALOG's `skills().list_installed_for_chat_tags(agentId, true)` (no test: the answer is CATALOG's).
 - These commits used `--no-verify`, because the pre-commit hook fails on a file that is not AGENT-STORE's
   (`packages/ui/src/features/browser/BrowserLiveView.tsx`, the ui-foundation check). Biome passed on
   `tools/record-store.ts`.
-- The IPC coverage tool stops on `crates/core/src/channels/workflows.rs` (`codebot_workflow_app` is not a module
-  the file imports), so `tauri-ipc.md` and `table.rs` do not list the six new channels yet. Run
-  `bun crates/tauri-shell/tools/ipc-coverage.ts --write` when that file is fixed. `core/src/channels/agent.rs`
-  already lists the six channels.
+- IPC coverage: `table.rs` and `tauri-ipc.md` already list the six new channels as Tauri (through
+  `core/src/channels/agent.rs`). `agent:list-installed-skills` is not in that group list yet (RT-WIRE3, request
+  05:00). The coverage tool itself stops on `crates/core/src/channels/workflows.rs` (not AGENT-STORE's).
 
 Seams: they log at debug level and have no effect until the owner's part lands. The list is in
 integration-health.md, AGENT-STORE 03:55 and 04:23.
 
 Next steps, in order:
 1. RP-020: call the messaging delete and the channel context clear when MSG3 offers them.
-2. `agent:duplicate` (`DuplicationGate`; `store/duplicate.rs` has the store part; memories duplicate; the host has
-   no routines yet), then `heldFoldersReleased` / `#deleteReleasedFolders`.
-3. `agent:create` and the trait method `create_agent_profile`. It needs RT-WIRE3's `delivery::send_message` and
-   CATALOG's `prepareAgentWorkspace`; the rollback uses `removal::delete_agent_data`.
-4. `agent:withdraw-feedback` (`FeedbackWithdrawal`; needs the tool router's `AgentFeedback`) and
-   `agent:set-message-reaction` (needs `#sendUserMessage`, which RT-WIRE3's `delivery.rs` now has).
-5. `agent:list-installed-skills`, then `profile.rs` (AGENT-PROV).
-6. TS-recorded parity for removal, context and message deletion (a recorder over a real `AgentService`).
+These are unblocked and not done:
+2. `agent:set-message-reaction` (RT-WIRE3's `delivery::send_message` is in).
+3. `agent:duplicate` (`DuplicationGate`; `store/duplicate.rs` has the store part; memories duplicate; the host has
+   no routines yet), then `#folderHeld` (`providers().is_ready()`, `keeps_shared_process`), `heldFoldersReleased` and
+   `#deleteReleasedFolders`.
+4. `agent:create` and the trait method `create_agent_profile` (`delivery::send_message`; CATALOG's
+   `prepareAgentWorkspace` is not added yet: add it with a not-ready default); the rollback uses
+   `removal::delete_agent_data`.
+5. `profile.rs` (ProfileSave; then `profileSave.mayDrain`, a stand-in `true` in AGENT-ENGINES' `gates.rs`).
+6. `agent:withdraw-feedback` (`FeedbackWithdrawal`; it needs the tool router's `AgentFeedback`).
+7. TS-recorded parity for removal, context and message deletion (a recorder over a real `AgentService`).
 
 How to test:
 - `$OBC/tools/heavy.sh cargo test -p codebot-agent-host --offline --test store --test reads --test lifecycle`;
 - the lib tests: `--lib lifecycle reads::`;
 - the recorders, run from the repo root: `bun crates/agent-host/tools/record-store.ts` and
   `bun crates/agent-host/tools/record-reads.ts`.
-Last run (04:33): lifecycle 13/13; at 04:10: store 1/1 (21 scenarios), reads 1/1. Clippy (`--all-targets`) has no warning in
+Last run (05:10): store 1/1 (21 scenarios), reads 1/1, lifecycle 13/13. Clippy (`--all-targets`) has no warning in
 AGENT-STORE's files.
 
 Open problems (not AGENT-STORE's code). At 04:10, 3 lib tests of `codebot-agent-host` failed; the other 180 pass:
-- `engine_routes::tests::every_engine_port_has_an_answer_or_is_a_known_gap` (other streams' new ports that have no
-  answer yet);
+- `engine_routes::tests::every_engine_port_has_an_answer_or_is_a_known_gap` (64 drain, boot and threads ports with
+  no answer yet). Two of them are AGENT-STORE's: `duplication.mayDrain` and `profileSave.mayDrain`. AGENT-ENGINES'
+  uncommitted `engine_routes/gates.rs` answers both (`host.lifecycle().may_drain`, and a stand-in `true` until
+  `profile.rs`);
 - `ports::tests::an_answer_that_waits_runs_as_a_future...` (RT-WIRE3);
 - `service::tests::the_installed_host_answers_for_the_agent_service`. It expects `get_status` to be not ready, but
   AGENT-PROV's forward now answers. RT-WIRE3 or AGENT-PROV should update the check.
 
-Open requests (integration-health.md, AGENT-STORE entries of 2026-12-10 06:30, 03:55 and 04:23):
+Open requests (integration-health.md, AGENT-STORE entries of 2026-12-10 06:30, 03:55, 04:23 and 05:00):
 - SRV1: `set_agent_notification_level`.
-- CORE3: `set_agent_defaults_source`.
-- CATALOG: `prepareAgentWorkspace` and `listInstalledForChatTags`.
+- RT-WIRE3 (CORE3 handed it on): `set_agent_defaults_source`; list `agent:list-installed-skills` in `agent.rs`.
+- CATALOG: `prepareAgentWorkspace` (`listInstalledForChatTags` is served).
 - codebot-db: roster surrogates and the user data folder mode.
 - RT-WIRE3: `commandId` and `activityId` in `conversation.rs` `append_in`.
 - AGENT-ENGINES: `clear_agent_context` and `is_context_reset_busy`.
 - AGENT-TASKS: the deps stubs and the channel seams.
-- AGENT-PROV: the provider process seams.
 - MSG3: `deleteForAgent` and the channel contexts.
