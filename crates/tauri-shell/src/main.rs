@@ -12,8 +12,14 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, State};
 
+// The colour sampler for the page's eyedropper (macOS).
+mod color_pick;
 mod core;
 mod dialogs;
+// The kinds (file or folder) of the paths of a native drop.
+mod drops;
+// The app data folder and the first-run migration from the Electron app (off unless CODEBOT_TAURI_MIGRATE=1).
+mod migration;
 mod native;
 // Dynamic Island, agent dock and Picture in Picture windows (off unless CODEBOT_TAURI_OVERLAYS=1).
 mod overlays;
@@ -103,8 +109,8 @@ impl routes::Effects for ShellEffects<'_> {
     }
 }
 
-/// The app data folder: `CODEBOT_USER_DATA` when set (a copy or a test profile, as for the core), else the shell's
-/// own app data folder.
+/// The app data folder: `CODEBOT_USER_DATA` (set by the caller, or by `migration::choose_user_data` from
+/// `--user-data-dir` or the Electron folder; the core reads the same), else the shell's own app data folder.
 fn user_data_dir(app: &AppHandle) -> PathBuf {
     match std::env::var_os("CODEBOT_USER_DATA").filter(|v| !v.is_empty()) {
         Some(dir) => PathBuf::from(dir),
@@ -147,7 +153,73 @@ fn spike_report(kind: String, data: String) -> Result<Value, String> {
     Ok(json!({ "since_process_start_ms": since_start_ms }))
 }
 
+/// The start of the app after the first-run migration (`migration::before_start`): the core, the app state, deep
+/// links, the tray, the main window and the overlay windows.
+fn start(handle: &AppHandle) -> tauri::Result<()> {
+    let events = handle.clone();
+    // Only app events of the core reach the renderer (`core::renderer_events`); internal ones stay here. They
+    // go to the main and chat windows (`velm:` events to the main window only), never to an overlay window.
+    let core = Core::start(
+        core::services_config(),
+        core::renderer_events(move |channel, value| {
+            let _ = if velm::main_window_only(&channel) {
+                shell::emit_to_main_window(&events, &channel, value)
+            } else {
+                shell::emit_to_app_windows(&events, &channel, value)
+            };
+        }),
+    );
+    // Velm (off unless CODEBOT_VELM=1): the app's folders before the renderer can call `velm:*`.
+    let resources = handle.path().resource_dir().ok();
+    if let Err(error) = core.configure_velm(velm::configure(user_data_dir(handle), resources, cfg!(debug_assertions))) {
+        tracing::warn!(%error, "velm: the app's folders were refused; the host keeps its defaults");
+    }
+    handle.manage(core);
+    handle.manage(velm::ExitGate::default());
+    handle.manage(native::Native::new(handle));
+    handle.manage(Arc::new(routes::Routes::new(user_data_dir(handle), std::env::consts::OS)));
+    // macOS gets the scheme from the bundle (tauri.conf.json plugins.deep-link); Windows and Linux register it
+    // at run time. Debug runs register too so `codebot://` links reach `cargo run`.
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        use tauri_plugin_deep_link::DeepLinkExt;
+        let _ = handle.deep_link().register_all();
+    }
+    {
+        use tauri_plugin_deep_link::DeepLinkExt;
+        let links = handle.clone();
+        handle
+            .deep_link()
+            .on_open_url(move |event| shell::accept_deep_links(&links, event.urls().iter().map(ToString::to_string)));
+        if let Ok(Some(urls)) = handle.deep_link().get_current() {
+            shell::accept_deep_links(handle, urls.iter().map(ToString::to_string));
+        }
+    }
+    // Test mode (`CODEBOT_SHELL_TEST`, `shell::test_mode`): no tray icon, hidden windows (Dock icon: below).
+    shell::accept_deep_links(handle, std::env::args().skip(1));
+    if !shell::test_mode() {
+        shell::install_tray(handle)?;
+    }
+    shell::open_main_window(handle)?;
+    // The overlay windows (off unless CODEBOT_TAURI_OVERLAYS=1).
+    overlays::setup(handle, user_data_dir(handle));
+    // Test hook (debug measurements and screenshots): run a script file in the main window after a delay. In
+    // the test mode the main window runs it when its page has finished loading (`shell::open_main_window`).
+    if let Some(path) = std::env::var_os("SPIKE_EVAL_FILE").filter(|_| !shell::test_mode()) {
+        let target = handle.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(8));
+            if let Some(window) = target.get_webview_window(shell::MAIN_LABEL) {
+                shell::run_eval_file(&window, std::path::Path::new(&path));
+            }
+        });
+    }
+    Ok(())
+}
+
 fn main() {
+    // First, while the process has one thread: the data folder (it can go into the environment).
+    let chosen = migration::choose_user_data();
     let _ = STARTED.set(Instant::now());
     // Linux only, before GTK starts: XWayland for the windows above other apps (overlays).
     overlays::before_start(std::env::var_os("CODEBOT_USER_DATA").map(PathBuf::from));
@@ -162,79 +234,45 @@ fn main() {
     // starts a new process) hands its arguments to the running one, which shows the main window.
     builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
         shell::accept_deep_links(app, argv);
-        let _ = shell::open_main_window(app);
+        if shell::started(app) {
+            let _ = shell::open_main_window(app);
+        } else {
+            migration::present_progress(app);
+        }
     }));
     builder = builder.plugin(tauri_plugin_deep_link::init());
     builder = builder.plugin(tauri_plugin_dialog::init());
     builder = builder.plugin(tauri_plugin_opener::init());
+    // A dock window whose web content process ended reopens (Electron `render-process-gone`).
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.on_web_content_process_terminate(overlays::renderer_gone);
+    }
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut app = builder
-        .setup(|app| {
+        .on_window_event(drops::on_window_event)
+        .setup(move |app| {
             let handle = app.handle().clone();
-            let events = handle.clone();
-            // Only app events of the core reach the renderer (`core::renderer_events`); internal ones stay here. They
-            // go to the main and chat windows (`velm:` events to the main window only), never to an overlay window.
-            let core = Core::start(
-                core::services_config(),
-                core::renderer_events(move |channel, value| {
-                    let _ = if velm::main_window_only(&channel) {
-                        shell::emit_to_main_window(&events, &channel, value)
-                    } else {
-                        shell::emit_to_app_windows(&events, &channel, value)
-                    };
-                }),
-            );
-            // Velm (off unless CODEBOT_VELM=1): the app's folders before the renderer can call `velm:*`.
-            let resources = handle.path().resource_dir().ok();
-            if let Err(error) = core.configure_velm(velm::configure(user_data_dir(&handle), resources, cfg!(debug_assertions))) {
-                tracing::warn!(%error, "velm: the app's folders were refused; the host keeps its defaults");
-            }
-            app.manage(core);
-            app.manage(velm::ExitGate::default());
-            app.manage(native::Native::new(&handle));
-            app.manage(Arc::new(routes::Routes::new(user_data_dir(&handle), std::env::consts::OS)));
+            // Deep links that come while the first-run migration runs wait here for the renderer.
             app.manage(shell::DeepLinks::default());
-            // macOS gets the scheme from the bundle (tauri.conf.json plugins.deep-link); Windows and Linux register it
-            // at run time. Debug runs register too so `codebot://` links reach `cargo run`.
-            #[cfg(any(target_os = "linux", windows))]
-            {
-                use tauri_plugin_deep_link::DeepLinkExt;
-                let _ = app.deep_link().register_all();
+            app.manage(drops::LastDrops::default());
+            if let Some((dir, source)) = &chosen {
+                tracing::info!(?dir, ?source, "app data folder");
             }
-            {
-                use tauri_plugin_deep_link::DeepLinkExt;
-                let links = handle.clone();
-                app.deep_link().on_open_url(move |event| shell::accept_deep_links(&links, event.urls().iter().map(ToString::to_string)));
-                if let Ok(Some(urls)) = app.deep_link().get_current() {
-                    shell::accept_deep_links(&handle, urls.iter().map(ToString::to_string));
-                }
-            }
-            // Test mode (`CODEBOT_SHELL_TEST`, `shell::test_mode`): no tray icon, hidden windows (Dock icon: below).
-            shell::accept_deep_links(&handle, std::env::args().skip(1));
-            if !shell::test_mode() {
-                shell::install_tray(&handle)?;
-            }
-            shell::open_main_window(&handle)?;
-            // The overlay windows (off unless CODEBOT_TAURI_OVERLAYS=1).
-            overlays::setup(&handle, user_data_dir(&handle));
-            // Test hook (debug measurements and screenshots): run a script file in the main window after a delay. In
-            // the test mode the main window runs it when its page has finished loading (`shell::open_main_window`).
-            if let Some(path) = std::env::var_os("SPIKE_EVAL_FILE").filter(|_| !shell::test_mode()) {
-                let target = handle.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(8));
-                    if let Some(window) = target.get_webview_window(shell::MAIN_LABEL) {
-                        shell::run_eval_file(&window, std::path::Path::new(&path));
-                    }
-                });
-            }
+            // The first-run migration from the Electron app (off unless CODEBOT_TAURI_MIGRATE=1) runs before the core
+            // opens the data folder; `start` runs after it.
+            migration::before_start(&handle, user_data_dir(&handle), start)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             ipc_invoke,
             velm_save_file,
             spike_report,
-            test_render::shell_test_snapshot
+            test_render::shell_test_snapshot,
+            drops::shell_drop_path_kinds,
+            color_pick::shell_pick_color,
+            migration::migration_renderer_backdrop,
+            migration::migration_renderer_seeded
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Tauri shell");

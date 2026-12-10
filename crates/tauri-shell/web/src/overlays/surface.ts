@@ -4,6 +4,7 @@
 // views there) in one document, with the controls as the top 30 points.
 import { overlayGroups, useOverlayGroups } from "./groups";
 import { installPointerForward } from "./pointer-forward";
+import { installReclaim } from "./reclaim";
 
 const PIP_CONTROLS_HEIGHT = 30;
 
@@ -20,6 +21,8 @@ export async function startOverlaySurface(surface: string, root: HTMLElement): P
   if (groups) useOverlayGroups(api, groups);
   window.codebot = api;
   installPointerForward();
+  const tauri = window.__TAURI__;
+  installReclaim(tauri ? (cmd, args) => tauri.core.invoke(cmd, args) : undefined);
   if (surface === "browser-pip") {
     await mountPictureInPicture(root);
     return;

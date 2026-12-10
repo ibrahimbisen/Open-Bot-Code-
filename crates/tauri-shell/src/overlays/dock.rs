@@ -1,7 +1,7 @@
 //! The agent dock windows: one transparent window on the left or right edge of each target display, ported from
 //! `AgentDockWindowController` (src/main/agent-dock-window.ts). The main renderer publishes the presentation (seats,
 //! chats, placement); the dock windows show it and send actions back.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};
 
@@ -13,7 +13,7 @@ use super::geometry::{
     DOCK_SIZE_DEFAULT, Display, Edge, Extent, Rect, WindowKind, display_matching, dock_drag_offset, dock_window_bounds,
     dock_window_height, fitted_dock_bounds, primary, zoomed_rect,
 };
-use super::host::{Host, OpenSpec, Surface};
+use super::host::{Host, OpenSpec, RECLAIM_AFTER_MS, RECLAIM_QUERY, Surface, Timer};
 
 pub const LABEL_PREFIX: &str = "dock-";
 pub const CHANNEL_PRESENTATION: &str = "agent-dock:presentation";
@@ -51,6 +51,11 @@ pub struct Dock {
     reopens: Vec<u64>,
     next_window: u64,
     destroyed: bool,
+    /// Memory: hidden dock windows close after `reclaim_ms` when their pages hold nothing to keep (no chat, no text
+    /// typed and not sent, no recording); the next presentation opens a new one.
+    reclaim_ms: u64,
+    reclaim_generation: u64,
+    reclaim_asked: HashSet<String>,
 }
 
 impl Dock {
@@ -66,7 +71,53 @@ impl Dock {
             reopens: Vec::new(),
             next_window: 1,
             destroyed: false,
+            reclaim_ms: RECLAIM_AFTER_MS,
+            reclaim_generation: 0,
+            reclaim_asked: HashSet::new(),
         }
+    }
+
+    /// The wait before hidden windows close (tests and the screenshot run make it short).
+    pub fn set_reclaim_ms(&mut self, reclaim_ms: u64) {
+        self.reclaim_ms = reclaim_ms;
+    }
+
+    /// The reclaim timer: each hidden window that does not hold the open chat is asked whether its page holds
+    /// anything to keep ([`RECLAIM_QUERY`]); the answer comes to [`Dock::reclaim_answer`].
+    pub fn reclaim_due(&mut self, host: &dyn Host, generation: u64) {
+        if generation != self.reclaim_generation || self.presentation.is_some() || self.destroyed {
+            return;
+        }
+        self.live(host);
+        self.reclaim_asked.clear();
+        for entry in &self.windows {
+            if self.chat_owner.as_deref() == Some(entry.label.as_str()) {
+                continue;
+            }
+            self.reclaim_asked.insert(entry.label.clone());
+            host.eval(&entry.label, RECLAIM_QUERY);
+        }
+    }
+
+    /// The page's answer: a clean page of a still hidden dock closes; a page with something to keep is asked again
+    /// after the next wait.
+    pub fn reclaim_answer(&mut self, host: &dyn Host, label: &str, clean: bool) {
+        if !self.reclaim_asked.remove(label) || self.presentation.is_some() || self.destroyed {
+            return;
+        }
+        if self.chat_owner.as_deref() == Some(label) || !self.is_dock(label) {
+            return;
+        }
+        if clean {
+            self.close_window(host, label);
+        } else {
+            self.schedule_reclaim(host);
+        }
+    }
+
+    fn schedule_reclaim(&mut self, host: &dyn Host) {
+        self.reclaim_generation += 1;
+        host.schedule(self.reclaim_ms, Timer::DockReclaim { generation: self.reclaim_generation });
     }
 
     pub fn presentation(&self) -> Value {
@@ -400,8 +451,14 @@ impl Dock {
             for entry in &self.windows {
                 host.hide(&entry.label);
             }
+            if !self.windows.is_empty() {
+                self.schedule_reclaim(host);
+            }
             return;
         }
+        // Shown again: the hidden windows stop waiting to close.
+        self.reclaim_generation += 1;
+        self.reclaim_asked.clear();
         let displays = host.displays();
         let targets = self.target_displays(host);
         let target_ids: Vec<u64> = targets.iter().map(|display| display.id).collect();
@@ -767,6 +824,78 @@ mod tests {
             Some(&json!({ "type": "open-chat", "serverId": "local", "seat": null })),
             "a closed chat owner tells the main window"
         );
+    }
+
+    fn dock_reclaim(host: &FakeHost) -> Option<(u64, u64)> {
+        host.take_timers().into_iter().find_map(|(delay, timer)| match timer {
+            Timer::DockReclaim { generation } => Some((delay, generation)),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn the_dock_opens_only_when_it_is_shown() {
+        let host = host(Platform::Mac);
+        let mut dock = Dock::new(Some(WindowKind::Panel));
+        dock.publish(&host, None);
+        dock.reconcile(&host);
+        assert!(host.labels().is_empty(), "no presentation: no window");
+        assert_eq!(dock_reclaim(&host), None);
+        dock.publish(&host, Some(window_display()));
+        assert_eq!(host.labels(), vec!["dock-1"]);
+    }
+
+    #[test]
+    fn a_hidden_dock_closes_after_the_wait_when_its_page_holds_nothing() {
+        let host = host(Platform::Mac);
+        let mut dock = Dock::new(Some(WindowKind::Panel));
+        dock.set_reclaim_ms(5_000);
+        dock.publish(&host, Some(window_display()));
+        dock.on_loaded(&host, "dock-1");
+        host.take_timers();
+        dock.publish(&host, None);
+        assert!(!host.window("dock-1").visible, "hidden first, as in Electron");
+        let (delay, generation) = dock_reclaim(&host).unwrap();
+        assert_eq!(delay, 5_000);
+        dock.reclaim_due(&host, generation);
+        assert!(host.log.borrow().contains(&format!("eval dock-1 {RECLAIM_QUERY}")), "the page is asked first");
+        dock.reclaim_answer(&host, "dock-1", false);
+        assert_eq!(host.labels(), vec!["dock-1"], "text typed and not sent: the window stays");
+        let (_, generation) = dock_reclaim(&host).expect("asked again after the next wait");
+        dock.reclaim_due(&host, generation);
+        dock.reclaim_answer(&host, "dock-1", true);
+        assert!(host.labels().is_empty(), "nothing to keep: closed, its memory goes back");
+        assert!(host.sent_to("main", CHANNEL_ACTION).is_empty(), "no chat was open: the main window is not told");
+        dock.publish(&host, Some(window_display()));
+        assert_eq!(host.labels(), vec!["dock-2"], "shown again: a new window");
+        dock.on_loaded(&host, "dock-2");
+        assert_eq!(host.sent_to("dock-2", CHANNEL_PRESENTATION), vec![window_display().0]);
+        assert!(host.window("dock-2").visible);
+    }
+
+    #[test]
+    fn a_dock_shown_again_or_holding_the_chat_does_not_close() {
+        let host = host(Platform::Mac);
+        let mut dock = Dock::new(Some(WindowKind::Panel));
+        dock.publish(&host, Some(window_display()));
+        dock.publish(&host, None);
+        let (_, generation) = dock_reclaim(&host).unwrap();
+        dock.publish(&host, Some(window_display()));
+        dock.reclaim_due(&host, generation);
+        dock.reclaim_answer(&host, "dock-1", true);
+        assert_eq!(host.labels(), vec!["dock-1"], "shown again before the wait ended");
+        let open = super::super::contract::dock_action(
+            &json!({ "type": "open-chat", "serverId": "local", "seat": { "kind": "agent", "id": "a" } }),
+        )
+        .unwrap();
+        dock.route_action(&host, "dock-1", &open).unwrap();
+        dock.publish(&host, None);
+        let (_, generation) = dock_reclaim(&host).unwrap();
+        host.log.borrow_mut().clear();
+        dock.reclaim_due(&host, generation);
+        assert!(host.log.borrow().iter().all(|line| !line.starts_with("eval")), "the chat owner is not asked");
+        dock.reclaim_answer(&host, "dock-1", true);
+        assert_eq!(host.labels(), vec!["dock-1"], "it holds the open chat");
     }
 
     #[test]

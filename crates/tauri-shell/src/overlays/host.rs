@@ -52,7 +52,22 @@ pub enum Timer {
     Topmost,
     /// The display watch: displays added, removed or changed, and wake from sleep.
     DisplayWatch,
+    /// An island window that shows nothing has waited [`RECLAIM_AFTER_MS`]: it closes to give its memory back.
+    IslandReclaim { display: u64, generation: u64 },
+    /// A new island window gets the current presentation after the one it would have seen before (see
+    /// `Island::presentation_for`).
+    IslandCatchUp { display: u64 },
+    /// The hidden dock windows have waited [`RECLAIM_AFTER_MS`]: they close when their pages hold nothing to keep.
+    DockReclaim { generation: u64 },
 }
+
+/// How long a window that shows nothing stays before it closes to give its memory back (a WebKit page of the island
+/// or dock is about 50 MiB). The next time it is needed, a new window opens.
+pub const RECLAIM_AFTER_MS: u64 = 120_000;
+
+/// Asks an overlay page whether it holds something the user would lose (text typed and not sent, a voice
+/// recording); the page answers with `shell:overlays-reclaim` (`web/src/overlays/surface.ts`).
+pub const RECLAIM_QUERY: &str = "window.__codebotOverlayReclaim?.()";
 
 pub trait Host {
     fn platform(&self) -> Platform;

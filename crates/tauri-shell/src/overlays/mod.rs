@@ -83,6 +83,7 @@ pub const CHANNELS: &[&str] = &[
     "shell:overlays-context-menu",
     "shell:overlays-report",
     "shell:overlays-test-eval",
+    "shell:overlays-reclaim",
 ];
 
 /// Whether the overlay windows are on (`CODEBOT_TAURI_OVERLAYS`, off by default).
@@ -131,6 +132,8 @@ pub enum Event {
     MainMoved,
     MainClosed(String),
     MainLoaded,
+    /// The web content process of a window ended (macOS; Electron `render-process-gone`).
+    RendererGone(String),
     HideIsland,
     Timer(Timer),
 }
@@ -184,6 +187,12 @@ impl Controllers {
             Event::MainMoved => self.dock.on_main_moved(host),
             Event::MainClosed(label) => host.data.borrow_mut().forget(&label),
             Event::MainLoaded => self.dock.on_main_loaded(host),
+            Event::RendererGone(label) => {
+                let now_ms = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |since| u64::try_from(since.as_millis()).unwrap_or(u64::MAX));
+                self.dock.on_renderer_gone(host, &label, now_ms);
+            }
             Event::HideIsland => {
                 if let Err(error) = self.island.hide(host) {
                     tracing::warn!(%error, "The Dynamic Island did not turn off.");
@@ -202,6 +211,9 @@ impl Controllers {
             Timer::PointerPoll => host.poll_gate(),
             Timer::Topmost => host.keep_topmost(),
             Timer::DisplayWatch => self.watch_displays(host),
+            Timer::IslandReclaim { display, generation } => self.island.reclaim_due(host, display, generation),
+            Timer::IslandCatchUp { display } => self.island.catch_up_due(host, display),
+            Timer::DockReclaim { generation } => self.dock.reclaim_due(host, generation),
         }
     }
 
@@ -250,6 +262,22 @@ pub(crate) fn run_event(app: &AppHandle, event: Event) {
     }
 }
 
+/// The web content process of a web view ended (macOS): the dock closes that window and opens a new one, at most
+/// three times a minute (`render-process-gone` of `AgentDockWindowController`).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn renderer_gone(webview: &tauri::Webview) {
+    run_event(webview.app_handle(), Event::RendererGone(webview.label().to_owned()));
+}
+
+/// `CODEBOT_OVERLAYS_RECLAIM_MS`, only in the shell's test mode: a short wait before windows that show nothing close
+/// (the screenshot and memory run).
+fn reclaim_ms_for_test() -> Option<u64> {
+    if !crate::shell::test_mode() {
+        return None;
+    }
+    std::env::var("CODEBOT_OVERLAYS_RECLAIM_MS").ok()?.trim().parse().ok()
+}
+
 /// Starts the overlays when the flag is on: reads the island preference (the same file as the Electron app) and opens
 /// the islands. Called once from the shell's `setup`.
 pub fn setup(app: &AppHandle, user_data: PathBuf) {
@@ -266,6 +294,11 @@ pub fn setup(app: &AppHandle, user_data: PathBuf) {
     if let Err(error) = island.initialize() {
         tracing::error!(%error, "Unable to initialize Dynamic Island");
     }
+    let mut dock = Dock::new(kind);
+    if let Some(reclaim_ms) = reclaim_ms_for_test() {
+        island.set_reclaim_ms(reclaim_ms);
+        dock.set_reclaim_ms(reclaim_ms);
+    }
     let overlays = Arc::new(Overlays {
         app: app.clone(),
         kind,
@@ -273,7 +306,7 @@ pub fn setup(app: &AppHandle, user_data: PathBuf) {
         state: Mutex::new(State {
             controllers: Controllers {
                 island,
-                dock: Dock::new(kind),
+                dock,
                 pip: PictureInPicture::new(),
                 user_data,
                 display_signature: String::new(),
@@ -477,9 +510,9 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
         }
         "dynamic-island:get-presentation" => {
             overlays
-                .ask(move |controllers, _| {
+                .ask(move |controllers, host| {
                     if controllers.island.is_island(&sender) {
-                        Ok(controllers.island.presentation().clone())
+                        Ok(controllers.island.presentation_for(host, &sender))
                     } else {
                         Err(rejected_island(island_name))
                     }
@@ -641,7 +674,32 @@ pub async fn call(app: &AppHandle, sender: &str, channel: &str, args: &[Value]) 
             .map_err(|error| error.to_string())?;
             Ok(Value::Null)
         }
-        "shell:overlays-report" => overlays.ask(|_, host| host.report()).await,
+        // The state of the overlay windows for the test run (main window only).
+        "shell:overlays-report" => {
+            if !from_main {
+                return Err("The overlay report is only for the main window.".into());
+            }
+            overlays
+                .ask(|controllers, host| {
+                    let mut report = host.report();
+                    report["island"] = json!({
+                        "visible": controllers.island.visible(),
+                        "presentation": controllers.island.presentation(),
+                        "preference": controllers.island.preference().to_json(),
+                    });
+                    report["dock"] = json!({ "presentation": controllers.dock.presentation() });
+                    report
+                })
+                .await
+        }
+        // The answer of a dock page to `RECLAIM_QUERY`: whether it holds nothing to keep.
+        "shell:overlays-reclaim" => {
+            let clean = input.get("clean").and_then(Value::as_bool).unwrap_or(false);
+            overlays
+                .ask(move |controllers, host| controllers.dock.reclaim_answer(host, &sender, clean))
+                .await
+                .map(null)
+        }
         // Test mode only: runs a script in an overlay window (the screenshot run hovers the island with it).
         "shell:overlays-test-eval" => {
             if !crate::shell::test_mode() || !from_main {

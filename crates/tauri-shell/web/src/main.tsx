@@ -21,8 +21,10 @@ installDropPaths();
 
 const params = new URLSearchParams(location.search);
 const mode = params.get("mode") ?? "mock";
-const tauri = (window as unknown as { __TAURI__?: { core: { invoke: (c: string, a?: unknown) => Promise<unknown> } } }).__TAURI__;
-const report = (kind: string, data: unknown) => tauri?.core.invoke("spike_report", { kind, data: JSON.stringify(data) });
+const tauri = (window as unknown as { __TAURI__?: { core: { invoke: (c: string, a?: unknown) => Promise<unknown> } } })
+  .__TAURI__;
+const report = (kind: string, data: unknown) =>
+  tauri?.core.invoke("spike_report", { kind, data: JSON.stringify(data) });
 const root = document.getElementById("root") as HTMLElement;
 
 async function startMock(realExplorer = false) {
@@ -50,14 +52,15 @@ async function startMock(realExplorer = false) {
     return mock;
   };
   window.codebot = createMock().api;
-  const [{ installPointerFocusGuard }, { syncWindowZoom }, { startActionSounds }, { startRendererTiming }] = await Promise.all([
-    import("@codebot/ui/pointer-focus"),
-    import("../../../../src/renderer/src/window-zoom"),
-    import("../../../../src/renderer/src/action-sounds"),
-    import("../../../../src/renderer/src/renderer-timing"),
-    import("katex/contrib/copy-tex"),
-    import("../../../../src/renderer/src/selection-copy"),
-  ]);
+  const [{ installPointerFocusGuard }, { syncWindowZoom }, { startActionSounds }, { startRendererTiming }] =
+    await Promise.all([
+      import("@codebot/ui/pointer-focus"),
+      import("../../../../src/renderer/src/window-zoom"),
+      import("../../../../src/renderer/src/action-sounds"),
+      import("../../../../src/renderer/src/renderer-timing"),
+      import("katex/contrib/copy-tex"),
+      import("../../../../src/renderer/src/selection-copy"),
+    ]);
   installPointerFocusGuard();
   syncAppearance({ windowGlass: true });
   syncLogoColor();
@@ -67,7 +70,9 @@ async function startMock(realExplorer = false) {
   render(
     () => (
       <WindowBackdropBubbles>
-        <CodeBotPlayground dependencies={realExplorer || overlays ? { createMock, renderApp: () => <App /> } : undefined} />
+        <CodeBotPlayground
+          dependencies={realExplorer || overlays ? { createMock, renderApp: () => <App /> } : undefined}
+        />
       </WindowBackdropBubbles>
     ),
     root,
@@ -103,8 +108,11 @@ async function startBridge() {
     await new Promise((r) => setTimeout(r, 200));
     return events.length;
   });
-  const text = `window.codebot installed by real preload: ${groups.length} top-level members, ~${methodCount} methods.\n` +
-    Object.entries(results).map(([k, v]) => `${k} -> ${v}`).join("\n");
+  const text =
+    `window.codebot installed by real preload: ${groups.length} top-level members, ~${methodCount} methods.\n` +
+    Object.entries(results)
+      .map(([k, v]) => `${k} -> ${v}`)
+      .join("\n");
   root.innerHTML = `<pre style="color:#ddd;background:#111;padding:16px;font:13px ui-monospace">${text.replace(/</g, "&lt;")}</pre>`;
   await report("bridge", { groups: groups.length, methodCount, results });
 }
@@ -129,10 +137,17 @@ async function startCompat() {
   installManualPanel();
 }
 
-const starters = { mock: () => startMock(), explorer: () => startMock(true), bridge: startBridge, compat: startCompat } as const;
+const starters = {
+  mock: () => startMock(),
+  explorer: () => startMock(true),
+  bridge: startBridge,
+  compat: startCompat,
+} as const;
 // `?surface=` pages are overlay windows.
 const surface = params.get("surface");
-const start = isOverlaySurface(surface) ? () => startOverlaySurface(surface, root) : (starters[mode as keyof typeof starters] ?? startMock);
+const start = isOverlaySurface(surface)
+  ? () => startOverlaySurface(surface, root)
+  : (starters[mode as keyof typeof starters] ?? startMock);
 start().catch((e) => {
   root.innerHTML = `<pre style="color:#f88">${String(e?.stack ?? e)}</pre>`;
   void report("error", { message: String(e?.stack ?? e) });
@@ -141,7 +156,8 @@ start().catch((e) => {
 // Manual / gesture probes: clipboard needs a user gesture; drag-drop and IME need real OS input.
 function installManualPanel() {
   const panel = document.createElement("div");
-  panel.style.cssText = "position:fixed;right:12px;top:12px;width:360px;padding:12px;background:#1b1b22;color:#ddd;font:12px ui-monospace;border:1px solid #444;border-radius:8px";
+  panel.style.cssText =
+    "position:fixed;right:12px;top:12px;width:360px;padding:12px;background:#1b1b22;color:#ddd;font:12px ui-monospace;border:1px solid #444;border-radius:8px";
   panel.innerHTML = `<button id="clip" style="padding:6px 10px">Run clipboard probes (user gesture)</button>
     <div id="clipout" style="margin:6px 0;white-space:pre-wrap"></div>
     <div id="drop" style="height:70px;border:2px dashed #888;display:grid;place-items:center">drop files here</div>
@@ -168,11 +184,14 @@ function installManualPanel() {
     $("dropout").textContent = JSON.stringify(log);
     void report("dnd", log);
   });
-  tauri?.core && (tauri as unknown as { event: { listen: (n: string, cb: (e: { payload: unknown }) => void) => void } }).event.listen("tauri://drag-drop", (e) => {
-    log.push({ tauri: e.payload });
-    $("dropout").textContent = JSON.stringify(log);
-    void report("dnd", log);
-  });
+  tauri?.core &&
+    (
+      tauri as unknown as { event: { listen: (n: string, cb: (e: { payload: unknown }) => void) => void } }
+    ).event.listen("tauri://drag-drop", (e) => {
+      log.push({ tauri: e.payload });
+      $("dropout").textContent = JSON.stringify(log);
+      void report("dnd", log);
+    });
   const imeLog: string[] = [];
   const ime = $("ime") as HTMLInputElement;
   for (const t of ["compositionstart", "compositionupdate", "compositionend"])

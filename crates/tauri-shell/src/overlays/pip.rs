@@ -41,12 +41,14 @@ impl PictureInPicture {
         Self { label: None, next_window: 1, loaded: false, closing: false, controls_visible: false, hover_generation: 0 }
     }
 
+    #[cfg(test)]
     pub fn is_open(&self) -> bool {
         self.label.is_some()
     }
 
     /// The label of the open window. Every window gets a new label, so a new window never meets the old one while
     /// it is still being destroyed.
+    #[cfg(test)]
     pub fn label(&self) -> Option<&str> {
         self.label.as_deref()
     }

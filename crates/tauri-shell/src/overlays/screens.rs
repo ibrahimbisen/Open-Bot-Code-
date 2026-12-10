@@ -3,6 +3,8 @@
 //! Electron uses. Windows and Linux read the Tauri monitors, which are in device pixels: each display gets the logical
 //! origin of its device pixels at its own scale factor (as Electron on Windows does for side-by-side displays) and
 //! keeps its device origin, so a rectangle on a display converts back exactly ([`Display::to_physical`]).
+// Used by the Windows and Linux hosts; macOS reads AppKit screens (`macos.rs`). Tested on every platform.
+#![cfg_attr(target_os = "macos", allow(dead_code))]
 use super::geometry::{Display, Point, Rect, display_id_from_name, js_round};
 
 /// A monitor as Tauri reports it, in device pixels.

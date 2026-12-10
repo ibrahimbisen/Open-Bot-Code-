@@ -38,6 +38,8 @@ codebot-catalog = { path = "../catalog" }
 codebot-os = { path = "../os" }
 codebot-messaging = { path = "../messaging" }
 codebot-velm-host = { path = "../velm-host" }
+# The first-run migration from the Electron app (src/migration.rs; off unless CODEBOT_TAURI_MIGRATE=1).
+codebot-migrate = { path = "../migrate" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tracing = "0.1"

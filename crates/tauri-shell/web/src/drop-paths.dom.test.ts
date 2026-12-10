@@ -1,6 +1,6 @@
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the test reads the File objects that filesForPaths returns as plain Files and passes minimal fakes where the DOM types are expected.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dropPayload, droppedPaths, filesForPaths, installDropPaths } from "./drop-paths";
+import { dragPoint, dragPointScale, dropPayload, droppedPaths, filesForPaths, installDropPaths } from "./drop-paths";
 import { webUtils } from "./electron-shim";
 
 function installTauri(label: string | null) {
@@ -16,11 +16,31 @@ describe("dropped file paths in the Tauri shell", () => {
     Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
   });
 
-  it("takes only the drops of its own window: Tauri also gives a listener without a target the drops of others", () => {
+  it("takes only the drags of its own window: Tauri also gives a listener without a target the drags of others", () => {
     const listen = installTauri("chat-2");
     installDropPaths();
-    expect(listen).toHaveBeenCalledTimes(1);
-    expect(listen).toHaveBeenCalledWith("tauri://drag-drop", expect.any(Function), { target: "chat-2" });
+    const names = ["tauri://drag-enter", "tauri://drag-over", "tauri://drag-leave", "tauri://drag-drop"];
+    expect(listen).toHaveBeenCalledTimes(names.length);
+    for (const name of names) expect(listen).toHaveBeenCalledWith(name, expect.any(Function), { target: "chat-2" });
+  });
+
+  it("reads Tauri's drag-over position and ignores anything else", () => {
+    expect(dragPoint({ position: { x: 12, y: 30.5 } })).toEqual({ x: 12, y: 30.5 });
+    expect(dragPoint({ paths: null, position: { x: "1", y: Number.POSITIVE_INFINITY } })).toEqual({ x: 0, y: 0 });
+    for (const value of [null, "x", {}, { position: null }, { position: 3 }]) expect(dragPoint(value)).toBeNull();
+  });
+
+  it("reads drag positions as CSS pixels in WebKit and as device pixels in WebView2", () => {
+    const safari =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+    const gtk = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+    const webview2 =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0";
+    expect(dragPointScale(safari, 2)).toBe(1);
+    expect(dragPointScale(gtk, 2)).toBe(1);
+    expect(dragPointScale(webview2, 1.5)).toBe(1.5);
+    expect(dragPointScale(webview2, 0)).toBe(1);
+    expect(dragPointScale(webview2, Number.NaN)).toBe(1);
   });
 
   it("reads Tauri's drop payload and ignores anything else", () => {

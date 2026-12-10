@@ -70,6 +70,7 @@ pub struct Display {
 impl Display {
     /// A rectangle of this display's logical space in device pixels (Windows and Linux place windows this way, so a
     /// window on a display with another scale factor than the window's current one lands in the right place).
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub fn to_physical(&self, rect: Rect) -> Rect {
         let scale = if self.scale_factor > 0.0 { self.scale_factor } else { 1.0 };
         let x = self.physical_origin.0 + js_round(f64::from(rect.x - self.bounds.x) * scale) as i32;
@@ -326,6 +327,7 @@ pub fn pip_bounds(saved: Option<Bounds>, main_window: Bounds, work_areas: &[Boun
 
 /// A stable display id where the platform gives none that Electron would give (Windows and Linux monitors are
 /// known by name): FNV-1a of the name, kept within JavaScript's safe integers.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn display_id_from_name(name: &str) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in name.bytes() {

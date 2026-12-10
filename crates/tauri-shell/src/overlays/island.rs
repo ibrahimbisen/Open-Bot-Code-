@@ -11,11 +11,16 @@ use super::geometry::{
     Display, NotchSize, Rect, WindowKind, island_bounds, island_query, island_top, island_window_bounds,
     notch_size_for_display, primary,
 };
-use super::host::{Host, OpenSpec, Platform, Surface, Timer};
+use super::host::{Host, OpenSpec, Platform, RECLAIM_AFTER_MS, Surface, Timer};
 
 /// `DYNAMIC_ISLAND_PREFERENCE_FILE` (application-services.ts): the same file as the Electron app.
 pub const PREFERENCE_FILE: &str = "codebot-dynamic-island-preference-v1.json";
 pub const COLLAPSE_SETTLE_MS: u64 = 700;
+/// When a new island window first asks for the presentation, it gets the one it would have seen before; the
+/// current one follows this long after (and again after [`CATCH_UP_LATE_MS`]), so its page notices new attention
+/// and opens for it, as a window that was there all the time does.
+pub const CATCH_UP_MS: u64 = 150;
+pub const CATCH_UP_LATE_MS: u64 = 1500;
 pub const LABEL_PREFIX: &str = "island-";
 
 pub const CHANNEL_PRESENTATION: &str = "dynamic-island:presentation";
@@ -47,6 +52,15 @@ pub struct Island {
     shown: HashSet<String>,
     next_window: u64,
     destroyed: bool,
+    /// Memory: island windows open only while the island shows something, and close after showing nothing for
+    /// `reclaim_ms`. The page shows nothing when the presentation is idle and the idle island is off
+    /// (`visible()` in DynamicIslandSurface.tsx).
+    reclaim_ms: u64,
+    reclaims: HashMap<u64, u64>,
+    /// The presentation that the missing windows would have seen last (`None` while every window is there).
+    hidden_baseline: Option<Value>,
+    /// New windows that must first see the baseline (by display).
+    catch_up: HashMap<u64, Value>,
 }
 
 impl Island {
@@ -69,7 +83,21 @@ impl Island {
             shown: HashSet::new(),
             next_window: 1,
             destroyed: false,
+            reclaim_ms: RECLAIM_AFTER_MS,
+            reclaims: HashMap::new(),
+            hidden_baseline: None,
+            catch_up: HashMap::new(),
         }
+    }
+
+    /// The wait before a window that shows nothing closes (tests and the screenshot run make it short).
+    pub fn set_reclaim_ms(&mut self, reclaim_ms: u64) {
+        self.reclaim_ms = reclaim_ms;
+    }
+
+    /// Whether the island page shows anything: `presentation.mode !== "idle" || preference.idleVisible`.
+    pub fn visible(&self) -> bool {
+        self.presentation.get("mode").and_then(Value::as_str) != Some("idle") || self.preference.idle_visible
     }
 
     /// `initialize`: the stored preference (a missing or broken file gives the defaults; another read error is
@@ -166,10 +194,86 @@ impl Island {
         if self.presentation == presentation {
             return;
         }
+        let was_visible = self.visible();
         self.presentation = presentation;
         for label in self.windows.values() {
             host.send(label, CHANNEL_PRESENTATION, self.presentation.clone());
         }
+        let visible = self.visible();
+        if !visible && self.hidden_baseline.is_some() {
+            self.hidden_baseline = Some(self.presentation.clone());
+        }
+        if visible && self.hidden_baseline.is_some() {
+            // The island shows something again: the windows that were closed (or never opened) open now.
+            self.reconcile(host);
+        } else if visible != was_visible {
+            self.follow_visibility(host);
+        }
+    }
+
+    /// The presentation for `dynamic-island:get-presentation`: a new window first gets the one it would have seen
+    /// before, then the current one (`CATCH_UP_MS`).
+    pub fn presentation_for(&mut self, host: &dyn Host, label: &str) -> Value {
+        if let Some(display_id) = self.display_of(label)
+            && let Some(baseline) = self.catch_up.remove(&display_id)
+        {
+            host.schedule(CATCH_UP_MS, Timer::IslandCatchUp { display: display_id });
+            return baseline;
+        }
+        self.presentation.clone()
+    }
+
+    /// The catch-up timer: the window gets the current presentation (the same one twice changes nothing).
+    pub fn catch_up_due(&mut self, host: &dyn Host, display_id: u64) {
+        self.catch_up.remove(&display_id);
+        if let Some(label) = self.windows.get(&display_id)
+            && host.exists(label)
+        {
+            host.send(label, CHANNEL_PRESENTATION, self.presentation.clone());
+        }
+    }
+
+    /// Windows that show nothing wait to close; windows that show something again stop waiting.
+    fn follow_visibility(&mut self, host: &dyn Host) {
+        if self.visible() {
+            self.reclaims.clear();
+            return;
+        }
+        let displays: Vec<u64> = self.windows.keys().copied().collect();
+        for display_id in displays {
+            self.schedule_reclaim(host, display_id);
+        }
+    }
+
+    fn schedule_reclaim(&mut self, host: &dyn Host, display_id: u64) {
+        if self.reclaims.contains_key(&display_id) {
+            return;
+        }
+        self.timer_generation += 1;
+        self.reclaims.insert(display_id, self.timer_generation);
+        host.schedule(self.reclaim_ms, Timer::IslandReclaim { display: display_id, generation: self.timer_generation });
+    }
+
+    /// The reclaim timer: a window that still shows nothing (and is not open for input) closes; the next
+    /// presentation that shows something opens a new one.
+    pub fn reclaim_due(&mut self, host: &dyn Host, display_id: u64, generation: u64) {
+        if self.reclaims.get(&display_id) != Some(&generation) {
+            return;
+        }
+        self.reclaims.remove(&display_id);
+        if self.destroyed || self.visible() {
+            return;
+        }
+        let Some(label) = self.windows.get(&display_id).cloned() else { return };
+        if self.held_open(display_id) {
+            self.schedule_reclaim(host, display_id);
+            return;
+        }
+        self.forget(display_id, &label);
+        if host.exists(&label) {
+            host.close(&label);
+        }
+        self.hidden_baseline = Some(self.presentation.clone());
     }
 
     /// `setInteractive`: the window grows to its full size and takes the pointer (and the keyboard when asked);
@@ -336,6 +440,7 @@ impl Island {
                 host.close(&label);
             }
         }
+        let visible = self.visible();
         for display in &displays {
             if self.destroyed {
                 return;
@@ -353,8 +458,17 @@ impl Island {
                 host.show_inactive(&label);
                 continue;
             }
+            if !visible {
+                // Not opened while it would show nothing; it remembers what it would have seen.
+                self.hidden_baseline.get_or_insert_with(|| self.presentation.clone());
+                continue;
+            }
             self.open_window(host, display, bounds);
         }
+        if visible {
+            self.hidden_baseline = None;
+        }
+        self.follow_visibility(host);
     }
 
     fn open_window(&mut self, host: &dyn Host, display: &Display, bounds: Rect) {
@@ -370,6 +484,9 @@ impl Island {
             kind: self.kind,
         };
         self.windows.insert(display.id, label.clone());
+        if let Some(baseline) = &self.hidden_baseline {
+            self.catch_up.insert(display.id, baseline.clone());
+        }
         if let Err(error) = host.open(&spec) {
             let display_id = display.id;
             tracing::error!(%error, display = display_id, "Unable to load Dynamic Island on a display");
@@ -393,7 +510,15 @@ impl Island {
     pub fn on_loaded(&mut self, host: &dyn Host, label: &str) {
         let Some(display_id) = self.display_of(label).filter(|_| host.exists(label)) else { return };
         let display = host.displays().into_iter().find(|display| display.id == display_id);
-        host.send(label, CHANNEL_PRESENTATION, self.presentation.clone());
+        match self.catch_up.get(&display_id) {
+            Some(baseline) => {
+                host.send(label, CHANNEL_PRESENTATION, baseline.clone());
+                host.schedule(CATCH_UP_LATE_MS, Timer::IslandCatchUp { display: display_id });
+            }
+            None => {
+                host.send(label, CHANNEL_PRESENTATION, self.presentation.clone());
+            }
+        }
         host.send(label, CHANNEL_PREFERENCE, self.preference.to_json());
         let notch = display.as_ref().and_then(|display| self.notch_size(display));
         if host.send(label, CHANNEL_GEOMETRY, notch.map_or(Value::Null, |notch| json!(notch))) {
@@ -439,6 +564,8 @@ impl Island {
         self.collapses.remove(&display_id);
         self.applied_shapes.remove(label);
         self.shown.remove(label);
+        self.reclaims.remove(&display_id);
+        self.catch_up.remove(&display_id);
     }
 
     fn remember_notch(&mut self, display_id: u64, notch: Option<NotchSize>) {
@@ -462,6 +589,9 @@ impl Island {
             }
         }
         self.collapses.clear();
+        self.reclaims.clear();
+        self.catch_up.clear();
+        self.hidden_baseline = None;
     }
 }
 
@@ -568,6 +698,131 @@ mod tests {
         assert_eq!(linux.window("island-2-1").shape, Some(vec![Rect::new(200, 0, 214, 40)]));
         tool.set_input_region(&host, "island-2-1", vec![Rect::new(1, 1, 1, 1)]);
         assert_eq!(host.window("island-2-1").shape, None, "only X11 windows take a shape");
+    }
+
+    fn hidden_when_idle() -> IslandPreference {
+        IslandPreference { idle_visible: false, ..IslandPreference::defaults(false) }
+    }
+
+    fn approval(key: &str) -> Value {
+        json!({ "serverId": "local", "mode": "approval", "board": { "attention": [{ "key": key }] } })
+    }
+
+    fn reclaims(timers: &[(u64, Timer)]) -> Vec<(u64, u64)> {
+        timers
+            .iter()
+            .filter_map(|(delay, timer)| match timer {
+                Timer::IslandReclaim { display, .. } => Some((*delay, *display)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_island_that_shows_nothing_opens_no_window_until_it_shows_something() {
+        let host = mac(vec![notched()]);
+        let mut island = Island::new(Some(WindowKind::Panel), "production", None, hidden_when_idle());
+        island.reconcile(&host);
+        assert!(host.labels().is_empty(), "idle and the idle island off: nothing to show, no window");
+        island.publish(&host, json!({ "serverId": "local", "mode": "idle", "board": { "agents": 1 } }));
+        assert!(host.labels().is_empty());
+        island.publish(&host, approval("a"));
+        assert_eq!(host.labels(), vec!["island-1-1"], "opens when it has something to show");
+        // The new page first sees what a window that was there all the time would have seen, then the current
+        // presentation: its page notices the new attention and opens for it, as in Electron.
+        island.on_loaded(&host, "island-1-1");
+        let baseline = json!({ "serverId": "local", "mode": "idle", "board": { "agents": 1 } });
+        assert_eq!(host.sent_to("island-1-1", CHANNEL_PRESENTATION), vec![baseline.clone()]);
+        assert_eq!(island.presentation_for(&host, "island-1-1"), baseline);
+        assert_eq!(island.presentation_for(&host, "island-1-1"), approval("a"), "only the first answer is the baseline");
+        let timers = host.take_timers();
+        assert!(timers.contains(&(CATCH_UP_MS, Timer::IslandCatchUp { display: 1 })));
+        assert!(timers.contains(&(CATCH_UP_LATE_MS, Timer::IslandCatchUp { display: 1 })));
+        host.clear_sent();
+        island.catch_up_due(&host, 1);
+        assert_eq!(host.sent_to("island-1-1", CHANNEL_PRESENTATION), vec![approval("a")]);
+    }
+
+    #[test]
+    fn turning_the_idle_island_on_opens_the_windows_at_once() {
+        let host = mac(vec![notched(), external()]);
+        let mut island = Island::new(Some(WindowKind::Panel), "production", None, hidden_when_idle());
+        island.reconcile(&host);
+        assert!(host.labels().is_empty());
+        island.set_preference(&host, IslandPreference::defaults(false)).unwrap();
+        assert_eq!(host.labels(), vec!["island-1-1", "island-2-2"]);
+        assert_eq!(
+            island.presentation_for(&host, "island-1-1"),
+            idle_presentation(),
+            "an idle baseline: the same as the current presentation"
+        );
+    }
+
+    #[test]
+    fn a_window_that_shows_nothing_closes_after_the_wait_and_opens_again_when_needed() {
+        let host = mac(vec![notched()]);
+        let mut island = Island::new(Some(WindowKind::Panel), "production", None, hidden_when_idle());
+        island.set_reclaim_ms(5_000);
+        island.publish(&host, approval("a"));
+        island.reconcile(&host);
+        assert_eq!(host.labels(), vec!["island-1-1"]);
+        island.on_loaded(&host, "island-1-1");
+        host.take_timers();
+        island.publish(&host, idle_presentation());
+        let timers = host.take_timers();
+        assert_eq!(reclaims(&timers), vec![(5_000, 1)], "shows nothing now: waits to close");
+        let Timer::IslandReclaim { display, generation } =
+            timers.iter().find_map(|(_, timer)| matches!(timer, Timer::IslandReclaim { .. }).then_some(*timer)).unwrap()
+        else {
+            panic!("no reclaim timer")
+        };
+        // Showing something again before the wait ends keeps the window.
+        island.publish(&host, approval("b"));
+        island.reclaim_due(&host, display, generation);
+        assert_eq!(host.labels(), vec!["island-1-1"]);
+        island.publish(&host, idle_presentation());
+        let (_, Timer::IslandReclaim { display, generation }) =
+            host.take_timers().into_iter().find(|(_, timer)| matches!(timer, Timer::IslandReclaim { .. })).unwrap()
+        else {
+            panic!("no reclaim timer")
+        };
+        island.reclaim_due(&host, display, generation);
+        assert!(host.labels().is_empty(), "closed: its memory goes back");
+        assert!(island.windows.is_empty());
+        island.publish(&host, approval("c"));
+        assert_eq!(host.labels(), vec!["island-1-2"], "a new window opens when there is something to show");
+        island.on_loaded(&host, "island-1-2");
+        assert_eq!(host.sent_to("island-1-2", CHANNEL_PRESENTATION), vec![idle_presentation()]);
+    }
+
+    #[test]
+    fn an_island_open_for_input_does_not_close() {
+        let host = mac(vec![notched()]);
+        let mut island = Island::new(Some(WindowKind::Panel), "production", None, hidden_when_idle());
+        island.set_reclaim_ms(5_000);
+        island.publish(&host, approval("a"));
+        island.reconcile(&host);
+        island.set_interactive(&host, "island-1-1", State { interactive: true, keyboard: false, reveal: false });
+        island.publish(&host, idle_presentation());
+        let (_, Timer::IslandReclaim { display, generation }) =
+            host.take_timers().into_iter().find(|(_, timer)| matches!(timer, Timer::IslandReclaim { .. })).unwrap()
+        else {
+            panic!("no reclaim timer")
+        };
+        island.reclaim_due(&host, display, generation);
+        assert_eq!(host.labels(), vec!["island-1-1"], "still open for input: it waits again");
+        assert_eq!(reclaims(&host.take_timers()), vec![(5_000, 1)]);
+    }
+
+    #[test]
+    fn an_island_that_always_shows_keeps_its_windows() {
+        let host = mac(vec![notched()]);
+        let mut island = island(Some(WindowKind::Panel));
+        island.reconcile(&host);
+        island.publish(&host, approval("a"));
+        island.publish(&host, idle_presentation());
+        assert!(reclaims(&host.take_timers()).is_empty(), "the idle island is on: the window shows the pill");
+        assert_eq!(host.labels(), vec!["island-1-1"]);
     }
 
     #[test]

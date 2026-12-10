@@ -120,9 +120,20 @@ pub fn open_main_window(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         }
         None => builder,
     };
+    // The renderer data of the Electron app, once after the first-run migration (`migration`, off unless
+    // CODEBOT_TAURI_MIGRATE=1).
+    let builder = match crate::migration::renderer_seed(&crate::user_data_dir(app)) {
+        Some(script) => builder.initialization_script(script),
+        None => builder,
+    };
     let window = builder.build()?;
     crate::test_render::order_in(&window);
     Ok(window)
+}
+
+/// True once the app has started (`start` in `main.rs`; the first-run migration runs before it).
+pub fn started(app: &AppHandle) -> bool {
+    app.try_state::<std::sync::Arc<crate::core::Core>>().is_some()
 }
 
 /// Shows and focuses a window, except in the test mode.
@@ -262,7 +273,10 @@ pub fn accept_deep_links(app: &AppHandle, urls: impl IntoIterator<Item = String>
             let _ = emit_to_main_window(app, "shell:deep-link", json!({ "url": url }));
         }
     }
-    let _ = open_main_window(app);
+    // While the first-run migration runs, the start opens the main window itself.
+    if started(app) {
+        let _ = open_main_window(app);
+    }
 }
 
 #[cfg(test)]

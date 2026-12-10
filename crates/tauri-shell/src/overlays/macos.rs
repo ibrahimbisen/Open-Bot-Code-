@@ -160,9 +160,15 @@ fn make_panel(window: &NSWindow) -> Result<(), String> {
                 current.name().to_string_lossy()
             ));
         }
-        // SAFETY: OverlayPanel adds no instance variables to NSPanel, NSPanel adds none to NSWindow, and the object
-        // is at least as large as an NSPanel (checked above), so the object keeps a valid layout.
-        unsafe { AnyObject::set_class(object(window), panel) };
+        // `AnyObject::set_class` asserts equal sizes, but TaoWindow is larger than NSPanel: it keeps Tao's instance
+        // variables after NSWindow's. The runtime call is the one tauri-nspanel makes.
+        // SAFETY: OverlayPanel adds no instance variables to NSPanel and NSPanel adds none to NSWindow, so every
+        // variable the new class reads lies inside the object (at least as large, checked above). Tao's own
+        // variables stay where they are and Tao reads them at TaoWindow's offsets, which are still in the object;
+        // they are plain flags without anything to drop.
+        unsafe {
+            objc2::ffi::object_setClass(std::ptr::from_ref(object(window)).cast_mut(), panel);
+        }
     }
     window.setStyleMask(window.styleMask() | NSWindowStyleMask::NonactivatingPanel);
     if object(window).class().responds_to(sel!(_setPreventsActivation:)) {
