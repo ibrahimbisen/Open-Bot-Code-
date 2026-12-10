@@ -26,13 +26,20 @@ use codebot_bridge::server::Registry;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, PoisonError};
 
+pub mod assignment;
 pub mod commands;
+pub mod complete;
 pub mod contract;
 pub mod delete;
+pub mod dispatch;
+pub mod dispatch_hooks;
 pub mod history;
 pub mod hooks;
 pub mod images;
+pub mod interrupt;
+pub mod markdown;
 pub mod renderer;
+pub mod routing;
 pub mod service;
 pub mod store;
 pub mod writes;
@@ -69,6 +76,8 @@ pub struct Channels {
     pub writes: writes::WriteState,
     /// The command side of the service.
     pub commands: commands::CommandState,
+    /// The task dispatch (`wake`, the pumps).
+    pub dispatch: dispatch::DispatchState,
     /// The hooks a test installed ([`set_hooks`]); none: [`hooks::ServiceHooks`].
     hooks: Mutex<Option<Arc<dyn hooks::ChannelHooks>>>,
 }
