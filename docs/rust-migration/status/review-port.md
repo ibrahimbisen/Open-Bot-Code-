@@ -597,6 +597,12 @@ State at 03:05 (wrap-up): open RP-003 (WS part, shell part likely fixed by CORE3
 
 ## Read, no bug found (with what was compared)
 
+- 2026-12-10 04:17 CONN remote lists (staged, uncommitted): `vault` 8, `passwordManagers` 5, `bitwardenConnector` 3
+  in `GROUP.remote`; the rows left out are the unscoped `request` channels (local by contract,
+  `ipc-endpoints.ts:1498`-`:1533`). `vault/remote.rs` `save` registers the login password (short ok), the two-step
+  secret, the card number and the API key (short ok) before the POST, and `reveal` registers the answer except a
+  security code, as `vault-handlers.ts:158`-`:164` and `:82`-`:86`. REV-BD `agentRoutines` `remote: GROUP_REQUESTS`
+  (working tree): all 8 have a TS remote branch (`routine-handlers.ts:87`-`:207`).
 - 2026-12-10 04:15 `workflows` remote branch (WF-PORT working tree, `workflow-app/src/workflows/remote.rs`, uncommitted):
   `REMOTE` lists all 31 requests of the group (the 24 of RP-013 (b) and the 7 run rows of (c)); `workflows-v1` before
   every route, the extra capabilities of setPaused, step-settings, keep-picture and GitHub with `serverTooOld`
