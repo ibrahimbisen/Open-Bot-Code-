@@ -61,6 +61,8 @@ struct FakeCodex {
     running: AtomicBool,
     turns: AtomicU64,
     requests: Arc<Mutex<Vec<String>>>,
+    /// Turns whose `turn/started` was sent: a process never ends a turn before it announced it.
+    started: Arc<Mutex<Vec<String>>>,
 }
 
 impl FakeCodex {
@@ -68,12 +70,14 @@ impl FakeCodex {
     /// A message with "hang" starts a turn that runs until `turn/interrupt`.
     fn run_turn(&self, thread: Value, turn: String, hang: bool) {
         let sender = self.sender.clone();
+        let started = self.started.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(30));
             let note = |method: &str, params: Value| {
                 let _ = sender.send(RuntimeEvent::Notification { method: method.into(), params });
             };
             note("turn/started", json!({ "threadId": thread, "turn": { "id": turn } }));
+            lock(&started).push(turn.clone());
             if hang {
                 return;
             }
@@ -125,7 +129,17 @@ impl RuntimeClient for FakeCodex {
             }
             "turn/interrupt" => {
                 let note = json!({ "threadId": params["threadId"], "turn": { "id": params["turnId"], "status": "interrupted" } });
-                let _ = self.sender.send(RuntimeEvent::Notification { method: "turn/completed".into(), params: note });
+                let (sender, started, turn) = (self.sender.clone(), self.started.clone(), params["turnId"].as_str().unwrap_or_default().to_string());
+                // The answer comes now; the turn ends after its `turn/started` (a stop right after `turn/start` arrives first).
+                std::thread::spawn(move || {
+                    for _ in 0..200 {
+                        if lock(&started).contains(&turn) {
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                    let _ = sender.send(RuntimeEvent::Notification { method: "turn/completed".into(), params: note });
+                });
                 json!({})
             }
             _ => json!({}),
@@ -163,6 +177,7 @@ impl ClientFactory for FakeFactory {
             running: AtomicBool::new(false),
             turns: AtomicU64::new(0),
             requests: Arc::clone(&self.requests),
+            started: Arc::default(),
         }))
     }
 }
