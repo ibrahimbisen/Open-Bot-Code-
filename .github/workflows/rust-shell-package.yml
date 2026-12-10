@@ -1,23 +1,26 @@
 name: Rust shell package
 
-# Builds the Tauri shell (crates/tauri-shell) as an installer per platform and keeps it as an artifact. By hand only.
-# It publishes nothing and does not touch the release: release.yml is the only workflow that makes a release.
+# Builds the Tauri shell (crates/tauri-shell) as an installer per platform and keeps it as an artifact. It publishes
+# nothing and does not touch the release: release.yml is the only workflow that makes a release.
 #
 # Not run by its author: GitHub Actions never ran this file when it was written. Expect to fix small things on the first run
 # (the Linux library names, the tauri-cli install time, the Windows installer target). The shell is a preview: its
 # window shows the renderer on the preview mock unless SPIKE_MODE says otherwise (docs/rust-migration/status/core-shell.md).
 #
-# Signing uses the same secrets as release.yml (CSC_LINK_BASE64, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD,
-# APPLE_TEAM_ID) when the `signed` input is on and they exist. Without them the macOS app is built unsigned. Windows signing
-# has no certificate secret in this repository yet, so Windows is always unsigned here.
+# No secrets: every installer is unsigned (macOS keeps only the ad hoc signature of the linker). Signing and notarizing
+# belong to the release workflow.
+#
+# Starts by hand (only once this file is on the default branch), and on a push to `rust-rewrite` that changes this file
+# or the shell's bundle config, so the first run needs no merge to main.
 
 on:
   workflow_dispatch:
-    inputs:
-      signed:
-        description: Sign (and notarize) the macOS app with the release secrets.
-        type: boolean
-        default: false
+  push:
+    branches: [rust-rewrite]
+    paths:
+      - "crates/tauri-shell/tauri.conf.json"
+      - "crates/tauri-shell/tauri.release.conf.json"
+      - ".github/workflows/rust-shell-package.yml"
 
 permissions:
   contents: read
@@ -39,6 +42,10 @@ jobs:
           - { name: Windows, os: windows-latest, bundles: "nsis" }
           - { name: Linux, os: ubuntu-latest, bundles: "appimage,deb" }
     steps:
+      - name: Allow long paths (Windows)
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -50,7 +57,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             pkg-config libx11-dev libxss-dev libdbus-1-dev libssl-dev \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libsoup-3.0-dev
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libsoup-3.0-dev \
+            build-essential file patchelf
 
       - name: Install the Rust toolchain
         shell: bash
@@ -77,36 +85,6 @@ jobs:
         shell: bash
         run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Import the signing certificate (macOS)
-        id: signing
-        if: runner.os == 'macOS' && inputs.signed
-        env:
-          CSC_LINK_BASE64: ${{ secrets.CSC_LINK_BASE64 }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-        run: |
-          if [ -z "$CSC_LINK_BASE64" ] || [ -z "$CSC_KEY_PASSWORD" ]; then
-            echo "::warning::The macOS signing secrets are not set. The app is built unsigned."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          keychain="$RUNNER_TEMP/codebot-shell.keychain-db"
-          certificate="$RUNNER_TEMP/codebot-shell.p12"
-          printf '%s' "$CSC_LINK_BASE64" | base64 --decode > "$certificate"
-          security create-keychain -p "$CSC_KEY_PASSWORD" "$keychain"
-          security set-keychain-settings -lut 3600 "$keychain"
-          security unlock-keychain -p "$CSC_KEY_PASSWORD" "$keychain"
-          security import "$certificate" -k "$keychain" -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$CSC_KEY_PASSWORD" "$keychain"
-          security list-keychains -d user -s "$keychain" login.keychain-db
-          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p' | head -n 1)
-          if [ -z "$identity" ]; then
-            echo "::warning::No Developer ID Application certificate in the p12 file. The app is built unsigned."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
-          echo "signed=true" >> "$GITHUB_OUTPUT"
-
       # The voice runtime of this platform, bundled as `voice/runtime` (electron-builder.yml `extraResources`); see
       # crates/tauri-shell/tools/stage-voice-runtime.ts.
       - name: Prepare the voice runtime
@@ -119,17 +97,9 @@ jobs:
         working-directory: crates/tauri-shell
         shell: bash
         env:
-          # Tauri notarizes when these are set and the app is signed. Names are Tauri's; the values are release.yml's secrets.
-          APPLE_ID: ${{ steps.signing.outputs.signed == 'true' && secrets.APPLE_ID || '' }}
-          APPLE_PASSWORD: ${{ steps.signing.outputs.signed == 'true' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ steps.signing.outputs.signed == 'true' && secrets.APPLE_TEAM_ID || '' }}
+          # linuxdeploy (AppImage) is itself an AppImage; the runner has no FUSE 2, so it unpacks itself instead.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: cargo tauri build --config tauri.release.conf.json --bundles ${{ matrix.bundles }}
-
-      - name: Check the signature of the helpers inside the app (macOS)
-        if: runner.os == 'macOS' && steps.signing.outputs.signed == 'true'
-        run: |
-          codesign --verify --deep --strict --verbose=2 target/release/bundle/macos/*.app
-          spctl --assess --type execute --verbose=2 target/release/bundle/macos/*.app || true
 
       - name: Keep the installers
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

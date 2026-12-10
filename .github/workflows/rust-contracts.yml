@@ -35,6 +35,7 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  # The generator check runs once (Linux): the generated text does not depend on the platform.
   contracts:
     name: Generated contracts
     runs-on: ubuntu-latest
@@ -53,7 +54,30 @@ jobs:
       - name: Check that the generated Rust contracts match the TypeScript contracts
         run: bun run check:rust-contracts
 
+  # The recorded fixtures parsed with the generated types on every platform the app ships on.
+  parse:
+    name: Parse the fixtures (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: Linux, os: ubuntu-latest }
+    steps:
+      - name: Allow long paths (Windows)
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
       - name: Install the Rust toolchain
+        shell: bash
         run: rustup show active-toolchain || rustup toolchain install
 
       - name: Restore the cargo cache
@@ -68,4 +92,5 @@ jobs:
           restore-keys: rust-contracts-${{ runner.os }}-
 
       - name: Parse the recorded fixtures with the generated types
+        shell: bash
         run: cargo test --locked -p codebot-contracts

@@ -13,6 +13,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
+      - "vendor/tauri-runtime-wry/**"
       - "scripts/stage-rust-binaries.ts"
       - "scripts/sign-rust-binaries.ts"
       - ".github/workflows/rust.yml"
@@ -23,6 +24,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
+      - "vendor/tauri-runtime-wry/**"
       - "scripts/stage-rust-binaries.ts"
       - "scripts/sign-rust-binaries.ts"
       - ".github/workflows/rust.yml"
@@ -38,12 +40,15 @@ concurrency:
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
+  # No debug info: the test binaries of the whole workspace would otherwise fill the disk of a hosted runner.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   test:
     name: Test (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 150
     # Windows and Linux have never run this code before the first run of this job. Their failures are shown, but they do
     # not block a change until someone has made them pass once (remove `experimental` for a platform then).
     continue-on-error: ${{ matrix.experimental }}
@@ -55,19 +60,32 @@ jobs:
           - { name: Windows, os: windows-latest, experimental: true }
           - { name: Linux, os: ubuntu-latest, experimental: true }
     steps:
+      - name: Allow long paths (Windows)
+        if: runner.os == 'Windows'
+        # Deep test fixture and target paths pass 260 characters.
+        run: git config --global core.longpaths true
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
+      - name: Make room on the disk (Linux)
+        if: runner.os == 'Linux'
+        # The debug test binaries of the whole workspace need more than the free space of the image.
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
       - name: Install the Linux libraries
         if: runner.os == 'Linux'
-        # x11 (user-idle), dbus (user-idle, notify-rust), WebKitGTK and the tray (the Tauri shell).
+        # From `cargo tree --workspace --target x86_64-unknown-linux-gnu`: x11 + xss (user-idle), dbus (notify-rust,
+        # secret-service), WebKitGTK 4.1, GTK 3, libsoup 3, rsvg and the tray (Tauri shell, gtk/gdkx11/webkit2gtk-sys).
+        # xvfb and dbus-x11: the tests run under a virtual display and a session bus.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             pkg-config libx11-dev libxss-dev libdbus-1-dev libssl-dev \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libsoup-3.0-dev
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libsoup-3.0-dev \
+            xvfb dbus-x11
 
       - name: Install the Rust toolchain
         # rustup is on every runner image; the version comes from rust-toolchain.toml.
@@ -92,13 +110,22 @@ jobs:
           mkdir -p crates/tauri-shell/web/dist
           [ -f crates/tauri-shell/web/dist/index.html ] || echo '<!doctype html><title>placeholder</title>' > crates/tauri-shell/web/dist/index.html
 
-      - name: Test the helpers that run on every platform
+      - name: Build the workspace and its tests
+        # Every crate is cross-platform (no crate is macOS-only, docs/rust-migration/status/win-linux.md). A compile
+        # error fails here, apart from test failures.
+        shell: bash
+        run: cargo test --workspace --locked --no-run
+
+      - name: Test the workspace
+        # Tests that need a pinned Chrome (CB_BROWSER_ROOT), velmd (VELMD_BIN) or the real key store
+        # (CODEBOT_OS_KEYRING_TESTS) skip themselves on a runner. Linux: a virtual display and a session bus.
         shell: bash
         run: |
-          cargo test --locked \
-            -p codebot-bridge -p codebot-core -p codebot-os -p codebot-workspace -p codebot-catalog \
-            -p codebot-services -p codebot-workflows -p codebot-team -p codebot-runtime -p codebot-db \
-            -p codebot-tauri-shell -p codebot-velm-host -p codebot-velm-tools
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a dbus-run-session -- cargo test --workspace --locked --no-fail-fast
+          else
+            cargo test --workspace --locked --no-fail-fast
+          fi
 
   # Compile checks of pure-Rust crates for the other two targets from one runner. The real build and test runs are in
   # `test`; this one is only a fast signal that platform code (cfg(windows), cfg(linux)) still type-checks.
@@ -169,6 +196,10 @@ jobs:
           - { name: Windows, os: windows-latest, experimental: true }
           - { name: Linux, os: ubuntu-latest, experimental: true }
     steps:
+      - name: Allow long paths (Windows)
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -178,7 +209,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libx11-dev libxss-dev libdbus-1-dev libssl-dev
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libx11-dev libxss-dev libdbus-1-dev libssl-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libsoup-3.0-dev
 
       - name: Install the Rust toolchain
         shell: bash
