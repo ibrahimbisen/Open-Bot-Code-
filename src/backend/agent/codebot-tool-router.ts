@@ -82,6 +82,7 @@ import { createCodeBotLogger, maskIdentifiers, redactText, registerSecretValue, 
 import { Effect, Result } from "effect";
 import { z } from "zod";
 import { type AgentApiKeys, apiKeyFailureLog, type SavedApiKey } from "../agent-api-keys";
+import type { RustRuntime } from "../../main/rust-bridge/runtime";
 import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentTables } from "../agent-data/agent-tables";
 import type { AgentStore } from "../agent-store";
@@ -237,6 +238,7 @@ import {
   searchSettingLinks,
   settingLinkSummary,
 } from "./setting-links";
+import { RustToolError, RustToolRoute } from "./rust-tool-route";
 import { type AgentSidebar, handleSidebarTool, SIDEBAR_TOOL_NAMES } from "./sidebar-tools";
 import { LOCAL_SKILL_TOOL_DEFINITIONS, type LocalSkillTools, runLocalSkillTool } from "./skill-tools";
 import { isDynamicToolCall } from "./thread-items";
@@ -515,6 +517,7 @@ export interface CodeBotToolRouterOptions {
   codexSubagentParent?: ((childThreadId: string) => CodexSubagentParent | undefined) | undefined;
   clientBrowser?: ClientBrowser | null | undefined;
   fromChrome?: ((deliveryId: string) => boolean) | undefined;
+  rustRuntime?: RustRuntime | null | undefined;
   hooks: CodeBotToolRouterHooks;
 }
 
@@ -571,6 +574,7 @@ export class CodeBotToolRouter {
   readonly #apiKeys: AgentApiKeys | null;
   readonly #vaultItems: VaultItems | null;
   readonly #hooks: CodeBotToolRouterHooks;
+  readonly #rustTools: RustToolRoute | null;
   readonly #interruptTool: AgentInterruptTool;
   readonly #browserSchemasGiven = new Set<string>();
 
@@ -649,6 +653,59 @@ export class CodeBotToolRouter {
         interrupt: (agentId, turnId, mayStop) => options.hooks.interrupt(agentId, turnId, mayStop),
       },
     });
+    this.#rustTools = options.rustRuntime?.uses("tools")
+      ? new RustToolRoute({
+          rust: options.rustRuntime,
+          ports: {
+            agentForThread: (threadId) => this.#conversation.agentForThread(threadId),
+            redactMcp: (text) => this.#hooks.redactMcp(text),
+            redactMcpForAgent: (text) => this.#hooks.redactMcpForAgent(text),
+            sidebar: this.#sidebarLayout,
+            tables: this.#tables,
+            agentIds: () => this.#hooks.listAgents().map((agent) => agent.id),
+            channelIds: () => this.#channels.store.ids(),
+            fromRemoteMember: (agentId, turnId) => this.#fromRemoteMember(agentId, turnId),
+            visibleToMembers: (agentId) => this.#crmAgentVisibleToMembers(agentId),
+            externalOrChannel: (agentId, threadId) => {
+              const executionThreadId = this.#conversation.publicThreadId(agentId, threadId);
+              return Boolean(
+                this.#messaging.store.linkForThread(executionThreadId) ||
+                  this.#channels.store.channelForThread(executionThreadId),
+              );
+            },
+          },
+        })
+      : null;
+  }
+
+  closeRustTools(): void {
+    this.#rustTools?.close();
+  }
+
+  #rustTool(
+    route: RustToolRoute,
+    client: AgentClient,
+    toolRequest: AppServerRequest & { params: DynamicToolCallParams },
+  ): Effect.Effect<boolean> {
+    return Effect.promise(() => route.call(toolRequest.params, toolRequest.signal)).pipe(
+      Effect.flatMap((outcome) => {
+        switch (outcome.kind) {
+          case "typescript":
+            return Effect.succeed(false);
+          case "cancelled":
+            return Effect.succeed(true);
+          case "answer":
+            return Effect.sync(() => {
+              for (const failure of outcome.remembered)
+                this.#rememberToolFailure(failure.threadId, failure.tool, failure.answer);
+              client.respond(toolRequest.id, outcome.answer);
+              return true;
+            });
+          case "error":
+            return Effect.die(new RustToolError(outcome.message));
+        }
+      }),
+    );
   }
 
   #asSubagentParent(params: DynamicToolCallParams): DynamicToolCallParams {
@@ -998,6 +1055,9 @@ export class CodeBotToolRouter {
               if (!toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
               return;
             }
+            const rustTools = this.#rustTools;
+            if (rustTools?.owns(toolRequest.params.tool) && (yield* this.#rustTool(rustTools, client, toolRequest)))
+              return;
             const tool = toolRequest.params.tool;
             const correctableFailure = (error: unknown) =>
               Effect.sync(() => {

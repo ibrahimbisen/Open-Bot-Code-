@@ -2261,6 +2261,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.browserProfiles === undefined ? {} : { browserProfiles: options.browserProfiles }),
       ...(options.clientBrowser === undefined ? {} : { clientBrowser: options.clientBrowser }),
       fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
+      rustRuntime: this.#rustRuntime,
       ...(options.crm === undefined ? {} : { crm: options.crm }),
       ...(options.crmAgentVisibleToMembers === undefined
         ? {}
@@ -6286,6 +6287,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (session) this.#images.interrupt(agentId, session, snapshot.activeTurnId);
     }
     yield* this.#turn.dispose();
+    this.#tools.closeRustTools();
     this.#stepDetails.close();
     yield* this.#usageLimits.dispose();
     this.#drain.dispose();
