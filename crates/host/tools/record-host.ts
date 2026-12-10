@@ -43,7 +43,9 @@ const { RemoteDesktopLockedAccess } = await import("../../../src/main/remote-des
 const { sourceText } = await import("@codebot/i18n/source");
 
 const USER = { id: "u1", email: "owner@example.test", name: "Owner", avatarUrl: null };
-const API_URL = "https://api.example.test/";
+const SELF_HOSTED_API_URL = "https://api.example.test/";
+const OFFICIAL_API_URL = "https://api.codebot.example/";
+const INVITE_TOKEN = "tok_abcdefghijklmnopqrstuvwxyz012345";
 
 function signInFirst(): never {
   throw Object.assign(new Error(sourceText("error.auth.signInFirst")), { status: 401, code: "unauthorized" });
@@ -55,10 +57,14 @@ interface Account {
   failRegister: boolean;
 }
 
-async function scenario(signedIn: boolean) {
+const step = (text: string) => process.stderr.write(`${text}\n`);
+
+async function scenario(signedIn: boolean, apiUrl = SELF_HOSTED_API_URL) {
+  step(`scenario ${signedIn} ${apiUrl}`);
   const dir = mkdtempSync(join(tmpdir(), "srv2-host-"));
   const store = new TeamStore(join(dir, TEAM_STORE_FILE), join(dir, LEGACY_TEAM_STORE_FILE));
   await Effect.runPromise(store.initialize());
+  step("store ready");
   const account: Account = { signedIn, calls: [], failRegister: false };
   const owner = () => store.listMembers().find((member: { role: string }) => member.role === "owner");
   const host = new HostService({
@@ -82,7 +88,7 @@ async function scenario(signedIn: boolean) {
     remoteControlPolicy: createRemoteControlPolicyStore(join(dir, "codebot-remote-control-policy-v1.json")),
     localDevelopmentHost: false,
     passwordOwner: false,
-    remoteControlPlaneUrl: API_URL,
+    remoteControlPlaneUrl: apiUrl,
     getSignedInUser: () => (account.signedIn ? structuredClone(USER) : signInFirst()),
     redeemCentralTicket: () => Effect.succeed(null),
     sendTeamInviteEmail: (input: { email: string; role: string }) =>
@@ -130,13 +136,15 @@ async function scenario(signedIn: boolean) {
     createRemoteInvite: (_hostId: string, input: { role: string }) =>
       Effect.sync(() => {
         account.calls.push(`create invite ${input.role}`);
-        return { inviteId: "i9", token: "tok_abcdefghijklmnop", expiresAt: 1_800_000_000_000, permanent: false, useCount: 0 };
+        return { inviteId: "i9", token: INVITE_TOKEN, expiresAt: 1_800_000_000_000, permanent: false, useCount: 0 };
       }),
     revokeRemoteInvite: (inviteId: string) => Effect.sync(() => void account.calls.push(`revoke invite ${inviteId}`)),
     updateRemoteHostAppearance: () => Effect.sync(() => void account.calls.push("appearance")),
     updateRemoteHostLogo: () => Effect.sync(() => void account.calls.push("logo")),
   } as never);
+  step("host made");
   if (signedIn) await Effect.runPromise(host.applySignedInAccount(USER) as never);
+  step("account applied");
   handlers.clear();
   const groups = teamIpcHandlers({
     host,
@@ -173,6 +181,7 @@ const recording: Record<string, unknown> = {};
 const sender = { senderFrame: { url: "codebot-app://app/index.html" } };
 
 async function call(f: Awaited<ReturnType<typeof scenario>>, name: string, channel: string, payload?: unknown) {
+  step(name);
   const handler = handlers.get(channel);
   if (!handler) throw new Error(`no handler ${channel}`);
   const identity = f.store.getIdentity();
@@ -229,7 +238,10 @@ async function call(f: Awaited<ReturnType<typeof scenario>>, name: string, chann
   await call(f, "out invite bad", "host:create-invite", { role: "owner" });
   await call(f, "out revoke invite bad", "host:revoke-invite", {});
   await call(f, "out remove bad", "host:remove-member", { memberId: 4 });
-  await call(f, "out revoke session", "host:revoke-session", { sessionId: "s1" });
+  await call(f, "out revoke session", "host:revoke-session", "s1");
+  await call(f, "out revoke session bad", "host:revoke-session", { sessionId: "s1" });
+  await call(f, "out revoke invite", "host:revoke-invite", "i1");
+  await call(f, "out remove", "host:remove-member", "m1");
   await call(f, "out update bad", "host:update-member", { memberId: "m1" });
   rmSync(f.dir, { recursive: true, force: true });
 }
@@ -242,14 +254,16 @@ async function call(f: Awaited<ReturnType<typeof scenario>>, name: string, chann
   await call(f, "in invites", "host:list-invites");
   await call(f, "in invite", "host:create-invite", { role: "member" });
   await call(f, "in invite email", "host:create-invite", { role: "admin", email: "new@example.test" });
-  await call(f, "in revoke invite", "host:revoke-invite", { inviteId: "i1" });
-  await call(f, "in identity", "host:update-identity", { serverName: "Studio Two", appearance: { color: "green" } });
+  await call(f, "in revoke invite", "host:revoke-invite", "i1");
+  await call(f, "in identity bad appearance", "host:update-identity", { serverName: "Studio Two", appearance: { color: "green" } });
+  await call(f, "in identity", "host:update-identity", { serverName: "Studio Two" });
   await call(f, "in update owner", "host:update-member", { memberId: f.store.listMembers()[0]?.id, role: "member" });
   await call(f, "in update bob", "host:update-member", { memberId: "m2", role: "admin" });
   await call(f, "in disable bob", "host:update-member", { memberId: "m2", disabled: true });
   await call(f, "in update nobody", "host:update-member", { memberId: "nobody", role: "admin" });
-  await call(f, "in remove bob", "host:remove-member", { memberId: "m2" });
-  await call(f, "in remove nobody", "host:remove-member", { memberId: "nobody" });
+  await call(f, "in remove bob", "host:remove-member", "m2");
+  await call(f, "in remove nobody", "host:remove-member", "nobody");
+  await call(f, "in revoke session", "host:revoke-session", "s1");
   await call(f, "in rotate", "host:rotate-identity-key");
   await call(f, "in sessions", "host:list-sessions");
   await call(f, "in stop", "host:stop");
@@ -258,6 +272,15 @@ async function call(f: Awaited<ReturnType<typeof scenario>>, name: string, chann
   await call(f, "in identity fails", "host:update-identity", { serverName: "Studio Three" });
   f.account.signedIn = false;
   await call(f, "in identity signed out", "host:update-identity", { serverName: "Studio Four" });
+  rmSync(f.dir, { recursive: true, force: true });
+}
+
+{
+  const f = await scenario(true, OFFICIAL_API_URL);
+  await call(f, "official configure", "host:configure", { serverName: "Studio" });
+  await call(f, "official invite", "host:create-invite", { role: "member" });
+  await call(f, "official invite email", "host:create-invite", { role: "admin", email: "new@example.test" });
+  await call(f, "official invite permanent", "host:create-invite", { role: "member", permanent: true });
   rmSync(f.dir, { recursive: true, force: true });
 }
 

@@ -3,8 +3,8 @@
 //! account hooks of Electron main (`application-services.ts` at the start, `forwardCentralAuth` of `index.ts` on each
 //! account change).
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use codebot_app_services::{AppServices, ServiceError};
@@ -12,6 +12,7 @@ use codebot_team::store::{LEGACY_TEAM_STORE_FILE, SharedTeamStore, TEAM_STORE_FI
 use serde_json::Value;
 
 use crate::error::HostError;
+use crate::events::EventsApp;
 use crate::ports::{IdleRemoteScreen, LocalTeamApi, NoBrowser, NoMemberStores, NoRuntimeLockedAccess, app_platform};
 use crate::service::{HostConfig, HostOptions, HostPorts, HostService, StatusListener, central_user};
 
@@ -31,6 +32,8 @@ pub struct HostApp {
     gate: tokio::sync::Mutex<()>,
     /// `centralAuthGeneration`.
     generation: AtomicU64,
+    /// The host events of the app, once the `events` group made them (the local server child's hooks).
+    events: Arc<OnceLock<Arc<EventsApp>>>,
 }
 
 /// `new TeamStore(join(userData, TEAM_STORE_FILE), join(userData, LEGACY_TEAM_STORE_FILE))` and `initialize()`.
@@ -72,13 +75,22 @@ impl HostApp {
             services,
             gate: tokio::sync::Mutex::new(()),
             generation: AtomicU64::new(0),
+            events: Arc::new(OnceLock::new()),
         })
+    }
+
+    /// The host events of the app, for the hooks of the shared host (`refresh_webhook_principal`, ...).
+    pub fn attach_events(&self, events: Arc<EventsApp>) {
+        let _ = self.events.set(events);
     }
 
     /// Installs the host in the shared services and hangs it on the account: the start (`applySignedInAccount` with
     /// the account state, then the automatic start of a host enabled on launch) and every account change.
     pub fn bind(self: &Arc<Self>) {
-        self.services.install_host(Arc::new(SharedHost(Arc::clone(&self.service))));
+        self.services.install_host(Arc::new(SharedHost {
+            service: Arc::clone(&self.service),
+            events: Arc::clone(&self.events),
+        }));
         let this = Arc::clone(self);
         self.services
             .account_events()
@@ -170,57 +182,130 @@ impl HostApp {
 }
 
 /// The host as the other groups use it (`codebot_app_services::HostService`).
-pub struct SharedHost(pub Arc<HostService>);
+pub struct SharedHost {
+    pub service: Arc<HostService>,
+    events: Arc<OnceLock<Arc<EventsApp>>>,
+}
+
+impl SharedHost {
+    fn events(&self) -> Option<&Arc<EventsApp>> {
+        self.events.get()
+    }
+}
 
 #[async_trait]
 impl codebot_app_services::HostService for SharedHost {
     async fn get_status(&self) -> Result<Value, ServiceError> {
-        Ok(self.0.get_status().to_value())
+        Ok(self.service.get_status().to_value())
     }
 
     async fn configure(&self, input: Value, background: bool) -> Result<Value, ServiceError> {
         let input = crate::rpc::parse_host_config(&input).map_err(service_error)?;
-        self.0.configure(&input.server_name, input.logo, background).await.map_err(service_error)
+        self.service.configure(&input.server_name, input.logo, background).await.map_err(service_error)
     }
 
     async fn start(&self, automatic: bool) -> Result<Value, ServiceError> {
-        self.0.start(automatic).await.map_err(service_error)
+        self.service.start(automatic).await.map_err(service_error)
     }
 
     async fn get_mobile_connect_host(&self) -> Option<Value> {
-        self.0.get_mobile_connect_host()
+        self.service.get_mobile_connect_host()
     }
 
     async fn conversation_sender(&self) -> Option<Value> {
-        self.0.conversation_sender().await
+        self.service.conversation_sender().await
     }
 
     async fn refresh_registration(&self) -> Result<(), ServiceError> {
-        self.0.refresh_registration().await.map_err(service_error)
+        self.service.refresh_registration().await.map_err(service_error)
     }
 
     async fn update_identity(&self, input: Value) -> Result<Value, ServiceError> {
         let input = crate::rpc::parse_host_identity(&input).map_err(service_error)?;
-        self.0.update_identity(input.server_name, input.logo, input.appearance).await.map_err(service_error)
+        self.service.update_identity(input.server_name, input.logo, input.appearance).await.map_err(service_error)
     }
 
     async fn rotate_identity_key(&self) -> Result<Value, ServiceError> {
-        self.0.rotate_identity_key().await.map_err(service_error)
+        self.service.rotate_identity_key().await.map_err(service_error)
     }
 
     async fn apply_account_directory(&self, members: Vec<Value>) -> Result<(), ServiceError> {
-        self.0.apply_account_directory(&members).await.map_err(service_error)
+        self.service.apply_account_directory(&members).await.map_err(service_error)
     }
 
     async fn team_server_id(&self) -> Option<String> {
-        self.0.store().lock().identity().map(|identity| identity.server_id)
+        self.service.store().lock().identity().map(|identity| identity.server_id)
     }
 
     async fn team_members(&self) -> Vec<Value> {
-        self.0.team_members()
+        self.service.team_members()
     }
 
     async fn api_online(&self) -> bool {
-        self.0.api_online()
+        self.service.api_online()
+    }
+
+    async fn get_presence(&self) -> Result<Value, ServiceError> {
+        Ok(self.service.get_presence())
+    }
+
+    async fn set_typing(&self, input: Value) -> Result<(), ServiceError> {
+        let agent_id = input.get("agentId").and_then(Value::as_str).map(str::to_string);
+        let typing = input.get("typing").and_then(Value::as_bool).unwrap_or(false);
+        self.service.set_typing(agent_id, typing);
+        Ok(())
+    }
+
+    async fn start_loopback_only(&self) -> Result<Value, ServiceError> {
+        self.service.start_loopback_only().await.map_err(service_error)
+    }
+
+    async fn team_configured(&self) -> bool {
+        self.service.store().lock().configured()
+    }
+
+    async fn team_owner_member_id(&self) -> Option<String> {
+        self.service.store().lock().owner_member_id()
+    }
+
+    async fn team_identity(&self) -> Option<Value> {
+        let identity = self.service.store().lock().identity()?;
+        serde_json::to_value(identity).ok()
+    }
+
+    async fn configure_team(&self, server_name: &str, username: &str, password: &str) -> Result<Value, ServiceError> {
+        let identity = self
+            .service
+            .store()
+            .lock()
+            .configure(server_name, username, password)
+            .map_err(|error| service_error(HostError::from(error)))?;
+        serde_json::to_value(identity).map_err(|error| ServiceError::new(error.to_string()))
+    }
+
+    async fn publish_local_server(&self) -> Result<(), ServiceError> {
+        self.service.publish_local_server().await.map_err(service_error)
+    }
+
+    async fn unpublish_local_server(&self) -> Result<(), ServiceError> {
+        self.service.unpublish_local_server().await.map_err(service_error)
+    }
+
+    async fn refresh_webhook_principal(&self, sync_all: bool) {
+        if let Some(events) = self.events() {
+            events.refresh_webhook_principal(sync_all).await;
+        }
+    }
+
+    async fn reconnect_signal_ingress(&self) {
+        if let Some(events) = self.events() {
+            events.reconnect_signal_ingress();
+        }
+    }
+
+    async fn rotate_workflow_secret(&self, workflow_id: &str, node_id: &str) -> Result<Value, ServiceError> {
+        let Some(events) = self.events() else { return Err(ServiceError::not_ready()) };
+        let input = serde_json::json!({ "workflowId": workflow_id, "nodeId": node_id });
+        events.service.rotate_workflow_secret(&input).await.map_err(service_error)
     }
 }

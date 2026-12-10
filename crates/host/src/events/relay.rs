@@ -85,6 +85,11 @@ impl WebhookRelay {
         self.ingress.handle_webhooks(None);
     }
 
+    /// `signalIngress.reconnect()`: the signal ingress socket opens again (a new host credential).
+    pub fn reconnect_ingress(&self) {
+        self.ingress.reconnect();
+    }
+
     /// The public address of the webhook routes from a signal ticket's `signalUrl` (`ws:` becomes `http:`, any other
     /// scheme `https:`; path `/v1/webhooks`; no query or fragment), as WHATWG `URL` writes it.
     pub fn public_origin(signal_url: &str) -> Result<String, HostError> {

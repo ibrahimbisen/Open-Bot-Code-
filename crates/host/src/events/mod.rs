@@ -204,6 +204,22 @@ impl EventsApp {
         }
     }
 
+    /// The local server child after its host credential changed: `eventsRuntime.setAccountPrincipal(
+    /// webhookPrincipal())`, then, when `sync_all`, `eventsRuntime.syncRoutes({ all: true })`.
+    pub async fn refresh_webhook_principal(&self, sync_all: bool) {
+        let principal = (self.principal)().await;
+        *self.known_principal.lock().unwrap_or_else(PoisonError::into_inner) = principal.clone();
+        self.runtime.set_account_principal(principal);
+        if sync_all {
+            self.runtime.sync_routes(true);
+        }
+    }
+
+    /// `signalIngress.reconnect()`.
+    pub fn reconnect_signal_ingress(&self) {
+        self.relay.reconnect_ingress();
+    }
+
     /// The stop (`TEARDOWN_ORDER.hostEvents`): the relay lets the webhook route go, the runtime stops.
     pub fn shutdown(&self) {
         self.relay.stop();

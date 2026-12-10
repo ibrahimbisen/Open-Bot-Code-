@@ -13,7 +13,9 @@ use codebot_team::auth::TeamRole;
 use codebot_team::store::SharedTeamStore;
 use serde_json::{Map, Value, json};
 
-const API_URL: &str = "https://api.example.test/";
+const SELF_HOSTED_API_URL: &str = "https://api.example.test/";
+const OFFICIAL_API_URL: &str = "https://api.codebot.example/";
+const INVITE_TOKEN: &str = "tok_abcdefghijklmnopqrstuvwxyz012345";
 
 fn user() -> Value {
     json!({ "id": "u1", "email": "owner@example.test", "name": "Owner", "avatarUrl": null })
@@ -25,6 +27,7 @@ struct Account {
     fail_register: Mutex<bool>,
     calls: Mutex<Vec<String>>,
     store: OnceLock<SharedTeamStore>,
+    api_url: &'static str,
 }
 
 impl Account {
@@ -54,7 +57,7 @@ impl CentralAuth for Account {
         if *self.signed_in.lock().unwrap() { Ok(user()) } else { Err(ServiceError::sign_in_first()) }
     }
     async fn resolve_api_url(&self, path: &str) -> Result<String, ServiceError> {
-        codebot_app_services::account::resolve_url(API_URL, path)
+        codebot_app_services::account::resolve_url(self.api_url, path)
     }
     async fn register_remote_host(&self, input: Value) -> Result<Value, ServiceError> {
         if *self.fail_register.lock().unwrap() {
@@ -103,7 +106,7 @@ impl CentralAuth for Account {
     }
     async fn create_remote_invite(&self, _host_id: &str, input: Value) -> Result<Value, ServiceError> {
         self.call(format!("create invite {}", input["role"].as_str().unwrap_or_default()));
-        Ok(json!({ "inviteId": "i9", "token": "tok_abcdefghijklmnop", "expiresAt": 1_800_000_000_000_i64, "permanent": false, "useCount": 0 }))
+        Ok(json!({ "inviteId": "i9", "token": INVITE_TOKEN, "expiresAt": 1_800_000_000_000_i64, "permanent": false, "useCount": 0 }))
     }
     async fn revoke_remote_invite(&self, invite_id: &str) -> Result<(), ServiceError> {
         self.call(format!("revoke invite {invite_id}"));
@@ -137,9 +140,13 @@ struct Fixture {
 
 /// The host of `HostApp::new` on macOS (the platform of the recording), with the fake account.
 async fn fixture(signed_in: bool) -> Fixture {
+    fixture_at(signed_in, SELF_HOSTED_API_URL).await
+}
+
+async fn fixture_at(signed_in: bool, api_url: &'static str) -> Fixture {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let services = AppServices::not_ready();
-    let account = Arc::new(Account::default());
+    let account = Arc::new(Account { api_url, ..Account::default() });
     *account.signed_in.lock().unwrap() = signed_in;
     services.install_account(account.clone());
     let store = open_team_store(dir.path());
@@ -267,7 +274,10 @@ async fn the_answers_match_the_electron_recording() {
         record(g, &f, "out invite bad", "host:create-invite", json!({ "role": "owner" })).await;
         record(g, &f, "out revoke invite bad", "host:revoke-invite", json!({})).await;
         record(g, &f, "out remove bad", "host:remove-member", json!({ "memberId": 4 })).await;
-        record(g, &f, "out revoke session", "host:revoke-session", json!({ "sessionId": "s1" })).await;
+        record(g, &f, "out revoke session", "host:revoke-session", json!("s1")).await;
+        record(g, &f, "out revoke session bad", "host:revoke-session", json!({ "sessionId": "s1" })).await;
+        record(g, &f, "out revoke invite", "host:revoke-invite", json!("i1")).await;
+        record(g, &f, "out remove", "host:remove-member", json!("m1")).await;
         record(g, &f, "out update bad", "host:update-member", json!({ "memberId": "m1" })).await;
     }
     {
@@ -280,16 +290,18 @@ async fn the_answers_match_the_electron_recording() {
         record(g, &f, "in invites", "host:list-invites", none.clone()).await;
         record(g, &f, "in invite", "host:create-invite", json!({ "role": "member" })).await;
         record(g, &f, "in invite email", "host:create-invite", json!({ "role": "admin", "email": "new@example.test" })).await;
-        record(g, &f, "in revoke invite", "host:revoke-invite", json!({ "inviteId": "i1" })).await;
+        record(g, &f, "in revoke invite", "host:revoke-invite", json!("i1")).await;
         let identity = json!({ "serverName": "Studio Two", "appearance": { "color": "green" } });
-        record(g, &f, "in identity", "host:update-identity", identity).await;
+        record(g, &f, "in identity bad appearance", "host:update-identity", identity).await;
+        record(g, &f, "in identity", "host:update-identity", json!({ "serverName": "Studio Two" })).await;
         let first = f.service.store().lock().list_members().unwrap()[0].id.clone();
         record(g, &f, "in update owner", "host:update-member", json!({ "memberId": first, "role": "member" })).await;
         record(g, &f, "in update bob", "host:update-member", json!({ "memberId": "m2", "role": "admin" })).await;
         record(g, &f, "in disable bob", "host:update-member", json!({ "memberId": "m2", "disabled": true })).await;
         record(g, &f, "in update nobody", "host:update-member", json!({ "memberId": "nobody", "role": "admin" })).await;
-        record(g, &f, "in remove bob", "host:remove-member", json!({ "memberId": "m2" })).await;
-        record(g, &f, "in remove nobody", "host:remove-member", json!({ "memberId": "nobody" })).await;
+        record(g, &f, "in remove bob", "host:remove-member", json!("m2")).await;
+        record(g, &f, "in remove nobody", "host:remove-member", json!("nobody")).await;
+        record(g, &f, "in revoke session", "host:revoke-session", json!("s1")).await;
         record(g, &f, "in rotate", "host:rotate-identity-key", none.clone()).await;
         record(g, &f, "in sessions", "host:list-sessions", none.clone()).await;
         record(g, &f, "in stop", "host:stop", none.clone()).await;
@@ -298,6 +310,15 @@ async fn the_answers_match_the_electron_recording() {
         record(g, &f, "in identity fails", "host:update-identity", json!({ "serverName": "Studio Three" })).await;
         *f.account.signed_in.lock().unwrap() = false;
         record(g, &f, "in identity signed out", "host:update-identity", json!({ "serverName": "Studio Four" })).await;
+    }
+    {
+        let f = fixture_at(true, OFFICIAL_API_URL).await;
+        record(g, &f, "official configure", "host:configure", json!({ "serverName": "Studio" })).await;
+        record(g, &f, "official invite", "host:create-invite", json!({ "role": "member" })).await;
+        let email = json!({ "role": "admin", "email": "new@example.test" });
+        record(g, &f, "official invite email", "host:create-invite", email).await;
+        let permanent = json!({ "role": "member", "permanent": true });
+        record(g, &f, "official invite permanent", "host:create-invite", permanent).await;
     }
     let mut differences = Vec::new();
     for (name, value) in &expected {

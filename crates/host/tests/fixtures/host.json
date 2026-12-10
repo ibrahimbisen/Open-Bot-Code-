@@ -1,1 +1,579 @@
-{}
+{
+ "out status": {
+  "ok": {
+   "phase": "unconfigured",
+   "configured": false,
+   "enabledOnLaunch": false,
+   "serverId": null,
+   "serverName": null,
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": null
+  }
+ },
+ "out status calls": [],
+ "out presence": {
+  "ok": {
+   "serverId": null,
+   "members": [],
+   "updatedAt": "<now>"
+  }
+ },
+ "out presence calls": [],
+ "out sessions": {
+  "error": "Error[ref:error/TeamStoreError]: The team server is not configured."
+ },
+ "out sessions calls": [],
+ "out members": {
+  "error": "Error[ref:error/TeamStoreError]: The team server is not configured."
+ },
+ "out members calls": [],
+ "out invites": {
+  "error": "Error[ref:error/TeamStoreError]: The team server is not configured."
+ },
+ "out invites calls": [],
+ "out policy": {
+  "ok": {
+   "access": "owner",
+   "askOnHost": false
+  }
+ },
+ "out policy calls": [],
+ "out set policy": {
+  "ok": {
+   "access": "admins",
+   "askOnHost": false
+  }
+ },
+ "out set policy calls": [],
+ "out policy after": {
+  "ok": {
+   "access": "admins",
+   "askOnHost": false
+  }
+ },
+ "out policy after calls": [],
+ "out bad policy": {
+  "error": "Error: Invalid remote control policy."
+ },
+ "out bad policy calls": [],
+ "out locked": {
+  "ok": {
+   "state": "unsupported",
+   "platform": "darwin"
+  }
+ },
+ "out locked calls": [],
+ "out set locked": {
+  "error": "Error: This computer cannot give remote desktop access while it is locked."
+ },
+ "out set locked calls": [],
+ "out bad locked": {
+  "error": "Error: Invalid locked screen access change."
+ },
+ "out bad locked calls": [],
+ "out stop control": {
+  "ok": {
+   "phase": "unconfigured",
+   "configured": false,
+   "enabledOnLaunch": false,
+   "serverId": null,
+   "serverName": null,
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": null
+  }
+ },
+ "out stop control calls": [],
+ "out recheck": {
+  "ok": {
+   "phase": "unconfigured",
+   "configured": false,
+   "enabledOnLaunch": false,
+   "serverId": null,
+   "serverName": null,
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": null
+  }
+ },
+ "out recheck calls": [],
+ "out configure": {
+  "error": "Error[ref:http/401/unauthorized]: Sign in to OpenBot Code first."
+ },
+ "out configure calls": [],
+ "out configure bad": {
+  "error": "Error: serverName is required."
+ },
+ "out configure bad calls": [],
+ "out identity": {
+  "error": "Error: Server name must contain at least 6 characters."
+ },
+ "out identity calls": [],
+ "out rotate": {
+  "error": "Error[ref:http/401/unauthorized]: Sign in to OpenBot Code first."
+ },
+ "out rotate calls": [],
+ "out start": {
+  "error": "Error: Name this OpenBot Code before publishing it."
+ },
+ "out start calls": [],
+ "out stop": {
+  "ok": {
+   "phase": "unconfigured",
+   "configured": false,
+   "enabledOnLaunch": false,
+   "serverId": null,
+   "serverName": null,
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": null
+  }
+ },
+ "out stop calls": [],
+ "out invite": {
+  "error": "Error: Name this OpenBot Code before publishing it."
+ },
+ "out invite calls": [],
+ "out invite bad": {
+  "error": "Error: Unknown team role."
+ },
+ "out invite bad calls": [],
+ "out revoke invite bad": {
+  "error": "Error: inviteId is required."
+ },
+ "out revoke invite bad calls": [],
+ "out remove bad": {
+  "error": "Error: memberId is required."
+ },
+ "out remove bad calls": [],
+ "out revoke session": {
+  "error": "Error[ref:error/TeamStoreError]: The team server is not configured."
+ },
+ "out revoke session calls": [],
+ "out revoke session bad": {
+  "error": "Error: sessionId is required."
+ },
+ "out revoke session bad calls": [],
+ "out revoke invite": {
+  "ok": null
+ },
+ "out revoke invite calls": [
+  "revoke invite i1"
+ ],
+ "out remove": {
+  "error": "Error[ref:error/TeamStoreError]: The team server is not configured."
+ },
+ "out remove calls": [],
+ "out update bad": {
+  "error": "Error[ref:error/TeamStoreError]: The team server is not configured."
+ },
+ "out update bad calls": [],
+ "in configure": {
+  "ok": {
+   "phase": "idle",
+   "configured": true,
+   "enabledOnLaunch": false,
+   "serverId": "<server>",
+   "serverName": "Studio",
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": "Registered this OpenBot Code for WebRTC access."
+  }
+ },
+ "in configure calls": [
+  "register Studio false"
+ ],
+ "in status": {
+  "ok": {
+   "phase": "idle",
+   "configured": true,
+   "enabledOnLaunch": false,
+   "serverId": "<server>",
+   "serverName": "Studio",
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": "Registered this OpenBot Code for WebRTC access."
+  }
+ },
+ "in status calls": [],
+ "in presence": {
+  "ok": {
+   "serverId": "<server>",
+   "members": [
+    {
+     "id": "<owner>",
+     "username": "owner@example.test",
+     "email": "owner@example.test",
+     "name": "Owner",
+     "avatarUrl": null,
+     "role": "owner",
+     "createdAt": "<now>",
+     "disabled": false,
+     "online": false,
+     "typingAgentId": null
+    }
+   ],
+   "updatedAt": "<now>"
+  }
+ },
+ "in presence calls": [],
+ "in members": {
+  "ok": [
+   {
+    "id": "<owner>",
+    "username": "owner@example.test",
+    "email": "owner@example.test",
+    "name": "Owner",
+    "avatarUrl": null,
+    "role": "owner",
+    "createdAt": "2023-11-14T22:13:20.000Z",
+    "disabled": false
+   },
+   {
+    "id": "m2",
+    "username": "bob@example.test",
+    "email": "bob@example.test",
+    "name": "Bob",
+    "avatarUrl": null,
+    "role": "member",
+    "createdAt": "2023-11-14T22:15:00.000Z",
+    "disabled": false
+   }
+  ]
+ },
+ "in members calls": [
+  "list members"
+ ],
+ "in invites": {
+  "ok": [
+   {
+    "id": "i1",
+    "role": "member",
+    "email": null,
+    "expiresAt": "2027-01-15T08:00:00.000Z",
+    "usedAt": null,
+    "permanent": false,
+    "useCount": 0
+   },
+   {
+    "id": "i2",
+    "role": "admin",
+    "email": "x@example.test",
+    "expiresAt": "2027-01-15T08:00:00.000Z",
+    "usedAt": "2023-11-14T22:13:20.000Z",
+    "permanent": true,
+    "useCount": 3
+   }
+  ]
+ },
+ "in invites calls": [],
+ "in invite": {
+  "ok": {
+   "id": "i9",
+   "role": "member",
+   "expiresAt": "2027-01-15T08:00:00.000Z",
+   "usedAt": null,
+   "inviteUrl": "codebot://join?api=https%3A%2F%2Fapi.example.test%2F&server=<server>&fingerprint=<fingerprint>&invite=tok_abcdefghijklmnopqrstuvwxyz012345",
+   "email": null,
+   "permanent": false,
+   "useCount": 0
+  }
+ },
+ "in invite calls": [
+  "create invite member"
+ ],
+ "in invite email": {
+  "error": "Error: An invitation from a self-hosted account service cannot be sent by email. Copy the link."
+ },
+ "in invite email calls": [],
+ "in revoke invite": {
+  "ok": null
+ },
+ "in revoke invite calls": [
+  "revoke invite i1"
+ ],
+ "in identity bad appearance": {
+  "error": "Error: Invalid server appearance."
+ },
+ "in identity bad appearance calls": [],
+ "in identity": {
+  "ok": {
+   "phase": "idle",
+   "configured": true,
+   "enabledOnLaunch": false,
+   "serverId": "<server>",
+   "serverName": "Studio Two",
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": "Server identity updated."
+  }
+ },
+ "in identity calls": [
+  "register Studio Two false"
+ ],
+ "in update owner": {
+  "error": "Error: The remote member does not exist."
+ },
+ "in update owner calls": [
+  "list members"
+ ],
+ "in update bob": {
+  "ok": {
+   "id": "m2",
+   "username": "bob@example.test",
+   "email": "bob@example.test",
+   "name": "Bob",
+   "avatarUrl": null,
+   "role": "member",
+   "createdAt": "2023-11-14T22:15:00.000Z",
+   "disabled": false
+  }
+ },
+ "in update bob calls": [
+  "list members",
+  "update member m2 admin false",
+  "list members"
+ ],
+ "in disable bob": {
+  "ok": {
+   "id": "m2",
+   "username": "bob@example.test",
+   "email": "bob@example.test",
+   "name": "Bob",
+   "avatarUrl": null,
+   "role": "member",
+   "createdAt": "2023-11-14T22:15:00.000Z",
+   "disabled": false
+  }
+ },
+ "in disable bob calls": [
+  "list members",
+  "remove member m2",
+  "list members"
+ ],
+ "in update nobody": {
+  "error": "Error: The remote member does not exist."
+ },
+ "in update nobody calls": [
+  "list members"
+ ],
+ "in remove bob": {
+  "ok": null
+ },
+ "in remove bob calls": [
+  "remove member m2",
+  "list members"
+ ],
+ "in remove nobody": {
+  "ok": null
+ },
+ "in remove nobody calls": [
+  "remove member nobody",
+  "list members"
+ ],
+ "in revoke session": {
+  "ok": null
+ },
+ "in revoke session calls": [],
+ "in rotate": {
+  "ok": {
+   "phase": "idle",
+   "configured": true,
+   "enabledOnLaunch": false,
+   "serverId": "<server>",
+   "serverName": "Studio Two",
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": "Server key changed. Paired devices stay paired."
+  }
+ },
+ "in rotate calls": [],
+ "in sessions": {
+  "ok": []
+ },
+ "in sessions calls": [],
+ "in stop": {
+  "ok": {
+   "phase": "idle",
+   "configured": true,
+   "enabledOnLaunch": false,
+   "serverId": "<server>",
+   "serverName": "Studio Two",
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": "This OpenBot Code is private."
+  }
+ },
+ "in stop calls": [],
+ "in status after stop": {
+  "ok": {
+   "phase": "idle",
+   "configured": true,
+   "enabledOnLaunch": false,
+   "serverId": "<server>",
+   "serverName": "Studio Two",
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": "This OpenBot Code is private."
+  }
+ },
+ "in status after stop calls": [],
+ "in identity fails": {
+  "error": "Error[ref:http/503/unavailable]: The account service is down."
+ },
+ "in identity fails calls": [],
+ "in identity signed out": {
+  "error": "Error[ref:http/401/unauthorized]: Sign in to OpenBot Code first."
+ },
+ "in identity signed out calls": [],
+ "official configure": {
+  "ok": {
+   "phase": "idle",
+   "configured": true,
+   "enabledOnLaunch": false,
+   "serverId": "<server>",
+   "serverName": "Studio",
+   "logoUrl": null,
+   "appearance": null,
+   "apiUrl": null,
+   "apiOnline": false,
+   "remoteDesktopReady": false,
+   "remoteDesktopScreenRecordingDenied": false,
+   "remoteDesktopNeedsX11Session": false,
+   "remoteDesktopUnattended": false,
+   "remoteDesktopActiveSessions": 0,
+   "remoteDesktopMaxSessions": 4,
+   "message": "Registered this OpenBot Code for WebRTC access."
+  }
+ },
+ "official configure calls": [
+  "register Studio false"
+ ],
+ "official invite": {
+  "ok": {
+   "id": "i9",
+   "role": "member",
+   "expiresAt": "2027-01-15T08:00:00.000Z",
+   "usedAt": null,
+   "inviteUrl": "https://codebot.example/join?api=https%3A%2F%2Fapi.codebot.example%2F&server=<server>&fingerprint=<fingerprint>&invite=tok_abcdefghijklmnopqrstuvwxyz012345",
+   "email": null,
+   "permanent": false,
+   "useCount": 0
+  }
+ },
+ "official invite calls": [
+  "create invite member"
+ ],
+ "official invite email": {
+  "ok": {
+   "id": "i9",
+   "role": "admin",
+   "expiresAt": "2027-01-15T08:00:00.000Z",
+   "usedAt": null,
+   "inviteUrl": "https://codebot.example/join?api=https%3A%2F%2Fapi.codebot.example%2F&server=<server>&fingerprint=<fingerprint>&invite=tok_abcdefghijklmnopqrstuvwxyz012345",
+   "email": "new@example.test",
+   "permanent": false,
+   "useCount": 0
+  }
+ },
+ "official invite email calls": [
+  "create invite admin",
+  "email new@example.test admin"
+ ],
+ "official invite permanent": {
+  "ok": {
+   "id": "i9",
+   "role": "member",
+   "expiresAt": "2027-01-15T08:00:00.000Z",
+   "usedAt": null,
+   "inviteUrl": "https://codebot.example/join?api=https%3A%2F%2Fapi.codebot.example%2F&server=<server>&fingerprint=<fingerprint>&invite=tok_abcdefghijklmnopqrstuvwxyz012345",
+   "email": null,
+   "permanent": false,
+   "useCount": 0
+  }
+ },
+ "official invite permanent calls": [
+  "create invite member"
+ ]
+}

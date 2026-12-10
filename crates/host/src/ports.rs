@@ -182,7 +182,8 @@ impl TeamApi for LocalTeamApi {
         None
     }
     fn presence(&self, server_id: Option<&str>, members: &[MemberSummary], now_iso: String) -> Value {
-        presence_snapshot(server_id, members, self.lock().running, self.lock().typing_agent_id.clone(), now_iso)
+        let state = self.lock();
+        presence_snapshot(server_id, members, state.running, state.typing_agent_id.clone(), now_iso)
     }
     fn set_local_typing(&self, agent_id: Option<String>, typing: bool) -> bool {
         let mut state = self.lock();

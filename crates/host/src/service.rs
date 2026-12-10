@@ -91,6 +91,8 @@ pub struct HostService {
     state: Mutex<State>,
     host_key_lock: tokio::sync::Mutex<()>,
     member_writes: tokio::sync::Mutex<()>,
+    /// `#localPublish`: one publish or unpublish of the local server child at a time.
+    local_publish: tokio::sync::Mutex<()>,
     start_numbers: AtomicU64,
     operations: AtomicUsize,
     operations_done: tokio::sync::Notify,
@@ -280,6 +282,7 @@ impl HostService {
             }),
             host_key_lock: tokio::sync::Mutex::new(()),
             member_writes: tokio::sync::Mutex::new(()),
+            local_publish: tokio::sync::Mutex::new(()),
             start_numbers: AtomicU64::new(0),
             operations: AtomicUsize::new(0),
             operations_done: tokio::sync::Notify::new(),
@@ -976,6 +979,92 @@ impl HostService {
             ..StatusPatch::default()
         });
         Ok(None)
+    }
+
+    /// `startLoopbackOnly()` (the local server child): the Team API on this computer only. The Team API of the Rust
+    /// app has no listener yet (`LocalTeamApi`), so the address is `null` until it gives a port.
+    pub async fn start_loopback_only(&self) -> HostResult<Value> {
+        let _operation = self.operation();
+        if !self.configured() {
+            return Err(HostError::plain("Name this CodeBot before starting local development."));
+        }
+        if self.state().status.phase == HostPhase::Online {
+            return Ok(self.status_value());
+        }
+        let api_port = self.ports.api.start().await?;
+        self.set_status(StatusPatch {
+            phase: Some(HostPhase::Online),
+            api_url: Some(api_port.map(|port| format!("http://localhost:{port}"))),
+            api_online: Some(true),
+            message: Some(Some("Local development host is ready.".into())),
+            ..StatusPatch::default()
+        });
+        Ok(self.status_value())
+    }
+
+    /// `publishLocalServer()`: the WebRTC host of the local server child, after the desktop app published it.
+    pub async fn publish_local_server(&self) -> HostResult<()> {
+        let _publish = self.local_publish.lock().await;
+        let (Some(gateway), Some(identity), Some(api_port)) =
+            (self.ports.webrtc.clone(), self.identity(), self.ports.api.port())
+        else {
+            return Err(HostError::text("error.host.webRtcNotConfigured"));
+        };
+        let online = self.state().web_rtc_online;
+        if online {
+            if self.state().status.phase != HostPhase::Error {
+                return Ok(());
+            }
+            self.state().web_rtc_online = false;
+            gateway.stop().await?;
+        }
+        let home = match self.state().unreached_signal_url.clone() {
+            Some(url) => json!({ "failedSignalUrl": url }),
+            None => json!({}),
+        };
+        let bootstrap = self
+            .services
+            .account()
+            .issue_remote_host_ticket(&identity.server_id, Some(home))
+            .await
+            .map_err(from_service)?;
+        let signal_url = bootstrap.get("signalUrl").and_then(Value::as_str).unwrap_or_default().to_string();
+        let ticket = bootstrap.get("ticket").and_then(Value::as_str).unwrap_or_default().to_string();
+        if let Err(error) = gateway.start(identity.server_id, signal_url.clone(), ticket, Some(api_port)).await {
+            self.state().unreached_signal_url = Some(signal_url);
+            return Err(error);
+        }
+        let failed = {
+            let mut state = self.state();
+            state.unreached_signal_url = None;
+            state.web_rtc_online = true;
+            state.status.phase == HostPhase::Error
+        };
+        if failed {
+            self.set_status(StatusPatch {
+                phase: Some(HostPhase::Online),
+                api_online: Some(true),
+                message: Some(None),
+                ..StatusPatch::default()
+            });
+        }
+        Ok(())
+    }
+
+    /// `unpublishLocalServer()`.
+    pub async fn unpublish_local_server(&self) -> HostResult<()> {
+        let _publish = self.local_publish.lock().await;
+        {
+            let mut state = self.state();
+            if !state.web_rtc_online {
+                return Ok(());
+            }
+            state.web_rtc_online = false;
+        }
+        match &self.ports.webrtc {
+            Some(gateway) => gateway.stop().await,
+            None => Ok(()),
+        }
     }
 
     /// `#stopRuntime()`: the WebRTC gateway, then the Team API.
