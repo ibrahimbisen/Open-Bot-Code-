@@ -516,3 +516,41 @@ async fn a_new_service_address_signs_out() {
     assert!(!auth.is_configured());
     auth.dispose().await;
 }
+
+#[tokio::test]
+async fn the_profile_is_read_again_while_the_main_window_has_the_focus() {
+    let setup = Setup::new(Service::new(|request| match request.url.path() {
+        "/v1/me" => reply(200, user("Ada")),
+        _ => reply(200, json!({})),
+    }));
+    let (auth, _) = signed_in(&setup).await;
+    let reads = || setup.service.paths().iter().filter(|path| *path == "GET /v1/me").count();
+    let start = reads();
+    assert_eq!(codebot_account::profile_refresh::REMOTE_ACCOUNT_CHECK_INTERVAL, Duration::from_secs(15 * 60));
+    let interval = Duration::from_millis(400);
+    let refresh = codebot_account::profile_refresh::ProfileRefresh::with_interval(auth.clone(), interval);
+    refresh.main_window_focus(true);
+    assert!(refresh.timer_running());
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(reads(), start, "no read before one interval");
+    for _ in 0..60 {
+        if reads() > start {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(reads() > start, "a read after one interval");
+    refresh.main_window_focus(false);
+    assert!(!refresh.timer_running());
+    settle().await;
+    let blurred = reads();
+    tokio::time::sleep(interval * 3).await;
+    assert_eq!(reads(), blurred, "no read while the window is blurred");
+    refresh.main_window_focus(true);
+    refresh.stop();
+    assert!(!refresh.timer_running());
+    refresh.main_window_focus(true);
+    assert!(!refresh.timer_running(), "a stopped refresh never starts again");
+    refresh.refresh().await;
+    assert_eq!(reads(), blurred);
+}

@@ -16,6 +16,7 @@ pub mod js;
 pub mod json_errors;
 pub mod mobile_connect;
 pub mod ports;
+pub mod profile_refresh;
 pub mod records;
 pub mod remote_records;
 pub mod remote_ticket;
@@ -111,6 +112,7 @@ pub struct Account {
     sink: Arc<Mutex<Option<EventSink>>>,
     events: mpsc::UnboundedSender<(&'static str, Value)>,
     listener: u64,
+    profile_refresh: profile_refresh::ProfileRefresh,
 }
 
 impl Account {
@@ -151,7 +153,9 @@ impl Account {
                 }
             }
         }));
+        let profile_refresh = profile_refresh::ProfileRefresh::new(central_auth.clone());
         Arc::new(Self {
+            profile_refresh,
             settings,
             central_auth,
             browser,
@@ -180,6 +184,11 @@ impl Account {
 
     pub fn central_auth(&self) -> &CentralAuth {
         &self.central_auth
+    }
+
+    /// The profile refresh while the main window has the focus (`mainWindow.on("focus" | "blur")`).
+    pub fn profile_refresh(&self) -> &profile_refresh::ProfileRefresh {
+        &self.profile_refresh
     }
 
     pub fn settings(&self) -> &SettingsStore {
