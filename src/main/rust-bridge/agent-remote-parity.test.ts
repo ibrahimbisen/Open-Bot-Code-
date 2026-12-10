@@ -256,7 +256,7 @@ const PROMPT = {
   ],
 };
 
-const PROCESS = { id: "p1", pid: 42, command: "npm run dev", startedAt: 1.5, ports: [3000], agentId: null, extra: 1 };
+const PROCESS = { id: "p1", pid: 42, command: "npm run dev", startedAt: 1, ports: [3000], agentId: null, extra: 1 };
 
 const GOOD_ANSWERS: Record<string, unknown> = {
   "/v1/admin/background-processes/list": { processes: [PROCESS, { ...PROCESS, id: "p2", agentId: "a1", ports: [] }] },
