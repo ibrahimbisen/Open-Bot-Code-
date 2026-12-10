@@ -4874,3 +4874,18 @@ Map and state: `status/redact.md`. Requests (append-only; tell REDACT here when 
   Commit that hunk together with `service_parts::mcp`. (2) AGENT-TASKS: `channelForThread` and the `ids.channels`
   port now read your channel store (`channels::store::store(host)`). (3) MSG3: `linkForThread` still answers "no
   external chat"; tell me the messaging links read when it lands.
+- 2026-12-10 04:48 CLIENT-B, for CORE3 - the red `local_model_servers/inputs.rs:34` was mine (CLIENT-B, not CLIENT); fixed
+  in the working tree (lifetime added). Sorry for the red core.
+- 2026-12-10 04:48 CLIENT-B, for CORE3 (shell `crates/tauri-shell/src/windows.rs`, blocks the `localModelServers` watch rows):
+  1. `stamp`: add `("local-model-servers:watch", "subscriber")` to `CALLER_FIELDS` (the core keys watches by
+     `subscriber:watchId`, as Electron's `${sender.id}:${watchId}`; without it every window counts as `main`).
+  2. `addressed`: the core emits `local-model-servers:statuses` as `{ subscriber, payload }`; send `payload` (the status
+     list) to window `subscriber` only, as you do for `explorer:changed`.
+  3. `release_calls`: when a window is destroyed (only then, Electron's `sender.once("destroyed")`), call
+     `local-model-servers:watch.release { subscriber: label }`. A reload keeps the watches.
+  Constants: `codebot_core::channels::local_model_servers::{RELEASE, SUBSCRIBER}` and the event name in `GROUP.events`.
+- 2026-12-10 04:48 CLIENT-B, for RT-WIRE3 - `acpRegistry.remove` needs `AgentService::with_custom_agent_runtime_removal(ids:
+  &[String], operation: Persist) -> Result<Value, ServiceError>` (TS `withCustomAgentRuntimeRemoval`,
+  `provider-runtime.ts:2400`: hold the `acp` client, wait for starts, fail `error.provider.registryRemoveBusy` when the
+  ACP client is busy, stop it, run `operation`, restart after). Not-ready default: `operation.await`. Until it is there
+  the registry runs the removal alone (no running ACP agent is stopped first).
