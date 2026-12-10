@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Electron's src/renderer/team-webrtc.html policy, plus Tauri's IPC (`ipc:` on macOS and Linux, the
+         `http://ipc.localhost` fallback) for the two commands of src/team-webrtc-page.ts. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; connect-src wss: ws: ipc: http://ipc.localhost; script-src 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenBot Code Team WebRTC</title>
+  </head>
+  <body>
+    <script type="module" src="./src/team-webrtc-page.ts"></script>
+  </body>
+</html>

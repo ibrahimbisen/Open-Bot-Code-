@@ -1,0 +1,273 @@
+//! The hidden page of the team WebRTC transport (Electron: `TeamWebRtcBridge#start` opens a hidden `BrowserWindow`
+//! with `team-webrtc.html` and its preload, and hands it a `MessageChannelMain` port). Off unless
+//! `CODEBOT_RUST_TEAM_WEBRTC=1` (`codebot_team_webrtc::enabled`).
+//!
+//! The page (`web/team-webrtc.html`, `web/src/team-webrtc-page.ts`) runs the unchanged `team-webrtc.ts`, which owns
+//! every `RTCPeerConnection`. This module is the bridge's [`PageHost`]: it opens the hidden window `team-webrtc` and
+//! carries the port's messages as frames (`codebot_team_webrtc::page`):
+//!
+//! - shell -> page: the Tauri channel that the page opens with [`team_webrtc_port`];
+//! - page -> shell: [`team_webrtc_post`] with the frame as the raw body. Frames carry a sequence number and are put
+//!   back in order ([`Reorder`]); a page that sends a bad frame or leaves a gap too long is lost.
+//!
+//! Trust boundary (as Electron's sandboxed window with only the preload's port): the window has no capability (no
+//! Tauri plugin API), no navigation away from its page, no new windows; [`guard`] wraps the app's invoke handler, so
+//! the page can call only the two commands, and only the page can call them.
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+
+use codebot_team_webrtc::bridge::Bridge;
+use codebot_team_webrtc::messages::IcePolicy;
+use codebot_team_webrtc::page::{BoxFuture, PageHost, PageInbox, PageMessage, PagePort, Reorder, decode_frame, encode_frame};
+use tauri::ipc::{Channel, InvokeBody, InvokeResponseBody, Request};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tokio::sync::oneshot;
+
+/// The label of the hidden window; the only web view that may use the two commands.
+pub const LABEL: &str = "team-webrtc";
+const PAGE: &str = "team-webrtc.html";
+/// How long the page may take to load and open its channel (the bridge then waits 10 s for `bridge-ready`).
+const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The current page: its inbox, its channel and the order of its frames. A new page (a new generation) replaces it.
+#[derive(Default)]
+struct Page {
+    generation: u64,
+    inbox: Option<PageInbox>,
+    reorder: Reorder,
+    channel: Option<Channel<InvokeResponseBody>>,
+    opened: Option<oneshot::Sender<()>>,
+}
+
+/// The managed state of the transport's page, and the bridge (one per app, as Electron's `TeamWebRtcBridge`).
+pub struct TeamWebRtc {
+    page: Mutex<Page>,
+    bridge: Mutex<Option<Bridge>>,
+}
+
+fn state(app: &AppHandle) -> tauri::State<'_, TeamWebRtc> {
+    app.state::<TeamWebRtc>()
+}
+
+impl TeamWebRtc {
+    fn page(&self) -> MutexGuard<'_, Page> {
+        self.page.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+/// Setup: makes the state (always, so the commands answer) and, with the flag on, the bridge.
+pub fn install(app: &AppHandle) {
+    app.manage(TeamWebRtc { page: Mutex::new(Page::default()), bridge: Mutex::new(None) });
+    if codebot_team_webrtc::enabled() {
+        let host: Arc<dyn PageHost> = Arc::new(TauriPageHost { app: app.clone() });
+        *state(app).bridge.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) =
+            Some(Bridge::new(host, ice_transport_policy()));
+    }
+}
+
+/// The bridge, with the flag on (the host gateway and the client transport share it).
+pub fn bridge(app: &AppHandle) -> Option<Bridge> {
+    app.try_state::<TeamWebRtc>()?.bridge.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+}
+
+/// Quit (Electron's teardown `teamWebRtcBridge.stop()`): stops the bridge, at most 5 s.
+pub fn shutdown(app: &AppHandle) {
+    let Some(bridge) = bridge(app) else { return };
+    let _ = tauri::async_runtime::block_on(async move {
+        tokio::time::timeout(Duration::from_secs(5), bridge.stop()).await
+    });
+}
+
+/// Relay only in development with `CODEBOT_DEV_ICE_TRANSPORT_POLICY=relay` (`application-services.ts`).
+fn ice_transport_policy() -> IcePolicy {
+    let relay = std::env::var("CODEBOT_DEV_ICE_TRANSPORT_POLICY").is_ok_and(|value| value == "relay");
+    if tauri::is_dev() && relay { IcePolicy::Relay } else { IcePolicy::All }
+}
+
+struct TauriPageHost {
+    app: AppHandle,
+}
+
+impl PageHost for TauriPageHost {
+    fn open(&self, inbox: PageInbox) -> BoxFuture<'_, Result<Arc<dyn PagePort>, String>> {
+        Box::pin(async move {
+            // A lost page that the bridge did not close yet holds the label.
+            if let Some(old) = self.app.get_webview_window(LABEL) {
+                let _ = old.destroy();
+            }
+            let (sender, opened) = oneshot::channel();
+            let generation = {
+                let shared = state(&self.app);
+                let mut page = shared.page();
+                page.generation += 1;
+                page.inbox = Some(inbox.clone());
+                page.reorder = Reorder::new();
+                page.channel = None;
+                page.opened = Some(sender);
+                page.generation
+            };
+            let window = build_window(&self.app)?;
+            let app = self.app.clone();
+            window.on_window_event(move |event| {
+                if matches!(event, tauri::WindowEvent::Destroyed) {
+                    lose(&app, generation, "window closed");
+                }
+            });
+            match tokio::time::timeout(OPEN_TIMEOUT, opened).await {
+                Ok(Ok(())) => Ok(Arc::new(TauriPort { app: self.app.clone(), generation, window }) as Arc<dyn PagePort>),
+                _ => {
+                    let _ = window.destroy();
+                    Err("The Team WebRTC page did not load.".to_string())
+                }
+            }
+        })
+    }
+}
+
+/// `new BrowserWindow({ show: false, webPreferences: { sandbox, contextIsolation, webSecurity } })` and the deny of
+/// new windows.
+fn build_window(app: &AppHandle) -> Result<WebviewWindow, String> {
+    let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(PAGE.into()))
+        .title("OpenBot Code Team WebRTC")
+        .visible(false)
+        .focused(false)
+        .skip_taskbar(true)
+        .inner_size(400.0, 300.0)
+        // A hidden page must keep its connections, timers and sockets running (Electron's hidden windows are not
+        // throttled for these). macOS 14+; older systems may suspend a hidden page after some minutes.
+        .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .on_navigation(crate::features::navigation::allowed);
+    let builder = crate::web_data::apply(app, builder);
+    let window = builder.build().map_err(|error| error.to_string())?;
+    crate::features::navigation::guard(&window);
+    Ok(window)
+}
+
+/// The page of `generation` is gone: its inbox hears it once.
+fn lose(app: &AppHandle, generation: u64, reason: &str) {
+    let Some(shared) = app.try_state::<TeamWebRtc>() else { return };
+    let inbox = {
+        let mut page = shared.page();
+        if page.generation != generation {
+            return;
+        }
+        page.channel = None;
+        page.opened = None;
+        page.inbox.take()
+    };
+    if let Some(inbox) = inbox {
+        inbox.lost(reason);
+    }
+}
+
+struct TauriPort {
+    app: AppHandle,
+    generation: u64,
+    window: WebviewWindow,
+}
+
+impl PagePort for TauriPort {
+    fn post(&self, message: PageMessage) -> Result<(), String> {
+        let channel = {
+            let shared = state(&self.app);
+            let page = shared.page();
+            if page.generation != self.generation {
+                return Err("The Team WebRTC page is closed.".to_string());
+            }
+            page.channel.clone()
+        };
+        let channel = channel.ok_or("The Team WebRTC page is closed.")?;
+        channel.send(InvokeResponseBody::Raw(encode_frame(&message, None))).map_err(|error| error.to_string())
+    }
+
+    fn close(&self) {
+        {
+            let shared = state(&self.app);
+            let mut page = shared.page();
+            if page.generation == self.generation {
+                page.channel = None;
+                page.opened = None;
+                page.inbox = None;
+            }
+        }
+        let _ = self.window.destroy();
+    }
+
+    /// Ends the page by closing its window (the window's web content goes with it; no other window shares it).
+    fn force_stop(&self) -> bool {
+        let _ = self.window.destroy();
+        true
+    }
+}
+
+/// The app's commands for the page: the only ones it may call.
+const PAGE_COMMANDS: [&str; 2] = ["team_webrtc_port", "team_webrtc_post"];
+
+/// Wraps the app's invoke handler: the `team-webrtc` page may call only [`PAGE_COMMANDS`], and no other web view may
+/// call them (Electron: the hidden window has no preload API but its port).
+pub fn guard<R: tauri::Runtime>(
+    handler: impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    move |invoke| {
+        let page = invoke.message.webview_ref().label() == LABEL;
+        if page != PAGE_COMMANDS.contains(&invoke.message.command()) {
+            invoke.resolver.reject("This command is not for this page.");
+            return true;
+        }
+        handler(invoke)
+    }
+}
+
+fn check_label(webview: &tauri::Webview) -> Result<(), String> {
+    if webview.label() == LABEL { Ok(()) } else { Err("This command is only for the Team WebRTC page.".to_string()) }
+}
+
+/// The page opens its channel (once per page load): the shell's messages come on it.
+#[tauri::command]
+pub fn team_webrtc_port(app: AppHandle, webview: tauri::Webview, channel: Channel<InvokeResponseBody>) -> Result<(), String> {
+    check_label(&webview)?;
+    let shared = app.try_state::<TeamWebRtc>().ok_or("The Team WebRTC transport is off.")?;
+    let mut page = shared.page();
+    if page.inbox.is_none() || page.channel.is_some() {
+        return Err("The Team WebRTC page has its channel.".to_string());
+    }
+    page.channel = Some(channel);
+    if let Some(opened) = page.opened.take() {
+        let _ = opened.send(());
+    }
+    Ok(())
+}
+
+/// One frame from the page (raw body).
+#[tauri::command]
+pub fn team_webrtc_post(app: AppHandle, webview: tauri::Webview, request: Request<'_>) -> Result<(), String> {
+    check_label(&webview)?;
+    let shared = app.try_state::<TeamWebRtc>().ok_or("The Team WebRTC transport is off.")?;
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("The frame must be bytes.".to_string()) };
+    let (generation, ready) = {
+        let mut page = shared.page();
+        if page.inbox.is_none() {
+            return Err("The Team WebRTC page is closed.".to_string());
+        }
+        let ready = match decode_frame(bytes) {
+            Some(frame) => match frame.sequence {
+                Some(sequence) => page.reorder.push(sequence, frame.message).ok(),
+                None => None,
+            },
+            None => None,
+        };
+        (page.generation, ready)
+    };
+    let Some(ready) = ready else {
+        lose(&app, generation, "bad frame");
+        return Err("The frame is not valid.".to_string());
+    };
+    let inbox = shared.page().inbox.clone();
+    if let Some(inbox) = inbox {
+        for message in ready {
+            inbox.message(message);
+        }
+    }
+    Ok(())
+}
