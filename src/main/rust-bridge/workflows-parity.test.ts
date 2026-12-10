@@ -64,13 +64,15 @@ const ROOT = "<root>";
 /** The app's time zone (`serverTimezone.effective()`) of the run. */
 const ZONE = "Europe/Berlin";
 
-type Json = any; // biome-ignore lint: recorder
+// biome-ignore lint/suspicious/noExplicitAny: the recorder passes any JSON through.
+type Json = any;
 type Step =
   | { kind: "clock"; now: string }
   | { kind: "sql"; sql: string; params: (string | number | null)[] }
   | { kind: "delivery"; deliveryId: string; status: string | null }
   | { kind: "write"; path: string; text: string }
   | { kind: "restart" }
+  | { kind: "sweep"; seen: Json[] }
   | {
       kind: "call";
       channel: string;
@@ -94,12 +96,20 @@ const DUMPS: Record<string, string> = {
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value ?? null));
 
 /**
+ * The ids of the stores, in the order they are made (the Rust replay uses `set_test_ids`): rows made in the same
+ * millisecond are read back in id order, so random ids would make the order random.
+ */
+let made = 0;
+const nextId = () => `00000000-0000-4000-8000-${(++made).toString(16).padStart(12, "0")}`;
+
+/**
  * The services around the workflows. `tests/workflows_parity.rs` has the same doubles: everything they see is
  * written down in order, and a few names choose a failure.
  */
 class Doubles {
   readonly seen: Json[] = [];
   readonly deliveries = new Map<string, string>();
+  handoffs = 0;
 
   note(entry: Json): void {
     this.seen.push(json(entry));
@@ -133,18 +143,27 @@ class Recorder {
     const database = this.database;
     const workflows = await Effect.runPromise(
       createWorkflows({
-        store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => ZONE) }),
-        runs: new WorkflowRunStore({ database }),
+        store: new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => ZONE), createId: nextId }),
+        runs: new WorkflowRunStore({ database, createId: nextId }),
         github: new WorkflowGitHubStore({ database }),
         githubApp: () => null,
         watchGitHub: (repositories) => doubles.note({ call: "watchGitHub", repositories }),
         delivery: (deliveryId) => {
           doubles.note({ call: "delivery", deliveryId });
           const status = doubles.deliveries.get(deliveryId);
-          return status === undefined ? null : { status: status as never, turnId: null, error: null };
+          if (status === undefined) return null;
+          return { status: status as never, turnId: status === "completed" ? `turn-${deliveryId}` : null, error: null };
         },
-        turnAnswer: () => null,
-        sendHandoff: () => Effect.die("no hand-offs in this scenario"),
+        turnAnswer: (agentId, turnId) => {
+          doubles.note({ call: "turnAnswer", agentId, turnId });
+          return `The answer of ${turnId}.`;
+        },
+        sendHandoff: (input) =>
+          Effect.sync(() => {
+            doubles.note({ call: "sendHandoff", input });
+            doubles.handoffs += 1;
+            return `handoff-${doubles.handoffs}`;
+          }),
         stopDelivery: (agentId, deliveryId) =>
           Effect.suspend(() => {
             doubles.note({ call: "stopDelivery", agentId, deliveryId });
@@ -184,7 +203,9 @@ class Recorder {
         connectionOn: () => false,
         post: () => Effect.die("no posts in this scenario"),
         changed: (workflowId, agentId) =>
-          doubles.note({ event: { type: "workflows-changed", workflowId, ...(agentId === undefined ? {} : { agentId }) } }),
+          doubles.note({
+            event: { type: "workflows-changed", workflowId, ...(agentId === undefined ? {} : { agentId }) },
+          }),
         rearm: () => doubles.note({ call: "armRoutines" }),
         timezone: () => ZONE,
         rustPlanner: null,
@@ -249,6 +270,14 @@ class Recorder {
     await this.build();
   }
 
+  /** `sweep()`, as the agent events start it. */
+  async sweep(): Promise<void> {
+    if (!this.workflows) throw new Error("No workflows.");
+    this.doubles.seen.length = 0;
+    await Effect.runPromise(this.workflows.sweep());
+    this.steps.push({ kind: "sweep", seen: this.rooted(this.doubles.seen.splice(0)) });
+  }
+
   clock(now: string): void {
     vi.setSystemTime(new Date(now));
     this.steps.push({ kind: "clock", now });
@@ -283,7 +312,13 @@ class Recorder {
       if (!(error instanceof Error)) throw error;
       const reference = /^Error\[ref:(.+)\]$/u.exec(error.name)?.[1] ?? null;
       const seen = this.rooted(this.doubles.seen.splice(0));
-      this.steps.push({ kind: "call", channel, payload, error: { message: this.rooted(error.message), reference }, seen });
+      this.steps.push({
+        kind: "call",
+        channel,
+        payload,
+        error: { message: this.rooted(error.message), reference },
+        seen,
+      });
       return undefined;
     }
   }
@@ -324,7 +359,12 @@ const SIMPLE = graph(
 
 const SCHEDULED = graph(
   [
-    node("s1", "trigger", { trigger: "schedule", timezone: "America/New_York" }, { schedule: { kind: "daily", time: "09:30" } }),
+    node(
+      "s1",
+      "trigger",
+      { trigger: "schedule", timezone: "America/New_York" },
+      { schedule: { kind: "daily", time: "09:30" } },
+    ),
     node(
       "s2",
       "trigger",
@@ -337,10 +377,31 @@ const SCHEDULED = graph(
   [edge("e1", "s1", "o"), edge("e2", "s2", "o"), edge("e3", "w", "o")],
 );
 
+const ENGINE = graph(
+  [
+    node("t", "trigger", { trigger: "manual" }),
+    node("p", "prompt", { text: "Hello from the prompt." }),
+    node("a", "agent", { agentId: "agent-1", task: "Check the text." }),
+    node("q", "approval", { question: "Send it?" }),
+    node("o", "output", { target: "notify", title: "Done" }),
+  ],
+  [edge("e1", "t", "a"), edge("e2", "p", "a"), edge("e3", "a", "q"), edge("e4", "q", "o")],
+);
+
 const GITHUB = graph(
   [
-    node("g1", "trigger", { trigger: "github", repository: "octo/app", repositories: "octo/app\nocto/lib", event: "pr.opened" }),
-    node("g2", "trigger", { trigger: "github", repository: "octo/new", repositories: "octo/app\nocto/lib", event: "comment" }),
+    node("g1", "trigger", {
+      trigger: "github",
+      repository: "octo/app",
+      repositories: "octo/app\nocto/lib",
+      event: "pr.opened",
+    }),
+    node("g2", "trigger", {
+      trigger: "github",
+      repository: "octo/new",
+      repositories: "octo/app\nocto/lib",
+      event: "comment",
+    }),
     node("g3", "trigger", { trigger: "github", repository: "octo/app", event: "issue.opened" }),
     node("o", "output", { target: "notify" }),
   ],
@@ -375,14 +436,22 @@ async function scenario(r: Recorder): Promise<void> {
   await r.call("workflows:create", local({ title: "A", graph: graph([], [edge("e", "x", "y")]) }));
   await r.call(
     "workflows:create",
-    local({ title: "A", graph: graph([node("a", "prompt", {}), node("b", "output", {})], [edge("e", "a", "b"), edge("f", "a", "b")]) }),
+    local({
+      title: "A",
+      graph: graph([node("a", "prompt", {}), node("b", "output", {})], [edge("e", "a", "b"), edge("f", "a", "b")]),
+    }),
   );
   await r.call(
     "workflows:create",
     local({
       title: "A",
       graph: graph([
-        node("s", "trigger", { trigger: "schedule" }, { schedule: { kind: "interval", amount: 1, unit: "minutes", anchorAt: at("09:00:00") } }),
+        node(
+          "s",
+          "trigger",
+          { trigger: "schedule" },
+          { schedule: { kind: "interval", amount: 1, unit: "minutes", anchorAt: at("09:00:00") } },
+        ),
       ]),
     }),
   );
@@ -472,11 +541,106 @@ async function scenario(r: Recorder): Promise<void> {
       status, delivery_id, turn_id, input, settings_json, sources_json, output, branch, error, started_at, ended_at,
       created_at, updated_at)
     VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, NULL, '', ?, ?, ?, ?, NULL, ?, ?, ?, ?)`;
-  r.sql(insertStep, "step-1", betaId, "run-1", "m", "req-1", "llm", null, "done", null, '{"model":"m-1","temperature":0.5}', '[{"from":"p","type":"text","stepId":null,"attachmentId":null}]', "An answer.", null, at("10:00:01"), at("10:00:01"), at("10:00:01"), at("10:00:01"));
-  r.sql(insertStep, "step-2", betaId, "run-2", "a", "req-2", "agent", "agent-1", "running", "delivery-1", null, null, null, null, at("10:00:02"), null, at("10:00:02"), at("10:00:02"));
-  r.sql(insertStep, "step-3", betaId, "run-2", "c", "req-3", "condition", null, "done", null, null, null, "yes", "yes", at("10:00:02"), at("10:00:03"), at("10:00:03"), at("10:00:03"));
-  r.sql(insertStep, "step-4", betaId, null, "p", "req-4", "prompt", null, "done", null, null, null, "Solo.", null, at("09:58:00"), at("09:58:00"), at("09:58:00"), at("09:58:00"));
-  r.sql(insertStep, "step-5", betaId, null, "a", "req-5", "agent", "agent-stuck", "running", "delivery-2", null, null, null, null, at("09:58:30"), null, at("09:58:30"), at("09:58:30"));
+  r.sql(
+    insertStep,
+    "step-1",
+    betaId,
+    "run-1",
+    "m",
+    "req-1",
+    "llm",
+    null,
+    "done",
+    null,
+    '{"model":"m-1","temperature":0.5}',
+    '[{"from":"p","type":"text","stepId":null,"attachmentId":null}]',
+    "An answer.",
+    null,
+    at("10:00:01"),
+    at("10:00:01"),
+    at("10:00:01"),
+    at("10:00:01"),
+  );
+  r.sql(
+    insertStep,
+    "step-2",
+    betaId,
+    "run-2",
+    "a",
+    "req-2",
+    "agent",
+    "agent-1",
+    "running",
+    "delivery-1",
+    null,
+    null,
+    null,
+    null,
+    at("10:00:02"),
+    null,
+    at("10:00:02"),
+    at("10:00:02"),
+  );
+  r.sql(
+    insertStep,
+    "step-3",
+    betaId,
+    "run-2",
+    "c",
+    "req-3",
+    "condition",
+    null,
+    "done",
+    null,
+    null,
+    null,
+    "yes",
+    "yes",
+    at("10:00:02"),
+    at("10:00:03"),
+    at("10:00:03"),
+    at("10:00:03"),
+  );
+  r.sql(
+    insertStep,
+    "step-4",
+    betaId,
+    null,
+    "p",
+    "req-4",
+    "prompt",
+    null,
+    "done",
+    null,
+    null,
+    null,
+    "Solo.",
+    null,
+    at("09:58:00"),
+    at("09:58:00"),
+    at("09:58:00"),
+    at("09:58:00"),
+  );
+  r.sql(
+    insertStep,
+    "step-5",
+    betaId,
+    null,
+    "a",
+    "req-5",
+    "agent",
+    "agent-stuck",
+    "running",
+    "delivery-2",
+    null,
+    null,
+    null,
+    null,
+    at("09:58:30"),
+    null,
+    at("09:58:30"),
+    at("09:58:30"),
+  );
   r.delivery("delivery-1", "queued");
   r.delivery("delivery-2", "running");
   await r.call("workflows:runs", local({ workflowId: betaId, limit: 2 }));
@@ -527,9 +691,19 @@ async function scenario(r: Recorder): Promise<void> {
   await r.call("workflows:media-providers", local());
   await r.call("workflows:media-credits", local());
   await r.call("workflows:media-catalog", local());
-  const price = { model: "sunra-image", kind: "image", aspect: "1:1", duration: 0, resolution: null, transparent: false };
+  const price = {
+    model: "sunra-image",
+    kind: "image",
+    aspect: "1:1",
+    duration: 0,
+    resolution: null,
+    transparent: false,
+  };
   await r.call("workflows:media-price", local(price));
-  await r.call("workflows:media-price", local({ ...price, options: [{ name: "style", value: "flat", extra: 1 }], extra: 2 }));
+  await r.call(
+    "workflows:media-price",
+    local({ ...price, options: [{ name: "style", value: "flat", extra: 1 }], extra: 2 }),
+  );
   await r.call("workflows:media-price", local({ ...price, options: [] }));
   await r.call("workflows:media-price", local({ ...price, aspect: "2:1" }));
   await r.call("workflows:media-price", local({ ...price, duration: 1.5 }));
@@ -545,9 +719,15 @@ async function scenario(r: Recorder): Promise<void> {
 
   // Workflow folders.
   r.clock(at("11:00:00"));
-  await r.call("workflows:folder-action", local({ type: "create", id: "folder-a", name: " Ideas ", workflowIds: [alphaId, betaId, alphaId] }));
+  await r.call(
+    "workflows:folder-action",
+    local({ type: "create", id: "folder-a", name: " Ideas ", workflowIds: [alphaId, betaId, alphaId] }),
+  );
   await r.call("workflows:folder-action", local({ type: "create", id: "folder-a", name: "Again" }));
-  await r.call("workflows:folder-action", local({ type: "create", id: "folder-b", name: "Later", workflowIds: ["workflow-missing"] }));
+  await r.call(
+    "workflows:folder-action",
+    local({ type: "create", id: "folder-b", name: "Later", workflowIds: ["workflow-missing"] }),
+  );
   await r.call("workflows:folder-action", local({ type: "create", id: "folder-b", name: "   " }));
   await r.call("workflows:folder-action", local({ type: "create", id: "folder-b", name: "Later" }));
   await r.call("workflows:folder-action", local({ type: "rename", folderId: "folder-b", name: "Later" }));
@@ -585,8 +765,70 @@ async function scenario(r: Recorder): Promise<void> {
   r.write(FOLDERS_FILE, "{oops");
   await r.restart();
   await r.call("workflows:folders", local());
-  await r.call("workflows:folder-action", local({ type: "create", id: "folder-c", name: "Fresh", workflowIds: [deltaId] }));
+  await r.call(
+    "workflows:folder-action",
+    local({ type: "create", id: "folder-c", name: "Fresh", workflowIds: [deltaId] }),
+  );
   r.dump([FOLDERS_FILE, `${FOLDERS_FILE}.corrupt-${Date.parse(at("13:00:00"))}`]);
+  await engine(r);
+}
+
+/** The run engine: runs, agent hand-offs, the sweep, approvals, stops, retries and solo steps. */
+async function engine(r: Recorder): Promise<void> {
+  r.clock(at("14:00:00"));
+  const created = await r.call("workflows:create", local({ title: "Engine", graph: ENGINE }));
+  const engineId = created.summary.id;
+  r.clock(at("14:01:00"));
+  const first = await r.call("workflows:start-run", local({ workflowId: engineId, requestId: "req-run-1" }));
+  await r.call("workflows:start-run", local({ workflowId: engineId, requestId: "req-run-1" }));
+  await r.call("workflows:start-run", local({ workflowId: engineId, requestId: "req-run-x", fromNodeId: "nope" }));
+  await r.call("workflows:start-run", local({ workflowId: "workflow-missing", requestId: "req-run-x" }));
+  await r.call("workflows:start-run", local({ workflowId: engineId }));
+  const runId = first.run.id;
+  r.clock(at("14:02:00"));
+  r.delivery("handoff-1", "queued");
+  await r.sweep();
+  await r.call("workflows:run", local(runId));
+  r.delivery("handoff-1", "completed");
+  r.clock(at("14:03:00"));
+  await r.sweep();
+  const waiting = await r.call("workflows:run", local(runId));
+  const approval = waiting.steps.find((step: Json) => step.nodeId === "q");
+  await r.call("workflows:decide", local({ stepId: "step-missing", approved: true }));
+  await r.call("workflows:decide", local({ stepId: approval.id }));
+  r.clock(at("14:04:00"));
+  await r.call("workflows:decide", local({ stepId: approval.id, approved: true }));
+  await r.call("workflows:decide", local({ stepId: approval.id, approved: true }));
+  await r.call("workflows:run", local(runId));
+  r.dump([]);
+
+  // A second run: its agent step stops, is tried again, then the run stops.
+  r.clock(at("14:10:00"));
+  const second = await r.call("workflows:start-run", local({ workflowId: engineId, requestId: "req-run-2" }));
+  const agentStep = second.steps.find((step: Json) => step.nodeId === "a");
+  await r.call("workflows:stop-step", local(agentStep.id));
+  await r.call("workflows:stop-step", local(agentStep.id));
+  await r.call("workflows:stop-step", local("step-missing"));
+  r.clock(at("14:11:00"));
+  const retried = await r.call("workflows:retry-step", local({ stepId: agentStep.id, requestId: "req-retry-1" }));
+  await r.call("workflows:retry-step", local({ stepId: retried.id, requestId: "req-retry-2" }));
+  await r.call("workflows:retry-step", local({ stepId: "step-missing", requestId: "req-retry-3" }));
+  r.clock(at("14:12:00"));
+  await r.call("workflows:stop-run", local(second.run.id));
+  await r.call("workflows:stop-run", local("run-missing"));
+  await r.call("workflows:run", local(second.run.id));
+
+  // Steps alone, and the GitHub trigger without a GitHub connection.
+  r.clock(at("14:20:00"));
+  await r.call("workflows:run-step", local({ workflowId: engineId, nodeId: "p", requestId: "req-solo-1" }));
+  await r.call("workflows:run-step", local({ workflowId: engineId, nodeId: "a", requestId: "req-solo-2" }));
+  await r.call("workflows:run-step", local({ workflowId: engineId, nodeId: "nope", requestId: "req-solo-3" }));
+  await r.call("workflows:run-step", local({ workflowId: "workflow-missing", nodeId: "p", requestId: "req-solo-4" }));
+  await r.call("workflows:github-run-last-event", local({ workflowId: engineId, nodeId: "t", requestId: "req-gh" }));
+  r.clock(at("14:21:00"));
+  await r.sweep();
+  await r.call("workflows:runs", local({ workflowId: engineId, limit: 10 }));
+  r.dump([]);
 }
 
 async function record(): Promise<Step[]> {
@@ -595,6 +837,7 @@ async function record(): Promise<Step[]> {
   mkdirSync(userData, { recursive: true });
   const database = new CodeBotDatabase(userData);
   await Effect.runPromise(database.initialize());
+  made = 0;
   const recorder = new Recorder(root, database);
   try {
     await scenario(recorder);
@@ -606,6 +849,16 @@ async function record(): Promise<Step[]> {
   return recorder.steps;
 }
 
+/** The random ids of the stores (`crypto.randomUUID`) as counters, by order of first appearance. */
+function sameIds(text: string): string {
+  const seen = new Map<string, string>();
+  return text.replaceAll(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/gu, (id) => {
+    const known = seen.get(id) ?? `uuid-${String(seen.size + 1).padStart(6, "0")}`;
+    seen.set(id, known);
+    return known;
+  });
+}
+
 describe("workflow channel parity fixtures", () => {
   it("records the Electron answers", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -615,7 +868,7 @@ describe("workflow channel parity fixtures", () => {
     } finally {
       vi.useRealTimers();
     }
-    const text = `${JSON.stringify({ steps }, null, 1)}\n`;
+    const text = sameIds(`${JSON.stringify({ steps }, null, 1)}\n`);
     if (process.env.CODEBOT_WRITE_WORKFLOWS_FIXTURES === "1") {
       mkdirSync(join(FIXTURES, ".."), { recursive: true });
       writeFileSync(FIXTURES, text);

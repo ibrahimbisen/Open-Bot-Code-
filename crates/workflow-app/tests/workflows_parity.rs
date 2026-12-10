@@ -157,6 +157,7 @@ fn sql_param(value: &Value) -> rusqlite::types::Value {
 struct Seen {
     seen: Mutex<Vec<Value>>,
     deliveries: Mutex<HashMap<String, String>>,
+    handoffs: Mutex<u32>,
 }
 
 impl Seen {
@@ -215,7 +216,20 @@ impl AgentService for Agents {
     async fn workflow_delivery(&self, delivery_id: &str) -> Option<Value> {
         self.0.note(json!({ "call": "delivery", "deliveryId": delivery_id }));
         let status = self.0.deliveries.lock().expect("deliveries").get(delivery_id).cloned()?;
-        Some(json!({ "status": status, "turnId": null, "error": null }))
+        let turn_id = (status == "completed").then(|| format!("turn-{delivery_id}"));
+        Some(json!({ "status": status, "turnId": turn_id, "error": null }))
+    }
+
+    async fn turn_answer(&self, agent_id: &str, turn_id: &str) -> Result<Option<String>, ServiceError> {
+        self.0.note(json!({ "call": "turnAnswer", "agentId": agent_id, "turnId": turn_id }));
+        Ok(Some(format!("The answer of {turn_id}.")))
+    }
+
+    async fn enqueue_routine_handoff(&self, input: Value) -> Result<String, ServiceError> {
+        self.0.note(json!({ "call": "sendHandoff", "input": input }));
+        let mut handoffs = self.0.handoffs.lock().expect("handoffs");
+        *handoffs += 1;
+        Ok(format!("handoff-{handoffs}"))
     }
 
     async fn stop_workflow_delivery(&self, agent_id: &str, delivery_id: &str) -> Result<(), ServiceError> {
@@ -271,6 +285,21 @@ fn check(actual: &Value, expected: &Value, what: &str, ts: &mut Ids, rust: &mut 
     assert_eq!(actual, expected, "{what}");
 }
 
+/// What the services saw, in order. The notices are compared in their own order: the recorder runs the TypeScript
+/// pass (`rustPlanner: null`), which sends a notice while it adds steps; the Rust engine plans the pass
+/// (`advanceWithPlan`), which sends the notices after the plan's writes, so only their place among the events differs.
+fn check_seen(actual: &Value, expected: &Value, at: &str, ts: &mut Ids, rust: &mut Ids) {
+    let split = |value: &Value| -> (Value, Value) {
+        let (notices, rest): (Vec<Value>, Vec<Value>) =
+            value.as_array().cloned().unwrap_or_default().into_iter().partition(|entry| entry["call"] == "notify");
+        (Value::Array(rest), Value::Array(notices))
+    };
+    let (actual_rest, actual_notices) = split(actual);
+    let (expected_rest, expected_notices) = split(expected);
+    check(&actual_rest, &expected_rest, &format!("what the services saw in {at}"), ts, rust);
+    check(&actual_notices, &expected_notices, &format!("the notices of {at}"), ts, rust);
+}
+
 fn make(root: &std::path::Path, db: &Arc<MainDb>, services: &AppServices, seen: &Arc<Seen>) -> Arc<Workflows> {
     let workflows = Workflows::new(WorkflowsConfig {
         db: Database::new(Arc::clone(db), root.join("user-data"), Some("0.80.0".to_owned())),
@@ -279,6 +308,13 @@ fn make(root: &std::path::Path, db: &Arc<MainDb>, services: &AppServices, seen: 
     });
     workflows.set_timezone(Arc::new(|| ZONE.to_owned()));
     workflows.set_github(Arc::new(GitHub(Arc::clone(seen))));
+    // `notify(notice)`: the desktop notices of the engine.
+    let notes = Arc::clone(seen);
+    std::mem::forget(workflows.notices().subscribe(move |name, args| {
+        if name == "notice" {
+            notes.note(json!({ "call": "notify", "notice": args[0] }));
+        }
+    }));
     workflows
 }
 
@@ -294,6 +330,7 @@ async fn the_rust_workflow_channels_give_the_electron_answers() {
     std::fs::create_dir_all(root.join("user-data")).expect("the data folder");
     let db = Arc::new(MainDb::new(Some(root.join("user-data"))));
     db.call("db:init", &json!({ "userData": root.join("user-data"), "appVersion": "0.80.0" })).expect("db:init");
+    workflows::set_test_ids(true);
     let services = AppServices::not_ready();
     let seen = Arc::new(Seen::default());
     services.install_agents(Arc::new(Agents(Arc::clone(&seen))));
@@ -335,6 +372,12 @@ async fn the_rust_workflow_channels_give_the_electron_answers() {
                     None => deliveries.remove(&id),
                 };
             }
+            "sweep" => {
+                seen.take();
+                app.sweep().await;
+                let actual_seen = rooted(&Value::Array(seen.take()), &root_text);
+                check_seen(&actual_seen, &step["seen"], &at, &mut ts, &mut rust);
+            }
             "restart" => {
                 app = make(&root, &db, &services, &seen);
             }
@@ -360,7 +403,7 @@ async fn the_rust_workflow_channels_give_the_electron_answers() {
                 };
                 check(&actual, &expected, &at, &mut ts, &mut rust);
                 let actual_seen = rooted(&Value::Array(seen.take()), &root_text);
-                check(&actual_seen, &step["seen"], &format!("what the services saw in {at}"), &mut ts, &mut rust);
+                check_seen(&actual_seen, &step["seen"], &at, &mut ts, &mut rust);
             }
             "dump" => {
                 for (table, expected) in step["tables"].as_object().expect("tables") {
