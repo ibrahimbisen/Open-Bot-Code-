@@ -135,7 +135,12 @@ pub fn media_type_essence(header: Option<&str>) -> Option<String> {
     if strict {
         return Some(essence);
     }
-    if essence.is_empty() || header[head.len()..].contains(',') {
+    // The SDK's fallback: `split(";", 1)[0].trim().toLowerCase()`, then a comma after `essence.length` UTF-16 units of
+    // the header (as written: the length of the trimmed text, counted from the start of the untrimmed header).
+    let essence = codebot_runtime::js_text::js_trim(head).to_lowercase();
+    let units: Vec<u16> = header.encode_utf16().collect();
+    let after = String::from_utf16_lossy(&units[crate::js::utf16_len(&essence).min(units.len())..]);
+    if essence.is_empty() || after.contains(',') {
         return None;
     }
     Some(essence)
@@ -690,7 +695,9 @@ mod tests {
             }
         );
         assert_eq!(media_type_essence(Some("Application/JSON; charset=utf-8")).as_deref(), Some("application/json"));
-        assert_eq!(media_type_essence(Some("text/html, application/json")), None);
+        // `content-type` refuses it, and the fallback sees no comma after the whole (trimmed) text.
+        assert_eq!(media_type_essence(Some("text/html, application/json")).as_deref(), Some("text/html, application/json"));
+        assert_eq!(media_type_essence(Some("text/html;a=1, application/json")), None);
         let moved = FetchResponse::from_parts(302, vec![("location".into(), "http://h/next?x=1".into())], vec![], "https://h/mcp");
         assert_eq!(
             unfollowed_redirect(&moved, "https://h/mcp").as_deref(),
