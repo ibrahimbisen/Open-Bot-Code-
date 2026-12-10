@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
+mod hermes;
+
 /// `ResolvedCli` / `AgentCliInfo`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CliInfo {
@@ -576,6 +578,9 @@ pub async fn resolve_cli(
     system_candidates: Option<&[String]>,
     bundled: Option<&str>,
 ) -> Result<CliInfo, CliError> {
+    if provider == "hermes" {
+        return hermes::resolve_hermes_cli(system_candidates).await;
+    }
     let Some(rules) = rules(provider) else {
         return Err(CliError::new(
             text_with("error.provider.nativeMissing", &[("provider", Param::Text(super::drivers::provider_name(provider)))]),
