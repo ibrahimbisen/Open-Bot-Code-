@@ -48,13 +48,18 @@ only blocked scenarios differ; `fails` = at least one FAIL or DIFF.
   icon hidden) and then lets the app run. Windows never take focus. The same hook gives worker threads an empty
   `execArgv` (as in the packaged app): a worker would otherwise inherit `--inspect-brk` and stop at its first line,
   and the synchronous Rust helpers (`codebot-main-db` for `DB_<AREA>`, `catalog-probe`) wait for their worker with
-  `Atomics.wait`, so every call ran into its 60 s time-out (seen in run full-3, harness bug, fixed). Playwright drives the renderer over CDP
+  `Atomics.wait`, so every call ran into its 60 s time-out (seen in run full-3, harness bug, fixed). The `*-inspect`
+  flag sets leave the inherited `execArgv` in place, to check that the app's own worker code copes with a debugger
+  flag (CAT's `catalog-sync.ts` fix; REV-BD's `db-sync.ts` fix). Playwright drives the renderer over CDP
   (`window.codebot`), the inspector drives the main process (quit). Everything is closed after each phase.
 - Fake provider: `e2e/fixtures/fake-codex.cjs` speaks the Codex app-server protocol (no model tokens). `[tools ...]`
   in a prompt makes it call the app's dynamic tools (`codebot.remember`, `codebot.tool_call` with
   `codebot.execute_data` / `codebot.query_data`, `codebot_browser.open`) and report the results; `[slow ...]` streams
   for a long time (crash test).
-- Mocks (`e2e/mocks/`): a web server with a known page, a Telegram Bot API mock, and an egress proxy. All app traffic
+- Mocks (`e2e/mocks/`): a web server with a known page, a Telegram Bot API mock (`getMe`, `getWebhookInfo`,
+  `getUpdates` with a queued mention, `getChat`, `sendMessage` / `editMessageText`; the core reaches it through
+  `CODEBOT_MESSAGING_TEST_ORIGIN`, which debug builds of `codebot-core` read: direct mode then uses the mock and keeps
+  the bot token in memory, never the OS secret store), and an egress proxy. All app traffic
   is pointed at the proxy (`--proxy-server`, `HTTP(S)_PROXY`, `ALL_PROXY`, `NODE_USE_ENV_PROXY`); loopback is allowed,
   every other host is refused and recorded (`egressBlocked` in `result.json`). Rust sidecars inherit the proxy
   variables; Chrome for Testing (Rust browser host) runs with `--disable-background-networking` and opens only the
@@ -82,7 +87,7 @@ only blocked scenarios differ; `fails` = at least one FAIL or DIFF.
 | routines | launch A | `createRoutine` + `testRoutine`, the run ends `succeeded` (its reply goes to the routine's own thread, not the chat) |
 | workflows | launch A | workflow prompt -> agent step, `startRun`, the run and the agent step end `done` |
 | browser | launch A | browser panel `browser.open` of the local page, tab title, close |
-| messaging | launch A | direct mode state matches the flags; with direct mode on, the Rust probe runs and its Telegram egress is contained |
+| messaging | launch A | direct mode is available exactly when `MESSAGING` and `CORE` are on (flags off: a probe is refused). With it on, against the Telegram mock (`CODEBOT_MESSAGING_TEST_ORIGIN`): `probeDirect` and `connectDirect` with a bot token and the mock chat, `addTelegramOrchestrator` (Codex), the chat is in `getTelegramOverview`; a message that mentions the bot gets the orchestrator's answer posted to the mock (`sendMessage`) within 120 s; `disconnectTelegramChat`; no request ever goes to `api.telegram.org` |
 | team | launch A | `localServers.create` starts a hidden local server child (mock keychain), it comes online; `listAgents` scoped to it (authenticated Team API); raw requests `GET /v1/compatibility` (protocol 10 and no header), `GET /v1/identity?challenge=`, unauthenticated `GET /v1/me`; its log must not show the Rust Team host fallback; delete |
 | shutdown | quit A | graceful quit: exit code 0 without a signal within 60 s, no child or Rust process left (the app's own 10 s exit watchdog is waited out) |
 | restart | launch B | same profile: agent, conversation and memory kept, a new turn works |
@@ -102,6 +107,7 @@ Defined in `e2e/harness/flags.ts`. `CODEBOT_RUST_CORE=1` is added where the swit
 | core | `CORE`, `GROUPS=explorer` | CORE2 | codebot-core |
 | db | `DB` | DB (WP2 / p4-db) | codebot-db-host |
 | db-areas | `CORE` + all 14 `DB_<AREA>` | DB-A / DB-B (p4-db) | codebot-core, codebot-main-db |
+| db-areas-inspect (not in the default run) | as db-areas; worker threads keep `--inspect-brk` | DB-A / DB-B (p4-db), REV-BD | codebot-core, codebot-main-db |
 | providers | `PROVIDERS` | p3-providers (S2a) | provider-host |
 | claude | `CLAUDE` | p3-claude (S2b) | none (only Claude agents use it) |
 | runtime | `CORE`, `RUNTIME=1` | RT (p4-runtime) | codebot-core |
@@ -113,6 +119,7 @@ Defined in `e2e/harness/flags.ts`. `CODEBOT_RUST_CORE=1` is added where the swit
 | team | `CORE`, `TEAM` | p4-team (S8) | codebot-core |
 | services | `CORE`, `SERVICES` | SVC (p5-services) | codebot-core |
 | catalog | `CATALOG` | CAT (p2-catalog) | catalog-probe (started by the skills scenario) |
+| catalog-inspect | `CATALOG`; worker threads keep `--inspect-brk` | CAT (p2-catalog) | catalog-probe |
 | workspace | `CORE`, `WORKSPACE` | WS (p2-workspace) | codebot-core |
 | whatsapp | `CORE`, `WHATSAPP` | WA (whatsapp) | codebot-core |
 | all | every switch above, `GROUPS=explorer,localServers`, `ACP_FACADE` | all streams | core, db-host, main-db, provider-host, browser-host, catalog-probe |
@@ -127,13 +134,13 @@ Filled in from the last full run below.
 
 ## Not covered
 
-- Tauri shell UI: `codebot-tauri-shell` always opens a focused main window and a tray icon (`shell::open_main_window`
-  builds a visible window and `shell::present` calls `show` and `set_focus`; the capability set has no
-  `window:allow-hide`), and the `SPIKE_EVAL_FILE` hook runs only after 8 s. Launching it on the user's Mac would take
-  focus, so the harness does not start it (request filed in `integration-health.md`). The Rust core that the shell
-  embeds is exercised through the Electron app (`codebot-core` sidecar) in every flag set that sets `CORE`.
-- Messaging direct mode end to end (connect, receive, reply): blocked, see the messaging row and the request in
-  `integration-health.md`. The scenario checks the switch, runs the Rust probe and proves its traffic is contained.
+- Tauri shell UI: CORE3 added a test mode (`CODEBOT_SHELL_TEST=1`: hidden and unfocused windows, no tray, the
+  `SPIKE_EVAL_FILE` script runs when the page has loaded). It sets `ActivationPolicy::Accessory` in Tauri's `setup`,
+  which runs after tao's `launched()` has already made the app a regular app and called
+  `activateIgnoringOtherApps(true)`, so a start still shows a Dock icon and takes the keyboard focus for a moment. On
+  the user's Mac that is not acceptable, so the harness does not start the shell yet (request (3) to CORE3 in
+  `integration-health.md`). The Rust core that the shell embeds is exercised through the Electron app
+  (`codebot-core` sidecar) in every flag set that sets `CORE`.
 - Claude agents (`CODEBOT_RUST_CLAUDE`) and custom ACP agents (`CODEBOT_RUST_ACP_FACADE`): the scenarios use a fake
   Codex only; a fake Claude CLI (stream-json) and a fake ACP agent would be needed.
 - The WhatsApp connector itself (no WhatsApp mock); the `whatsapp` flag set only shows that the rest of the app is

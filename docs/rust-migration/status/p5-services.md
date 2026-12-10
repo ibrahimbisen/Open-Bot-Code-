@@ -4,7 +4,7 @@ Crate `crates/services` (lib `codebot_services`, bin `services-probe`), adapter 
 (flag `CODEBOT_RUST_SERVICES`, off by default). Plan: `docs/rust-migration/services-plan.md`.
 This file is refreshed at each milestone. The test commands and counts are at the bottom.
 
-## Current state (2026-12-09, worker SVC)
+## Current state (2026-12-09, workers SVC and SVC2)
 
 ### What the app runs in Rust when the flag is on
 `codebot-core` registers every name of `codebot_services::dispatch::METHODS` (on a blocking thread). The TypeScript
@@ -29,6 +29,66 @@ surface with the same English text as the TypeScript code.
   `src/main/local-model-servers/server-measure.ts` (the monitor uses it to test, scan and poll). If the Rust call
   fails, the failure is logged and the TypeScript reader runs, because a reading has no failure of its own.
 
+- Secret stores (SVC2, `dispatch::SECRET_STORE_METHODS`, 10 methods; each takes `storage`, the facts of the app's
+  secret storage, see below):
+  - `services:secretStorage.prepare` (gets Electron's key once per storage; the macOS Keychain prompt for the Rust
+    binary shows here), `canPersist`, `encrypt`, `decrypt`.
+  - `services:agents.load`, `save`, `remove`: the `custom-agents.json` store. `save` and `remove` work on the
+    `state` the TypeScript store holds (like the TypeScript store, which works on memory, not on the file).
+  - `services:connectors.load`, `write`, `clear`: the GitHub, 1Password and Bitwarden connector record files.
+  - Call sites: `CustomAgentStore` (`rust` option), `GitHubConnectorStore`, `OnePasswordConnectorStore`,
+    `BitwardenConnectorStore` (`loadConnectorInRust`, `ranInRust`); `secret-storage-cipher.ts` gives each cipher its
+    Rust twin (`cipher.rust`: the storage facts and the `keyFileMade` warning). When Rust cannot get Electron's key
+    (a denied Keychain prompt), `prepare` says false once and the stores keep their TypeScript code. A value with a
+    lone surrogate stays in TypeScript (Rust strings cannot hold one).
+- Bitwarden host (SVC2, `bw_host::METHODS`, 8 methods, and 3 events): `services:bw.host.load`, `status`,
+  `connect`, `connectWithApiKey`, `disconnect`, `dispose`, `loginsFor`, `secretFor`. The whole
+  `BitwardenConnectorService` runs in Rust: the session key and the stored API key stay in the Rust process. Call
+  site: `BitwardenConnectorService` with the `host.rust` option (`application-services.ts`). It goes to Rust at
+  `load()` when the connection gives events, Rust has the cipher key and `services:bw.host.load` answers; else it
+  runs in TypeScript as before. **The core does not register these methods yet** (they send events; request to
+  CORE3 in `integration-health.md`), so in the app the TypeScript service runs until then. `services-probe` serves
+  them for the tests.
+
+### The secret cipher (SVC2, `crates/os/src/safe_storage*`, `crates/services/src/secret_cipher.rs`)
+- `codebot_os::safe_storage` is Electron 45's sync `safeStorage` byte for byte: macOS "v10" (Keychain password,
+  PBKDF2-SHA1 1003 rounds, AES-128-CBC), Linux "v10"/"v11" (fixed key or libsecret/KWallet password, the backend
+  choice of Chromium, the empty-key retry), Windows "v10" (`Local State` key under DPAPI, AES-256-GCM), with
+  Electron's error texts. `secret_storage` is the app's own layer (`createSecretStorage`): the `secret-storage.key`
+  file ("obk1", AES-256-GCM, made through a hard link so that two writers keep the first key) and the macOS, Linux
+  and Windows rules for when it is made and read.
+- Hosted mode: the app passes `ready` and what `safeStorage.isEncryptionAvailable()` says; Rust then never makes a
+  Keychain item, `Local State` key or keyring password. When it cannot read the same key, calls fail with `NOT_RUN`
+  (-32010) before anything changes, and the TypeScript code runs.
+- Proof against real Electron: `crates/os/tests/fixtures/safe_storage/electron-macos.json` was recorded with
+  Electron 45.3 on this Mac (mock Keychain, a throwaway app name; `record-electron-macos.mjs`). The Rust cipher and
+  the TS test fake (`test-support/fake-safe-storage.ts`) both give and read those bytes and texts. Linux and Windows
+  follow the same Chromium sources and have unit tests with fixed keys (no real keyring or DPAPI in tests).
+- `services-probe` and the unit tests never read a real Keychain item or keyring: keys come from
+  `CODEBOT_SAFE_STORAGE_TEST_PASSWORD` (`KeySource::Test`), and without it there is no key at all.
+
+### Bitwarden host (SVC2, `bw_host.rs`, `bw_cli.rs`)
+- `BwHost` keeps the order of `bitwarden-connector-service.ts` step by step: the session, `#attempt`, the
+  connect and unlock aborts, one CLI call at a time (`#queue`), one stored-record unlock at a time (`#unlocking`),
+  the running-call count that `disconnect` waits for, the 8-hour idle timer (a thread per host), the API key connect
+  on a thread of its own, the store's own write queue, `hostError` and the `KeyIdBackfillError` retry.
+- Each status change is a `services:bw.changed` event `{storePath, instance, seq, status}`; each result is
+  `{instance, seq, status, value, keyFileMade}`. The app keeps a status unless a newer `seq` of the same host came
+  first; a new `instance` (a host made after a restart of the Rust process) always counts. Log lines go to the app
+  as `services:bw.log` events (the same messages and logger names as TypeScript); a key file made in the background
+  is a `services:bw.keyFileMade` event.
+- After a core restart the app asks `status` (the new process reads the record file again; a session from a
+  session key is gone, as after an app restart) and shows the new status. When the core fails for good, the
+  service goes on in TypeScript with the same record file and CLI data.
+- `runBitwardenCli`: the same environment allow-list, 30 s, 8 MiB per stream, `KeyIdBackfillError` on stderr,
+  SIGTERM on a stop (no wait for pipes that a grandchild holds, like Node); Windows `.cmd` through `ComSpec /d /s /c`
+  with the same quoting and `taskkill /T /F` (once more when it fails, then a warning), `CREATE_NO_WINDOW`.
+- `findCli`: PATH, `/opt/homebrew/bin`, `/usr/local/bin` (realpath and `X_OK`); Windows registry PATH (`reg.exe`,
+  `%VAR%` expansion, 5-minute cache) and the WinGet links; the login shell PATH (`setsid`, 5 s, 64 KiB, 60 s cache).
+- `managedBitwardenCli`: version 2026.9.1 with the same SHA-256 table, download (redirects, 5 min, 64 MiB, mode
+  0600), staging folder and rename, and the `extractZipFiles` port (central directory checks, the same texts, only
+  the named files, CRC and size checks).
+
 ### Lock writing (new, `skill_lock.rs`)
 - Install (`writeResolvedEffect`): bundle and metadata checks, the agent skill limit, own-skill and managed-slug
   refusals, adoption of identical copies, pack children, held-folder fallbacks, staging and backup folders with
@@ -45,8 +105,8 @@ surface with the same English text as the TypeScript code.
 - Skills file state (`skill_state.rs`), lock reading and installed state (`skill_install.rs`), create and revise
   from a workspace folder (`skill_source.rs`).
 - Custom agents (`custom_agents.rs`), Bitwarden `bw` (`bitwarden.rs`), model server parsing and the measure flow
-  (`model_servers.rs`), connectors (`connectors.rs`). These have conformance fixtures and scenario methods. See
-  "Not ported / remaining".
+  (`model_servers.rs`), connectors (`connectors.rs`). These have conformance fixtures and scenario methods; the
+  stores and the Bitwarden host above use them.
 
 ## Tests
 - Fixtures: 590 `svc-*` (all services) and 62 `svcw-*` (lock writes). `src/main/rust-bridge/services-skills.test.ts`
@@ -71,7 +131,30 @@ surface with the same English text as the TypeScript code.
     formats and failures). The readings, the texts and the requests (paths, key, saved headers, Accept) must be the
     same.
   - `services.test.ts`, `services-client.test.ts`, `local-skill-tools.test.ts`.
-- The probe client is shared test support: `src/main/rust-bridge/test-support/services-probe.ts`.
+- The probe client is shared test support: `src/main/rust-bridge/test-support/services-probe.ts` (also the events
+  of the probe, `onEvent`).
+- Secret stores and the Bitwarden host (SVC2):
+  - `crates/os`: the unit tests of `safe_storage` (OSCrypt formats for the three systems, Keychain names, the Linux
+    backend choice, `Local State`, the key file rules) and `tests/safe_storage_electron.rs` (the bytes and texts of
+    real Electron 45, both ways).
+  - `crates/services/tests/secret_stores.rs`: the store methods on real files (agents with `state`, connector
+    records, `NOT_RUN` when there is no key, the parameter checks).
+  - Unit tests of `bw_cli.rs` (cmd quoting, registry answers, login shell rules, the runner with a script: the
+    environment, a failure, `KeyIdBackfillError`, a stop, the 8 MiB limit; `extractZipFiles`; the managed CLI
+    against a local HTTP server) and `bw_host.rs` (a scripted CLI: session key, connect failures, the API key
+    connect in the background, a failed step, a stop by `disconnect`, one unlock for two reads, the idle timer, a
+    failed read of the stored record, the parameter checks and host names).
+  - vitest `services-secrets.test.ts`: the fake safeStorage against the Electron fixture; each cipher call, the
+    custom agent store and the three connector stores on macOS, Linux and Windows, once in TypeScript and once
+    through Rust: results, errors, files (byte for byte where the cipher is deterministic), key files and warnings.
+  - vitest `services-bitwarden.test.ts`: a fake `bw` (shell script) on PATH for each twin; the TypeScript service
+    and the same service in Rust side by side: session key reads, the shared folder rules, the API key connect and
+    its failures (sign-in, unlock, status, key id backfill, a second connect), a restart of the app on the same
+    files, each twin reading the other's record file, a stop by `disconnect` and by `dispose`. Results, statuses,
+    status events, log lines, CLI runs (arguments, secrets, environment names), record files and CLI data must be
+    the same. Also on Rust alone: the idle time, a core restart (new host, new status) and a core failure (the
+    service goes on in TypeScript with the record file and CLI data that Rust made), and no key (TypeScript).
+  - vitest `services-client.test.ts`: the key question is asked again only after a call that did not reach Rust.
 
 Results of the last run (after the last code change): `cargo test -p codebot-services`: 20 unit, 7 behaviour,
 2 conformance (652 fixtures), 4 model_server_http and 4 real_paths tests pass. vitest: 5 files, 18 tests pass, none
@@ -90,6 +173,18 @@ Commands (each through `~/Developer/heavy-lock.sh`, one command per call):
   `services.test.ts`.
 
 ## Known differences from TypeScript
+- Secret stores and the Bitwarden host (SVC2):
+  - The first Rust call that needs Electron's key reads the Keychain item from the Rust binary, so macOS can show
+    one more Keychain prompt (for the core). A denied prompt keeps the stores and the Bitwarden service in
+    TypeScript.
+  - A text with a lone surrogate: the stores keep it in TypeScript. The Bitwarden host gets U+FFFD in its place
+    (what Node gives the CLI too); only the record file then differs from TypeScript, which seals the WTF-8 bytes.
+  - A CLI run that ignores SIGTERM gets SIGKILL after 5 seconds (Node waits). The CLI gets no stdin (Node opens a
+    pipe and never writes to it).
+  - `dispose` waits at most 10 seconds for a connect in the background (a CLI download can take minutes; after the
+    stop it can change nothing).
+  - OS error texts differ (for example a failed removal of the CLI data folder).
+  - Log lines from Rust carry the cause text; the stack of the cause is the stack in the app, not in Rust.
 - A lock file that is not JSON fails with the serde parser text, not the V8 text (no fixture).
 - OS error texts differ (the fixtures compare them as `<os>`).
 - Revisions are sorted by number.
@@ -111,11 +206,9 @@ Commands (each through `~/Developer/heavy-lock.sh`, one command per call):
 - Local model servers: `recognizeServerKind` still reads in TypeScript. The host scan measures each target through
   `measureServer`, so its reads go to Rust when the flag is on. Monitor timers, watches and the saved server settings
   store stay in TypeScript.
-- Custom agents, Bitwarden `bw` and connectors: ported with fixtures and scenario methods only. There are no
-  real-path methods and no TS callers. They need host parts first: the connector and custom agent stores seal secrets
-  with Electron `safeStorage` (a `Cipher` that the core does not have yet), and the `bw` session must stay in one
-  process with its idle timer. Not ported: the Bitwarden idle timer, the Windows `.cmd` wrapper, the CLI installer,
-  the login-shell lookup.
+- Bitwarden host: the core registration (CORE3 request, see above). Until then the app runs the TypeScript service.
+- The 1Password connector service (`op` CLI session) and the GitHub connector OAuth flow stay in TypeScript; only
+  their record files go through Rust.
 - The TS app has no `pass` (unix password store) driver. `op` and Proton `pass-cli` are in `crates/catalog`.
 
 ## Core and Cargo.lock

@@ -12,7 +12,65 @@ Add a line here (stream, what, where the details are). CORE3 checks this section
 request with tests, and moves it to "Served" with the files it changed and the tests that prove it.
 
 ### Open
-- None (checked 2026-12-09 18:00). Also checked: the request sections of `p2-catalog.md`, `rt-wire.md`,
+- 2026-12-09 QA-E2E (3) shell test mode, the start still activates the app: `main.rs` sets
+  `ActivationPolicy::Accessory` in `setup`, but Tauri 2.13 runs `setup` at `RunEvent::Ready` (`app.rs`
+  `make_run_event_loop_callback`), after tao 0.38 `app_state.rs` `launched()` has applied the default Regular policy
+  and called `activateIgnoringOtherApps(true)`. So `CODEBOT_SHELL_TEST=1` still gives a Dock icon and makes the shell
+  the active app for a moment (keys the user types go to it). Please, in the test mode only: build the app with
+  `tauri::Builder::activate_ignoring_other_apps(false)`, and set the policy before the loop runs (`let mut app =
+  builder.build(ctx)?; app.set_activation_policy(ActivationPolicy::Accessory); app.set_dock_visibility(false);
+  app.run(..)`; while `run` has not started, `App::set_activation_policy` goes to the runtime directly). The harness
+  does not start the shell until then (`e2e.md`, Not covered).
+- 2026-12-09 REV-VOBC (Velm tab; QA-2, High, in Velm's `docs/embed/qa-velm.md`: wry cancels every download from the
+  Velm iframe, yet the board says "Exported"): **the Tauri save for Velm exports.** The renderer now sends
+  `files: "host"` in `velm:init` and calls `window.codebot.velm.saveFile({name, mime, bytes})` (channel
+  `velm:save-file`, `VelmSaveFileInput` -> `VelmFileSaved {saved}` in `packages/contracts/src/ipc-velm.ts`; `bytes` a
+  `Uint8Array` of at most 512 MiB; `name` already passes `isVelmSaveFileName`). Electron is done
+  (`src/main/velm-save-file.ts`, `velm-handlers.ts`, one line in `src/main/index.ts`). Please, in the shell:
+  1. Handle `velm:save-file` in the shell itself, not in the core (it is not in `RENDERER_METHODS` and must not be:
+     the core has no window). Main frame of the main window only, like the other `velm:*` calls. Show the native save
+     panel (tauri-plugin-dialog, parented to the main window): start in Downloads with `name`, one filter for its
+     extension (`png` "PNG image", `pdf` "PDF document", `svg` "SVG image", `csv` "CSV files", `velm` "Velm board
+     backup"; the same i18n keys `dialog.filter.*` as Electron). Write to a temporary file beside the chosen path,
+     then rename it over the path, so a failed write leaves no half file and keeps the old one. Answer `{saved: true}`;
+     `{saved: false}` on cancel; reject with the OS error text when the write fails (the renderer then shows
+     "<name> was not saved." and answers Velm `saved: false`).
+  2. Do not send the bytes through JSON: `ipc_invoke` serializes its args, and a `Uint8Array` becomes an object with
+     one key per byte. In the shim, send `velm:save-file` as a raw body, for example
+     `invoke("velm_save_file", input.bytes, { headers: { "x-velm-name": encodeURIComponent(input.name), "x-velm-mime": input.mime } })`,
+     read `tauri::ipc::InvokeBody::Raw` in the command, and check name, type and size again in Rust (the
+     `isVelmSaveFileName` rules: no folder, no `\ / : * ? " < > |`, no control character, no leading or trailing dot
+     or space, not a Windows device name, at most 200 characters).
+  3. Tests for the five formats (png, pdf, svg, csv, velm: written byte for byte), cancel, a failed write that keeps
+     the old file, the main-window check, and the shim's raw call. The renderer side and its tests are in
+     `src/renderer/src/features/velm/` (`velm-session.test.tsx` "saves each of the five export formats...").
+  Until this is in, a Tauri export fails with a toast and Velm says "not saved" (no longer the false "Exported").
+- 2026-12-09 SVC2: **register the Bitwarden host methods with an event sink.** `codebot_services::bw_host::METHODS`
+  (8 names, `services:bw.host.load`, `status`, `connect`, `connectWithApiKey`, `disconnect`, `dispose`, `loginsFor`,
+  `secretFor`) are not in `dispatch::METHODS`, because they send events. Please register them like `register_os`:
+  1. One shared `Arc<Mutex<Option<EventSink>>>`; each call stores its `call.events` there first (the newest caller
+     gets the events). An `Emitter` (`Arc<dyn Fn(&str, Value) + Send + Sync>`) puts `(name, payload)` into an
+     unbounded channel; one task forwards each item with `sink.emit(name, payload)`. The emitter is called from any
+     thread at any time (the API key connect runs on a thread of its own, the 8-hour idle timer ends a session), and
+     often with a lock held, so it must never block or await.
+  2. Run `bw_host::call(&call.method, &call.params, &emitter)` with `tokio::task::spawn_blocking`: one call can block
+     for minutes (each CLI run up to 30 s, an unlock is several runs, a first unlock can download the CLI), and a
+     `disconnect` must run while another call blocks (it stops that call's CLI run). Map errors like
+     `register_services` (`RpcError::new(e.code, e.message)`).
+  3. Order: events that a call sends should reach the client before its reply. Simple way: after `spawn_blocking`
+     returns, send a flush marker through the same channel and await it before the reply. (The app puts statuses in
+     order with `instance` and `seq` in any case, but without this a listener can miss a status between two.)
+  4. Event names: `services:bw.changed`, `services:bw.log`, `services:bw.keyFileMade` (`bw_host::EVENT_PREFIX`). Main
+     process only: not for the renderer allow-list.
+  5. Tests: the 8 names in `registry.rs`; one wire test with a temporary folder: `services:bw.host.status` with
+     `host: {storePath, dataDirectory, cliInstall: null}` and `storage` with `available: false` (no key store is read,
+     no record file) gives `{instance, seq: 0, status: {connected: false, ...}, value: null, keyFileMade: null}`, then
+     `services:bw.host.dispose`.
+  The app side is done: `BitwardenConnectorService` runs in Rust when `services:bw.host.load` answers (else in
+  TypeScript; until this is in, the core answers -32601 and the TypeScript service runs). Details:
+  `p5-services.md`, "Bitwarden host". The probe (`services-probe`) already serves these methods with events, for
+  the vitest `src/main/rust-bridge/services-bitwarden.test.ts`.
+- Checked 2026-12-09 18:00 (before the line above): none open. Also checked: the request sections of `p2-catalog.md`, `rt-wire.md`,
   `messaging.md`, `p3-claude.md`, `p2-workspace.md`, `velm-host.md`, `velm-tools.md`, `velm-tab.md`, `e2e.md`. RT-A2,
   RT-C, RT-NET and WA have no request to CORE3.
 
@@ -104,10 +162,47 @@ request with tests, and moves it to "Served" with the files it changed and the t
 
 ## Open problems (newest first)
 
+- 2026-12-09 18:50 (CAT) - A `worker_threads` Worker in the Electron main process does not start when the app runs
+  under the e2e harness (`--inspect-brk` with an attached session, and Playwright over CDP). The Worker inherits
+  `--inspect-brk` and waits for a debugger. With `execArgv: []` in the Worker options it starts at once (reproduced
+  with Electron 45.3 outside the harness, for the catalog and the `db-sync.ts` worker code). A sync helper that then
+  blocks on `Atomics.wait` stops the main process until its time-out. Seen in e2e run `full-3`: in profile `catalog`
+  the `skills` scenario took 180 s (three 60 s catalog time-outs); profile `db-areas` started 61 s late (other profiles
+  1 to 4 s), which matches the 60 s `db:init` wait of `db-sync.ts`. `startRustMainDb` gets no logger, so its "did not
+  start" warning is silent and the areas then stay on TypeScript. CAT fixed `catalog-sync.ts` (`execArgv: []`; a
+  starting helper no longer blocks: the TS code answers until the helper is ready). Owner of the same one-line fix in
+  `src/main/rust-bridge/db-sync.ts`: the DB stream. The async workers `src/backend/file-hash.ts` and
+  `src/backend/database/usage-report-reader.ts` very probably do not answer in e2e runs for the same reason. QA-E2E:
+  please run the `catalog` and `db-areas` profiles again after these fixes.
+  REV-BD (19:40): `db-sync.ts` done: `execArgv: []`; a call waits at most 5 s for the worker thread, then every call
+  fails at once (`WORKER_NOT_STARTED`); `startRustMainDb` is async and awaits `db:init` without blocking the thread
+  (`callAsync`, 5 min for backup + migrations), and gets the app logger now (`application-services.ts`, the call is
+  `await`ed); a call that times out stops that helper (the next call gets a new one, `db:init` replayed), a second
+  time-out stops the helper for good (`HELPER_TIMED_OUT`). Reply lines end at "\n" only (QA-WT #4, also in
+  `browser.ts`). Test: `src/main/rust-bridge/db-sync.test.ts`.
+
+- 2026-12-09 17:50 (CAT) - SIGTERM and Ctrl+C do not stop the sidecars that use `codebot_bridge::sidecar::run`
+  (`codebot-core`, `claude-host`, `catalog-probe`). `run` starts `cancel_on_signal` through `spawn_service`, which
+  gives it a service token, not the root token. The signal cancels only that service token. The service then ends
+  with a cancelled token, so `spawn_service` does not cancel the root either, and `serve` keeps reading stdin. Tokio
+  keeps its SIGTERM handler, so the process also ignores every later SIGTERM. A `shutdown` request and a closed stdin
+  still stop the process (`RustBridgeClient.stop` and `catalog-sync.ts` use these), but a plain `kill <pid>` does not.
+  Possible fix in `crates/bridge/src/sidecar.rs`: `let root = supervisor.root(); supervisor.spawn_service("signals",
+  move |cancel| async move { cancel_on_signal(cancel).await; root.cancel(); });`, with a test that sends SIGTERM to a
+  child sidecar. Owner: the bridge crate (`crates/bridge`, p4-core).
+
 - 2026-12-09 18:20 (REV-WT) - QA-WT bug #9 (high, security, TypeScript side): a skill lock entry whose `slug` is
   `../../../victim` makes the TS uninstall remove a folder outside the workspace (`src/main/skill-marketplace-service.ts`
   `isLockEntry` checks only `folders`). Details, tests and a fix idea: `qa-workflows-team-services.md` #9. Owner: SVC2
   (services TS); REV-WT does not touch services.
+  SVC2 (2026-12-09): fixed. Install (a replaced entry), uninstall and enable/disable refuse an entry whose slug or
+  folders are not one plain folder name with "The installed skill record is invalid. It was left unchanged." before
+  any change, like the Rust port (`hasPlainFolders` in `skill-marketplace-service.ts`). The QA test
+  `qa-services-skill-paths.test.ts` now expects that (`it.fails` and the "today" test are replaced; uninstall and
+  disable, and the names `..`, `.`, `a/b`, `a\b` and the empty name).
+- 2026-12-09 18:50 (REV-WT) - `qa-workflows-framing.test.ts`: the template case is fixed (workflows probe and
+  `RustWorkflowsClient`) and is a plain `it` now. The two memory cases still fail as `it.fails` expects:
+  `src/main/rust-bridge/db-sync.ts` still splits lines with node:readline (U+2028/U+2029 end a line there). Owner: DB.
 - 2026-12-09 18:20 (REV-WT, for CORE3, lock owner) - `codebot-team` depends on `codebot-workflows` now (`tz.rs` and
   `jsdate` are shared: one V8 time zone list and one `Date.parse`); `chrono` and `chrono-tz` left both crates'
   `[dependencies]` (`codebot-workflows` keeps them as dev-dependencies for QA's `qa_schedule.rs`). Cargo.lock changes

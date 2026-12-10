@@ -72,6 +72,17 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   - `velm:open-board {id}` for boards that other features ask for while the page runs.
   - `velm:flush {id}` -> `velm:flushed {id, unsaved}` (6 s limit) for velmd stops and before a reload.
   - `velm:open-link {url}` (http and https only) -> the system browser (`openUrl`).
+  - Files (QA-2): `velm:init` says `files: "host"` when the app can save (`window.codebot.velm.saveFile` exists), so
+    Velm hands each export to the app instead of `<a download>`. `velm:save-file {id, name, mime, bytes}` ->
+    the name is cleaned again (no folder, no character a system refuses, no control character, no leading or
+    trailing dot, not a Windows device name, at most 200 characters, never cut inside an emoji), the type is a bare
+    MIME type, the bytes an `ArrayBuffer` of at most 512 MiB; then `velm:save-file` over IPC (`{name, mime, bytes}`
+    -> `{saved}`), one save at a time, and `velm:file-saved {id, saved}` back: `false` when the person cancelled,
+    the file was unusable, or the write failed (then a toast says "<name> was not saved." with the reason). Every
+    request with a usable id is answered, so Velm never waits. Electron: `src/main/velm-save-file.ts` shows the save
+    panel on the main window (Downloads, the file's name, one filter for its type: PNG image, PDF document, SVG image,
+    CSV files, Velm board backup), writes a temporary file beside the target and renames it, so a failed write
+    leaves no half file and keeps the old one. Main frame of the main window only. Tauri: CORE3's request.
 - States (each designed with the OBC tokens, in light and dark):
   - Starting: spinner and "Starting Velm" (shows after a short delay, so a fast start does not flash).
   - Velm is not available: no Velm bundle under `/velm/`, a Velm page with another protocol version, no `velm`
@@ -150,10 +161,9 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   origin, so this is likely fine). The renderer shows "Velm is not available" for an opaque origin.
 - The Tauri electron shim must forward the three `velm:*` events and allow the `velm:*` methods (VC's requests
   to CORE2).
-- File exports: the renderer does not send `files: "host"`, so Velm uses `<a download>`. Electron shows its save
-  dialog for that (the main window's session has no `will-download` handler). If WKWebView drops such downloads
-  in Tauri, the host needs a save dialog call (`velm:save-file` -> `velm:file-saved`, protocol 1) and an IPC
-  method for it; not built.
+- File exports in Tauri: QA-VELM found that wry cancels every download from the iframe (QA-2). The host save below
+  fixes it once CORE3 wires the shell side (integration-health.md, "Requests to CORE3"); until then a Tauri export
+  says "<name> was not saved." instead of the false "Exported".
 
 ## Security notes
 - The token travels only in `velm:init` by `postMessage` to the exact own origin. It is never in a URL, in storage
@@ -180,6 +190,12 @@ iframe, the embed handshake, and the actions that open a board from other parts 
   `velm-actions.dom.test.ts` (open and new board, failure, hidden cases), `scripts/stage-velm-web.test.ts` (what
   is copied, manifest, refusals, clean).
 - REV-VOBC added: the clock in `velm:init` and `velm:set-theme` (also when only the clock changes, and left out when
-  unknown), flush before a reload and before a velmd stop while the page shows an error, the busy reload button.
+  unknown), flush before a reload and before a velmd stop while the page shows an error, the busy reload button,
+  and the host save (QA-2): decoding and name cleaning (`velm-embed-protocol.test.ts`), the bridge's answers and
+  origin checks (`velm-frame.dom.test.ts`), all five formats through the session, a failed save, one save at a time,
+  no `files` without a save call (`velm-session.test.tsx`), the port (`velm-port.test.ts`); Electron:
+  `src/main/velm-save-file.test.ts` (five formats written byte for byte to a real temp folder, cancel, replace, a
+  failed write keeps the old file and leaves no partial file, the Electron panel), `src/main/ipc/velm-handlers.test.ts`
+  (five formats routed, bad names, types and sizes refused, main window only), `src/preload/velm-decoding.test.ts`.
 - Run: `bun run test:desktop -- src/renderer/src/features/velm scripts/stage-velm-web.test.ts` (Node 24 first on
   PATH). Last run: see the end of this file.

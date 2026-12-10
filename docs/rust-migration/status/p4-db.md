@@ -21,7 +21,16 @@ Reused from p4-workflows: `receipts::receipt_cutoff`, `events::webhook_mismatch`
   Not covered: the Rust core's own MainDb (no `caseLocale` there yet; it does no title search today).
 - **`EndpointError.sqlite_code`** (`endpoints.rs`, `sqlite_code(&DbError)` walks the error sources); core only reads
   the existing fields.
+- **Start and time-outs (after CAT's e2e finding):** the worker starts with `execArgv: []` (under `--inspect-brk` it
+  waited for a debugger and the app froze 60 s at `db:init`); a call waits at most 5 s for the worker, then fails at
+  once from then on; `startRustMainDb` is async (`callAsync("db:init")`, 5 min, the thread keeps running) and logs
+  through the app logger. A timed-out call stops that helper (next call: a new helper, `db:init` replayed); a second
+  time-out stops the helper for good. Reply lines end at "\n" only (U+2028/U+2029 cut them before; QA-WT #4).
+  Tests: `db-sync.test.ts` (worker flags, U+2028, time-out rules, non-blocking `callAsync`, a worker that never runs).
 - New dependency edge: `codebot-db` -> `unicode-normalization` (already in Cargo.lock).
+- Clippy: the 18 warnings `cargo clippy -p codebot-db --all-targets` showed in older db files are fixed (slices
+  with `from_ref`, collapsed `if`, type aliases, `allow` with a reason for row-shaped argument lists; the routine
+  schedule comparison keeps comparing JSON texts on purpose).
 
 ## POLICY: TS fallbacks stay (decided by the user, Phase 7 batch 3)
 No TS path is deleted until the release AFTER all areas are on. Every ported area keeps its unchanged TS code behind the switch and behind the outside-save-step guard (`*GoToRust`). Deleting the TS fallbacks, the guards and `THREADS_AREA_PORTED`-style flags is the last step of the lift list (see "Remaining and decisions"), done one release after every `CODEBOT_RUST_DB_<AREA>` is on by default.

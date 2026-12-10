@@ -14,7 +14,7 @@ All code is in `crates/runtime/src/tools/net/`. It is a library only. Nothing ca
 | Async router for network tools. Like `#handleCodeBotTool`, it handles an unknown sender, separates correctable (worded) failures from escaping errors, remembers failures for reports, and races cancellation for `web_search`, `read_video` and user MCP tools. The MCP server tools take the direct route. | `net/mod.rs` (`NetRouter`, `NetHandler`, `NetRouterHost`, `NetOutcome`, `Approval`, `Decision`) | n/a |
 | Web | `net/web.rs` (`WebTools`, `WebHost`, `SideSearch`) | `web_search`, `read_video` |
 | Feedback. Contracts port: parse, preview, form URLs, provider facts, recent errors, similar issues, approval (with the phone variant), card, withdraw. | `net/feedback.rs` (`FeedbackTools`, `FeedbackHost`, `AgentFeedback`) | `send_feedback`, `withdraw_feedback` |
-| Account service client. Ports `feedbackSender` and the `AuthApiError` / `Retry-After` decoding. | `net/feedback_http.rs` (`FeedbackSender` over the `AuthTransport` port) | n/a |
+| Account service client. Ports `feedbackSender` and the `AuthApiError` / `Retry-After` decoding. A `Retry-After` date is read with `codebot_workflows::jsdate`, the port of V8's `Date.parse`: every form V8 reads (IMF-fixdate, RFC 850, asctime, ISO 8601, other zones, any letter case), with local time in this computer's zone for a text that names no zone (QA-RT bug #8, RT-NET2). | `net/feedback_http.rs` (`FeedbackSender` over the `AuthTransport` port, `parse_retry_after_seconds`, `parse_retry_after_seconds_in`) | n/a |
 | Messaging (external chats). Ports the zod schemas exactly, with their messages, issue order and key order. Also: the outbound tools (places, history, post with files and embeds), pings, link memory and link history, the 15 s timeout, and the 24000-character history budget. | `net/messaging.rs` (`MessagingTools`, `MessagingHost`) | `messaging_*` (every name with the prefix) |
 | MCP. Server tools; the user MCP tool call (approval, relay, redaction, sign-in cards); deferred-search sign-in states; marketplace app status. | `net/mcp.rs` (`McpTools`, `McpHost`) | `list_mcp_servers`, `save_mcp_server`, `test_mcp_server`, `set_mcp_server_enabled`, `remove_mcp_server`, and `tool_call` to a user MCP tool (entry point `McpTools::user_mcp_tool`) |
 | Marketplace suggestion (RT-NET2). The app ids are the slugs of the bundled plugin catalog (`resources/plugin-catalog/catalog.json`, compiled in like the TS `import pluginCatalog`), then `CONNECTOR_IDS`. Connected checks (GitHub, password managers, messaging connections with the no-agent and unreadable-keys cards), the installed app status through `McpTools::marketplace_app_status`, the teammate-request rule, and the suggestion card. | `net/marketplace.rs` (`MarketplaceTools`, `MarketplaceHost`, `marketplace_app_ids`) | `suggest_marketplace_app` |
@@ -33,6 +33,7 @@ RT-NET2 tests:
 - `tests/browser_attention.rs` runs `RegistryAttention` over the real RT-A2 `AttentionRegistry`: a takeover that waits and is answered later, a dropped takeover wait (`interrupt_takeover_call` ends the takeover), the Vault list, and card fill approvals that wait for the owner (accepted and declined).
 - `tests/browser_tools_chrome.rs` runs the router on a real local page with the Rust browser host binary and Chrome for Testing: `screenshot` with `save:true` (a PNG file in the workspace, mode 0600, same bytes as the image), `snapshot` and `list_tabs` with a shared Chrome tab. It says SKIP without `CB_BROWSER_ROOT` and `CB_BROWSER_HOST`.
 - Unit tests in `browser/*.rs` and `marketplace.rs`.
+- `tests/retry_after.rs` replays `tests/fixtures/retry-after.json`: 409 `Retry-After` texts in 4 time zones (1636 cases), recorded by `tools/record-retry-after.mjs` under Node 24 from the real `parseRetryAfterSeconds` (the recorder takes the function from `central-auth-manager.ts`). The wait and the `Date.parse` value must both be equal. QA's `qa_bug_8_retry_after_other_date_forms` is no longer ignored.
 
 `tests/feedback_http.rs` checks `FeedbackSender` against a local mock HTTP server on `std::net`. It covers the request path, body and headers, success, 204, 429 with and without daily limits, every withdraw code, bodies that do not decode, signed-out calls and a closed port. The unit tests are in `feedback_http.rs` and `messaging.rs`.
 
@@ -113,6 +114,7 @@ The `NetRouter` outcomes (with `suggest_marketplace_app`) stay as in item 1 of t
 - **Unknown sender differs between the routers.** For correctable tools, TS answers an unknown sender with a worded failure (`success: false`). The wave-1 sync `Router` returns an error instead. `NetRouter` follows TS. RT-D may want to align `Router`.
 - **Redaction.** `mask_identifiers` (TS `maskIdentifiers`) is not ported in Rust. `FeedbackHost::mask_identifiers` is a port for the host.
 - **RT-NET2 shared-file edits:**
+  - `crates/runtime/Cargo.toml`: `codebot-workflows` (path), for `jsdate` and `zone` (QA-RT bug #8). Cargo added one line to `Cargo.lock`. The workflows crate depends on no codebot crate, so there is no cycle. codebot-db, team, catalog and core already depend on it.
   - `src/tools/net/mod.rs`: `pub mod browser;`, `pub mod marketplace;` and two rows of the module table.
   - `tools/gen-net-text.ts` and `src/data/net-text.json`: three keys.
   - `crates/workflows`: `Cargo.toml` (`jiff = "1.1"`, already in the lock file), `lib.rs` (`pub mod local_time;`) and `events.rs` (`routine_local_time` delegates). REV-WT has since changed these files further (`zone.rs`).
@@ -125,6 +127,7 @@ The `NetRouter` outcomes (with `suggest_marketplace_app`) stay as in item 1 of t
 ~/Developer/heavy-lock.sh cargo test -p codebot-runtime --features rpc --offline --test net_tools --test feedback_http
 ~/Developer/heavy-lock.sh cargo test -p codebot-runtime --features rpc --offline
 ~/Developer/heavy-lock.sh cargo test -p codebot-runtime --offline --test browser_tools --test browser_schema --test browser_attention
+~/Developer/heavy-lock.sh cargo test -p codebot-runtime --offline --test retry_after --test qa_net_tools
 ~/Developer/heavy-lock.sh cargo test -p codebot-workflows --offline --test local_time
 # the real Chrome page (Chrome for Testing in $CB_BROWSER_ROOT/chrome):
 ~/Developer/heavy-lock.sh cargo build -p codebot-browser --bin codebot-browser-host --offline
@@ -135,4 +138,6 @@ CB_BROWSER_ROOT=$HOME/Developer/browser-test-root CB_BROWSER_HOST=$HOME/Develope
 ~/Developer/heavy-lock.sh ~/.bun/bin/bun crates/runtime/tools/gen-net-text.ts
 ~/Developer/heavy-lock.sh ~/.bun/bin/bun crates/runtime/tools/record-browser-tools.ts
 ~/Developer/heavy-lock.sh ~/.bun/bin/bun crates/runtime/tools/record-browser-schema.ts
+# Node 24 (V8), not bun:
+~/Developer/heavy-lock.sh node crates/runtime/tools/record-retry-after.mjs
 ```

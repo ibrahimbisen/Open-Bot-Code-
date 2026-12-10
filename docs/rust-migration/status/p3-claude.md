@@ -65,6 +65,7 @@ Done:
 
 Requests (written in `integration-health.md`):
 - CORE2: `rustClaudeQuery` in `rust-bridge/index.ts` still passes a `fallback` that never runs (no `shouldFallback`) and its doc text says that containers, launchers and Windows go to the SDK. Remove the `fallback` (and the text); then this stream removes `fallback`/`shouldFallback` from `RustClaudeFactoryOptions`.
+  Served by CORE (see `integration-health.md` "Served"). Done in this stream after that: `RustClaudeFactoryOptions` has no `fallback`/`shouldFallback` now, and the factory always uses the host (`claude.ts`).
 - CORE2: Cargo.lock: `codebot-claude` now depends on `regex`, `unicode-normalization`, `icu_collator`, `icu_locale_core` (all in the lock already).
 
 Tests (this run):

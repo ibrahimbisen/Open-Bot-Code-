@@ -88,6 +88,7 @@ Report any step that fails, with the time, so the logs can be matched.
 ## Open problems
 - Live interop is unverified (see Spec vectors and the checklist). The risky parts are what the mock cannot judge: the server's answers to usync, key fetch and group queries, and the media hosts.
 - Baileys sends nothing to a phone-number contact that has no LID (the key fetch only asks by LID). The port does the same.
+- A post to the own chat (the welcome, notes to self) keeps the phone number as address (as the TS session) and asks the own number's devices twice in one usync query (sender and destination, as Baileys). The mock answers both, so the stanza carries two `to` nodes for the phone; what the real server answers is unchecked (real phone test steps 1 and 3).
 - `spawn_blocking` work (file IO, media HTTP) cannot be cancelled; it ends on its own.
 
 ## Last run

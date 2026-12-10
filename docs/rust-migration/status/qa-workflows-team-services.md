@@ -2,8 +2,9 @@
 
 Tester: QA-WT. Scope: `crates/workflows` (schedule, answers, project rules), `crates/team` (host, store, tz), the
 finished skill methods of `crates/services`, and their TypeScript routing. Only new test files were added; no product
-code was changed. Every bug below has a test that fails today and is marked `#[ignore = "QA bug #n"]` (Rust) or
-`it.fails` (vitest), so the suites stay green until the fix lands; remove the mark with the fix.
+code was changed by QA-WT. Every bug below has a test. An open bug's test fails and is marked
+`#[ignore = "QA bug #n"]` (Rust) or `it.fails` (vitest), so the suites stay green until the fix lands; remove the mark
+with the fix. The tests of fixed bugs are regression tests.
 
 Reference engine: the app's own Electron 45.3.0 (`ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/...`): Node
 24.22.2, V8 15.6, ICU 78.2, tzdata 2026e. The vitest runs use Node 24.24 (same ICU major, tzdata 2026e).
@@ -23,7 +24,12 @@ node crates/workflows/tests/qa/record-tz-offsets.cjs   # re-record tz-offsets.js
 
 ## Bugs (ranked)
 
-### #9 (high, security, TypeScript side; flag off differs from flag on): skill lock slug leaves the workspace
+Status (2026-12-09, evening): REV-WT fixed #1, #2, #3, #5, #6, #7, #8, #10 and the probe part of #4 during the QA run
+(section "Fixes"); QA-WT re-ran every test against the rebuilt probe and confirmed them. Open: #9 (TypeScript, routed
+to SVC2), the `db-sync.ts` part of #4 (DB stream), #11 (found after the fixes, below). The sections keep the
+original findings; the tests of fixed bugs are regression tests now.
+
+### #9 FIXED (high, security, TypeScript side; flag off differs from flag on): skill lock slug leaves the workspace
 
 - Where: `src/main/skill-marketplace-service.ts` `isLockEntry` (~line 1288: `slug` is any string; only `folders`
   are checked with `SKILL_FOLDER_PATTERN`), `assertSkillPaths` (~1334, refuses links only), `removeFolder` (~861,
@@ -38,7 +44,7 @@ node crates/workflows/tests/qa/record-tz-offsets.cjs   # re-record tz-offsets.js
 - Fix idea: check `slug` like the folders (`SKILL_FOLDER_PATTERN`) in `isLockEntry`, or resolve and require the target
   inside the workspace in `assertSkillPaths`.
 
-### #6 (high for the first item): JS vs Rust white space in the team host (and one workflows function)
+### #6 FIXED (high for the first item): JS vs Rust white space in the team host (and one workflows function)
 
 JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and removes U+0085.
 - Sign-in limit bypass: `crates/team/src/auth.rs:270` (`RateLimiter::check` keys on `username.trim()`), while
@@ -58,7 +64,7 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
   (1 ignored).
 - Fix idea: use a `js_trim` (as `store.rs:539` does) in `auth.rs`, `host.rs` and `project.rs`.
 
-### #10 (high): a workflow check with a non-ASCII value panics
+### #10 FIXED (high): a workflow check with a non-ASCII value panics
 
 - Where: `crates/workflows/src/answers.rs:858` `unquote`: `let inner = &value[1..value.len() - 1];` runs before the
   quote test, with byte indexes.
@@ -72,7 +78,7 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
   ("checks whose values start or end with a non-ASCII character", `it.fails`).
 - Fix idea: take `inner` only after `first`/`last` are known quotes, with `first.len_utf8()` / `last.len_utf8()`.
 
-### #1 (high): stale tz rules in the schedule (chrono-tz 0.10.4 = tzdata 2025b; the app has 2026e)
+### #1 FIXED (high): stale tz rules in the schedule (chrono-tz 0.10.4 = tzdata 2025b; the app has 2026e)
 
 - Where: `crates/workflows/src/schedule.rs:9` (`chrono_tz::Tz`), `Cargo.toml` `chrono-tz = "0.10"`.
 - Scenario: daily or one-time routines in zones whose rules changed in tzdata 2026a-e. 7 zones differ 2025-2031:
@@ -87,8 +93,11 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
 - Note: `local_time.rs` already moved `routineLocalTime` to jiff (system tz database) for the same reason; the
   schedule still uses chrono-tz.
 
-### #4 (high, app-wide transport; found here, belongs to the DB bridge): U+2028/U+2029 cut reply lines
+### #4 PARTLY OPEN (high, app-wide transport; db-sync.ts part open; found here, belongs to the DB bridge): U+2028/U+2029 cut reply lines
 
+- REV-BD (2026-12-09): the `db-sync.ts` part is fixed (the worker ends reply lines at "\n" only, bytes); the two
+  memory cases in `qa-workflows-framing.test.ts` are plain `it` now. `browser.ts` (`RustBrowserHost`) had the same
+  readline framing and is fixed the same way; `catalog-sync.ts`, `os.ts` and `remote.ts` still use readline.
 - Where: `src/main/rust-bridge/db-sync.ts:37` (worker: `createInterface(...).on("line")`) and
   `src/main/rust-bridge/workflows.ts:68` (`RustWorkflowsClient`, test helper today). node:readline ends a line at
   U+2028 and U+2029 too; serde_json writes them raw. Both halves fail `JSON.parse` and are dropped.
@@ -100,7 +109,7 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
   area, `CODEBOT_RUST_DB_MEMORY=1`, and the 5 s time-out of the test).
 - Fix idea: split on "\n" only (as `RustBridgeClient` in client.ts does), or escape U+2028/U+2029 on the Rust side.
 
-### #2 (medium): time zone names V8 accepts
+### #2 FIXED (medium): time zone names V8 accepts
 
 - Where: `schedule.rs:445` `parse_timezone` (`timezone.parse::<Tz>()`: exact case, no offsets, no SystemV, although the
   `case-insensitive` feature is on); `crates/team/src/tz.rs:4` (no offset zones; the fixture `tz-names.json` was recorded
@@ -111,7 +120,7 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
 - Tests: `qa_schedule.rs` `time_zone_names_that_v8_accepts`, `crates/team/tests/qa_tz.rs`, 3 `it.fails` in
   `qa-workflows-schedule.test.ts`. Names both refuse ("+24:00", "+1:00", "UTC+1", "Local", "") match.
 
-### #3 (medium): interval anchors read unlike `Date.parse`
+### #3 FIXED (medium): interval anchors read unlike `Date.parse`
 
 - Where: `schedule.rs:306` `parse_js_date` (ISO only, calendar-checked, trims, no-offset date-time read as UTC).
 - Expected (V8): "2026-02-30T00:00:00Z" and "2026-02-30" (rolls to March 2), "Tue, 08 Dec 2026 10:00:00 GMT",
@@ -122,7 +131,7 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
 - Tests: `qa_schedule.rs` `interval_anchors_read_like_date_parse`, 3 `it.fails` in `qa-workflows-schedule.test.ts`
   (one sets `process.env.TZ = "America/Chicago"`).
 
-### #7 (low): empty team file check
+### #7 FIXED (low): empty team file check
 
 - Where: `crates/team/src/store.rs:1483` `is_empty_stored_file` (Rust `trim`).
 - Expected (TS `isEmptyStoredFile`): a file of only U+FEFF (and "\u{feff}\r\n", "\0\u{feff}\0") is empty: set aside,
@@ -130,18 +139,32 @@ JS `trim` removes U+FEFF and keeps U+0085; Rust `str::trim` keeps U+FEFF and rem
   TS damaged, Rust sets it aside.
 - Test: `qa_host.rs` `a_file_of_only_a_byte_order_mark_is_empty_and_one_of_next_line_is_damaged`.
 
-### #8 (low): damaged team file message lacks the path
+### #8 FIXED (low): damaged team file message lacks the path
 
 - Where: `store.rs:818,832` `parse_loaded("the team server file", ...)`.
 - Expected (TS `parseStoredJson(this.#path, ...)`): "OpenBot Code cannot read /path/team-server.json. The file is
   damaged." Actual: "OpenBot Code cannot read the team server file. The file is damaged." (`team:host.open` path).
 - Test: `qa_host.rs` `the_damaged_file_message_names_the_file`.
 
-### #5 (low): error text at the end of the JS date range
+### #5 FIXED (low): error text at the end of the JS date range
 
 - `next_occurrence` for an hourly routine one hour before 8.64e15 ms: TS throws "Invalid time value"
   (`toISOString` of an invalid Date), Rust "The schedule has no occurrence within the next five years.".
 - Test: `qa-workflows-schedule.test.ts` "the error text at the end of the date range" (`it.fails`).
+
+### #11 OPEN (low; data, not code): the schedule's tz data is newer than the app's
+
+- Where: `crates/workflows/src/zone.rs` (fix of #1) reads the system tz database (this Mac: tzdata 2026f) or the
+  jiff-tzdb 1.0.0 copy (2026f, Windows); the app's Electron 45.3 (ICU 78.2) and Node 24.24 have 2026e. On Linux
+  the result follows the distribution's tzdata, which can be older than either.
+- Scenario: America/Havana. 2026f keeps Cuba on daylight time (-04) from 2026-03-08 to 2027-11-07; 2026e falls
+  back to -05 on 2026-11-01. A daily 09:00 routine after 2026-12-09T10:07Z: TS 2026-12-09T14:00Z, Rust 13:00Z, so
+  CODEBOT_RUST_WORKFLOWS on and off run it an hour apart (Rust has the newer rule). Every other zone of the
+  2025-2031 table matches.
+- Tests: `qa_schedule.rs` `havana_daily_routine_like_electron_45` (ignored) and
+  `schedule_zone_offsets_match_v8_2025_to_2031` (all other zones, through `Zone`; passes);
+  `qa-workflows-schedule.test.ts` "Havana daily routines after 2026-11-01" (`it.fails`; March passes).
+- Options: accept (document that Rust follows the OS), or pin one tzdata version for both sides.
 
 ## Fixes (REV-WT, 2026-12-09)
 
@@ -171,7 +194,31 @@ The marks are gone from the tests of every fixed bug (Rust `#[ignore]`, vitest `
 - #7: `is_empty_stored_file` uses `js_trim`. #8: the message names the file (`StoreIo::describe`).
 - #10: `unquote` slices only after both ends are known one-byte quotes. The probe also answers a panic with -32603
   "The endpoint panicked." instead of exiting.
-- #9 (services, TypeScript) is routed to SVC2 in `integration-health.md`.
+- #9 (services, TypeScript) was routed to SVC2 in `integration-health.md`. SVC2 fixed it: `hasPlainFolders` in
+  `skill-marketplace-service.ts` refuses the entry in install (a replaced entry), uninstall and enable/disable before
+  any change, with the Rust text. `qa-services-skill-paths.test.ts` has no `it.fails` now.
+
+Vitest after the fixes (`qa-workflows-*.test.ts`, probe rebuilt): every `it.fails` of #1, #2, #3, #5, #10 and the
+workflows part of #4 is `it` now and passes; the fuzz count of #10 is 0 (`toBe(0)`, as the comment there asked).
+QA-WT's follow-up on the three items REV-WT left (the list below is REV-WT's note):
+- the local-time anchor test now starts its own probe with `TZ=America/Chicago` and is a plain `it` (passes);
+- America/Havana left the "matching" zones: it is finding #11 (above); `qa_schedule.rs` no longer uses chrono-tz
+  (`schedule_zone_offsets_match_v8_2025_to_2031` goes through `Zone`), so the chrono-tz dev-dependency that
+  `crates/workflows/Cargo.toml` keeps "only for QA" can be dropped;
+- the two memory tests stay `it.fails` until `db-sync.ts` splits at "\n" only.
+
+REV-WT's note:
+- `it.fails` "an interval anchor without an offset is local time of the computer" still fails, but not because of Rust:
+  `tools/vitest/hermetic-environment.ts` sets `TZ=UTC`, and the probe child keeps the `TZ` it was started with, so
+  setting `process.env.TZ` in the test does not reach it. Run directly, the probe gives TS's answer
+  (`TZ=America/Chicago`: 13:00Z; `TZ=UTC`: 14:00Z, also TS's answer under UTC). The test needs its own probe child
+  started with `TZ=America/Chicago`.
+- "DST zones (matching) > daily times around the 2026 changes in America/Havana" fails on this Mac: tzdata 2026f
+  (`zdump -v -c 2026,2028 America/Havana`: daylight time from 2026-03-08 to 2027-11-07) is newer than Node's 2026e.
+  Rust follows the computer's data on purpose (bug #1); the test compares with V8's copy. It passes where the system
+  data is 2026e.
+- The two `it.fails` memory tests of `qa-workflows-framing.test.ts` still fail as expected (`db-sync.ts` still uses
+  node:readline; DB stream).
 
 ## Judged solid (tests pass)
 

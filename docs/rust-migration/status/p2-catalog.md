@@ -4,9 +4,11 @@ Crate `crates/catalog` (lib `codebot_catalog`, bin `catalog-probe`) and adapter 
 (flag `CODEBOT_RUST_CATALOG`, off by default). When the flag is off, only the TypeScript code runs. When it is on, the
 switched TypeScript callers ask Rust first and use their own code when Rust cannot answer.
 
-State (2026-12-09): the crate compiles and clippy is clean for it. `cargo test -p codebot-catalog`: behavior 17,
-conformance 2 (256 fixtures), ports 11. Vitest: `catalog.test.ts` 3, `catalog-client.test.ts` 19. Every switched caller
-returns the recorded TypeScript results through Rust with zero fallbacks (the flag-on replay in `catalog.test.ts`).
+State (2026-12-09 18:55): the crate compiles and clippy is clean for it. `cargo test -p codebot-catalog`: behavior 17,
+conformance 2 (256 fixtures), ports 11. Vitest: `catalog.test.ts` 3, `catalog-client.test.ts` 22; of the 6 other bridge
+test files that load the switched modules, 5 pass and 1 is skipped. `tsc -p tsconfig.rust-bridge.json`: no error in the
+catalog files or the switched callers. Every switched caller returns the recorded TypeScript results through Rust with
+zero fallbacks (the flag-on replay in `catalog.test.ts`).
 
 ## Methods
 - Sync (40, `codebot_catalog::dispatch::METHODS`, served on a blocking thread):
@@ -79,7 +81,11 @@ returns the recorded TypeScript results through Rust with zero fallbacks (the fl
   -32000 error becomes `new Error(message)` with the same English source text as the TS code. `opRun` and `protonRun`
   go on only when nothing ran. An aborted call gives an AbortError (op) or the fixed Proton failure text (Proton),
   like the TS runners.
-- The sync helper is not used again after 3 lost helpers. A missing binary is checked again after 30 s.
+- The sync helper starts at the first sync call and never blocks while it starts: the TS code answers (Busy) until
+  the helper has sent `$/ready`. `rustCatalogReady(timeoutMs)` waits for that (tests use it). Its worker gets
+  `execArgv: []`, so a main process under `--inspect-brk` (the e2e harness) does not pause it. A call waits at most
+  60 s; after a time-out the sync helper is not used again in this process, and after 3 lost helpers neither. A
+  missing binary is checked again after 30 s.
 - `stopRustCatalog()` runs in the app teardown (order `rustCatalog`, after every service that can call it).
 
 ## Tests and fixtures
@@ -96,7 +102,9 @@ returns the recorded TypeScript results through Rust with zero fallbacks (the fl
   every `chrono-tz` name, the ICU-only ids, offsets and bad texts; the test also fails when a `chrono-tz` name is not
   recorded), 37 interval anchors (`Date.parse`), Proton parsers.
 - `src/main/rust-bridge/catalog-client.test.ts`: flag, routing, fallback, aborts, Proton streaming, the real probe
-  through `RustBridgeClient` and through the sync helper, real `op` and `pass-cli` scripts (not on Windows).
+  through `RustBridgeClient` and through the sync helper, the sync helper start (no wait while it starts, a helper
+  that never gets ready, one that stops, one that does not answer), real `op` and `pass-cli` scripts (not on
+  Windows).
 
 ## Known differences
 - The JSON parse error texts of the Proton parsers differ (serde and V8). Every TS caller replaces them with fixed
@@ -120,6 +128,13 @@ returns the recorded TypeScript results through Rust with zero fallbacks (the fl
   the plugin catalog data.
 - Bridge signal bug (reported in `integration-health.md`, Open problems): `sidecar::run` ignores SIGTERM and Ctrl+C.
   `catalog-sync.ts` closes the stdin of its helper before it kills it, so the helper always stops.
+- e2e run `full-3` (QA-E2E harness, code before the fix above): in profile `catalog` the sync helper worker did not
+  start (it inherited `--inspect-brk`), so three sync calls waited 60 s each and the `skills` scenario took 180 s.
+  Reproduced and fixed (see "Flag routing"); checked with Electron 45.3 under `--inspect-brk` with an attached
+  session and Playwright over CDP. The same problem very probably delayed profile `db-areas` (`db-sync.ts`, DB
+  stream; reported in `integration-health.md`). The `catalog` profile must run again. In that run the app quit after
+  the crash took 9.6 s (other profiles up to 3.2 s); the cause is not known (a hung worker does not slow the quit in
+  the reproduction).
 
 ## Not ported (other owners or open decisions)
 - Password manager state (connect flows, login index cache, extra-password pipe, encrypted record store), `op` JSON

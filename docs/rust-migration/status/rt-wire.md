@@ -100,14 +100,36 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
   know.
 - The QA tests of these bugs are now plain tests (`qa-runtime-turn-route.test.ts`); their "as it is today" twins are
   gone. The other QA bugs are in other streams' code (see "Requests").
-- QA-E2E run `full-3` (`.codebot-build/e2e/runs/full-3`): the flag sets `runtime-turns` and `runtime-data` pass all
-  17 scenarios (turn, tools, routines, restart, crash recovery and more), and the Rust engine ran the turns (5 in
-  launch A, 2 in B, 1 in C). Their app logs showed a failed port call on each item event:
-  `conversation.emitConversation` with a null event type (`NOT NULL constraint failed: orchestration_events.event_type`).
-  Cause: the recordings write an argument that the TypeScript left out as null, so the engines send null, and a
-  default parameter applies only to undefined. Fix: the port server gives undefined for a null argument at or after
-  the first default parameter of the called method (`withDefaults`, from `Function.length`), and
-  `conversation.publishConversation` gets no signature for null (its `signature?: string` has no default).
+- Bug #11: `backgroundWork()` gives at most the last 100 entries (`INPUT_LIMITS.agents`), as the TypeScript loop
+  does. Before, more than 100 waiting task threads made the runtime snapshot fail its check in the preload.
+- QA-E2E run `full-3` (`.codebot-build/e2e/runs/full-3`, before the fixes below): with `runtime-turns` and
+  `runtime-data`, 16 of 17 scenarios match the flags-off run, and the Rust engine ran the turns (5 in launch A, 2 in
+  B, 1 in C). The `turn` scenario differs: the conversation has 1 user message where the flags-off run has 2. The app
+  logs show a failed port call on each item event: `conversation.emitConversation` with a null event type
+  (`NOT NULL constraint failed: orchestration_events.event_type`), so these conversation writes did not happen.
+- An audit of every port that the turn engine calls (the 138 ports of `whole-turn.json` and `qa-whole-turn.json`
+  and 21 more in `turn_lifecycle/`) against the TypeScript parameter types found the values that JSON does not
+  carry. The app now rebuilds them before it calls the port (`HostPortServer` option `adapt`, and `#decode`):
+  - Null for a left-out argument (the recordings write undefined as null): a default parameter gets undefined
+    (`withDefaults`, from `Function.length`). This fixes `conversation.emitConversation` above.
+    `conversation.publishConversation` gets no signature for null. `hooks.emitError` gets undefined for a null
+    error, agent, context or link (before, the error event had `agentId: null`), and `instructions.finishTurn` gets
+    undefined for a null workspace (the TypeScript checks `=== undefined`). The other ports that can get null take
+    `| null`, or test the value for truth.
+  - Sets: `mailbox.awaitsTeammate`, `mailbox.heldByTask`, `mailbox.hasAgentMessageFromTurnTo` and
+    `mailbox.hasAgentReplyOrRequestFromTurnTo` get a `Set` for the engine's array. Before, the port call failed
+    (`has` is not a function) when a teammate request matched.
+  - Callbacks: `mailbox.answerFailedRequest` gets `taskOpen` and `agentExists` (`hooks.taskOpen`, `store.has`), and
+    `providers.completeCodexLogin` gets `decodeAccountLoginCompletedResult`. Before, they got null, and the port
+    call failed when it used them.
+  - Errors: `{"$error": message}` becomes an `Error`. Before, `hooks.emitError` reported the message
+    "[object Object]".
+  - Object identity: `hooks.attachAnswerFiles` gets the answer message object of the live snapshot, so the files it
+    attaches are in the conversation.
+  - Snapshot changes: `mailboxSync.syncDeliveryMessage` and `mailboxSync.syncMailboxMessages` change the live
+    snapshot and return nothing. The engine keeps its copy unless the answer is a snapshot, and its next
+    `conversation.$putSnapshot` wrote the copy back. So the user message lost its turn and delivery state. The app
+    now answers these two ports with the changed snapshot.
 
 ### App side (TypeScript)
 - `src/main/rust-bridge/runtime.ts`: the parts (`RUNTIME_PARTS`, `uses(part)`), the host-call server, the typed
@@ -131,11 +153,17 @@ Example: `CODEBOT_RUST_RUNTIME=1,turns,channels,data`.
 - The script starts the Electron dev app on a new temporary profile (`--user-data-dir`, mock keychain), with the
   fake Codex provider (no model tokens), the Rust sidecar and its own build folder. File watchers are off, so edits
   of other workers do not restart the app. The window stays in the background.
-- In the window, it saves the setup (fake Codex model), makes a project with one agent, and sends one chat message
-  through the app API that the composer uses (`agent.sendMessage`). It waits until the conversation has a completed
-  answer and no active turn, then until the window shows the answer. Then it checks the app log: the Rust turn engine
-  started, it ran the turn, the route wrote no warning, and with `data` the runtime opened the app database. At the
-  end it stops the app (also on Ctrl+C) and deletes the build folder and, after a pass without `--keep`, the profile.
+- In the window, it saves the setup (fake Codex model). Then it runs two conversations through the app API that the
+  composer and the e2e harness use:
+  1. As the QA-E2E `agent` and `turn` scenarios: `agent.createAgent` with a first message, then one more message
+     (`agent.sendMessage`).
+  2. A project with one agent (`projects.create`), then two messages.
+- After each message, it waits until the conversation has a completed answer after that message and no active turn.
+  Then it checks each conversation: it keeps every user message, each user message has its turn, its delivery is
+  completed, and an answer has that turn. Then it waits until the window shows the last answer, and it checks the
+  app log: the Rust turn engine started, it ran the turns, the route wrote no warning, and with `data` the runtime
+  opened the app database. At the end it stops the app (also on Ctrl+C) and deletes the build folder and, after a
+  pass without `--keep`, the profile.
 - The UI helpers of `scripts/app-e2e-support.ts` look for a "Project list" that the current window does not have, so
   the script does not use them for these steps. The app removes `Electron/` from its user agent
   (`browser-host.ts`), so the script gives the app's process to the CDP client (`ownerPid`).
@@ -179,11 +207,10 @@ is not safe:
 - **What a hand-over does not carry:** the quiet-end and compaction-deadline timers, the trace, and agent-level
   counters (`sessionFailures`, `lastResults`).
 - **Stale synchronous reads:** a probe read can be one engine request behind.
-- **Null for a left-out argument:** the recordings cannot tell null from a left-out argument, so the engines send
-  null for both. Default parameters get undefined (`withDefaults`), and `publishConversation` has its own handler.
-  An optional parameter without a default that its method compares with `=== undefined` still gets null. The ports
-  that the fixtures call with null are listed by `crates/runtime/tests/fixtures/*.json`; the ones checked are safe
-  (`string | null` parameters). Better: the recorders write a left-out argument as its own marker.
+- **Values that JSON does not carry:** the fixes above cover the turn engine. Boot recovery and the drain scheduler
+  call `mailbox.answerFailedRequest` with null callbacks too (`boot_recovery.rs`, `drain_scheduler/start.rs`). When
+  the app calls those engines (see "Next"), their scopes need the same adapters. The recorders write a left-out
+  argument, a function and a set in ways that the engines replay as they are (`plain` in `tools/record-*.ts`).
 - **Data part:** only reads move. A database error or an area that is off sends the read back to the app port.
 
 ## Next (not done)
