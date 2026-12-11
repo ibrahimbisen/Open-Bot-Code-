@@ -403,7 +403,8 @@ jobs:
           if [ "$VELM_RELEASE" != "0" ]; then configs+=(--config tauri.velm.conf.json); fi
           # The project template (CLAUDE.md and .claude) is bundled when resources/project-template is in the checkout.
           if [ -d ../../resources/project-template ]; then configs+=(--config tauri.template.conf.json); fi
-          cargo tauri build "${configs[@]}" --target aarch64-apple-darwin --bundles app
+          # --features updater: without it the in-app updater is compiled out and Settings > Updates says "Updates unavailable".
+          cargo tauri build "${configs[@]}" --features updater --target aarch64-apple-darwin --bundles app
 
       - name: Check the signature, the notarization and the identity
         env:
