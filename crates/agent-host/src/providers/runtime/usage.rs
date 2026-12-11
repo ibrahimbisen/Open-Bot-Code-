@@ -361,6 +361,8 @@ pub struct UsageState {
     read_failed: HashSet<String>,
     forgets: HashMap<String, u64>,
     gates: HashMap<String, Arc<UsageReadGate>>,
+    /// `#usageLimitRefreshes`: the clients with a read after a usage limit under way.
+    limit_refreshes: HashSet<u64>,
 }
 
 /// The scope of a read: the provider, model and account of an agent.
@@ -676,4 +678,88 @@ impl ProviderRuntime {
     pub async fn read_pool_usage(&self, provider: &str) {
         let _ = self.usage(None, Some(provider)).await;
     }
+
+    /// `applyPushedUsage(source, params)`: a client pushed `account/rateLimits/updated` (Claude and Codex after a turn).
+    /// The windows of the push replace the kept ones, and the shown limits go out as one `usage-changed`.
+    pub fn apply_pushed_usage(&self, source: &crate::ports::SharedClient, params: &Value) {
+        let provider = {
+            let state = self.state();
+            let Some(handle) = self.handle_of(&state, source) else { return };
+            let Some((provider, _)) = state.clients.iter().find(|(_, current)| current.id == handle.id) else { return };
+            provider.clone()
+        };
+        let Some(pushed) = pushed_usage_limit(&provider, params) else { return };
+        let limits = {
+            let mut usage = lock(&self.usage);
+            let kept = usage.last.get(&provider).cloned();
+            let window = |key: &str| {
+                let pushed = pushed.get(key).filter(|window| !window.is_null());
+                pushed.or_else(|| kept.as_ref().and_then(|kept| kept.get(key)).filter(|window| !window.is_null())).cloned().unwrap_or(Value::Null)
+            };
+            let mut limit = kept.as_ref().and_then(Value::as_object).cloned().unwrap_or_default();
+            limit.insert("id".into(), json!(provider));
+            limit.insert("primary".into(), window("primary"));
+            limit.insert("secondary".into(), window("secondary"));
+            if let Some(credits) = pushed.get("creditsAvailable") {
+                limit.insert("creditsAvailable".into(), credits.clone());
+            }
+            usage.unreported.remove(&provider);
+            usage.read_failed.remove(&provider);
+            usage.last.insert(provider.clone(), Value::Object(limit));
+            let state = self.state();
+            let shown = |item: &str| !usage.unreported.contains(item) && (state.has_client(item) || state.released.contains(item));
+            let order = |id: &str| crate::providers::model_choice::PICKER_PROVIDERS.iter().position(|picker| picker == &id).unwrap_or(usize::MAX);
+            let mut kept: Vec<(&String, &Value)> = usage.last.iter().filter(|(item, _)| shown(item)).collect();
+            kept.sort_by_key(|(item, _)| order(item));
+            let mut failed: Vec<&String> = usage.read_failed.iter().filter(|item| !usage.last.contains_key(*item) && shown(item)).collect();
+            failed.sort_by_key(|item| order(item));
+            kept.into_iter().map(|(_, limit)| limit.clone()).chain(failed.into_iter().map(|item| read_failed_limit(item))).collect::<Vec<_>>()
+        };
+        self.sink.emit(json!({ "type": "usage-changed", "usage": { "limits": limits } }));
+    }
+
+    /// `refreshUsageAfterLimit(source)`: a turn hit a usage limit; read the provider's limits again in the background.
+    pub fn refresh_usage_after_limit(&self, source: &crate::ports::SharedClient) {
+        let provider = {
+            let state = self.state();
+            let Some(handle) = self.handle_of(&state, source) else { return };
+            let Some((provider, _)) = state.clients.iter().find(|(_, current)| current.id == handle.id) else { return };
+            provider.clone()
+        };
+        if !drivers::reports_usage(&provider) {
+            return;
+        }
+        let Some(current) = self.state().client(&provider) else { return };
+        if !lock(&self.usage).limit_refreshes.insert(current.id) {
+            return;
+        }
+        let runtime = self.arc();
+        self.fork(async move {
+            if let Ok(usage) = runtime.refresh_usage(&provider, None, false).await
+                && usage["limits"].as_array().is_some_and(|limits| !limits.is_empty())
+            {
+                if default_usage_model(&provider).is_some() {
+                    runtime.usage_gate(&provider).reset();
+                }
+                runtime.sink.emit(json!({ "type": "usage-changed", "usage": usage }));
+            }
+            lock(&runtime.usage).limit_refreshes.remove(&current.id);
+        });
+    }
+}
+
+/// `pushedUsageLimit(provider, params)`: the limit of an `account/rateLimits/updated` push, `None` when it is not this
+/// provider's or has no window.
+fn pushed_usage_limit(provider: &str, params: &Value) -> Option<Value> {
+    let rate_limits = params.get("rateLimits").filter(|limits| limits.is_object())?;
+    let limit_id = rate_limits.get("limitId").and_then(Value::as_str).unwrap_or(provider);
+    if limit_id != provider {
+        return None;
+    }
+    let mut windows = rate_limits.as_object().cloned()?;
+    let credits = windows.remove("credits");
+    let source = if credits.as_ref().is_some_and(js_truthy) { rate_limits.clone() } else { Value::Object(windows) };
+    let usage = normalize_account_usage(&json!({ "rateLimits": source, "rateLimitsByLimitId": null }), None);
+    let limit = usage["limits"].get(0)?.clone();
+    has_reading(&limit).then_some(limit)
 }

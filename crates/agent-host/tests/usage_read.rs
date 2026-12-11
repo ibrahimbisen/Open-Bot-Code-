@@ -275,3 +275,45 @@ async fn get_usage_answers_the_providers_limits_and_refuses_an_unknown_agent() {
     let error = agents.get_usage(Some("nobody")).await.unwrap_err();
     assert_eq!(error.message, "Agent not found.");
 }
+
+fn push(host: &Arc<AgentHost>, provider: &'static str, params: Value) {
+    let client = host.providers().current_client(provider).expect("the provider has a client");
+    host.providers().apply_pushed_usage(&client, &params);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pushed_rate_limit_replaces_the_kept_window_and_keeps_the_other_one() {
+    let world = open();
+    *lock(&world.fakes.answer) = Ok(json!({ "rateLimits": { "limitId": "claude",
+        "primary": { "usedPercent": 10, "windowDurationMins": 300, "resetsAt": 4102444800.0 },
+        "secondary": { "usedPercent": 20, "windowDurationMins": 10080, "resetsAt": 4102444800.0 } } }));
+    start(&world.host, "claude").await;
+    usage(&world.host, None, None).await;
+    // The CLI pushed the five-hour window after a turn.
+    push(&world.host, "claude", json!({ "rateLimits": { "limitId": "claude",
+        "primary": { "usedPercent": 70, "windowDurationMins": 300, "resetsAt": 4102444900.0 } } }));
+    let after = usage(&world.host, None, Some("claude")).await;
+    assert_eq!(after["limits"][0]["primary"]["usedPercent"], 70);
+    assert_eq!(after["limits"][0]["secondary"]["usedPercent"], 20);
+    // A push of another provider's limit, or without a window, changes nothing.
+    push(&world.host, "claude", json!({ "rateLimits": { "limitId": "codex",
+        "primary": { "usedPercent": 99, "windowDurationMins": 300, "resetsAt": 1.0 } } }));
+    push(&world.host, "claude", json!({ "rateLimits": { "limitId": "claude" } }));
+    push(&world.host, "claude", json!({ "nothing": true }));
+    let same = usage(&world.host, None, Some("claude")).await;
+    assert_eq!(same["limits"][0]["primary"]["usedPercent"], 70);
+    assert_eq!(world.fakes.reads.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_push_before_any_read_gives_the_provider_a_kept_reading() {
+    let world = open();
+    start(&world.host, "claude").await;
+    *lock(&world.fakes.answer) = Err(ClientFailure::Other("The usage server is down.".into()));
+    push(&world.host, "claude", json!({ "rateLimits": { "limitId": "claude",
+        "secondary": { "usedPercent": 41, "windowDurationMins": 10080, "resetsAt": 4102444800.0 } } }));
+    let answer = usage(&world.host, None, Some("claude")).await;
+    assert_eq!(answer["limits"][0]["secondary"]["usedPercent"], 41);
+    assert_eq!(answer["limits"][0]["primary"], Value::Null);
+    assert!(answer["limits"][0].get("readFailed").is_none());
+}

@@ -164,9 +164,23 @@ pub fn register_ports(host: &Arc<AgentHost>, scope: &'static str) {
         }),
     );
     register_hooks(host, scope);
-    // The usage reads and the Codex sign-in flow are not in the Rust runtime yet: these do what TS does without them.
-    ports.answer(scope, "providers.refreshUsageAfterLimit", |_| Ok(Value::Null));
-    ports.answer(scope, "providers.applyPushedUsage", |_| Ok(Value::Null));
+    // The Codex sign-in flow is not in the Rust runtime yet: it does what TS does without it.
+    ports.answer(
+        scope,
+        "providers.refreshUsageAfterLimit",
+        now(&weak, |runtime, request| {
+            runtime.refresh_usage_after_limit(&request.client_arg(0)?);
+            Ok(Value::Null)
+        }),
+    );
+    ports.answer(
+        scope,
+        "providers.applyPushedUsage",
+        now(&weak, |runtime, request| {
+            runtime.apply_pushed_usage(&request.client_arg(0)?, request.arg(1));
+            Ok(Value::Null)
+        }),
+    );
     ports.answer(scope, "providers.completeCodexLogin", |_| Ok(Value::Null));
     let weak_for = weak.clone();
     ports.answer_async(scope, "providers.ensureAgentClient", move |request| {
