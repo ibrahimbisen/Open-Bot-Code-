@@ -27,6 +27,7 @@ const AGENT_CHECK_TIMEOUT_MS = 20_000;
 const MODEL_LIST_TIMEOUT_MS = 10_000;
 const STOP_GRACE_MS = 2_000;
 const STDERR_DRAIN_MS = 300;
+const EXITED_DRAIN_MS = 3_000;
 const DETAIL_LIMIT = 300;
 const CODEBOT_ACP_PROTOCOL_VERSION = 1;
 
@@ -49,6 +50,10 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
         const spawnTarget = cliSpawnTarget(target.executable, target.args);
         let child: ChildProcessWithoutNullStreams | null = null;
         let lastStderr: string | null = null;
+        let markClosed: () => void = () => undefined;
+        const stdioClosedPromise = new Promise<void>((resolve) => {
+          markClosed = resolve;
+        });
         return yield* Effect.gen(function* () {
           child = yield* providerSync(() =>
             spawn(spawnTarget.command, spawnTarget.args, {
@@ -61,6 +66,7 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
             }),
           );
           const started = child;
+          started.once("close", () => markClosed());
           started.stderr.on("data", (chunk: Buffer) => {
             const lines = chunk.toString("utf8").split(/\r?\n/u).filter(Boolean);
             const last = lines.at(-1);
@@ -117,7 +123,7 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
           return checkResult(initialization, target.executable, models);
         }).pipe(
           Effect.catch((error) =>
-            stderrDrained(child).pipe(
+            stdioClosed(stdioClosedPromise, child).pipe(
               Effect.andThen(Effect.fail(providerFailure(checkError(error.cause, lastStderr, redact)))),
             ),
           ),
@@ -133,17 +139,11 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
   ),
 );
 
-function stderrDrained(child: ChildProcessWithoutNullStreams | null): Effect.Effect<void> {
-  const stream = child?.stderr;
-  if (!stream || stream.readableEnded || stream.destroyed) return Effect.void;
-  return Effect.promise(
-    () =>
-      new Promise<void>((resolve) => {
-        stream.once("close", resolve);
-        stream.once("end", resolve);
-      }),
-  ).pipe(
-    Effect.timeout(STDERR_DRAIN_MS),
+function stdioClosed(closed: Promise<void>, child: ChildProcessWithoutNullStreams | null): Effect.Effect<void> {
+  if (!child) return Effect.void;
+  const exited = child.exitCode !== null || child.signalCode !== null;
+  return Effect.promise(() => closed).pipe(
+    Effect.timeout(exited ? EXITED_DRAIN_MS : STDERR_DRAIN_MS),
     Effect.orElseSucceed(() => undefined),
   );
 }
