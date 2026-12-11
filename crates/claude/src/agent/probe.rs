@@ -14,8 +14,73 @@ use std::time::Duration;
 
 const AUTH_STATUS_TIMEOUT: Duration = Duration::from_secs(20);
 const CLAUDE_FAST_SERVICE_TIER: &str = "fast";
+/// `defaultProviderModel("claude")`: the model of the unscoped usage read (it sets the weekly window of the pushed limits).
+pub const DEFAULT_MODEL: &str = "claude-haiku-5-5";
 const API_KEY_ACCOUNT_TYPE: &str = "claude-api-key";
 const CLI_API_KEY_ACCOUNT_TYPE: &str = "claude-cli-api-key";
+
+/// Closes a probe query when the read ends, fails, times out or is dropped (the usage gate drops a read at its deadline).
+struct CloseOnDrop(std::sync::Arc<super::query::Query>);
+
+impl Drop for CloseOnDrop {
+    fn drop(&mut self) {
+        self.0.close();
+    }
+}
+
+fn plain_number(value: Option<&Value>) -> Option<f64> {
+    value.and_then(Value::as_f64).filter(|number| number.is_finite())
+}
+
+fn plain_text(value: Option<&Value>) -> Option<String> {
+    value.and_then(Value::as_str).map(str::trim).filter(|text| !text.is_empty()).map(str::to_string)
+}
+
+fn js_number(x: f64) -> Value {
+    if x.fract() == 0.0 && x.abs() < 9.0e15 { json!(x as i64) } else { json!(x) }
+}
+
+/// `claudeUsageWindow(value, windowDurationMins)`: `utilization` is already a percentage.
+fn usage_window(value: Option<&Value>, minutes: i64) -> Option<Value> {
+    let window = value?.as_object()?;
+    let used = plain_number(window.get("utilization")).or_else(|| plain_number(window.get("percent")))?;
+    let reset = plain_text(window.get("resets_at")).or_else(|| plain_text(window.get("resetsAt")));
+    let resets_at = reset
+        .and_then(|text| codebot_workflows::jsdate::parse_local(&text))
+        .map_or(Value::Null, |ms| js_number(ms as f64 / 1_000.0));
+    Some(json!({ "usedPercent": js_number(used), "windowDurationMins": minutes, "resetsAt": resets_at }))
+}
+
+/// `claudeWeeklyKey(rateLimits, model)`: the weekly window of the model family, else the whole week.
+fn weekly_key(rate_limits: &Map<String, Value>, model: Option<&str>) -> &'static str {
+    let name = model.unwrap_or_default().to_lowercase();
+    let family = if name.contains("opus") {
+        Some("seven_day_opus")
+    } else if name.contains("sonnet") {
+        Some("seven_day_sonnet")
+    } else {
+        None
+    };
+    family.filter(|key| usage_window(rate_limits.get(*key), 10_080).is_some()).unwrap_or("seven_day")
+}
+
+/// `claudeRateLimits(value, model)`: the answer of the `get_usage` control as `account/rateLimits/read`.
+fn claude_rate_limits(usage: &Value, model: Option<&str>) -> Value {
+    let none = json!({ "rateLimits": null, "rateLimitsByLimitId": null });
+    let Some(limits) = usage.get("rate_limits").and_then(Value::as_object).filter(|_| usage.get("rate_limits_available") == Some(&json!(true)))
+    else {
+        return none;
+    };
+    let primary = usage_window(limits.get("five_hour"), 300);
+    let secondary = usage_window(limits.get(weekly_key(limits, model)), 10_080);
+    if primary.is_none() && secondary.is_none() {
+        return none;
+    }
+    json!({
+        "rateLimits": { "limitId": "claude", "primary": primary, "secondary": secondary },
+        "rateLimitsByLimitId": null,
+    })
+}
 
 fn platform() -> Platform {
     if cfg!(windows) {
@@ -259,5 +324,31 @@ impl ClaudeAgentClient {
             state.listed_models.extend(sdk_values.into_iter().map(|(id, _)| id));
         }
         Ok(json!({ "data": result }))
+    }
+
+    /// `account/rateLimits/read` (`#readUsageEffect`): the plan windows that the CLI reads for a query that sends no
+    /// prompt (the `get_usage` control of the SDK; the CLI asks claude.ai with its own sign-in).
+    pub(super) async fn read_usage(&self, model: Option<&str>, timeout: Option<Duration>) -> Result<Value, ClaudeFailure> {
+        let (options, env) = self.probe_options();
+        let spawn = spawn_plan::plan(&options, &env).map_err(other)?;
+        if !self.running() {
+            return Err(other("Claude Agent SDK is not running."));
+        }
+        let wait = timeout.unwrap_or_else(|| self.inner.host.request_timeout());
+        let (query, _outputs) = super::query::Query::start(spawn, Launch::Direct);
+        let _close = CloseOnDrop(query.clone());
+        let usage = tokio::time::timeout(wait, query.control(json!({ "subtype": "get_usage", "skip_behaviors": true }), wait))
+            .await
+            .map_err(|_| ClaudeFailure::Timeout { method: "account/rateLimits/read".into() })?
+            .map_err(other)?;
+        if usage.get("rate_limits_available") == Some(&json!(true)) && !usage.get("rate_limits").is_some_and(Value::is_object) {
+            return Err(other("Claude could not read the plan usage."));
+        }
+        if model == Some(DEFAULT_MODEL)
+            && let Some(limits) = usage.get("rate_limits").and_then(Value::as_object)
+        {
+            self.inner.lock().weekly_limit_key = weekly_key(limits, model).to_string();
+        }
+        Ok(claude_rate_limits(&usage, model))
     }
 }

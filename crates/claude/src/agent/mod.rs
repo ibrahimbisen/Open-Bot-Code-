@@ -540,6 +540,7 @@ impl ClaudeAgentClient {
             "initialize" => Ok(json!({})),
             "account/read" => self.read_account(timeout).await,
             "model/list" => self.list_models(timeout).await,
+            "account/rateLimits/read" => self.read_usage(options::str_param(&params, "model"), timeout).await,
             "plugin/list" => Ok(json!({"marketplaces": []})),
             "thread/start" => {
                 let thread_id = new_uuid();

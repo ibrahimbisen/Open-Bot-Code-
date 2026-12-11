@@ -28,6 +28,7 @@ thiserror = "2"
 async-trait = "0.1"
 base64 = "0.22"
 codebot-bridge = { path = "../bridge" }
+codebot-workflows = { path = "../workflows" }
 tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
 serde_yaml_ng = "0.10"

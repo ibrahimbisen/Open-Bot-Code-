@@ -1048,6 +1048,7 @@ dependencies = [
  "base64 0.22.1",
  "codebot-bridge",
  "codebot-runtime",
+ "codebot-workflows",
  "icu_collator",
  "icu_locale_core",
  "regex",
