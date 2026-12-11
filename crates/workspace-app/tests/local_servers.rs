@@ -272,10 +272,15 @@ fn normalize(value: &Value, root: &str) -> Value {
     serde_json::from_str(&serde_json::to_string(value).unwrap().replace(root, "<root>")).unwrap()
 }
 
-/// Lets the woken tasks run (time stands still).
+/// Lets the woken tasks run (time stands still). The service makes a server's folders on the blocking threads, which
+/// run on real time (and tokio has no stable way to ask whether one is busy): give them a few real milliseconds, or a
+/// slow runner (Linux CI) checks the effects before the spawn happened.
 async fn settle() {
-    for _ in 0..50 {
-        tokio::task::yield_now().await;
+    for _ in 0..10 {
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
     }
 }
 
