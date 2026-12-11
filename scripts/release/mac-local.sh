@@ -1,0 +1,311 @@
+#!/bin/bash
+# Builds the macOS release of OpenBot Code (the Rust/Tauri app) on this Mac instead of GitHub. It does what the
+# CI jobs `build-velm-macos` and `build-macos-tauri` of .github/workflows/release.yml do, then packages with
+# scripts/package-tauri-mac.ts (the same script as CI).
+#
+#   scripts/release/mac-local.sh --dry-run --version 0.80.9999 [--commit <sha>]
+#       Build and check only. Files go to $OBC/build/out/<version>/. Nothing is uploaded.
+#   scripts/release/mac-local.sh --publish v0.80.123 [--commit <sha>] [--no-wait-timeout]
+#       Build (or reuse the checked files of the same commit), upload the Mac files to the draft release of that tag,
+#       wait until its Windows and Linux files are there, then publish the draft. The version is the tag without "v".
+#       The commit defaults to the commit the draft release points to.
+#   scripts/release/mac-local.sh --clean [--all]
+#       Delete the worktrees, the cargo target dirs and the temp files in $OBC/build. --all also deletes build/out.
+#
+# Everything lives in $OBC (default ~/OBC-Finish). To remove it all: scripts/release/mac-local.sh --clean --all
+# Signing: Developer ID Application, by SHA-1 identity (two certificates share the name). Signed only, not notarized
+# (same as CI today). The updater key is read from ~/.tauri here and goes only to the environment of `tauri build`.
+# This script never turns on `set -x` and never prints the key or its password.
+set -euo pipefail
+set +x
+
+OBC="${OBC:-$HOME/OBC-Finish}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+REPOSITORY="ibrahimbisen/Open-Bot-Code-"
+REMOTE="codebot"
+VELM_DEFAULT_REF="9278c9bda56907764bc34f5f6203ae94ee22e52b"   # keep equal to build-velm-macos in release.yml
+SIGNING_IDENTITY="${CODEBOT_SIGNING_IDENTITY:-E8F7BB41EE6B60F8B9812E30831D9770344D7EFD}"
+TEAM_ID="PBF542K4U3"
+TAURI_CLI_VERSION="2.13.0"
+KEY_FILE="$HOME/.tauri/openbot-code-updater.key"
+PUBKEY_FILE="$KEY_FILE.pub"
+JOBS="${CODEBOT_BUILD_JOBS:-8}"            # 12 cores: leave 4 free
+WAIT_LIMIT_MIN="${CODEBOT_WAIT_LIMIT_MIN:-120}"
+
+BUILD="$OBC/build"
+APP_SRC="$BUILD/src/app"
+VELM_SRC="$BUILD/src/velm"
+TARGET="$BUILD/target"
+WORK="$BUILD/tmp"
+
+mode=""; version=""; commit=""; tag=""; clean_all=0
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) mode=dry ;;
+    --publish) mode=publish; tag="${2:-}"; shift ;;
+    --clean) mode=clean ;;
+    --all) clean_all=1 ;;
+    --version) version="${2:-}"; shift ;;
+    --commit) commit="${2:-}"; shift ;;
+    -h|--help) usage ;;
+    *) echo "Unknown option: $1" >&2; usage ;;
+  esac
+  shift
+done
+[ -n "$mode" ] || usage
+
+die() { echo "mac-local: $*" >&2; exit 1; }
+
+# ---- clean ----------------------------------------------------------------------------------------------------
+if [ "$mode" = clean ]; then
+  for pair in "$REPO_ROOT:$APP_SRC" "$OBC/velm:$VELM_SRC"; do
+    git -C "${pair%%:*}" worktree remove --force "${pair#*:}" 2>/dev/null || true
+    git -C "${pair%%:*}" worktree prune
+  done
+  rm -rf "$BUILD/src" "$TARGET" "$WORK"
+  if [ "$clean_all" = 1 ]; then rm -rf "$BUILD/out"; fi
+  rmdir "$BUILD" 2>/dev/null || true
+  echo "Cleaned $BUILD (all=$clean_all)."
+  exit 0
+fi
+
+# ---- input checks ---------------------------------------------------------------------------------------------
+case "$OBC" in "$HOME"/*) ;; *) die "OBC must be under \$HOME." ;; esac
+if [ "$mode" = publish ]; then
+  case "$tag" in v[0-9]*.[0-9]*.[0-9]*) ;; *) die "--publish needs a tag like v0.80.123." ;; esac
+  [ -z "$version" ] || [ "$version" = "${tag#v}" ] || die "--version and --publish tag disagree."
+  version="${tag#v}"
+  command -v gh >/dev/null || die "gh is not installed."
+  is_draft="$(gh release view "$tag" --repo "$REPOSITORY" --json isDraft --jq .isDraft)" || die "No release $tag."
+  [ "$is_draft" = true ] || die "Release $tag is not a draft."
+  if [ -z "$commit" ]; then commit="$(gh release view "$tag" --repo "$REPOSITORY" --json targetCommitish --jq .targetCommitish)"; fi
+fi
+[ -n "$version" ] || die "--version is needed (for example 0.80.9999)."
+printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[1-9][0-9]{0,8}$' || die "Version $version is not major.minor.build."
+build_number="${version##*.}"
+[ -n "$commit" ] || commit="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+if ! git -C "$REPO_ROOT" cat-file -e "$commit^{commit}" 2>/dev/null; then
+  git -C "$REPO_ROOT" fetch "$REMOTE" "$commit" || die "Commit $commit is not here and not on $REMOTE."
+fi
+commit="$(git -C "$REPO_ROOT" rev-parse "$commit^{commit}")"
+velm_ref="${VELM_REF:-$VELM_DEFAULT_REF}"
+printf '%s' "$velm_ref" | grep -Eq '^[0-9a-f]{40}$' || die "VELM_REF must be a full 40-character commit SHA."
+
+free_gb="$(df -g "$OBC" | awk 'NR==2{print $4}')"
+[ "${free_gb:-100}" -ge 25 ] || die "Only ${free_gb} GB free; refusing to build."
+for f in "$KEY_FILE" "$PUBKEY_FILE"; do [ -r "$f" ] || die "Missing $f."; done
+PASSWORD_FILE=""
+for f in "$KEY_FILE.password" "${KEY_FILE%.key}.password"; do [ -r "$f" ] && PASSWORD_FILE="$f" && break; done
+[ -n "$PASSWORD_FILE" ] || die "Missing the updater key password file."
+
+OUT="$BUILD/out/$version"
+mkdir -p "$BUILD" "$WORK"
+
+# ---- environment: every cache and temp file stays in $OBC -------------------------------------------------------
+. "$OBC/tools/env.sh"
+export CARGO_BUILD_JOBS="$JOBS"
+export TMPDIR="$WORK"
+export PATH="$HOME/.cargo/bin:$HOME/.bun/bin:$HOME/.nvm/versions/node/v24.22.2/bin:$CARGO_HOME/bin:$PATH"
+export RUSTUP_TOOLCHAIN="$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$REPO_ROOT/rust-toolchain.toml")"
+[ -n "$RUSTUP_TOOLCHAIN" ] || die "No channel in rust-toolchain.toml."
+NICE=(nice -n 10)
+
+# ---- step timing ------------------------------------------------------------------------------------------------
+TIMINGS=()
+STEP_NAME=""; STEP_START=0
+step() {
+  step_end
+  STEP_NAME="$1"; STEP_START="$(date +%s)"; echo; echo "=== $1 ($(date +%H:%M:%S))"
+}
+step_end() {
+  if [ -n "$STEP_NAME" ]; then
+    local s=$(( $(date +%s) - STEP_START ))
+    TIMINGS+=("$(printf '%5dm%02ds  %s' $((s / 60)) $((s % 60)) "$STEP_NAME")")
+  fi
+  STEP_NAME=""
+}
+report() {
+  step_end
+  echo; echo "=== Step times"; printf '%s\n' "${TIMINGS[@]}"
+  echo "Total: $(( ($(date +%s) - T0) / 60 )) min"
+}
+T0="$(date +%s)"
+
+# ---- build (skipped in publish mode when the same commit was already built and checked) -------------------------------
+MARK="$OUT/.checked"
+if [ "$mode" = publish ] && [ -f "$MARK" ] && [ "$(cat "$MARK")" = "$commit" ]; then
+  echo "Reusing the checked files in $OUT (commit $commit)."
+else
+  rm -rf "$OUT"; mkdir -p "$OUT"
+
+  step "Signing preflight"
+  # A Keychain permission prompt would stop the build 30 minutes in. Sign a copy of a tiny file first; wait 90 s at most.
+  probe="$WORK/sign-probe"; cp /bin/echo "$probe"
+  codesign --force --sign "$SIGNING_IDENTITY" "$probe" >/dev/null 2>&1 &
+  pid=$!; n=0
+  while kill -0 "$pid" 2>/dev/null; do
+    n=$((n + 1))
+    if [ "$n" -gt 90 ]; then kill "$pid" 2>/dev/null || true; die "Signing hangs: a Keychain prompt may be waiting. Click Allow (Always Allow) and run again."; fi
+    sleep 1
+  done
+  wait "$pid" || die "codesign with identity $SIGNING_IDENTITY failed (certificate missing?)."
+  rm -f "$probe"
+
+  step "Worktrees (app and Velm)"
+  prepare_worktree() { # <repo> <dir> <sha> <keep node_modules: 1|0>
+    local repo="$1" dir="$2" sha="$3"
+    if [ -e "$dir/.git" ]; then
+      git -C "$dir" checkout --force --detach "$sha"
+      git -C "$dir" reset --hard "$sha" >/dev/null
+      git -C "$dir" clean -fdx -e node_modules -q
+    else
+      mkdir -p "$(dirname "$dir")"
+      git -C "$repo" worktree prune
+      git -C "$repo" worktree add --detach "$dir" "$sha" >/dev/null
+    fi
+  }
+  git -C "$OBC/velm" cat-file -e "$velm_ref^{commit}" 2>/dev/null || git -C "$OBC/velm" fetch origin "$velm_ref"
+  prepare_worktree "$REPO_ROOT" "$APP_SRC" "$commit"
+  prepare_worktree "$OBC/velm" "$VELM_SRC" "$velm_ref"
+  [ "$(git -C "$APP_SRC" rev-parse HEAD)" = "$commit" ] || die "App worktree is not at $commit."
+  [ -z "$(git -C "$APP_SRC" status --porcelain)" ] || die "App worktree is not clean."
+
+  step "Velm: web client and velmd"
+  (
+    cd "$VELM_SRC"
+    rustup target add wasm32-unknown-unknown >/dev/null 2>&1 || true
+    wasm_version="$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[",]/,""); print $3; exit}' Cargo.lock)"
+    have="$(wasm-bindgen --version 2>/dev/null | awk '{print $2}' || true)"
+    if [ "$have" != "$wasm_version" ]; then
+      echo "Installing wasm-bindgen-cli $wasm_version into $CARGO_HOME/bin"
+      "${NICE[@]}" cargo install --locked wasm-bindgen-cli --version "$wasm_version"
+    fi
+    export CARGO_TARGET_DIR="$TARGET/velm"
+    "${NICE[@]}" scripts/build-web.sh
+    "${NICE[@]}" cargo build --release -p velmd
+  )
+  VELMD="$TARGET/velm/release/velmd"
+  [ -x "$VELMD" ] && [ -f "$VELM_SRC/web/dist/index.html" ] || die "The Velm build is incomplete."
+
+  step "bun install (tauri cli and app)"
+  (
+    cd "$APP_SRC"
+    bun install --frozen-lockfile --ignore-scripts
+    bun install --cwd tools/tauri-cli --frozen-lockfile --ignore-scripts
+    test "$(tools/tauri-cli/node_modules/.bin/tauri --version)" = "tauri-cli $TAURI_CLI_VERSION"
+  )
+  export PATH="$APP_SRC/tools/tauri-cli/node_modules/.bin:$PATH"
+
+  step "Version, page of the shell, voice runtime"
+  (
+    cd "$APP_SRC"
+    test "$(bun scripts/codebot/ci-version.ts "$build_number" --write)" = "$version"
+    "${NICE[@]}" bun x vite build --config crates/tauri-shell/web/vite.config.ts
+    "${NICE[@]}" bun scripts/prepare-voice.ts --runtime-only
+    bun crates/tauri-shell/tools/stage-voice-runtime.ts
+    bun crates/tauri-shell/tools/verify-voice-runtime.ts .codebot-build/tauri-resources/voice/runtime
+  )
+
+  step "Stage Velm"
+  (
+    cd "$APP_SRC"
+    bun scripts/stage-velm-web.ts --source "$VELM_SRC/web/dist" --require
+    bun scripts/stage-rust-binaries.ts --profile release --velmd "$VELMD" --tauri
+  )
+
+  step "tauri build (compile, sign, updater archive)"
+  (
+    cd "$APP_SRC/crates/tauri-shell"
+    # Signed only: never set the Apple notarization variables.
+    unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD
+    jq -n --arg key "$(tr -d '\n' < "$PUBKEY_FILE")" '{plugins: {updater: {pubkey: $key}}}' > "$WORK/updater-key.json"
+    configs=(--config tauri.release.conf.json --config tauri.updater.conf.json --config "$WORK/updater-key.json" --config tauri.velm.conf.json)
+    if [ -d ../../resources/project-template ]; then configs+=(--config tauri.template.conf.json); fi
+    # The secrets are read here and exist only in the environment of this one command.
+    TAURI_SIGNING_PRIVATE_KEY="$(cat "$KEY_FILE")" \
+    TAURI_SIGNING_PRIVATE_KEY_PASSWORD="$(cat "$PASSWORD_FILE")" \
+    APPLE_SIGNING_IDENTITY="$SIGNING_IDENTITY" \
+    CARGO_TARGET_DIR="$TARGET/app" \
+      "${NICE[@]}" tauri build "${configs[@]}" --features updater --target aarch64-apple-darwin --bundles app
+  )
+  BUNDLE="$TARGET/app/aarch64-apple-darwin/release/bundle/macos"
+  APP="$BUNDLE/OpenBot Code.app"
+
+  step "Package (ZIP, latest-mac.yml, tauri-latest.json, archive, sig)"
+  (
+    cd "$APP_SRC"
+    bun scripts/package-tauri-mac.ts \
+      --app "$APP" \
+      --updater-archive "$BUNDLE/OpenBot Code.app.tar.gz" \
+      --version "$version" \
+      --notes "OpenBot Code v$version" \
+      --out "$OUT"
+  )
+
+  step "Checks"
+  fail=0
+  ok() { echo "  OK    $1"; }
+  bad() { echo "  FAIL  $1"; fail=1; }
+  check() { local what="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$what"; else bad "$what"; fi; }
+
+  check "codesign --verify --deep --strict" codesign --verify --deep --strict --verbose=2 "$APP"
+  details="$(codesign -dvv "$APP" 2>&1)"
+  echo "$details" | grep -q "Identifier=app.codebot.desktop" && ok "Identifier=app.codebot.desktop" || bad "bundle identifier"
+  echo "$details" | grep -q "TeamIdentifier=$TEAM_ID" && ok "TeamIdentifier=$TEAM_ID" || bad "team id"
+  echo "$details" | grep -q "Authority=Developer ID Application" && ok "Authority=Developer ID Application" || bad "authority"
+  # The SHA-1 of the certificate that signed the app (read from the signed app, not from the Keychain).
+  certdir="$WORK/cert"; rm -rf "$certdir"; mkdir -p "$certdir"
+  (cd "$certdir" && codesign -d --extract-certificates=cert "$APP" >/dev/null 2>&1) || true
+  sha1="$(openssl x509 -inform der -in "$certdir/cert0" -noout -fingerprint -sha1 2>/dev/null | sed 's/.*=//; s/://g' || true)"
+  [ "$sha1" = "$SIGNING_IDENTITY" ] && ok "signed with identity $SIGNING_IDENTITY" || bad "signing identity is '$sha1'"
+  rm -rf "$certdir"
+  [ -x "$APP/Contents/MacOS/velmd" ] && ok "velmd present" || bad "velmd missing in Contents/MacOS"
+  [ -f "$APP/Contents/Resources/icon.icns" ] && ok "icon.icns present" || bad "icon.icns missing"
+  plist="$APP/Contents/Info.plist"
+  v1="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
+  v2="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
+  [ "$v1" = "$version" ] && ok "CFBundleShortVersionString=$v1" || bad "CFBundleShortVersionString=$v1 (want $version)"
+  [ "$v2" = "$version" ] && ok "CFBundleVersion=$v2" || bad "CFBundleVersion=$v2 (want $version)"
+  exe="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
+  grep -aq "The updater is on." "$exe" && ok "updater compiled in (\"The updater is on.\")" || bad "updater not compiled in"
+  if bun "$APP_SRC/scripts/release/verify-mac-update.ts" --dir "$OUT" --version "$version" --pubkey "$(tr -d '\n' < "$PUBKEY_FILE")" --repository "$REPOSITORY"; then
+    ok "update files (see lines above)"
+  else
+    bad "update files"
+  fi
+  [ "$fail" = 0 ] || { report; die "Checks failed. Nothing was uploaded."; }
+  echo "$commit" > "$MARK"
+  { echo "version $version"; echo "commit $commit"; echo "velm $velm_ref"; report; } > "$OUT/BUILD-REPORT.txt"
+fi
+
+ls -la "$OUT"
+if [ "$mode" = dry ]; then
+  report
+  echo "Dry run done. Files: $OUT (nothing uploaded)."
+  exit 0
+fi
+
+# ---- publish ----------------------------------------------------------------------------------------------------
+step "Upload the Mac files"
+shopt -s nullglob
+files=("$OUT"/*.zip "$OUT"/latest-mac.yml "$OUT"/tauri-latest.json "$OUT"/*.app.tar.gz "$OUT"/*.app.tar.gz.sig)
+[ "${#files[@]}" -eq 5 ] || die "Expected 5 Mac files in $OUT, found ${#files[@]}."
+gh release upload "$tag" "${files[@]}" --repo "$REPOSITORY" --clobber
+
+step "Wait for the Windows and Linux files"
+deadline=$(( $(date +%s) + WAIT_LIMIT_MIN * 60 ))
+while :; do
+  names="$(gh release view "$tag" --repo "$REPOSITORY" --json assets --jq '.assets[].name')"
+  have_win=0; have_linux=0
+  echo "$names" | grep -q '\.exe$' && echo "$names" | grep -qx 'latest.yml' && have_win=1
+  echo "$names" | grep -q '\.AppImage$' && echo "$names" | grep -qx 'latest-linux.yml' && have_linux=1
+  [ "$have_win" = 1 ] && [ "$have_linux" = 1 ] && break
+  [ "$(date +%s)" -lt "$deadline" ] || die "Windows/Linux files still missing after $WAIT_LIMIT_MIN min (windows=$have_win linux=$have_linux). The draft stays unpublished; run --publish again."
+  echo "  waiting (windows=$have_win linux=$have_linux) $(date +%H:%M:%S)"; sleep 60
+done
+
+step "Publish the release"
+gh release edit "$tag" --repo "$REPOSITORY" --draft=false --latest
+report
+echo "Published $tag."
