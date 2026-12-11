@@ -885,6 +885,35 @@ mod mock_feed {
     const OTHER: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZQpSV1FCQWdNRUJRWUhDQ2hUb0tVQ1ZwRHhYT1NIOG9tNDNjMW81SUwveFg0bmw2OE9FR2daUnE3djY2YWV6VXRLU1kzSTA5UUtzYjg5cjFVUVRmNXh1c2hTMjFkZENmQmNtQUU9CnRydXN0ZWQgY29tbWVudDogdGltZXN0YW1wOjAJZmlsZTphcHAudGFyLmd6ClBLaHB4QVFCQTlyeEtGMUVrbFJ4UWljdDJieU5ialZlV3BDQ0d5MGlhSjZ5aDZsRVg0RXRsUUl2T3JrblBodVFsU2pJWURVeFpBRkhaMnhxRmd6aERnPT0K";
     const ARTIFACT: &[u8] = b"codebot-mock-update";
 
+    /// The manifest that release.yml published for v0.80.55 (the signature is the base64 of the whole `.sig` file).
+    const RELEASE_MANIFEST: &str = r#"{
+  "version": "0.80.55",
+  "notes": "OpenBot Code v0.80.55",
+  "pub_date": "2026-12-11T11:01:16.142Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUc01PV3VNUUo3cWhCRitwZmx5NDZXUWRvRlArY1QrWU1CQXdJZ3AxRkR3VTNueVh0WlJabWRCUEZxcHpJV2RmelVZR1V1RHpXL25tOTJkczJwQ3pYZDhZMVUxdGcyWHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTg2ODc0CWZpbGU6T3BlbkJvdCBDb2RlLmFwcC50YXIuZ3oJdmVyc2lvbjowLjgwLjU1CjJ3MDdxRWFVS0R6V3Y1ZEFVUlVRQjFlU0lvU0J1N0hKVDNhWW50VWVuSFRZWUxLWmVLdTVYQStLays4TXZLTVpUV1dSNmVEK1dpbDltTEFXWG9mZ0RnPT0K",
+      "url": "https://github.com/ibrahimbisen/Open-Bot-Code-/releases/download/v0.80.55/OpenBot-Code-0.80.55-arm64.app.tar.gz"
+    }
+  }
+}"#;
+
+    /// The plugin looks up `{os}-{arch}` (`darwin-aarch64` on Apple Silicon); the signature is a minisign file whose
+    /// trusted comment names the release version, which the plugin compares with the announced one.
+    #[test]
+    fn the_release_manifest_has_the_key_and_the_signature_the_plugin_reads() {
+        use base64::Engine;
+        let manifest: Value = serde_json::from_str(RELEASE_MANIFEST).unwrap();
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        assert_eq!(tauri_plugin_updater::target().as_deref(), Some("darwin-aarch64"));
+        let platform = &manifest["platforms"]["darwin-aarch64"];
+        let sig = base64::engine::general_purpose::STANDARD.decode(platform["signature"].as_str().unwrap()).unwrap();
+        let sig = String::from_utf8(sig).unwrap();
+        let comment = sig.lines().find(|line| line.starts_with("trusted comment: ")).unwrap();
+        assert!(comment.split('\t').any(|field| field == "version:0.80.55"), "{comment}");
+        assert!(platform["url"].as_str().unwrap().ends_with(".app.tar.gz"));
+    }
+
     /// Serves `/tauri-latest.json` (when `manifest`) and `/app.tar.gz` on a free local port; returns the feed URL.
     fn serve(signature: &'static str, manifest: bool) -> url::Url {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();

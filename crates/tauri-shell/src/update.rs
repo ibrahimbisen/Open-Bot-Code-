@@ -2117,17 +2117,27 @@ pub fn shell_backend(app: &tauri::AppHandle) -> Option<ShellBackend> {
         .map(str::to_owned);
     let built_in =
         option_env!("CODEBOT_UPDATER_PUBKEY").map(str::to_owned).or(config_key).filter(|key| !key.trim().is_empty());
-    let pubkey =
-        std::env::var("CODEBOT_UPDATER_PUBKEY").ok().filter(|key| !key.trim().is_empty()).or_else(|| built_in.clone())?;
-    let on = updater_switch(
-        std::env::var("CODEBOT_TAURI_UPDATER").ok().as_deref(),
-        crate::features::packaged(),
-        built_in.is_some(),
-    );
-    if !on {
+    let Some(pubkey) =
+        std::env::var("CODEBOT_UPDATER_PUBKEY").ok().filter(|key| !key.trim().is_empty()).or_else(|| built_in.clone())
+    else {
+        tracing::warn!("The updater is off: this build has no update public key (plugins.updater.pubkey is empty).");
+        return None;
+    };
+    let switch = std::env::var("CODEBOT_TAURI_UPDATER").ok();
+    let packaged = crate::features::packaged();
+    if !updater_switch(switch.as_deref(), packaged, built_in.is_some()) {
+        tracing::warn!(
+            packaged,
+            switch = switch.as_deref().unwrap_or("unset"),
+            "The updater is off: it runs only in a packaged app with a build key, or with CODEBOT_TAURI_UPDATER=1."
+        );
         return None;
     }
-    app.plugin(tauri_plugin_updater::Builder::new().pubkey(pubkey.clone()).build()).ok()?;
+    if let Err(error) = app.plugin(tauri_plugin_updater::Builder::new().pubkey(pubkey.clone()).build()) {
+        tracing::error!(%error, "The updater is off: its plugin did not start (check plugins.updater in the config).");
+        return None;
+    }
+    tracing::info!("The updater is on.");
     let feed = app.clone();
     Some(tauri_backend::TauriBackend::new(
         app.clone(),
@@ -2149,6 +2159,7 @@ pub fn updater_switch(value: Option<&str>, packaged: bool, built_in_key: bool) -
 
 #[cfg(not(feature = "updater"))]
 pub fn shell_backend(_app: &tauri::AppHandle) -> Option<ShellBackend> {
+    tracing::warn!("The updater is off: this build was made without the cargo feature `updater`.");
     None
 }
 

@@ -116,6 +116,13 @@ jobs:
         shell: bash
         run: cargo test --workspace --locked --no-run
 
+      - name: Check the Tauri shell with the updater feature (macOS)
+        # The release build (release.yml) turns `updater` on; the workspace build above leaves it off, so this keeps
+        # the feature path (`update::shell_backend`, its mock feed tests) compiling.
+        if: runner.os == 'macOS'
+        shell: bash
+        run: cargo check --locked -p codebot-tauri-shell --features updater --tests
+
       - name: Test the workspace
         env:
           # The recordings of the TypeScript app were made on a machine in this zone (the "system time zone" answers).
