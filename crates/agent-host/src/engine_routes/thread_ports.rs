@@ -36,6 +36,8 @@ pub struct OptionSources {
 /// - `responseStyle` `()`: the response style (`options.responseStyle`, the host personality);
 /// - `replyRule` `()`: the app's reply rule or null (`options.replyRule`, the reply-rule preference);
 /// - `workingStyle` `()`: the working style or null (`options.workingStyle`, the working-style preference);
+/// - `userInstructions` `(provider)`: the text of the user's `~/.claude` instructions for a provider other than
+///   Claude, or null (the user setup is off, or there is no file);
 /// - `skillLearning` `()`: the skill-learning mode (`options.skillLearning`);
 /// - `memoryReview` `()`: a boolean (`#memoryReview.running()`, RT-WIRE3);
 /// - `sectionTeammates` `(agentId)`: the section teammates or null (`AgentService.sectionTeammates`);
@@ -51,6 +53,7 @@ pub const OPTION_SOURCES: &[&str] = &[
     "responseStyle",
     "replyRule",
     "workingStyle",
+    "userInstructions",
     "skillLearning",
     "memoryReview",
     "sectionTeammates",
@@ -273,6 +276,9 @@ pub(super) fn register_ports(host: &Arc<AgentHost>) {
         Ok(source(host, "responseStyle", &[]).filter(|style| !style.is_null()).unwrap_or_else(|| json!(DEFAULT_RESPONSE_STYLE)))
     }));
     ports.answer(scope, "options.replyRule", port_now(&weak, move |host, request| Ok(json!(reply_rule(host, &arg_text(request, 0))))));
+    ports.answer(scope, "options.userInstructions", port_now(&weak, |host, request| {
+        Ok(source(host, "userInstructions", request.args).unwrap_or(Value::Null))
+    }));
     ports.answer(scope, "options.workingStyle", port_now(&weak, |host, _| Ok(json!(working_style(host)))));
     ports.answer(scope, "options.skillRevision", port_now(&weak, |host, _| {
         Ok(json!(source(host, "skillLearning", &[]).is_some_and(|mode| mode == "automatic")))

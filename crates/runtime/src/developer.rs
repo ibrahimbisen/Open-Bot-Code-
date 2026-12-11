@@ -312,6 +312,7 @@ pub fn developer_instructions(p: &Value) -> String {
 
     let mut out: Vec<String> = Vec::new();
     out.extend(list(env, "replyRuleLines"));
+    out.extend(list(env, "userInstructionLines"));
     out.extend(working_style.iter().cloned());
     out.push(
         if style_natural {

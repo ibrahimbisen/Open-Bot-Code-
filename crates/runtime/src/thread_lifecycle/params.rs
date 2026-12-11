@@ -179,6 +179,17 @@ impl ThreadLifecycle {
         Ok(json!({ "fileName": file_name, "found": file, "file": sent, "hiddenFromCli": hidden }))
     }
 
+    /// The user's `~/.claude` instructions for a provider other than Claude (Claude loads them itself with the user
+    /// setup on). The app answers `options.userInstructions` with the text, empty when the setup is off. A port that is
+    /// not answered counts as no instructions.
+    fn user_instruction_lines(&self, ports: &mut dyn TurnPorts, client: &Client, redactor: &Redactor) -> Vec<String> {
+        if client.provider == "claude" {
+            return Vec::new();
+        }
+        let text = ports.call("options.userInstructions", &[json!(client.provider)]).ok();
+        provider::user_instruction_lines(text.as_ref().and_then(Value::as_str).unwrap_or(""), redactor)
+    }
+
     /// `#homeSkills(agent, client)`.
     fn home_skills(&self, ports: &mut dyn TurnPorts, agent: &Value, client: &Client) -> Res<Vec<Value>> {
         let d = descriptor(&client.provider);
@@ -526,6 +537,7 @@ impl ThreadLifecycle {
             "lockLines": context_of("lockLines"),
             "automationCommand": context_of("automationCommand"),
             "workspaceSkillPath": context_of("workspaceSkillPath"),
+            "userInstructionLines": self.user_instruction_lines(ports, client, redactor),
             "replyRuleLines": provider::reply_rule_lines(options["replyRule"].as_str(), redactor),
             "instructionsFileLines": if file_in_turns { Vec::new() } else { instructions_file_section(&options["instructionsFile"], redactor) },
             "foldersInFullAccess": descriptor(gs(agent, "provider").unwrap_or("")).folders_in_full_access,

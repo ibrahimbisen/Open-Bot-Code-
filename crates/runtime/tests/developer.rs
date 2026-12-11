@@ -57,3 +57,21 @@ fn tool_catalog_names_match_ts() {
         assert_eq!(got, case["result"], "args: {}", case["args"]["provider"]);
     }
 }
+
+#[test]
+fn user_instruction_lines_come_before_the_working_style_and_only_when_given() {
+    let all = fixture("developer.json");
+    let mut args = all["developer"][0]["args"].clone();
+    let service = RuntimeService::new();
+    let plain = service.call("runtime:text.developerInstructions", &args).expect("call");
+    assert!(!plain.as_str().unwrap().contains("<user_instructions>"));
+    args["env"]["userInstructionLines"] = serde_json::json!([
+        "The user's personal instructions:",
+        "<user_instructions>",
+        "Reply like a friend texting me.",
+        "</user_instructions>"
+    ]);
+    let text = service.call("runtime:text.developerInstructions", &args).expect("call");
+    let text = text.as_str().unwrap();
+    assert!(text.contains("<user_instructions>\nReply like a friend texting me.\n</user_instructions>"), "{text}");
+}

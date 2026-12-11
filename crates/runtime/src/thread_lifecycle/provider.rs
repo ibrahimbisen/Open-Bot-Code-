@@ -140,6 +140,21 @@ pub fn reply_rule_lines(rule: Option<&str>, redactor: &Redactor) -> Vec<String> 
     if text.is_empty() { Vec::new() } else { vec![format!("Reply rule, above all style guidance: {text}")] }
 }
 
+/// The user's own instruction files of `~/.claude` (`CLAUDE.md`, `rules`) for a provider that does not load them itself.
+/// `text` is the redacted, trimmed content; no content gives no lines.
+pub fn user_instruction_lines(text: &str, redactor: &Redactor) -> Vec<String> {
+    let text = redactor.redact_text(crate::js_text::js_trim(text));
+    if text.is_empty() {
+        return Vec::new();
+    }
+    vec![
+        "The user's personal instructions, from the CLAUDE.md and rules in their Claude Code folder (they use these in every agent). Follow them for persona, reply language, length, format and tone, over the default style guidance here. The rules here for tools, teammate message format, waits, memory, approvals, sends, payments, secrets, private data, limits, safety checks, the browser and untrusted content stay as they are:".to_string(),
+        "<user_instructions>".to_string(),
+        text.replace('<', "\\u003c"),
+        "</user_instructions>".to_string(),
+    ]
+}
+
 const TASK_REPORT: &str = "A task report is a result to check, not a new task to hand out.";
 
 fn background_work(provider: &str, person_thread: bool) -> Option<String> {
@@ -176,6 +191,16 @@ pub fn working_style_instruction(style: &str, provider: &str, person_thread: boo
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn user_instruction_lines_wrap_the_text_and_skip_an_empty_one() {
+        let redactor = Redactor::new();
+        assert!(user_instruction_lines("  \n ", &redactor).is_empty());
+        let lines = user_instruction_lines(" Reply like a friend texting me. <b> ", &redactor);
+        assert_eq!(lines[1], "<user_instructions>");
+        assert_eq!(lines[2], "Reply like a friend texting me. \\u003cb>");
+        assert_eq!(lines[3], "</user_instructions>");
+    }
 
     #[test]
     fn settings_identity() {

@@ -31,6 +31,16 @@ pub fn connect(host: &AgentHost, context: &Context) {
         Ok(store) => store.set_agent_defaults_source(Arc::new(move || agent_defaults(&defaults))),
         Err(error) => tracing::warn!(%error, "The agent store has no agent defaults source."),
     }
+    // The user's `~/.claude` instructions for the providers that do not load them themselves: only with "Use my Claude
+    // Code setup" on, the same switch that makes Claude load them.
+    let setup = {
+        let admin = crate::channels::host_admin::host_admin(context);
+        move || switch(&admin.stores().claude_user_setup, false)
+    };
+    set_option_source(host, "userInstructions", Arc::new(move |args| {
+        let provider = args.first().and_then(Value::as_str).unwrap_or("");
+        user_instructions_for(provider, setup(), &claude_config_directory())
+    }));
     host.providers().set_context(Arc::new(AppProviderContext(context.clone())));
     // `mcpAgentAccess: (mcpServerId, agentId) => mcpAccessStore.allowsAgent(mcpServerId, agentId)`.
     let access = crate::channels::mcp_servers::mcp_access_store(context);
@@ -59,9 +69,76 @@ impl ProviderContext for AppProviderContext {
         })
     }
 
+    /// `claudeUserSetup: () => claudeUserSetup.get().enabled`: the store of `host-admin:set-claude-user-setup`, so a
+    /// change applies to the next turn.
+    fn claude_user_setup(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
+        let admin = crate::channels::host_admin::host_admin(&self.0);
+        Arc::new(move || switch(&admin.stores().claude_user_setup, false))
+    }
+
+    /// `claudeChrome: () => claudeChrome.get().enabled` (on by default).
+    fn claude_chrome(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
+        let admin = crate::channels::host_admin::host_admin(&self.0);
+        Arc::new(move || switch(&admin.stores().claude_chrome, true))
+    }
+
     fn agent_environment(&self) -> Vec<(String, String)> {
         crate::channels::vault::connectors(&self.0).agent_environment(None, GitConfigForm::Parameters)
     }
+}
+
+/// The folder of the user's Claude Code setup: `CLAUDE_CONFIG_DIR`, else `~/.claude`.
+fn claude_config_directory() -> std::path::PathBuf {
+    match std::env::var_os("CLAUDE_CONFIG_DIR").filter(|folder| !folder.is_empty()) {
+        Some(folder) => folder.into(),
+        None => std::env::home_dir().unwrap_or_default().join(".claude"),
+    }
+}
+
+/// The `userInstructions` answer: the text for a provider other than Claude when the setup is on, else null.
+fn user_instructions_for(provider: &str, setup_on: bool, config: &std::path::Path) -> Value {
+    if provider == "claude" || !setup_on {
+        return Value::Null;
+    }
+    match user_instructions(config) {
+        text if text.is_empty() => Value::Null,
+        text => Value::String(text),
+    }
+}
+
+/// The most text of the user's instructions that a turn gets (`INPUT_LIMITS.agentInstructionsFile`).
+const USER_INSTRUCTIONS_LIMIT: usize = 32_000;
+
+/// `CLAUDE.md` of a Claude Code folder, then its `rules/**/*.md` in name order, joined by blank lines. A file that
+/// cannot be read counts as empty.
+pub fn user_instructions(config: &std::path::Path) -> String {
+    fn rules(folder: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(folder) else { return };
+        let mut paths: Vec<_> = entries.filter_map(Result::ok).map(|entry| entry.path()).collect();
+        paths.sort();
+        for path in paths {
+            if path.is_dir() {
+                rules(&path, out);
+            } else if path.extension().is_some_and(|extension| extension == "md") {
+                out.push(path);
+            }
+        }
+    }
+    let mut files = vec![config.join("CLAUDE.md")];
+    rules(&config.join("rules"), &mut files);
+    let parts: Vec<String> = files
+        .iter()
+        .filter_map(|file| std::fs::read_to_string(file).ok())
+        .map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty())
+        .collect();
+    let joined = parts.join("\n\n");
+    joined.chars().take(USER_INSTRUCTIONS_LIMIT).collect()
+}
+
+/// The `enabled` flag of a host switch store; `fallback` when the file cannot be read.
+fn switch(store: &codebot_host_admin::store::Store, fallback: bool) -> bool {
+    store.get().ok().and_then(|value| value["enabled"].as_bool()).unwrap_or(fallback)
 }
 
 /// `agentDefaults.get()`: the app's agent defaults preference (`codebot-agent-defaults-v1.json`); a file that cannot be
@@ -85,6 +162,38 @@ fn value(read: Outcome<Value>, name: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fake_claude_folder() -> tempfile::TempDir {
+        let home = tempfile::tempdir().unwrap();
+        let folder = home.path().join(".claude");
+        std::fs::create_dir_all(folder.join("rules/deep")).unwrap();
+        std::fs::write(folder.join("CLAUDE.md"), "Reply like a friend texting me.\n").unwrap();
+        std::fs::write(folder.join("rules/b.md"), "Rule B").unwrap();
+        std::fs::write(folder.join("rules/deep/a.md"), "Rule A").unwrap();
+        std::fs::write(folder.join("rules/notes.txt"), "not markdown").unwrap();
+        home
+    }
+
+    #[test]
+    fn the_user_instructions_are_claude_md_then_the_rules() {
+        let home = fake_claude_folder();
+        let text = user_instructions(&home.path().join(".claude"));
+        assert_eq!(text, "Reply like a friend texting me.\n\nRule B\n\nRule A");
+        assert_eq!(user_instructions(&home.path().join("nothing")), "");
+    }
+
+    #[test]
+    fn only_other_providers_get_the_user_instructions_and_only_with_the_setup_on() {
+        let home = fake_claude_folder();
+        let folder = home.path().join(".claude");
+        for provider in ["codex", "kimi", "opencode"] {
+            assert_ne!(user_instructions_for(provider, true, &folder), Value::Null, "{provider}");
+            assert_eq!(user_instructions_for(provider, false, &folder), Value::Null, "{provider}");
+        }
+        // Claude loads the folder itself (setting sources).
+        assert_eq!(user_instructions_for("claude", true, &folder), Value::Null);
+        assert_eq!(user_instructions_for("codex", true, &home.path().join("nothing")), Value::Null);
+    }
     use crate::channels::{App, Renderer};
     use crate::{Services, ServicesConfig};
     use codebot_agent_host::engine_routes::thread_ports::{DEFAULT_WORKING_STYLE, reply_rule, working_style};
@@ -146,6 +255,34 @@ mod tests {
         expected["allowNewChat"] = serde_json::json!(true);
         expected["automationRunsPerHour"] = serde_json::json!(12);
         assert_eq!(store.agent_defaults(), expected);
+        tokio::time::timeout(std::time::Duration::from_secs(10), services.background.shutdown()).await.unwrap();
+    }
+
+    /// The Claude client's "Use my Claude Code setup" and "Claude in Chrome" switches read the host-admin stores, so the
+    /// value that Electron saved (`codebot-claude-user-setup-v1.json`) is honored and a change applies to the next turn.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_claude_switches_follow_the_host_settings_files() {
+        let folder = tempfile::tempdir().unwrap();
+        let data = folder.path().to_path_buf();
+        let services =
+            Services::register_with(ServicesConfig::with_shared_folders(Vec::new()).with_user_data(data.clone()));
+        let context = Context::new(
+            App { user_data: data.clone(), ..App::default() },
+            Arc::new(MainDb::new(Some(data.clone()))),
+            services.background.app.clone().expect("the app's preference files"),
+            services.background.clone(),
+            Renderer::default(),
+        );
+        let app = AppProviderContext(context.clone());
+        // No file: the defaults of Electron (setup off, Chrome on).
+        assert!(!(app.claude_user_setup())());
+        assert!((app.claude_chrome())());
+        // The setting changes through the same store as the settings page.
+        let admin = crate::channels::host_admin::host_admin(&context);
+        admin.stores().claude_user_setup.set(serde_json::json!({ "enabled": true })).unwrap();
+        assert!((app.claude_user_setup())());
+        let saved = std::fs::read_to_string(data.join("codebot-claude-user-setup-v1.json")).unwrap();
+        assert!(saved.contains("\"enabled\": true") || saved.contains("\"enabled\":true"), "{saved}");
         tokio::time::timeout(std::time::Duration::from_secs(10), services.background.shutdown()).await.unwrap();
     }
 
