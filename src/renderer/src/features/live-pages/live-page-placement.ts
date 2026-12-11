@@ -10,12 +10,14 @@ const OVERLAYS = [
   '[role="alertdialog"]',
   '[role="menu"]',
   '[role="listbox"]',
-  '[role="tooltip"]',
   "[data-popper-positioner]",
   ".ui-dialog-overlay",
   ".app-loading",
   ".agent-dock:has([data-open]) .agent-dock-panel",
 ].join(", ");
+// A tooltip is small and goes away when the pointer moves. It must not hide the page (the page header's tooltips touch
+// the page area, so the whole page went blank on hover).
+const TOOLTIPS = '[role="tooltip"], [data-popper-positioner]:has(> [role="tooltip"])';
 const TOASTS = '[data-sonner-toast]:not([data-removed="true"])';
 const COVERED_PANES = ".app-frame-panes";
 const WATCHED_ATTRIBUTES = ["data-open", "data-expanded", "data-mounted", "data-removed", "data-visible"];
@@ -38,7 +40,7 @@ function freeBounds(surface: HTMLElement): LivePageBounds | null {
   const area = surface.getBoundingClientRect();
   if (area.width < 1 || area.height < 1) return null;
   for (const overlay of document.querySelectorAll(OVERLAYS)) {
-    if (!overlaps(overlay.getBoundingClientRect(), area)) continue;
+    if (overlay.matches(TOOLTIPS) || !overlaps(overlay.getBoundingClientRect(), area)) continue;
     if (!overlay.closest(COVERED_PANES) && isDrawn(overlay)) return null;
   }
   let top = area.top;
