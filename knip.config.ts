@@ -40,6 +40,7 @@ const config: KnipConfig = {
     "otool",
     "install_name_tool",
     "ldd",
+    "readelf",
     "taskkill.exe",
     "tasklist",
     "cloudflared",
@@ -78,6 +79,8 @@ const config: KnipConfig = {
       ignore: ["src/renderer/public/velm/**"],
       "electron-vite": { entry: rendererPageModules() },
       ignoreDependencies: [
+        // browser-views-chrome.test.ts decodes pictures with sharp, which a dependency of a dependency installs.
+        "sharp",
         "@speed-highlight/core",
         "class-variance-authority",
         "marked",
