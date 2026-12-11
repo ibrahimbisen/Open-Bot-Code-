@@ -3,14 +3,23 @@ import { expandAttachmentReferences } from "@codebot/contracts/attachment-refere
 import { expandChatTagReferences } from "@codebot/contracts/chat-tag-references";
 import type { QueueDelivery, QueueHold, QueueSteerFallback } from "@codebot/contracts/ipc";
 import type { AppTextKey } from "@codebot/i18n";
-import { Button, ConfirmDialog, CornerDownLeft, LabelTooltip, LabelTooltipTrigger, Plus } from "@codebot/ui";
+import {
+  Button,
+  ConfirmDialog,
+  CornerDownLeft,
+  LabelTooltip,
+  LabelTooltipTrigger,
+  Pencil,
+  Plus,
+  Trash2,
+} from "@codebot/ui";
 import { prefersReducedMotion } from "@codebot/ui/utils";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { createVerticalDragPreview } from "../../components/createVerticalDragPreview";
 import type { ComposerAgent, ComposerSkill } from "../../data";
 import { useText } from "../../text";
 import { fileBadge } from "./AttachmentCards";
-import { EditIcon, QueueIcon, SteerIcon, TrashIcon } from "./ConversationIcons";
+import { QueueIcon, SteerIcon } from "./ConversationIcons";
 import { createSmoothHeightResize } from "./createSmoothHeightResize";
 import { compareQueuePosition } from "./queue-steer";
 
@@ -604,7 +613,7 @@ export function QueuePanel(props: QueuePanelProps) {
                             else requestCancel(delivery.id);
                           }}
                         >
-                          <TrashIcon />
+                          <Trash2 aria-hidden="true" />
                         </LabelTooltipTrigger>
                       </LabelTooltip>
                       <LabelTooltip content={t("queue.item.editTooltip")}>
@@ -617,7 +626,7 @@ export function QueuePanel(props: QueuePanelProps) {
                           aria-label={t("queue.item.editLabel", { position: delivery.position ?? "" })}
                           onClick={() => props.onEdit(delivery)}
                         >
-                          <EditIcon />
+                          <Pencil aria-hidden="true" />
                         </LabelTooltipTrigger>
                       </LabelTooltip>
                     </div>

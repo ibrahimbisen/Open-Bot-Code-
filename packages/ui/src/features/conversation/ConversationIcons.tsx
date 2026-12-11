@@ -99,23 +99,6 @@ export function QueueIcon() {
   );
 }
 
-export function TrashIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <path d="M4.5 6.5h11M8 6.5V4.75h4V6.5M6.25 6.5l.75 9h6l.75-9M8.5 9v4M11.5 9v4" />
-    </svg>
-  );
-}
-
-export function EditIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
-      <path d="m5 13.9-.7 2.8 2.8-.7L15.4 7.7a1.8 1.8 0 0 0-2.5-2.5z" />
-      <path d="m11.7 6.8 1.5 1.5" />
-    </svg>
-  );
-}
-
 export function SteerIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 20 20" class="ui-glyph-20">
