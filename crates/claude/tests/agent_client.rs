@@ -149,6 +149,9 @@ fn drain(rx: &mut mpsc::UnboundedReceiver<AgentEvent>, events: &mut Vec<Value>) 
     }
 }
 
+/// A scenario takes about 6 s on a CI Mac (2.5 s here), one step of it has been seen to pass 10 s there; this only bounds a hang.
+const WAIT_LIMIT: Duration = Duration::from_secs(60);
+
 async fn wait_for(rx: &mut mpsc::UnboundedReceiver<AgentEvent>, events: &mut Vec<Value>, check: impl Fn(&[Value]) -> bool, label: &str) {
     let started = Instant::now();
     loop {
@@ -156,7 +159,7 @@ async fn wait_for(rx: &mut mpsc::UnboundedReceiver<AgentEvent>, events: &mut Vec
         if check(events) {
             return;
         }
-        assert!(started.elapsed() < Duration::from_secs(10), "timed out waiting for {label}");
+        assert!(started.elapsed() < WAIT_LIMIT, "timed out waiting for {label}");
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }
