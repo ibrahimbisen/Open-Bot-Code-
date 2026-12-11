@@ -11,7 +11,7 @@
 use super::{Context, Group, SECRET_STORAGE_UNAVAILABLE};
 use codebot_bridge::server::{Call, Registry};
 use codebot_host::error::HostError;
-use codebot_host::events::ports::{DbWebhookRoutes, NoIngress, SecretCipher};
+use codebot_host::events::ports::{DbWebhookRoutes, SecretCipher};
 use codebot_host::events::{EventsApp, EventsParts, account_principal};
 use codebot_services::Cipher;
 use codebot_services::secret_cipher::AppCipher;
@@ -83,7 +83,7 @@ pub(super) fn app_events(context: &Context) -> Arc<EventsApp> {
             host: Arc::clone(&host.service),
             routes: Arc::new(DbWebhookRoutes::new(Arc::clone(&context.db))),
             cipher: Arc::new(AppSecretCipher(Mutex::new(context.cipher(SECRET_STORAGE_UNAVAILABLE)))),
-            ingress: Arc::new(NoIngress),
+            ingress: super::messaging::webhook_ingress(context),
             workflows: None,
             principal: account_principal(&context.services),
         });

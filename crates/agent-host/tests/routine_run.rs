@@ -382,3 +382,77 @@ async fn the_routine_screen_can_add_list_pause_run_and_delete_a_routine() {
     assert!(agents.list_routines(&agent_id).await.unwrap().is_empty());
     assert!(agents.delete_routine(json!({ "agentId": agent_id, "routineId": routine_id }), Value::Null).await.is_err());
 }
+
+/// A webhook routine through the host events' routine records: save, a delivery that starts a run that ends, a repeated
+/// delivery id, a delivery that does not match, a routine that is gone, and the new secret that stays when the routine is saved again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_webhook_routine_is_saved_and_a_delivery_starts_a_run() {
+    let folder = tempfile::tempdir().expect("a temp folder");
+    let (host, factory) = open(folder.path());
+    let services = host.services().clone();
+    services.install_agents(host.clone());
+    let agents = services.agents();
+    let agent = agents
+        .create_project_agent(json!({ "projectId": "project-1", "name": "Ada", "role": "Reviewer", "avatarSeed": "seed-1" }))
+        .await
+        .expect("an agent");
+    let agent_id = agent["id"].as_str().unwrap().to_owned();
+    host.run(|host| async move { codebot_agent_host::startup::start(&host).await }).await.unwrap().expect("the service starts");
+    let owner = json!({ "kind": "agent", "id": agent_id });
+
+    let input = json!({
+        "name": "On push", "instruction": "Summarize the push", "active": true, "timezone": "America/Chicago",
+        "trigger": { "kind": "webhook", "eventType": "push", "filters": [], "secretCiphertext": "c2VjcmV0" }
+    });
+    let saved = agents.save_routine_record(owner.clone(), None, input.clone()).await.expect("the routine is saved");
+    let routine_id = saved["id"].as_str().expect("an id").to_owned();
+    assert_eq!(saved["trigger"]["kind"], "webhook");
+    assert_eq!(saved["missedPolicy"], "skip");
+    assert_eq!(saved["limitPolicy"], "wait");
+    assert_eq!(agents.list_routine_records(owner.clone()).await.unwrap().len(), 1);
+    // A webhook routine adds no chat event.
+    let conversation = agents.read_conversation(&agent_id).await.expect("the conversation");
+    assert!(
+        !conversation["messages"].as_array().unwrap().iter().any(|message| message["itemType"].as_str().is_some_and(|item| item.contains("created"))),
+        "a webhook routine is not announced in the chat"
+    );
+    // A bad event type is refused.
+    let mut bad = input.clone();
+    bad["trigger"]["eventType"] = json!("  ");
+    assert!(agents.save_routine_record(owner.clone(), None, bad).await.is_err());
+
+    let event = |delivery: &str, event_type: &str| {
+        json!({
+            "deliveryId": delivery, "eventType": event_type, "data": { "ref": "main" },
+            "occurredAt": "2026-12-01T10:00:00.000Z", "receivedAt": "2026-12-01T10:00:01.000Z"
+        })
+    };
+    let started = agents.receive_routine_webhook(owner.clone(), &routine_id, event("d-1", "push")).await.expect("a delivery");
+    assert_eq!(started["kind"], "started");
+    let run_id = started["run"]["id"].as_str().expect("a run id").to_owned();
+    assert_eq!(started["run"]["agentId"], json!(agent_id));
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let row = run_row(&host, &run_id);
+        if row["status"] == "succeeded" {
+            break;
+        }
+        assert!(Instant::now() < deadline, "the run did not end: {row}\nrequests: {:?}", lock(&factory.requests));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let duplicate = agents.receive_routine_webhook(owner.clone(), &routine_id, event("d-1", "push")).await.unwrap();
+    assert_eq!(duplicate["kind"], "duplicate");
+    let ignored = agents.receive_routine_webhook(owner.clone(), &routine_id, event("d-2", "issue")).await.unwrap();
+    assert_eq!((ignored["kind"].clone(), ignored["reason"].clone()), (json!("ignored"), json!("event-type")));
+    let gone = agents.receive_routine_webhook(owner.clone(), "no-such-routine", event("d-3", "push")).await.unwrap();
+    assert_eq!(gone["kind"], "gone");
+
+    // Saved again with a new name: the same route and the same secret stay.
+    let mut update = input.clone();
+    update["name"] = json!("On any push");
+    update["trigger"]["secretCiphertext"] = Value::Null;
+    let again = agents.save_routine_record(owner.clone(), Some(&routine_id), update).await.expect("saved again");
+    assert_eq!(again["name"], "On any push");
+    assert_eq!(again["id"], saved["id"]);
+    assert_eq!(again["trigger"]["secretCiphertext"], saved["trigger"]["secretCiphertext"]);
+}
