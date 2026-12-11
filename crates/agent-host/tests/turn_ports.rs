@@ -172,9 +172,6 @@ const KNOWN_GAPS: &[&str] = &[
     "handoffToolSteps.readCapturedSteps",
     "hooks.recordStepDetail",
     "skillLoads.skillLoadTokens",
-    // REV-BD: the routine runs (asked only for routine deliveries).
-    "hooks.quietRoutineDelivery",
-    "hooks.routineAnswered",
     // The answer files of a turn (`attachments.attachAnswerFiles`, asked only when the answer names files).
     "hooks.attachAnswerFiles",
 ];
