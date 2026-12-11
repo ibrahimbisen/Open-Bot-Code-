@@ -582,6 +582,20 @@
   initial-value: 0px;
 }
 
+@property --side-panel-room {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 100000px;
+}
+
+:where(.server-connection-content):has(> .conversation-panel) {
+  container-type: inline-size;
+}
+
+.conversation-panel {
+  --side-panel-room: max(50cqw, 100cqw - 96px);
+}
+
 @property --side-panel-slide {
   syntax: "<length>";
   inherits: false;

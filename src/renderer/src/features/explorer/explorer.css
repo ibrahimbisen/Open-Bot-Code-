@@ -606,13 +606,18 @@
 }
 
 .explorer-git-tabs.ui-sliding-tabs {
-  flex: none;
+  min-width: 0;
+  flex: 0 1 auto;
   gap: var(--codebot-space-0-5);
   padding: var(--codebot-space-0-5);
 }
 
 .explorer-git-tabs .ui-sliding-tabs-trigger {
+  min-width: 0;
+  overflow: hidden;
   height: var(--codebot-control-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 var(--codebot-space-2);
   font-size: var(--codebot-text-sm);
 }
