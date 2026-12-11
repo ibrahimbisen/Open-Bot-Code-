@@ -102,7 +102,7 @@ export function ConversationView(props: ConversationProps) {
             "side-panel-split": sideSplitsShown(),
           },
         ]}
-        style={`--settings-panel-width: ${sidePanelWidth()}px; --browser-panel-width: ${sidePanelWidth()}px; --side-panel-width: ${sidePanelWidth()}px${sideSplitStyle()}`}
+        style={`--settings-panel-width: min(${sidePanelWidth()}px, var(--side-panel-room)); --browser-panel-width: min(${sidePanelWidth()}px, var(--side-panel-room)); --side-panel-width: min(${sidePanelWidth()}px, var(--side-panel-room))${sideSplitStyle()}`}
         onDragEnter={(event) => {
           if (!props.globalOverlayOpen && event.dataTransfer?.types.includes("Files")) setDropActive(true);
         }}
