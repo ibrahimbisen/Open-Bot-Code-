@@ -405,6 +405,7 @@ export function sweepTheme(apply: () => void): void {
     apply();
     return;
   }
+  if (isWebKitEngine()) band.canvas.style.setProperty("view-transition-name", "none");
   const ripple = createRipple();
 
   const root = document.documentElement;

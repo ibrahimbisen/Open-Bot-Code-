@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { beam } from "./theme-sweep";
+import { beam, sweepTheme } from "./theme-sweep";
 
 function fakeGl() {
   return new Proxy(
@@ -53,5 +53,49 @@ describe("beam", () => {
     expect(document.body.style.filter).toBe("");
     expect(document.documentElement.getElementsByTagName("svg")).toHaveLength(0);
     expect(document.documentElement.getElementsByTagName("canvas")).toHaveLength(1);
+  });
+});
+
+describe("sweepTheme", () => {
+  beforeEach(() => {
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      configurable: true,
+      value: (type: string) => (type === "webgl" ? fakeGl() : null),
+    });
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined }));
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: (options: { update: () => void }) => {
+        options.update();
+        return {
+          ready: new Promise(() => undefined),
+          finished: new Promise(() => undefined),
+          skipTransition: () => undefined,
+        };
+      },
+    });
+  });
+
+  afterEach(() => {
+    delete document.documentElement.dataset.codebotEngine;
+    Reflect.deleteProperty(document, "startViewTransition");
+    for (const node of [...document.documentElement.children])
+      if (node !== document.head && node !== document.body) node.remove();
+    for (const node of [...document.body.children]) node.remove();
+    if (realGetContext) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", realGetContext);
+    vi.unstubAllGlobals();
+  });
+
+  it("gives the band canvas its own view-transition group outside WebKit", () => {
+    sweepTheme(() => undefined);
+    const [canvas] = document.body.getElementsByTagName("canvas");
+    expect(canvas?.style.getPropertyValue("view-transition-name")).toBe("");
+  });
+
+  it("keeps the band canvas in the page in WebKit, where a named canvas group stays blank", () => {
+    document.documentElement.dataset.codebotEngine = "webkit";
+    sweepTheme(() => undefined);
+    const [canvas] = document.body.getElementsByTagName("canvas");
+    expect(canvas?.style.getPropertyValue("view-transition-name")).toBe("none");
   });
 });
