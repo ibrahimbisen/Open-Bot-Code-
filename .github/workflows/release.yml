@@ -387,7 +387,7 @@ jobs:
       - name: Build, sign and notarize the app
         working-directory: crates/tauri-shell
         env:
-          # Tauri notarizes only when all three are set, so they stay empty to ship signed-only.
+          # Tauri notarizes when these are set (even empty), so the script unsets them to ship signed-only.
           APPLE_ID: ${{ steps.secrets.outputs.notarize == 'true' && secrets.APPLE_ID || '' }}
           APPLE_PASSWORD: ${{ steps.secrets.outputs.notarize == 'true' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ steps.secrets.outputs.notarize == 'true' && secrets.APPLE_TEAM_ID || '' }}
@@ -396,6 +396,8 @@ jobs:
           CODEBOT_UPDATER_PUBKEY: ${{ vars.CODEBOT_UPDATER_PUBKEY }}
           VELM_RELEASE: ${{ vars.CODEBOT_VELM_RELEASE }}
         run: |
+          # The Tauri bundler notarizes whenever these variables exist, even empty: drop them for a signed-only build.
+          if [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ] || [ -z "$APPLE_TEAM_ID" ]; then unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; fi
           jq -n --arg key "$CODEBOT_UPDATER_PUBKEY" '{plugins: {updater: {pubkey: $key}}}' > "$RUNNER_TEMP/updater-key.json"
           configs=(--config tauri.release.conf.json --config tauri.updater.conf.json --config "$RUNNER_TEMP/updater-key.json")
           if [ "$VELM_RELEASE" != "0" ]; then configs+=(--config tauri.velm.conf.json); fi
