@@ -253,8 +253,10 @@ struct TauriViews {
 }
 
 impl TauriViews {
-    fn main(&self) -> Option<WebviewWindow> {
-        self.app.get_webview_window(MAIN_LABEL)
+    /// The main window as a `Window`: `get_webview_window` answers `None` once the window has a second web view (a live
+    /// page), which left the page hidden for good.
+    fn main(&self) -> Option<tauri::Window> {
+        self.app.get_window(MAIN_LABEL)
     }
 }
 
@@ -264,7 +266,9 @@ impl NativeViews for TauriViews {
         let window = self.main()?;
         let scale = window.scale_factor().ok()?;
         let size = window.inner_size().ok()?.to_logical::<f64>(scale);
-        let visible = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
+        // The rendering test mode keeps the main window hidden but in the window list; there a page counts as placeable.
+        let shown = window.is_visible().unwrap_or(false) || crate::test_render::render_mode();
+        let visible = shown && !window.is_minimized().unwrap_or(false);
         Some(WindowFacts { zoom: 1.0, content_width: size.width, content_height: size.height, visible })
     }
 
@@ -465,9 +469,10 @@ impl NativeView for TauriView {
             Some(rect) => {
                 #[allow(clippy::cast_precision_loss)]
                 let (x, y, width, height) = (rect.x as f64, rect.y as f64, rect.width as f64, rect.height as f64);
-                let _ = self.webview.set_position(LogicalPosition::new(x, y));
-                let _ = self.webview.set_size(LogicalSize::new(width, height));
-                let _ = self.webview.show();
+                let moved = self.webview.set_position(LogicalPosition::new(x, y));
+                let sized = self.webview.set_size(LogicalSize::new(width, height));
+                let shown = self.webview.show();
+                tracing::debug!(?moved, ?sized, ?shown, "live page placed");
                 self.visible.store(true, Ordering::SeqCst);
             }
             None => {
