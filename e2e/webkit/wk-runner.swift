@@ -58,7 +58,31 @@ func log(_ text: String) {
   FileHandle.standardError.write(line.data(using: .utf8)!)
 }
 
+/// The clipboard as it was before the first "paste" command: each item with the data of each of its types.
+var savedPasteboard: [[(NSPasteboard.PasteboardType, Data)]]?
+
+func savePasteboard() {
+  if savedPasteboard != nil { return }
+  savedPasteboard = (NSPasteboard.general.pasteboardItems ?? []).map { item in
+    item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
+  }
+}
+
+func restorePasteboard() {
+  guard let saved = savedPasteboard else { return }
+  savedPasteboard = nil
+  let board = NSPasteboard.general
+  board.clearContents()
+  let items = saved.map { entries -> NSPasteboardItem in
+    let item = NSPasteboardItem()
+    for (type, data) in entries { item.setData(data, forType: type) }
+    return item
+  }
+  if !items.isEmpty { board.writeObjects(items) }
+}
+
 func finish(_ code: Int32) {
+  restorePasteboard()
   logHandle.synchronizeFile()
   exit(code)
 }
@@ -166,6 +190,42 @@ final class Runner: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDeleg
       replyHandler(true, nil)
     case "type":
       type(text: body["text"] as? String ?? "")
+      replyHandler(true, nil)
+    case "paste":
+      // Puts one kind of data on the general pasteboard (the clipboard) and pastes it into the focused page element
+      // as the Edit menu does. The first paste saves what the clipboard held; "restorePasteboard" (and a clean exit)
+      // puts it back.
+      let kind = body["kind"] as? String ?? "png"
+      let path = body["path"] as? String ?? ""
+      savePasteboard()
+      let board = NSPasteboard.general
+      board.clearContents()
+      let url = URL(fileURLWithPath: path)
+      switch kind {
+      case "png":
+        guard let data = try? Data(contentsOf: url) else { replyHandler(nil, "no file \(path)"); return }
+        board.setData(data, forType: .png)
+      case "screenshot":
+        // What Cmd+Ctrl+Shift+4 puts on the clipboard: a PNG and the same picture as TIFF.
+        guard let data = try? Data(contentsOf: url), let image = NSImage(data: data), let tiff = image.tiffRepresentation
+        else { replyHandler(nil, "no image \(path)"); return }
+        board.setData(data, forType: .png)
+        board.setData(tiff, forType: .tiff)
+      case "tiff":
+        guard let data = try? Data(contentsOf: url), let image = NSImage(data: data), let tiff = image.tiffRepresentation
+        else { replyHandler(nil, "no image \(path)"); return }
+        board.setData(tiff, forType: .tiff)
+      case "file":
+        board.writeObjects([url as NSURL])
+      default:
+        replyHandler(nil, "unknown paste kind \(kind)"); return
+      }
+      window.makeKeyAndOrderFront(nil)
+      window.makeFirstResponder(webView)
+      let sent = NSApp.sendAction(#selector(NSText.paste(_:)), to: webView, from: nil)
+      replyHandler(["sent": sent, "types": (board.types ?? []).map { $0.rawValue }], nil)
+    case "restorePasteboard":
+      restorePasteboard()
       replyHandler(true, nil)
     case "leave":
       let corner = NSPoint(x: 1, y: 1)
