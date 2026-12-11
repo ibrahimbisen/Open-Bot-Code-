@@ -359,3 +359,56 @@ async fn a_local_server_child_starts_no_retry_and_no_local_servers() {
     tokio::time::timeout(Duration::from_secs(60), services.background.clone().shutdown()).await.expect("the quit ends");
     assert!(log.lock().unwrap().is_empty(), "nothing of the servers on this computer ran");
 }
+
+/// The whole app (a temporary data folder, its real lifecycle): a routine that is due when the app starts is found by
+/// the started scheduler and handed to the agent host. The agent of the routine does not exist, so the host refuses and
+/// the run ends `failed` ("Unknown agent"): not `queued` with no delivery, which is what an app without a started
+/// scheduler or without an answer to its enqueue events leaves. The agent side with a real mailbox and a fake provider
+/// is in `crates/agent-host/tests/routine_run.rs`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_started_app_fires_a_due_routine_and_the_agent_host_answers() {
+    use codebot_db::routines::RoutineStore;
+    crate::channels::use_test_keys(None);
+    let data = tempfile::tempdir().unwrap();
+    // The data folder has a database with one daily routine whose 09:00 passed an hour ago (a closed or sleeping app).
+    {
+        let db = codebot_db::endpoints::MainDb::new(Some(data.path().to_path_buf()));
+        assert!(db.call("db:init", &json!({ "userData": data.path().display().to_string(), "appVersion": "0.0.0" })).is_ok());
+        let schedule = json!({ "kind": "daily", "time": "09:00" });
+        let now = codebot_workflows::schedule::to_iso(codebot_workflows::timer::system_clock());
+        db.with_db(|db| {
+            let store = RoutineStore::new(db, "agent").unwrap();
+            store
+                .create(&json!({
+                    "ownerId": "a1", "routineId": "r1", "triggerId": "t1", "now": now, "name": "Daily", "instruction": "Check",
+                    "active": true, "timezone": "America/Chicago", "schedule": schedule, "limitPolicy": "wait",
+                    "missedPolicy": "run-once", "runIn": "chat",
+                    "payload": { "name": "Daily", "instruction": "Check", "active": true, "timezone": "America/Chicago", "schedule": schedule, "ownerId": "a1" }
+                }))
+                .unwrap();
+            let past = codebot_workflows::schedule::to_iso(codebot_workflows::timer::system_clock() - 3_600_000);
+            store.advance_trigger("r1", "t1", &past, &now).unwrap();
+        })
+        .unwrap();
+    }
+    let config = crate::ServicesConfig::with_shared_folders(vec![]).with_user_data(data.path().to_path_buf());
+    let services = crate::Services::register_with(config);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+    let (status, error) = loop {
+        let context = services.context.clone().expect("an app core has a context");
+        let found = context
+            .db
+            .with_db(|db| RoutineStore::new(db, "agent").unwrap().list_runs("a1", "r1", 10, true).unwrap())
+            .unwrap_or_default();
+        if let Some(run) = found.iter().find(|run| run["status"] == "failed") {
+            break (run["status"].clone(), run["error"].clone());
+        }
+        assert!(tokio::time::Instant::now() < deadline, "no run ended: {found:?}");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    };
+    assert_eq!(status, "failed");
+    let error = error.as_str().unwrap_or_default().to_owned();
+    assert!(error.to_lowercase().contains("agent"), "the host refused the unknown agent: {error}");
+    assert!(services.background.routines.is_running(), "the scheduler runs");
+    tokio::time::timeout(Duration::from_secs(60), services.background.clone().shutdown()).await.expect("the quit ends");
+}
