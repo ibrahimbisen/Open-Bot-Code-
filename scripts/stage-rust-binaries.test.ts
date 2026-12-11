@@ -111,6 +111,20 @@ describe("stage-rust-binaries", () => {
     }
   });
 
+  it("builds the page of the Tauri shell after the Velm web bundle is staged (Vite copies the public folder at build time)", () => {
+    const step = z.object({ name: z.string() });
+    const { jobs } = z
+      .object({ jobs: z.record(z.string(), z.object({ steps: z.array(step).default([]) })) })
+      .parse(parse(readFileSync(join(root, ".github/workflows/release.yml"), "utf8")));
+    const names = (jobs["build-macos-tauri"]?.steps ?? []).map((entry) => entry.name);
+    expect(names).toContain("Stage Velm");
+    expect(names.indexOf("Build the page of the shell")).toBeGreaterThan(names.indexOf("Stage Velm"));
+    const local = readFileSync(join(root, "scripts/release/mac-local.sh"), "utf8");
+    expect(local.indexOf("vite build --config crates/tauri-shell/web/vite.config.ts")).toBeGreaterThan(
+      local.indexOf("scripts/stage-velm-web.ts"),
+    );
+  });
+
   it("lists each binary once", () => {
     const names = RUST_SIDECARS.map((sidecar) => sidecar.bin);
     expect(new Set(names).size).toBe(names.length);

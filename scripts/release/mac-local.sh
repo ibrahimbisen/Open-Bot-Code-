@@ -197,21 +197,25 @@ else
   )
   export PATH="$APP_SRC/tools/tauri-cli/node_modules/.bin:$PATH"
 
-  step "Version, page of the shell, voice runtime"
+  step "Version, voice runtime"
   (
     cd "$APP_SRC"
     test "$(bun scripts/codebot/ci-version.ts "$build_number" --write)" = "$version"
-    "${NICE[@]}" bun x vite build --config crates/tauri-shell/web/vite.config.ts
     "${NICE[@]}" bun scripts/prepare-voice.ts --runtime-only
     bun crates/tauri-shell/tools/stage-voice-runtime.ts
     bun crates/tauri-shell/tools/verify-voice-runtime.ts .codebot-build/tauri-resources/voice/runtime
   )
 
-  step "Stage Velm"
+  step "Stage Velm, page of the shell"
   (
     cd "$APP_SRC"
     bun scripts/stage-velm-web.ts --source "$VELM_SRC/web/dist" --require
     bun scripts/stage-rust-binaries.ts --profile release --velmd "$VELMD" --tauri
+    # After the stage: Vite copies src/renderer/public (the staged /velm/ pages) into the page at build time. A page
+    # built before the stage ships without Velm ("Velm does not respond", v0.80.56).
+    "${NICE[@]}" bun x vite build --config crates/tauri-shell/web/vite.config.ts
+    test -f crates/tauri-shell/web/dist/velm/boards.html && test -f crates/tauri-shell/web/dist/velm/vellum_web_bg.wasm \
+      || die "The page of the shell has no Velm pages."
   )
 
   step "tauri build (compile, sign, updater archive)"

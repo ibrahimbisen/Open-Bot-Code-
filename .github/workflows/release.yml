@@ -393,9 +393,6 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: test "$(bun scripts/codebot/ci-version.ts "$BUILD_NUMBER" --write)" = "$VERSION"
 
-      - name: Build the page of the shell
-        run: bun x vite build --config crates/tauri-shell/web/vite.config.ts
-
       - name: Prepare the voice runtime
         run: |
           bun scripts/prepare-voice.ts --runtime-only
@@ -464,6 +461,15 @@ jobs:
         run: |
           bun scripts/stage-velm-web.ts --source velm/web/dist --require
           bun scripts/stage-rust-binaries.ts --profile release --velmd velm/target/release/velmd --tauri
+
+      # After "Stage Velm": Vite copies src/renderer/public (the staged /velm/ pages) into the page at build time, so a
+      # page built before the stage ships without Velm ("Velm does not respond" in v0.80.56).
+      - name: Build the page of the shell
+        run: |
+          bun x vite build --config crates/tauri-shell/web/vite.config.ts
+          if [ "${CODEBOT_VELM_RELEASE:-1}" != "0" ]; then test -f crates/tauri-shell/web/dist/velm/boards.html && test -f crates/tauri-shell/web/dist/velm/vellum_web_bg.wasm; fi
+        env:
+          CODEBOT_VELM_RELEASE: ${{ vars.CODEBOT_VELM_RELEASE }}
 
       - name: Build, sign and notarize the app
         working-directory: crates/tauri-shell
