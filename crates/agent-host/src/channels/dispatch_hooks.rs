@@ -143,7 +143,7 @@ impl DispatchHooks for ServiceDispatchHooks {
         let (channel_id, request_id) = (task["channelId"].as_str().unwrap_or_default(), task["requestMessageId"].as_str().unwrap_or_default());
         let settled = super::store::store(&host).db(|db| {
             let routines = codebot_db::routines::RoutineStore::new(db, "channel")?;
-            let Some(run) = routines.open_runs(channel_id)?.into_iter().find(|run| run["requestMessageId"].as_str() == Some(request_id)) else { return Ok(false) };
+            let Some(run) = routines.open_runs(channel_id)?.into_iter().find(|run| run["handleId"].as_str() == Some(request_id)) else { return Ok(false) };
             let routine_id = run["routineId"].as_str().unwrap_or_default();
             if routines.get_record(channel_id, routine_id)?.is_none_or(|record| record["limitPolicy"] != "skip") {
                 return Ok(false);

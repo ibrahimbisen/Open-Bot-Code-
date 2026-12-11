@@ -245,6 +245,29 @@ impl RoutineBackend for DbRoutineBackend {
     }
 }
 
+/// The names of the parameters of `workflows:scheduler.state` for one kind of owner.
+pub struct StateKeys {
+    excluded: &'static str,
+    usage_limited: &'static str,
+    live: &'static str,
+    owner: &'static str,
+}
+
+pub const AGENT_KEYS: StateKeys = StateKeys {
+    excluded: "excludedAgents",
+    usage_limited: "usageLimitedAgents",
+    live: "liveRuns",
+    owner: "agentId",
+};
+
+/// The channel routines have their own names in the same push.
+pub const CHANNEL_KEYS: StateKeys = StateKeys {
+    excluded: "excludedChannels",
+    usage_limited: "usageLimitedChannels",
+    live: "liveChannelRuns",
+    owner: "channelId",
+};
+
 /// What the host told the scheduler about the agent side.
 #[derive(Default)]
 pub struct PushedState {
@@ -256,6 +279,11 @@ pub struct PushedState {
 impl PushedState {
     /// Replaces the parts that `params` names (`excludedAgents`, `usageLimitedAgents`, `liveRuns`); the rest stays.
     pub fn apply(&mut self, params: &Value) {
+        self.apply_keys(params, &AGENT_KEYS);
+    }
+
+    /// Like [`Self::apply`], for the parameter names of one kind of owner ([`AGENT_KEYS`], [`CHANNEL_KEYS`]).
+    pub fn apply_keys(&mut self, params: &Value, keys: &StateKeys) {
         let names = |key: &str| -> Option<HashSet<String>> {
             params.get(key).and_then(Value::as_array).map(|l| {
                 l.iter()
@@ -264,16 +292,16 @@ impl PushedState {
                     .collect()
             })
         };
-        if let Some(excluded) = names("excludedAgents") {
+        if let Some(excluded) = names(keys.excluded) {
             self.excluded = excluded;
         }
-        if let Some(limited) = names("usageLimitedAgents") {
+        if let Some(limited) = names(keys.usage_limited) {
             self.usage_limited = limited;
         }
-        if let Some(runs) = params.get("liveRuns").and_then(Value::as_array) {
+        if let Some(runs) = params.get(keys.live).and_then(Value::as_array) {
             self.live = runs
                 .iter()
-                .map(|run| (text(run, "agentId"), text(run, "routineId")))
+                .map(|run| (text(run, keys.owner), text(run, "routineId")))
                 .collect();
         }
     }
@@ -281,6 +309,8 @@ impl PushedState {
 
 /// `SchedulerHooks` backed by what the host pushed (`workflows:scheduler.state`) and by bridge events.
 pub struct HostHooks {
+    /// `agent` or `channel`: which routine owner these hooks serve.
+    kind: &'static str,
     state: Mutex<PushedState>,
     events: EventSink,
     waiting: Mutex<HashMap<String, oneshot::Sender<Result<(), Cause>>>>,
@@ -293,7 +323,17 @@ impl HostHooks {
     }
 
     pub fn with_answer_time(events: EventSink, answer_within: Duration) -> Self {
+        Self::of_kind("agent", events, answer_within)
+    }
+
+    /// The hooks of the channel routines: the events carry `ownerKind: "channel"` and `channelId`.
+    pub fn for_channels(events: EventSink) -> Self {
+        Self::of_kind("channel", events, ENQUEUE_ANSWER)
+    }
+
+    fn of_kind(kind: &'static str, events: EventSink, answer_within: Duration) -> Self {
         Self {
+            kind,
             state: Mutex::default(),
             events,
             waiting: Mutex::default(),
@@ -303,7 +343,17 @@ impl HostHooks {
 
     /// Replaces the parts of the pushed state that `params` names.
     pub fn set_state(&self, params: &Value) {
-        lock(&self.state).apply(params);
+        let keys = if self.kind == "channel" { &CHANNEL_KEYS } else { &AGENT_KEYS };
+        lock(&self.state).apply_keys(params, keys);
+    }
+
+    /// The event payload of an owner: agents keep `{ agentId }`, channels get `{ channelId, ownerKind }`.
+    fn owner_payload(&self, owner_id: Option<&str>) -> Value {
+        if self.kind == "channel" {
+            json!({ "channelId": owner_id, "ownerKind": "channel" })
+        } else {
+            json!({ "agentId": owner_id })
+        }
     }
 
     /// The host's answer to an enqueue event. False when no enqueue waits for `run_id` (it timed out already).
@@ -339,30 +389,25 @@ impl SchedulerHooks for HostHooks {
     }
 
     fn state_changed(&self, agent_id: &str) {
-        self.emit_later(
-            "workflows:scheduler.changed",
-            json!({ "agentId": agent_id }),
-        );
+        self.emit_later("workflows:scheduler.changed", self.owner_payload(Some(agent_id)));
     }
 
     fn emit_error(&self, code: &str, error: &str, agent_id: Option<&str>) {
-        self.emit_later(
-            "workflows:scheduler.error",
-            json!({ "code": code, "error": error, "agentId": agent_id }),
-        );
+        let mut payload = self.owner_payload(agent_id);
+        payload["code"] = json!(code);
+        payload["error"] = json!(error);
+        self.emit_later("workflows:scheduler.error", payload);
     }
 
     fn enqueue_run<'a>(&'a self, run: &'a Run) -> BoxFuture<'a, Result<(), Cause>> {
         Box::pin(async move {
             let (sender, receiver) = oneshot::channel();
             lock(&self.waiting).insert(run.id.clone(), sender);
-            if !self
-                .events
-                .emit(
-                    "workflows:scheduler.enqueue",
-                    json!({ "run": run_json(run) }),
-                )
-                .await
+            let mut payload = json!({ "run": run_json(run) });
+            if self.kind == "channel" {
+                payload = json!({ "run": run_json(run), "ownerKind": "channel" });
+            }
+            if !self.events.emit("workflows:scheduler.enqueue", payload).await
             {
                 lock(&self.waiting).remove(&run.id);
                 return Err("The host connection is closed.".into());
@@ -384,6 +429,8 @@ struct SchedulerSource {
     backend: Arc<DbRoutineBackend>,
     hooks: Arc<HostHooks>,
     refresh: Option<StateSource>,
+    /// The hooks of the other owner kind, which read the same state push.
+    also: Option<Arc<HostHooks>>,
 }
 
 /// Reads the agent side state (`workflows:scheduler.state` params) before each pass: in the app the agent host is in
@@ -407,6 +454,9 @@ impl DueSource for SchedulerSource {
                 && let Some(state) = refresh().await
             {
                 self.hooks.set_state(&state);
+                if let Some(also) = &self.also {
+                    also.set_state(&state);
+                }
             }
             scheduler::process_due(&*self.backend, &*self.hooks, now_ms, active).await;
             Ok(())
@@ -417,6 +467,20 @@ impl DueSource for SchedulerSource {
 struct Running {
     timer: RoutineTimer,
     hooks: Arc<HostHooks>,
+    channel_hooks: Arc<HostHooks>,
+}
+
+impl Running {
+    /// Gives the state push to the agent and the channel routines.
+    fn set_state(&self, params: &Value) {
+        self.hooks.set_state(params);
+        self.channel_hooks.set_state(params);
+    }
+
+    /// The answer to an enqueue event: the run belongs to one of the two owner kinds.
+    fn answer_enqueue(&self, run_id: &str, error: Option<String>) -> bool {
+        self.hooks.answer_enqueue(run_id, error.clone()) || self.channel_hooks.answer_enqueue(run_id, error)
+    }
 }
 
 /// Owns the timer task. One per process.
@@ -451,20 +515,28 @@ impl RoutineScheduler {
         if self.db.with_db(|_| ()).is_none() {
             return Err("The database is not open. Call db:init first.".into());
         }
-        let hooks = Arc::new(HostHooks::new(events));
+        let hooks = Arc::new(HostHooks::new(events.clone()));
+        let channel_hooks = Arc::new(HostHooks::for_channels(events));
         let source: Arc<dyn DueSource> = Arc::new(SchedulerSource {
             backend: Arc::new(DbRoutineBackend::new(Arc::clone(&self.db), "agent")),
             hooks: Arc::clone(&hooks),
+            refresh: refresh.clone(),
+            also: Some(Arc::clone(&channel_hooks)),
+        });
+        let channel_source: Arc<dyn DueSource> = Arc::new(SchedulerSource {
+            backend: Arc::new(DbRoutineBackend::new(Arc::clone(&self.db), "channel")),
+            hooks: Arc::clone(&channel_hooks),
             refresh,
+            also: Some(Arc::clone(&hooks)),
         });
         let report = Arc::clone(&hooks);
         let timer = RoutineTimer::start(
-            move || vec![Arc::clone(&source)],
+            move || vec![Arc::clone(&source), Arc::clone(&channel_source)],
             || true,
             move |code, error| report.emit_error(code, error, None),
         );
         timer.arm();
-        *running = Some(Running { timer, hooks });
+        *running = Some(Running { timer, hooks, channel_hooks });
         Ok(true)
     }
 
@@ -479,7 +551,7 @@ impl RoutineScheduler {
     /// The answer to an enqueue event, in process (`workflows:scheduler.enqueued` of the bridge): `error` is the
     /// failed delivery. False when the scheduler is not running or no enqueue of `run_id` waits.
     pub fn answer_enqueue(&self, run_id: &str, error: Option<String>) -> bool {
-        self.with_running(|running| running.hooks.answer_enqueue(run_id, error)).unwrap_or(false)
+        self.with_running(|running| running.answer_enqueue(run_id, error)).unwrap_or(false)
     }
 
     /// Computes the timer's delay again (a routine changed). False when the scheduler does not run.
@@ -536,7 +608,7 @@ pub fn register(registry: &mut Registry, scheduler: Arc<RoutineScheduler>) {
                     "workflows:scheduler.hold" => Ok(act(&scheduler, |r| r.timer.hold())),
                     "workflows:scheduler.release" => Ok(act(&scheduler, |r| r.timer.release())),
                     "workflows:scheduler.state" => {
-                        Ok(act(&scheduler, |r| r.hooks.set_state(&call.params)))
+                        Ok(act(&scheduler, |r| r.set_state(&call.params)))
                     }
                     "workflows:scheduler.enqueued" => {
                         let run_id = call
@@ -551,7 +623,7 @@ pub fn register(registry: &mut Registry, scheduler: Arc<RoutineScheduler>) {
                             .and_then(Value::as_str)
                             .map(str::to_owned);
                         let matched = scheduler
-                            .with_running(|r| r.hooks.answer_enqueue(&run_id, error))
+                            .with_running(|r| r.answer_enqueue(&run_id, error))
                             .unwrap_or(false);
                         Ok(json!({ "matched": matched }))
                     }

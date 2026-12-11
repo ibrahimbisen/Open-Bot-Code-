@@ -471,6 +471,37 @@ impl AgentService for AgentHost {
         Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::automation_run_command(&host, &input) }).await?)
     }
 
+    // ----- channel routines (the routine screen of a channel) -----
+
+    async fn enqueue_channel_routine_run(&self, run: Value) -> Result<(), ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::channel_routines::enqueue_run(&host, &run).await }).await?)
+    }
+
+    async fn list_channel_routines(&self, channel_id: &str) -> Result<Vec<Value>, ServiceError> {
+        let channel_id = channel_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move { crate::channel_routines::list(&host, &channel_id) }).await?)
+    }
+
+    async fn create_channel_routine(&self, input: Value) -> Result<Value, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::channel_routines::create(&host, &input) }).await?)
+    }
+
+    async fn update_channel_routine(&self, input: Value) -> Result<Value, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::channel_routines::update(&host, &input) }).await?)
+    }
+
+    async fn delete_channel_routine(&self, input: Value) -> Result<(), ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::channel_routines::delete(&host, &input) }).await?)
+    }
+
+    async fn test_channel_routine(&self, input: Value) -> Result<Value, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::channel_routines::test(&host, &input).await }).await?)
+    }
+
+    async fn list_channel_routine_runs(&self, input: Value, with_skipped: bool) -> Result<Vec<Value>, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::channel_routines::list_runs(&host, &input, with_skipped) }).await?)
+    }
+
     // ----- the routine records of the host events (agent owners) -----
 
     async fn routine_owner_exists(&self, owner: Value) -> Result<bool, ServiceError> {

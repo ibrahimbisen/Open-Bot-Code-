@@ -327,3 +327,78 @@ async fn changes_and_errors_become_events() {
     );
     wire.finish().await;
 }
+
+/// A `once` routine of a channel whose time passed long ago, so it is due at once.
+fn create_due_channel_routine(db: &MainDb) {
+    let schedule = json!({ "kind": "once", "date": "2020-01-01", "time": "10:00" });
+    let created = db
+        .with_db(|db| {
+            RoutineStore::new(db, "channel").unwrap().create(&json!({
+                "ownerId": "c1", "routineId": "cr1", "triggerId": "ct1", "now": "2020-01-01T00:00:00.000Z",
+                "name": "Digest", "instruction": "Post the digest", "active": true, "timezone": "UTC", "schedule": schedule,
+                "limitPolicy": "wait", "missedPolicy": "run-once", "runIn": "chat",
+                "payload": { "ownerId": "c1" }
+            }))
+        })
+        .expect("the database is open");
+    assert!(created.is_ok(), "{:?}", created.err().map(|e| e.to_string()));
+}
+
+#[tokio::test]
+async fn a_due_channel_routine_is_handed_to_the_host_as_a_channel_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = open_database(dir.path());
+    create_due_channel_routine(&db);
+    let scheduler = RoutineScheduler::new(Arc::clone(&db));
+    let mut registry = Registry::with_builtin();
+    routine_scheduler::register(&mut registry, Arc::clone(&scheduler));
+    let mut wire = Wire::start(registry).await;
+    assert_eq!(wire.call("workflows:scheduler.start", Value::Null).await["result"]["started"], true);
+
+    let enqueue = wire.event("workflows:scheduler.enqueue").await;
+    assert_eq!(enqueue["ownerKind"], "channel");
+    let run = &enqueue["run"];
+    assert_eq!((run["agentId"].clone(), run["routineId"].clone()), (json!("c1"), json!("cr1")));
+    let run_id = run["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        wire.call("workflows:scheduler.enqueued", json!({ "runId": run_id })).await["result"]["matched"],
+        true
+    );
+    let changed = wire.event("workflows:scheduler.changed").await;
+    assert_eq!((changed["channelId"].clone(), changed["ownerKind"].clone()), (json!("c1"), json!("channel")));
+
+    let runs = db.with_db(|db| RoutineStore::new(db, "channel").unwrap().list_runs("c1", "cr1", 10, true).unwrap()).unwrap();
+    assert_eq!((runs.len(), runs[0]["id"].clone(), runs[0]["kind"].clone()), (1, json!(run_id), json!("scheduled")));
+    wire.call("workflows:scheduler.stop", Value::Null).await;
+    wire.finish().await;
+}
+
+#[tokio::test]
+async fn an_excluded_agent_id_does_not_exclude_a_channel() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = open_database(dir.path());
+    create_due_channel_routine(&db);
+    let scheduler = RoutineScheduler::new(Arc::clone(&db));
+    let mut registry = Registry::with_builtin();
+    routine_scheduler::register(&mut registry, Arc::clone(&scheduler));
+    let mut wire = Wire::start(registry).await;
+    // The state is pushed before the first pass; the agent keys and the channel keys do not mix.
+    wire.call("workflows:scheduler.start", Value::Null).await;
+    wire.call("workflows:scheduler.state", json!({ "excludedAgents": ["c1"] })).await;
+    let enqueue = wire.event("workflows:scheduler.enqueue").await;
+    assert_eq!(enqueue["run"]["agentId"], "c1", "an excluded agent id is not an excluded channel id");
+    wire.call("workflows:scheduler.stop", Value::Null).await;
+    wire.finish().await;
+}
+
+#[tokio::test]
+async fn channel_hooks_read_their_own_state_keys() {
+    let (sink, mut wire) = grab_sink().await;
+    let hooks = HostHooks::for_channels(sink);
+    hooks.set_state(&json!({ "excludedAgents": ["x"], "excludedChannels": ["c9"], "usageLimitedChannels": ["c2"],
+        "liveChannelRuns": [{ "channelId": "c3", "routineId": "r3" }], "liveRuns": [{ "agentId": "a", "routineId": "r" }] }));
+    assert_eq!(hooks.excluded_agents(), ["c9".to_owned()].into_iter().collect());
+    assert!(hooks.usage_limited("c2") && !hooks.usage_limited("x"));
+    assert!(hooks.has_live_run("c3", "r3") && !hooks.has_live_run("a", "r"));
+    wire.finish().await;
+}

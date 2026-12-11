@@ -730,6 +730,12 @@ pub trait AgentService: Send + Sync {
 
     // Channel routines (REV-BD `channelRoutines`).
 
+    /// A due channel routine run goes into its channel as a request (`ChannelRoutineScheduler.#issueEffect`). `run` is
+    /// what the core scheduler sends: `id`, `agentId` (the channel id), `routineId`. Not ready: fails.
+    async fn enqueue_channel_routine_run(&self, run: Value) -> Result<(), ServiceError> {
+        not_ready()
+    }
+
     /// `listChannelRoutines(channelId): ChannelRoutine[]`. Not ready: none.
     async fn list_channel_routines(&self, channel_id: &str) -> Result<Vec<Value>, ServiceError> {
         Ok(Vec::new())
