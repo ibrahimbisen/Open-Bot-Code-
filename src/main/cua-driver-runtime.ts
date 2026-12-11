@@ -1,3 +1,4 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: JSON from the Rust host and the platform has no static type; the endpoint decoders check the shape.
 import { type ChildProcess, spawn as nodeSpawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
@@ -22,7 +23,7 @@ import { CUA_DRIVER_VENDOR_CALLS_OFF } from "./cua-driver-artifact";
 import { CuaDriverFailure, cuaIO, cuaSync, toCuaDriverFailure } from "./cua-driver-effects";
 import { LifecycleGate } from "./lifecycle-gate";
 import { forwardDiagnosticLines, stopRemoteProcess } from "./remote-diagnostics";
-import { rustRemoteEnabled, sharedRemoteHost, type RemoteComputerUseState } from "./rust-bridge/remote";
+import { type RemoteComputerUseState, rustRemoteEnabled, sharedRemoteHost } from "./rust-bridge/remote";
 import { RemoteCuaBridge, type RemoteCuaHost } from "./rust-bridge/remote-cua";
 
 const SOCKET_FILE = "driver.sock";

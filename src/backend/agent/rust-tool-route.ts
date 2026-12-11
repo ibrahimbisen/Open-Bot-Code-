@@ -37,7 +37,7 @@ export class RustToolError extends Error {
   }
 }
 
-export function toolGate(): ToolGate {
+function toolGate(): ToolGate {
   return {
     features: Object.fromEntries(ADVANCED_FEATURE_IDS.map((feature) => [feature, advancedFeatureEnabled(feature)])),
     browser: browserAllowed(),

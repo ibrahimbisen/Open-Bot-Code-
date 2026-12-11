@@ -1,3 +1,4 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: JSON from the Rust host and the platform has no static type; the endpoint decoders check the shape.
 import { type ChildProcess, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
@@ -43,6 +44,7 @@ import { createCodeBotLogger, redactText } from "@codebot/logging";
 import { classifyFailure } from "@codebot/telemetry";
 import { classifyUserError } from "@codebot/user-errors";
 import { Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
+import { RustCodexClient, rustProvidersEnabled, sharedProviderHost } from "../../main/rust-bridge/providers";
 import { isOpenCodeInternalFailure, isOpenCodeStarting, OPENCODE_INTERNAL_FAILURE } from "./../acp-flavor-opencode";
 import { devinSignInPageRelayed, googleSignInByCodeBot, startAcpAuthentication } from "./../acp-sign-in";
 import {
@@ -53,7 +55,6 @@ import {
   unsupportedKernelReason,
 } from "./../agent-client";
 import { AppServerError, CodexAppServerClient } from "./../app-server-client";
-import { RustCodexClient, rustProvidersEnabled, sharedProviderHost } from "../../main/rust-bridge/providers";
 import {
   type AgentCliInfo,
   type BundledProviderExecutables,

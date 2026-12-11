@@ -46,7 +46,7 @@ export { ADAPTER_FAILED, adapterCause, DIRECT_FAILED, UNKNOWN_HANDLE };
  * file hold no secret, only `{ mode: "direct", connectionId, ... }`; `withRustDirect` gives such a connection a
  * proxy adapter and transport whose calls go to `messaging:conn.*` and whose sink gets the `messaging:conn` events.
  */
-export const DIRECT_MODE = "direct";
+const DIRECT_MODE = "direct";
 
 export interface DirectTokens {
   botToken: string;
@@ -54,7 +54,7 @@ export interface DirectTokens {
   appToken?: string;
 }
 
-export interface DirectPlace {
+interface DirectPlace {
   id: string;
   name: string;
   kind: string;
@@ -71,7 +71,7 @@ export interface DirectProbe {
   webhookSet?: boolean;
 }
 
-export const DIRECT_ERROR_CODES = [
+const DIRECT_ERROR_CODES = [
   "invalid_format",
   "missing_app_token",
   "invalid_token",
@@ -96,9 +96,9 @@ export class DirectModeError extends Error {
   }
 }
 
-export const CONN_EVENT = "messaging:conn";
+const CONN_EVENT = "messaging:conn";
 
-export function isDirectCredentials(values: Record<string, string> | null | undefined): boolean {
+function isDirectCredentials(values: Record<string, string> | null | undefined): boolean {
   return values?.mode === DIRECT_MODE;
 }
 
@@ -133,7 +133,7 @@ export function messagingDirect(client: Pick<RustBridgeClient, "request">) {
   };
 }
 
-export type MessagingDirectPort = ReturnType<typeof messagingDirect>;
+type MessagingDirectPort = ReturnType<typeof messagingDirect>;
 
 interface ConnEvent {
   handle: number;

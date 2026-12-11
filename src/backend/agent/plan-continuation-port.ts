@@ -6,7 +6,7 @@ import type { TurnEventGate } from "./turn-event-gate";
 // The plan continuation as Effects, so that one call site works for both owners of the state:
 // the TypeScript `PlanContinuation` (default) and the Rust runtime (flag CODEBOT_RUST_RUNTIME, off by default).
 // The Rust runtime owns the chains while the flag is on; the two never run together.
-export type PlanContinuationInput = Parameters<PlanContinuation["consider"]>[0];
+type PlanContinuationInput = Parameters<PlanContinuation["consider"]>[0];
 type FailureInput = Parameters<PlanContinuation["afterProviderExit"]>[0];
 
 export interface PlanContinuationPort {

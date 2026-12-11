@@ -74,11 +74,11 @@ export interface MessagingLoopFiles {
 
 type Success<T> = T extends Effect.Effect<infer A, unknown, unknown> ? A : never;
 
-export type MessagingLoopPost = Success<ReturnType<MessagingOutbound["post"]>>;
-export type MessagingLoopSend = MessagingDiscordSend | MessagingTelegramSend | MessagingSlackSend;
-export type MessagingLoopSent = Success<ReturnType<MessagingOutbound["slack"]>>;
-export type MessagingLoopPlaces = Success<ReturnType<MessagingOutbound["places"]>>;
-export type MessagingLoopHistory = Success<ReturnType<MessagingOutbound["history"]>>;
+type MessagingLoopPost = Success<ReturnType<MessagingOutbound["post"]>>;
+type MessagingLoopSend = MessagingDiscordSend | MessagingTelegramSend | MessagingSlackSend;
+type MessagingLoopSent = Success<ReturnType<MessagingOutbound["slack"]>>;
+type MessagingLoopPlaces = Success<ReturnType<MessagingOutbound["places"]>>;
+type MessagingLoopHistory = Success<ReturnType<MessagingOutbound["history"]>>;
 
 export interface MessagingLoop {
   /** Opens the loop with the app's side. Resolves to whether it runs (a failed open leaves every connection to TS). */

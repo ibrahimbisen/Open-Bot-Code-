@@ -12,7 +12,7 @@ export function setMailboxRust(next: AreaRust | null): void {
   rust = next;
 }
 
-export function mailboxGoesToRust(core: Pick<DatabaseCore, "connection">): AreaRust | null {
+function mailboxGoesToRust(core: Pick<DatabaseCore, "connection">): AreaRust | null {
   return areaGoesToRust(rust, core);
 }
 
@@ -23,7 +23,7 @@ type Row = Record<string, SQLOutputValue>;
  * The statements of `db:mailbox.q`, by name. Each text must stay identical to the statement of the same name in
  * `crates/db/src/mailbox.rs`; `db-mailbox-routing.test.ts` runs every one on both sides.
  */
-export const MAILBOX_SQL = {
+const MAILBOX_SQL = {
   // agent-history-transfer.ts
   threadMessages:
     "SELECT message_json FROM projection_thread_messages WHERE thread_id = ? ORDER BY ordinal, message_id",

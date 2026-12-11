@@ -1,3 +1,4 @@
+// biome-ignore-all lint/plugin: test doubles carry generic JSON payloads.
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: the test doubles stand in for the Rust runtime and the TS loop.
 // QA-RT: independent tests of RustTurnRoute (src/backend/agent/rust-turn-route.ts), the TS side that sends turns to the
 // Rust engine when CODEBOT_RUST_RUNTIME names `turns`. The Rust engine is a double that answers the way

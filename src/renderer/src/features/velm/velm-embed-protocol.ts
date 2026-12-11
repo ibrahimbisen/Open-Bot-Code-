@@ -31,8 +31,8 @@ const MAX_SETTING_SECTION = 100;
 const MAX_REVISION = 256;
 const LOCALE_TAG = /^[A-Za-z]{2,8}(?:[-_.@][A-Za-z0-9]+)*$/u;
 
-export const VELM_SAVE_NAME_LIMIT = 200;
-export const VELM_SAVE_ERROR_LIMIT = 300;
+const VELM_SAVE_NAME_LIMIT = 200;
+const VELM_SAVE_ERROR_LIMIT = 300;
 export const VELM_SAVE_BYTES_LIMIT = 512 * 1024 * 1024;
 
 export type VelmThemeMode = "dark" | "light";
@@ -82,11 +82,11 @@ export interface VelmFileToSave {
 
 export type VelmSaveOutcome = { readonly saved: true } | { readonly saved: false; readonly error?: string };
 
-export const VELM_SETTING_KEYS = ["align_objects", "snap_to_grid", "link_previews", "minimap"] as const;
+const VELM_SETTING_KEYS = ["align_objects", "snap_to_grid", "link_previews", "minimap"] as const;
 
 export type VelmSettingKey = (typeof VELM_SETTING_KEYS)[number];
 
-export interface VelmSettingRow {
+interface VelmSettingRow {
   readonly key: VelmSettingKey;
   readonly section: string;
   readonly label: string;
@@ -101,7 +101,7 @@ export interface VelmSettings {
   readonly error: string | null;
 }
 
-export const VELM_HOST_COMMANDS = [
+const VELM_HOST_COMMANDS = [
   "CommandPalette",
   "PresentationMode",
   "KeyboardShortcuts",

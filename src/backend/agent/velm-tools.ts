@@ -37,7 +37,7 @@ export function readVelmToolDefinitions(json: unknown): VelmToolJson[] {
  * rides on `z.unknown()` as metadata, as in `advertisedZodShape`, so `advertisedJsonSchema` gives the same properties
  * back. The arguments are checked by the Rust tool, which words its own errors.
  */
-export function velmToolShape(inputSchema: VelmToolJson["inputSchema"]): Record<string, z.ZodType> {
+function velmToolShape(inputSchema: VelmToolJson["inputSchema"]): Record<string, z.ZodType> {
   const required = new Set(inputSchema.required ?? []);
   return Object.fromEntries(
     Object.entries(inputSchema.properties).map(([name, property]) => {

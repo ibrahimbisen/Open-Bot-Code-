@@ -1,9 +1,12 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: JSON from the Rust host and the platform has no static type; the endpoint decoders check the shape.
+// biome-ignore-all lint/plugin: generic JSON carrier of the Rust bridge; callers decode the payload.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { onJsonLines } from "./json-lines";
 
 /** Off by default. Set CODEBOT_RUST_OS=1 to route OS services (secrets, notifications, idle, launcher, resource) to `codebot-os-host`. */
+/** @public Not called yet: the Rust bridge keeps it for the probe and wiring work. */
 export function rustOsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   const value = env.CODEBOT_RUST_OS?.trim().toLowerCase();
   return value === "1" || value === "true" || value === "on";
@@ -15,7 +18,9 @@ export function resolveOsHostBinary(env: NodeJS.ProcessEnv = process.env): strin
   const resources = (process as { resourcesPath?: string }).resourcesPath;
   const candidates = [
     ...(resources ? [join(resources, "bin", name)] : []),
-    ...(env.CARGO_TARGET_DIR ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)] : []),
+    ...(env.CARGO_TARGET_DIR
+      ? [join(env.CARGO_TARGET_DIR, "release", name), join(env.CARGO_TARGET_DIR, "debug", name)]
+      : []),
     join(process.cwd(), "target", "release", name),
     join(process.cwd(), "target", "debug", name),
   ];
@@ -52,7 +57,7 @@ export interface OsProcessInfo {
   command: string;
 }
 
-export class OsHostError extends Error {
+class OsHostError extends Error {
   constructor(
     readonly code: string,
     message: string,

@@ -6,16 +6,6 @@ import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
 import { TelegramTile } from "./brand-marks";
 import {
-  createDirectConnect,
-  DirectConnectActions,
-  type DirectConnectControl,
-  DirectConnectFields,
-  directConnectDescription,
-  directConnectTitle,
-  directNeedsToken,
-  directRowNote,
-} from "./DirectConnectForm";
-import {
   type ChannelAgent,
   ChannelConnectChecklist,
   ChannelConnectionRow,
@@ -30,6 +20,16 @@ import {
   channelRowKind,
   pausedChannelState,
 } from "./ChannelParts";
+import {
+  createDirectConnect,
+  DirectConnectActions,
+  type DirectConnectControl,
+  DirectConnectFields,
+  directConnectDescription,
+  directConnectTitle,
+  directNeedsToken,
+  directRowNote,
+} from "./DirectConnectForm";
 import { type IntegrationPageSlots, Stepper, UNKNOWN_STATUS, WizardDialog, type WizardLink } from "./IntegrationLayout";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
 

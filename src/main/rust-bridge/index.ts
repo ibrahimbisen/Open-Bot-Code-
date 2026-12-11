@@ -48,7 +48,6 @@ import {
 import { withRustExplorer } from "./workspace";
 
 export { RustBridgeClient } from "./client";
-export { readRustBridgeFlags } from "./flags";
 
 const METHOD_NOT_FOUND = -32601;
 
@@ -165,7 +164,7 @@ export function velmRendererSender(
   };
 }
 
-export interface LocateOptions {
+interface LocateOptions {
   readonly resourcesPath?: string;
   readonly cwd?: string;
   readonly platform?: NodeJS.Platform;
@@ -174,7 +173,7 @@ export interface LocateOptions {
 }
 
 /** Binary lookup: override flag, packaged resources, then a cargo target folder (dev). */
-export function locateCoreBinary(flags: RustBridgeFlags, options: LocateOptions = {}): string | undefined {
+function locateCoreBinary(flags: RustBridgeFlags, options: LocateOptions = {}): string | undefined {
   if (flags.binaryOverride) return flags.binaryOverride;
   const platform = options.platform ?? process.platform;
   const exists = options.exists ?? existsSync;
@@ -238,7 +237,7 @@ export async function startRustBridge(options: StartOptions = {}): Promise<RustB
 }
 
 /** How long app exit waits for the Rust helpers. A helper that does not stop in time is left to die with the app's pipes. */
-export const RUST_STOP_TIMEOUT_MS = 3_000;
+const RUST_STOP_TIMEOUT_MS = 3_000;
 
 /** Wait for `work`, but at most `ms`. Never rejects; a late failure is ignored. */
 export async function stopWithin(
@@ -326,10 +325,7 @@ export function rustClaudeQuery(
 }
 
 /** True when `group` is named in CODEBOT_RUST_GROUPS (and CODEBOT_RUST_CORE is on). The sidecar may still be starting. */
-export function isGroupRoutedToRust(
-  group: string,
-  flags: RustBridgeFlags = activeFlags ?? readRustBridgeFlags(),
-): boolean {
+function isGroupRoutedToRust(group: string, flags: RustBridgeFlags = activeFlags ?? readRustBridgeFlags()): boolean {
   return flags.enabled && flags.groups.includes(group);
 }
 
@@ -341,7 +337,7 @@ export function isGroupRoutedToRust(
 export const SERVICE_ROUTED_GROUPS: ReadonlySet<string> = new Set(["explorer", "velm", "localServers"]);
 
 /** True when the call may run in TypeScript instead: Rust is not ready, or Rust has no such endpoint yet. */
-export function shouldFallBackToTypeScript(error: unknown): boolean {
+function shouldFallBackToTypeScript(error: unknown): boolean {
   if (error instanceof RustBridgeUnavailableError) return true;
   return error instanceof RustBridgeRpcError && error.code === METHOD_NOT_FOUND;
 }
@@ -401,11 +397,12 @@ export function routeGroupsToRust<Groups extends Readonly<Record<string, Readonl
   return routed as Groups;
 }
 
-export interface QuitHooks {
+interface QuitHooks {
   once(event: "before-quit", listener: (event: { preventDefault(): void }) => void): unknown;
 }
 
 /** Stop the sidecar before the app quits. Delays quit once, until the sidecar has stopped. */
+/** @public Not called yet: the Rust bridge keeps it for the probe and wiring work. */
 export function attachRustBridgeToApp(app: QuitHooks, quit: () => void = () => {}): void {
   app.once("before-quit", (event) => {
     if (!active) return;

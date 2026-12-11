@@ -31,7 +31,7 @@ const RESTART_WINDOW_MS = 60_000;
 /** How long a call waits for the worker thread to run at all. */
 const WORKER_START_MS = 5_000;
 /** The text of a call that failed because the helper is gone for good (no more restarts). */
-export const HELPER_GONE = "The database helper stopped and is not restarted any more.";
+const HELPER_GONE = "The database helper stopped and is not restarted any more.";
 /** The text of a call made after the worker thread did not start. */
 export const WORKER_NOT_STARTED = "The database helper did not start (its worker thread is not running).";
 /** The text of a call made after the second time-out. */
@@ -163,7 +163,7 @@ const INPUT_ERROR = "\u0001input\u0001";
  * extended result code), so the TS code written for `node:sqlite` errors (the streamed-text buffer retries on BUSY,
  * LOCKED, IOERR and FULL) treats both paths the same.
  */
-export class RustSqliteError extends Error {
+class RustSqliteError extends Error {
   readonly code = "ERR_SQLITE_ERROR";
   constructor(
     message: string,
@@ -177,7 +177,7 @@ export class RustSqliteError extends Error {
  * The lowercasing rules this process's `toLocaleLowerCase()` follows now: "tr" (Turkish and Azeri), "lt" (Lithuanian)
  * or "" (every other locale). Sent with each request, so the Rust searches lowercase stored text like TS does.
  */
-export function caseLocale(): "tr" | "lt" | "" {
+function caseLocale(): "tr" | "lt" | "" {
   if ("I".toLocaleLowerCase() === "ı") return "tr";
   if ("Ì".toLocaleLowerCase() === "i̇̀") return "lt";
   return "";

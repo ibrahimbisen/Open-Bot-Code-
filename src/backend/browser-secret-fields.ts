@@ -4,7 +4,7 @@
 import { LOADED_FROM_NETWORK } from "./browser-card-fill";
 
 /** Page expression of the fields that must not change between the target check and the write. */
-export const SECRET_FINGERPRINT_FIELDS = `[this.localName, this.type, this.id, this.name, this.getAttribute('autocomplete'), this.getAttribute('aria-label'), this.form?.action, this.form?.method, [...(this.form?.elements ?? [])].some((element) => element.hasAttribute('formmethod') && element.getAttribute('formmethod').trim().toLowerCase() !== 'post')]`;
+const SECRET_FINGERPRINT_FIELDS = `[this.localName, this.type, this.id, this.name, this.getAttribute('autocomplete'), this.getAttribute('aria-label'), this.form?.action, this.form?.method, [...(this.form?.elements ?? [])].some((element) => element.hasAttribute('formmethod') && element.getAttribute('formmethod').trim().toLowerCase() !== 'post')]`;
 export const SECRET_FINGERPRINT_FUNCTION = `function() { return JSON.stringify(${SECRET_FINGERPRINT_FIELDS}); }`;
 
 /** Origin of the page when the node is a live field of it (`input`: an enabled, editable password/text/tel/number input), else false. */

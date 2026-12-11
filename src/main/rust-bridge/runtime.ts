@@ -3,7 +3,7 @@ import type { RustBridgeClient } from "./client";
 
 const TRUE_VALUES = new Set(["1", "true", "on", "yes"]);
 
-export const RUNTIME_PARTS = ["turns", "channels", "data", "tools"] as const;
+const RUNTIME_PARTS = ["turns", "channels", "data", "tools"] as const;
 export type RuntimePart = (typeof RUNTIME_PARTS)[number];
 
 function runtimeParts(env: Readonly<Record<string, string | undefined>>): Set<string> {
@@ -31,11 +31,11 @@ export function rustRuntimeTurns(env: Readonly<Record<string, string | undefined
 
 export type RuntimeRpc = Pick<RustBridgeClient, "request">;
 
-export interface PlanStep {
+interface PlanStep {
   text: string;
   status: "pending" | "inProgress" | "completed";
 }
-export interface PlanShape {
+interface PlanShape {
   steps: readonly PlanStep[];
 }
 
@@ -58,7 +58,7 @@ export interface FailureParams {
   earlierPlan: PlanShape | null;
 }
 
-export type ContinuationKind = "plan" | "nextStep" | "finishCheck" | "compaction" | "providerExit";
+type ContinuationKind = "plan" | "nextStep" | "finishCheck" | "compaction" | "providerExit";
 
 export type Considered =
   | { kind: ContinuationKind; current: number; limit: number }
@@ -169,7 +169,7 @@ export interface HostCall {
 
 export type HostScopeHandler = (call: HostCall) => unknown;
 
-export interface RunningTurnView {
+interface RunningTurnView {
   agentId: string;
   threadId: string;
   clientId: string;
@@ -222,7 +222,7 @@ export type EngineReply<Result = unknown> = (
   actions?: DrainAction[];
 };
 
-export type DrainAction =
+type DrainAction =
   | { kind: "settleStaleTurn"; agentId: string; threadId: string; turnId: string; channelLane: string | null }
   | { kind: "recoverOrphans"; agentId: string };
 
@@ -408,7 +408,7 @@ export interface ThreadConfig {
   computerUseForegroundInput?: boolean;
 }
 
-export interface ThreadError {
+interface ThreadError {
   kind: string;
   message: string;
   [key: string]: unknown;

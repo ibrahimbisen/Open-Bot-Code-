@@ -60,7 +60,7 @@ interface Hold {
   turnId: string | null;
 }
 
-export function minimumGrowth(contextWindow: number): number {
+function minimumGrowth(contextWindow: number): number {
   return Math.max(1_024, Math.floor(contextWindow * 0.05));
 }
 
@@ -86,7 +86,7 @@ function stopped(budget: ThreadContextBudget): boolean {
   );
 }
 
-export function compactsOnRequestMode(mode: ClientCaps["mode"]): boolean {
+function compactsOnRequestMode(mode: ClientCaps["mode"]): boolean {
   return mode === "events" || mode === "request" || mode === "handoff";
 }
 

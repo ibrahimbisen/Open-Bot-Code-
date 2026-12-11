@@ -92,7 +92,7 @@ export type VelmProblemCode =
   | "VELM_INVALID_PARAMS"
   | "VELM_RUNNING";
 
-export interface VelmProblem {
+interface VelmProblem {
   code: VelmProblemCode;
   message: string;
   /** velmd's HTTP status, for `VELMD_HTTP`. */
@@ -168,11 +168,11 @@ export type VelmRpc = Pick<RustBridgeClient, "request">;
 export type VelmBridge = Pick<RustBridgeClient, "request" | "onEvent" | "onStatus">;
 
 /** velm:stop waits up to 7 s for the page's flush, then up to ~7 s for velmd's clean stop. */
-export const VELM_STOP_TIMEOUT_MS = 16_000;
+const VELM_STOP_TIMEOUT_MS = 16_000;
 /** velm:restart: the flush, the stop and a new start (the host waits up to 25 s for it). */
-export const VELM_RESTART_TIMEOUT_MS = 45_000;
+const VELM_RESTART_TIMEOUT_MS = 45_000;
 /** Board calls may first wait for velmd to start (25 s), then call it. */
-export const VELM_BOARD_TIMEOUT_MS = 40_000;
+const VELM_BOARD_TIMEOUT_MS = 40_000;
 
 /** Typed wrappers for every `velm:*` method. */
 export function velmApi(client: VelmRpc) {
@@ -206,7 +206,7 @@ export function velmApi(client: VelmRpc) {
   };
 }
 
-export type VelmApi = ReturnType<typeof velmApi>;
+type VelmApi = ReturnType<typeof velmApi>;
 
 /** The problem code of a failed `velm:*` call, or undefined for other errors (core not running, timeout). */
 export function velmErrorReason(error: unknown): VelmProblemCode | undefined {
@@ -229,7 +229,7 @@ export function urlOrigin(url: string): string | undefined {
 }
 
 /** The packaged Electron renderer's origin (`src/main/main-window.ts`). */
-export const ELECTRON_APP_ORIGIN = "codebot-app://app";
+const ELECTRON_APP_ORIGIN = "codebot-app://app";
 
 /**
  * The renderer origins velmd must answer (CORS `--app-origin`): the packaged app's, and the development renderer's

@@ -47,7 +47,12 @@ export class BitwardenConnectorStore {
   load(): Effect.Effect<Error | null> {
     return Effect.gen({ self: this }, function* () {
       this.#record = null;
-      const loaded = yield* loadConnectorInRust<BitwardenConnectorRecord>(this.#rust, this.#cipher, "bitwarden", this.#path);
+      const loaded = yield* loadConnectorInRust<BitwardenConnectorRecord>(
+        this.#rust,
+        this.#cipher,
+        "bitwarden",
+        this.#path,
+      );
       if (loaded) {
         this.#record = loaded.record;
         return loaded.error;

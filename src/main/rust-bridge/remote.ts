@@ -1,3 +1,5 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: JSON from the Rust host and the platform has no static type; the endpoint decoders check the shape.
+// biome-ignore-all lint/plugin: generic JSON carrier of the Rust bridge; callers decode the payload.
 import { type ChildProcessWithoutNullStreams, spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -151,7 +153,7 @@ export interface RemoteLocalDisplay {
   origin?: [number, number] | null;
 }
 
-export class RemoteHostError extends Error {
+class RemoteHostError extends Error {
   constructor(
     readonly code: string,
     message: string,

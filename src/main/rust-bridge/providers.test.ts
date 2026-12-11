@@ -1,3 +1,7 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: test doubles and parsed fixtures: the stubs hold only the members the test reads.
+// biome-ignore-all lint/style/noNonNullAssertion: a missing value fails the test at once.
+// biome-ignore-all lint/suspicious/noExplicitAny: test doubles and recorder scripts take any argument list.
+// biome-ignore-all lint/plugin: test doubles carry generic JSON payloads.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

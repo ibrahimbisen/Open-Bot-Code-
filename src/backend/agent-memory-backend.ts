@@ -69,7 +69,7 @@ export function setAgentMemoryBackendFactory(next: AgentMemoryBackendFactory | n
 }
 
 /** The memory switch is on AND no TS transaction is open on this database (see database/area-route.ts). */
-export function memoryGoToRust(database: Pick<CodeBotDatabase, "connection">): boolean {
+function memoryGoToRust(database: Pick<CodeBotDatabase, "connection">): boolean {
   return factory !== null && outsideTsTransaction(database);
 }
 

@@ -115,7 +115,7 @@ export type RustPageHostPort = Pick<
 >;
 
 /** The shared screencast of hosted tabs (src/main/rust-bridge/browser-screencast.ts implements it). */
-export interface RustScreencastPort {
+interface RustScreencastPort {
   subscribe(
     hostTabId: string,
     box: { quality: number; maxWidth: number; maxHeight: number },
@@ -125,7 +125,7 @@ export interface RustScreencastPort {
 }
 
 /** The panel's live pane for hosted tabs (src/main/rust-bridge/browser-pane.ts implements it). */
-export interface RustPaneControl {
+interface RustPaneControl {
   /** The hosted tab shown in the panel with this size (CSS pixels, display scale); `null` = none. `protectedReason`: stop the pane with this text (secret or card on the page). */
   show(
     tabId: string | null,
@@ -182,7 +182,7 @@ function checkDeadline(deadline: number | undefined): void {
 }
 
 /** The time limit of a host action: what is left of the TS operation deadline (the host default applies without one). */
-export function timeoutOf(deadline: number | undefined): { timeoutMs?: number } {
+function timeoutOf(deadline: number | undefined): { timeoutMs?: number } {
   return deadline === undefined ? {} : { timeoutMs: Math.max(1, deadline - Date.now()) };
 }
 
@@ -205,7 +205,7 @@ function checkUploadPaths(paths: string[]): string[] {
  * here), then a filled card or typed secret is hidden in every string (`CardValueScrub.snapshot`: title, address,
  * diagnostics and actions included), and the result is bounded again (the hidden forms can be longer).
  */
-export function scrubbedSnapshot(snapshot: BrowserSnapshot, scrub: (text: string) => string): BrowserSnapshot {
+function scrubbedSnapshot(snapshot: BrowserSnapshot, scrub: (text: string) => string): BrowserSnapshot {
   boundSerializedSnapshot(snapshot);
   let changed = false;
   const scrubbed: BrowserSnapshot = JSON.parse(JSON.stringify(snapshot), (_key, value: unknown) => {
@@ -992,7 +992,7 @@ function checkPolicyAfterInput(checkPolicy: () => void): void {
 }
 
 /** What `prepareSecret` of the Electron engine returns (the caller, BrowserHost.prepareSecret, is the same for both). */
-export interface HostedSecretEntry {
+interface HostedSecretEntry {
   enter: (
     values: readonly string[],
     vault: boolean,

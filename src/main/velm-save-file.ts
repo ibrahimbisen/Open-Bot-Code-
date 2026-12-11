@@ -32,7 +32,7 @@ function saveOptions(name: string, seams: VelmSaveSeams): SaveDialogOptions {
   };
 }
 
-export async function writeWhole(path: string, bytes: Uint8Array): Promise<void> {
+async function writeWhole(path: string, bytes: Uint8Array): Promise<void> {
   const partial = join(dirname(path), `.${basename(path)}.${randomBytes(6).toString("hex")}.part`);
   try {
     await writeFile(partial, bytes, { flag: "wx" });

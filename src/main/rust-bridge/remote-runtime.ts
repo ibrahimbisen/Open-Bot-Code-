@@ -1,3 +1,4 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: JSON from the Rust host and the platform has no static type; the endpoint decoders check the shape.
 import type { RemoteLocalDisplay, RemoteRunning, RemoteRuntimePaths, RustRemoteHost } from "./remote";
 
 /** The part of `RustRemoteHost` the remote desktop runtime uses (tests pass a fake). */

@@ -32,7 +32,7 @@ export type PaneHostPort = Pick<
 >;
 
 /** What a page asks for when the person clicks a file input (the app's file picker answers). */
-export interface FileChoice {
+interface FileChoice {
   multiple: boolean;
   accept: string;
 }
@@ -45,7 +45,7 @@ export interface PaneGeometry {
 }
 
 /** What BrowserHost tells the pane about the panel (structural twin of `RustPaneControl` in browser-rust-pages.ts). */
-export interface PaneShowControl {
+interface PaneShowControl {
   /** The hosted tab now shown in the panel with this size; `null` = no hosted tab is shown. */
   show(tabId: string | null, geometry?: PaneGeometry, protectedReason?: string): void;
 }
@@ -180,7 +180,7 @@ const UPLOAD_MARK = "data-codebot-upload";
  * choice; with `anyElement` any other element there is returned as well (it may open a chooser when clicked). The element
  * gets a temporary attribute so the host can name it with a css target; `uploadFiles` takes elements, not points.
  */
-export function uploadTargetProbe(x: number, y: number, mark: string, anyElement: boolean): string {
+function uploadTargetProbe(x: number, y: number, mark: string, anyElement: boolean): string {
   return `(() => {
     const element = document.elementFromPoint(${JSON.stringify(x)}, ${JSON.stringify(y)});
     if (!element) return null;
@@ -598,6 +598,7 @@ export class RustHostedView implements PaneShowControl {
 }
 
 /** The geometry a hosted tab gets when the panel size is not known yet. */
+/** @public Not called yet: the Rust bridge keeps it for the probe and wiring work. */
 export const DEFAULT_PANE_GEOMETRY = DEFAULT_GEOMETRY;
 
 /** The two things `BrowserViewClient` offers to the IPC handlers (start, stop, sendInput), with the hosted pane first. */

@@ -11,9 +11,9 @@ import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk"
 import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { cliSpawnTarget } from "../../backend/cli";
 import { ClaudeAgentClient } from "../../backend/claude-client";
 import { claudeWorkspaceSandbox } from "../../backend/claude-workspace-sandbox";
+import { cliSpawnTarget } from "../../backend/cli";
 import { claudeLockSandbox } from "../../backend/lock/claude-lock";
 import { type ContainerPlan, containerExecTarget, containerPlan } from "../../backend/lock/container";
 import { resolveClaudeHostBinary, serializeClaudeOptions } from "./claude";
@@ -433,7 +433,11 @@ describe.skipIf(!existsSync(hostBinary))("Rust spawn plan equals the Node SDK", 
     cwd: join(root, "work"),
     pathToClaudeCodeExecutable: executable,
     sessionId: "11111111-2222-4333-8444-555555555555",
-    systemPrompt: { type: "preset", preset: "claude_code", append: 'Say "hi" at 50% & | < > ^ !x! \\server\\share\\ é' },
+    systemPrompt: {
+      type: "preset",
+      preset: "claude_code",
+      append: 'Say "hi" at 50% & | < > ^ !x! \\server\\share\\ é',
+    },
     extraArgs: { "no-chrome": null, "mcp-config": "C:\\Users\\Me Too\\%APPDATA%\\mcp.json", empty: "" },
     permissionMode: "default",
     env: { ...baseEnv(), CODEBOT_WEIRD: 'a "quoted" value', "BAD-NAME": "x", _UNDER: "1" },
@@ -446,7 +450,11 @@ describe.skipIf(!existsSync(hostBinary))("Rust spawn plan equals the Node SDK", 
       { executable: "/opt/claude/bin/claude.cmd", platform: "linux", comspec: undefined },
       { executable: "C:\\Program Files\\Claude\\claude.exe", platform: "win32", comspec: undefined },
       { executable: "C:\\Users\\Me Too\\AppData\\Roaming\\npm\\claude.cmd", platform: "win32", comspec: undefined },
-      { executable: "C:\\Users\\me\\100%\\claude.CMD", platform: "win32", comspec: "  C:\\Windows\\System32\\cmd.exe  " },
+      {
+        executable: "C:\\Users\\me\\100%\\claude.CMD",
+        platform: "win32",
+        comspec: "  C:\\Windows\\System32\\cmd.exe  ",
+      },
       { executable: "D:\\tools\\claude.bat", platform: "win32", comspec: "   " },
       { executable: "C:\\npm\\claude.js", platform: "win32", comspec: undefined },
     ];

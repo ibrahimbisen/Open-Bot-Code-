@@ -34,7 +34,7 @@ interface BrowserCallParams {
   readonly [key: string]: BrowserParamValue;
 }
 
-export type BrowserTabSession = { kind: "agent"; key: string } | { kind: "profile"; profileId: string };
+type BrowserTabSession = { kind: "agent"; key: string } | { kind: "profile"; profileId: string };
 
 export interface BrowserPermissionRequest {
   id: string;
@@ -148,7 +148,7 @@ export interface BrowserLaunchResult {
 }
 
 /** Same JSON as `BrowserElement` in contracts, plus `ref`. */
-export interface RustBrowserElement {
+interface RustBrowserElement {
   ref: string;
   role: string;
   name: string;

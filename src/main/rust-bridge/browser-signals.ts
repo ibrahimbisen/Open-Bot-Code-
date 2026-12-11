@@ -19,7 +19,7 @@ let shared: RustBrowserHost | undefined;
 /** The order of installed browsers (`CODEBOT_BROWSER_ORDER` changes it, e.g. `chrome,edge`). */
 export const DEFAULT_BROWSER_ORDER = "brave,chrome,edge,chromium";
 /** Minutes without tabs before the agents' browser closes (`CODEBOT_BROWSER_IDLE_MINUTES`; 0 = never). */
-export const DEFAULT_BROWSER_IDLE_MINUTES = 5;
+const DEFAULT_BROWSER_IDLE_MINUTES = 5;
 /** A "Not now" to the download question is kept this long; then the app asks again. */
 const DECLINE_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 

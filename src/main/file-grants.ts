@@ -6,7 +6,7 @@ import { eventPayloadHandler, type IpcGroupHandlers } from "./ipc/define-ipc-gro
  * place of a path; the id works only in the window (`webContents`) it was minted for, lives until that window is
  * destroyed, and at most 256 stay per window (the oldest is dropped).
  */
-export const FILE_ID_PREFIX = "obc-file:";
+const FILE_ID_PREFIX = "obc-file:";
 export const FILE_GRANT_LIMIT = 256;
 export const FILE_NOT_GRANTED = "File not granted. Drop or choose the file again.";
 

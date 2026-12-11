@@ -1,3 +1,4 @@
+// biome-ignore-all lint/plugin: test doubles carry generic JSON payloads.
 import {
   existsSync,
   mkdirSync,
@@ -54,10 +55,16 @@ function folderName(path: string): string {
 
 const id = (n: number) => `${String(n).padStart(8, "0")}-aaaa-4bbb-8ccc-${String(n).padStart(12, "0")}`;
 const line = (value: unknown) => JSON.stringify(value);
-const user = (content: unknown, extra: object = {}) => line({ type: "user", message: { role: "user", content }, ...extra });
+const user = (content: unknown, extra: object = {}) =>
+  line({ type: "user", message: { role: "user", content }, ...extra });
 const answer = (extra: object = {}) =>
-  line({ type: "assistant", message: { role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text: "ok" }] }, ...extra });
-const padding = (count: number) => Array.from({ length: count }, (_, n) => line({ type: "progress", n, pad: "p".repeat(60) }));
+  line({
+    type: "assistant",
+    message: { role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text: "ok" }] },
+    ...extra,
+  });
+const padding = (count: number) =>
+  Array.from({ length: count }, (_, n) => line({ type: "progress", n, pad: "p".repeat(60) }));
 const LONG = `long/${"segment-".repeat(30)}end`;
 const A = "{folder:work/my-app}";
 const B = "{folder:long}";
@@ -72,7 +79,12 @@ const ENTRIES: Entry[] = [
     path: `${A}/${id(1)}.jsonl`,
     mtimeMs: 1_767_000_001_000.25,
     content: [
-      user("Fix the build", { timestamp: "2026-01-02T03:04:05.678Z", cwd: "{real}/work/my-app", gitBranch: "main", parentUuid: null }),
+      user("Fix the build", {
+        timestamp: "2026-01-02T03:04:05.678Z",
+        cwd: "{real}/work/my-app",
+        gitBranch: "main",
+        parentUuid: null,
+      }),
       answer({ parentUuid: "x" }),
     ].join("\n"),
   },
@@ -105,7 +117,10 @@ const ENTRIES: Entry[] = [
     kind: "file",
     path: `${A}/${id(4)}.jsonl`,
     mtimeMs: 1_767_000_004_000,
-    content: [line({ type: "system", text: "no prompt" }), line({ type: "x", lastPrompt: "the last prompt", summary: "a summary" })].join("\n"),
+    content: [
+      line({ type: "system", text: "no prompt" }),
+      line({ type: "x", lastPrompt: "the last prompt", summary: "a summary" }),
+    ].join("\n"),
   },
   {
     kind: "file",
@@ -149,7 +164,10 @@ const ENTRIES: Entry[] = [
     mtimeMs: 1_767_000_010_000,
     content: user([
       { type: "image", source: {} },
-      { type: "text", text: 'Look:\n\n<pasted_content id="ab12">\nPASTED BODY\n</pasted_content id="ab12">\n\nmore words' },
+      {
+        type: "text",
+        text: 'Look:\n\n<pasted_content id="ab12">\nPASTED BODY\n</pasted_content id="ab12">\n\nmore words',
+      },
     ]),
   },
   {
@@ -176,7 +194,9 @@ const ENTRIES: Entry[] = [
     kind: "file",
     path: `${A}/${id(16)}.jsonl`,
     mtimeMs: 1_767_000_016_000,
-    content: [user("went on elsewhere"), answer(), line({ type: "continued-in", continuedInSessionId: id(17) })].join("\n"),
+    content: [user("went on elsewhere"), answer(), line({ type: "continued-in", continuedInSessionId: id(17) })].join(
+      "\n",
+    ),
   },
   {
     kind: "file",
@@ -194,7 +214,11 @@ const ENTRIES: Entry[] = [
     kind: "file",
     path: `${A}/${id(19)}.jsonl`,
     mtimeMs: 1_767_000_019_000,
-    content: [user("came back"), line({ type: "continued-in", continuedInSessionId: id(17) }), user("a later prompt")].join("\n"),
+    content: [
+      user("came back"),
+      line({ type: "continued-in", continuedInSessionId: id(17) }),
+      user("a later prompt"),
+    ].join("\n"),
   },
   {
     kind: "file",
@@ -219,11 +243,29 @@ const ENTRIES: Entry[] = [
     kind: "file",
     path: `${A}/${id(24)}.jsonl`,
     mtimeMs: 1_767_000_024_000,
-    content: [user("moved", { cwd: "{real}/work/my-app" }), line({ type: "relocated", relocatedCwd: "{real}/work/relocated-here" })].join("\n"),
+    content: [
+      user("moved", { cwd: "{real}/work/my-app" }),
+      line({ type: "relocated", relocatedCwd: "{real}/work/relocated-here" }),
+    ].join("\n"),
   },
-  { kind: "file", path: `${A}/${id(25)}.jsonl`, mtimeMs: 1_767_000_025_000, content: user("other folder", { cwd: "{real}/work/my_app" }) },
-  { kind: "file", path: `${A}/${id(26)}.jsonl`, mtimeMs: 1_767_000_026_000, content: user("gone folder", { cwd: "{real}/work/my app" }) },
-  { kind: "file", path: `${A}/${id(27)}.jsonl`, mtimeMs: 1_767_000_027_000, content: user("case", { cwd: "{real}/work/MY-APP" }) },
+  {
+    kind: "file",
+    path: `${A}/${id(25)}.jsonl`,
+    mtimeMs: 1_767_000_025_000,
+    content: user("other folder", { cwd: "{real}/work/my_app" }),
+  },
+  {
+    kind: "file",
+    path: `${A}/${id(26)}.jsonl`,
+    mtimeMs: 1_767_000_026_000,
+    content: user("gone folder", { cwd: "{real}/work/my app" }),
+  },
+  {
+    kind: "file",
+    path: `${A}/${id(27)}.jsonl`,
+    mtimeMs: 1_767_000_027_000,
+    content: user("case", { cwd: "{real}/work/MY-APP" }),
+  },
   {
     kind: "file",
     path: `${A}/${id(28)}.jsonl`,
@@ -247,7 +289,12 @@ const ENTRIES: Entry[] = [
     mtimeMs: 1_767_000_034_000,
     content: user("offset time", { timestamp: "2026-01-02T03:04:05.678+02:00" }),
   },
-  { kind: "file", path: `${A}/${id(35)}.jsonl`, mtimeMs: 1_767_000_035_000, content: user("bad time", { timestamp: "soon" }) },
+  {
+    kind: "file",
+    path: `${A}/${id(35)}.jsonl`,
+    mtimeMs: 1_767_000_035_000,
+    content: user("bad time", { timestamp: "soon" }),
+  },
   { kind: "file", path: `${A}/${id(36)}.jsonl`, mtimeMs: 1_767_000_036_000, content: user("tie one") },
   { kind: "file", path: `${A}/${id(37)}.jsonl`, mtimeMs: 1_767_000_036_000, content: user("tie two") },
   {
@@ -280,8 +327,18 @@ const ENTRIES: Entry[] = [
     mtimeMs: 1_767_000_043_000,
     content: user("same id, newer", { cwd: `{real}/${LONG}` }),
   },
-  { kind: "file", path: `{config}/projects/custom-name/${id(50)}.jsonl`, mtimeMs: 1_767_000_050_000, content: user("by the name variable") },
-  { kind: "file", path: `{folder:work/override}/${id(51)}.jsonl`, mtimeMs: 1_767_000_051_000, content: user("by the hashed name") },
+  {
+    kind: "file",
+    path: `{config}/projects/custom-name/${id(50)}.jsonl`,
+    mtimeMs: 1_767_000_050_000,
+    content: user("by the name variable"),
+  },
+  {
+    kind: "file",
+    path: `{folder:work/override}/${id(51)}.jsonl`,
+    mtimeMs: 1_767_000_051_000,
+    content: user("by the hashed name"),
+  },
 ];
 
 const RUNS: Run[] = [
@@ -311,9 +368,15 @@ interface Place {
 function expand(text: string, place: Place): string {
   const config = join(place.root, "config");
   return text
-    .replace(/\{folder:([^}]*)\}/g, (_, rel: string) => join(config, "projects", folderName(rel === "long" ? `${place.real}/${LONG}` : `${place.real}/${rel}`)))
+    .replace(/\{folder:([^}]*)\}/g, (_, rel: string) =>
+      join(config, "projects", folderName(rel === "long" ? `${place.real}/${LONG}` : `${place.real}/${rel}`)),
+    )
     .replace(/\{prefix:([^}]*)\}/g, (_, rel: string) =>
-      join(config, "projects", `${place.real}/${rel === "long" ? LONG : rel}`.replace(/[^a-zA-Z0-9]/g, "-").slice(0, 200)),
+      join(
+        config,
+        "projects",
+        `${place.real}/${rel === "long" ? LONG : rel}`.replace(/[^a-zA-Z0-9]/g, "-").slice(0, 200),
+      ),
     )
     .replaceAll("{config}", config)
     .replaceAll("{real}", place.real)
@@ -332,7 +395,10 @@ function build(place: Place): void {
       symlinkSync(entry.target, path);
       continue;
     }
-    writeFileSync(path, expand(entry.content, place).replace(/\{pad:(\d+)\}/g, (_, count: string) => padding(Number(count)).join("\n")));
+    writeFileSync(
+      path,
+      expand(entry.content, place).replace(/\{pad:(\d+)\}/g, (_, count: string) => padding(Number(count)).join("\n")),
+    );
     utimesSync(path, entry.mtimeMs / 1000, entry.mtimeMs / 1000);
   }
 }
@@ -397,7 +463,7 @@ describe.skipIf(process.platform === "win32")("Claude SDK session listing", () =
       const { fixture, found } = await record(place);
       expect(found[3]).toEqual([id(40), id(41)]);
       expect(found[4]).toEqual([id(50), id(51)]);
-      const recorded: unknown = JSON.parse(JSON.stringify(fixture));
+      const recorded = JSON.parse(JSON.stringify(fixture));
       if (process.env.RECORD_CLAUDE_SESSIONS === "1") {
         mkdirSync(dirname(FIXTURE), { recursive: true });
         writeFileSync(FIXTURE, `${JSON.stringify(recorded, null, 1)}\n`);
@@ -429,17 +495,30 @@ describe.skipIf(process.platform === "win32" || !existsSync(hostBinary))("claude
   it("lists sessions like listClaudeSessions, through the SDK and the folder reader", async () => {
     const configDirectory = join(place.root, "config");
     const elsewhere = join(place.root, "elsewhere");
-    const plainFolder = join(configDirectory, "projects", expand("{root}/work/my-app", place).replace(/[^a-zA-Z0-9]/g, "-"));
+    const plainFolder = join(
+      configDirectory,
+      "projects",
+      expand("{root}/work/my-app", place).replace(/[^a-zA-Z0-9]/g, "-"),
+    );
     mkdirSync(plainFolder, { recursive: true });
-    writeFileSync(join(plainFolder, `${id(60)}.jsonl`), user("folder reader row", { timestamp: "2026-01-02T03:04:05.678Z" }));
+    writeFileSync(
+      join(plainFolder, `${id(60)}.jsonl`),
+      user("folder reader row", { timestamp: "2026-01-02T03:04:05.678Z" }),
+    );
     for (const run of RUNS) {
       const cwd = expand(run.cwd, place);
       const sdk = { configDir: configDirectory, home: homedir(), projectDirName: run.folderName ?? null };
       const params = { cwd, configDirectory, limit: run.limit };
-      const fromSdk = await withSdkEnv(configDirectory, run.folderName, () => Effect.runPromise(listClaudeSessions(params)));
+      const fromSdk = await withSdkEnv(configDirectory, run.folderName, () =>
+        Effect.runPromise(listClaudeSessions(params)),
+      );
       expect(await bridge.request("claude:sessions.list", { ...params, sdk })).toEqual(fromSdk);
-      const fromFolder = await withSdkEnv(elsewhere, run.folderName, () => Effect.runPromise(listClaudeSessions(params)));
-      expect(await bridge.request("claude:sessions.list", { ...params, sdk: { ...sdk, configDir: elsewhere } })).toEqual(fromFolder);
+      const fromFolder = await withSdkEnv(elsewhere, run.folderName, () =>
+        Effect.runPromise(listClaudeSessions(params)),
+      );
+      expect(
+        await bridge.request("claude:sessions.list", { ...params, sdk: { ...sdk, configDir: elsewhere } }),
+      ).toEqual(fromFolder);
     }
   });
 
@@ -466,7 +545,12 @@ describe.skipIf(process.platform === "win32" || !existsSync(hostBinary))("claude
       { workspaceOnly: true, userSetup: false, plugins: true },
     ]) {
       const want = await Effect.runPromise(claudeCustomListing({ cwd: project, configDirectory: config, ...flags }));
-      const got = await bridge.request("claude:customListing", { cwd: project, configDirectory: config, locale, ...flags });
+      const got = await bridge.request("claude:customListing", {
+        cwd: project,
+        configDirectory: config,
+        locale,
+        ...flags,
+      });
       expect(got).toEqual(JSON.parse(JSON.stringify(want)));
     }
   });

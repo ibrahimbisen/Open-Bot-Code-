@@ -24,7 +24,7 @@ import { JSON_LIMIT } from "./request-helpers";
 const MAX_ROUNDS = 8;
 
 /** What the front needs from the Rust side (`teamHostApi(client)` has it). */
-export interface RustFrontHost {
+interface RustFrontHost {
   handle(
     request: RustHostRequest & { state?: string; session?: RustHostSession; remoteSessions?: RustRemoteSessionSeed[] },
   ): Promise<RustHostHandled>;

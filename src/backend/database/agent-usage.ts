@@ -81,7 +81,7 @@ export function setAgentUsageBackend(next: AgentUsageBackend | null): void {
 }
 
 /** The usage switch is on AND no TS transaction is open on this database (see area-route.ts). */
-export function usageGoToRust(core: Pick<DatabaseCore, "connection">): boolean {
+function usageGoToRust(core: Pick<DatabaseCore, "connection">): boolean {
   return usageBackend !== null && outsideTsTransaction(core);
 }
 

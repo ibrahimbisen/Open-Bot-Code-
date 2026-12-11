@@ -7,6 +7,7 @@ import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
 import { Effect } from "effect";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { resolveRustDatabaseHostBinary } from "../../main/rust-bridge/db";
 import {
   AGENT_DATABASE_METADATA_TABLE,
   AGENT_DATABASE_SCHEMA_VERSION,
@@ -14,7 +15,6 @@ import {
   type AgentDatabaseHostProcess,
 } from "./agent-database-protocol";
 import { AgentDatabaseSupervisor } from "./agent-database-supervisor";
-import { resolveRustDatabaseHostBinary } from "../../main/rust-bridge/db";
 import { AgentTables } from "./agent-tables";
 
 const HOST = resolve(import.meta.dirname, "agent-database-host.ts");

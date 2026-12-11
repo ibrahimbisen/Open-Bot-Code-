@@ -2849,7 +2849,7 @@ export class MessagingService {
 }
 
 /** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
-export function tooLarge(cause: unknown): boolean {
+function tooLarge(cause: unknown): boolean {
   if (!(cause instanceof Error)) return false;
   return (
     (isDynamicRecord(cause) && cause.code === "too_large") ||
@@ -2943,7 +2943,7 @@ function telegramNotReady(state: IngressState): MessagingOperationFailed {
 }
 
 /** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
-export function refusal(failure: MessagingAdapterError): string {
+function refusal(failure: MessagingAdapterError): string {
   const cause = failure.cause;
   if (cause instanceof WhatsAppRefusedError)
     return `WhatsApp refused the message: ${cause.code}. It was not delivered. Do not post it again: tell the user that WhatsApp did not deliver it.`;
@@ -2961,14 +2961,14 @@ export function refusal(failure: MessagingAdapterError): string {
 }
 
 /** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
-export function roleName(name: string): string {
+function roleName(name: string): string {
   if (name.length <= MESSAGING_LIMITS.roleName) return name;
   const cut = name.slice(0, MESSAGING_LIMITS.roleName);
   return /[\uD800-\uDBFF]$/u.test(cut) ? cut.slice(0, -1) : cut;
 }
 
 /** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
-export function isQuietAnswer(answer: string): boolean {
+function isQuietAnswer(answer: string): boolean {
   return answer.trim().replace(/^[`*_"']+|[`*_"'.]+$/g, "") === QUIET_ANSWER;
 }
 
@@ -2977,7 +2977,7 @@ function token(): string {
 }
 
 /** Exported for the Rust port's recorded fixtures (crates/messaging/tools/record-service.ts). */
-export function finalPost(
+function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
   awaitsTeammate: boolean,
   quiet: boolean,

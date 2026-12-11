@@ -1,3 +1,4 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: test doubles and parsed fixtures: the stubs hold only the members the test reads.
 // QA-RT: the V8 truth for `routineLocalTime` (src/backend/agent/delivery-content.ts), which the Rust port
 // crates/runtime/src/delivery/local_time.rs must match. RT-A2's fixture was recorded under bun (JavaScriptCore); the app
 // runs it in Electron (V8), so this file records the same function under Node 24 / V8.
@@ -43,7 +44,9 @@ const DST_ZONES = [
 ];
 
 function offsetAt(ms: number, zone: string): string {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" }).formatToParts(new Date(ms));
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "longOffset" }).formatToParts(
+    new Date(ms),
+  );
   return parts.find((part) => part.type === "timeZoneName")?.value ?? "";
 }
 
@@ -77,7 +80,8 @@ interface Case {
 
 function buildCases(): Case[] {
   const cases: Case[] = [];
-  const push = (scheduledFor: string, timeZone: string | null) => cases.push({ scheduledFor, timeZone, lines: routineLocalTime(scheduledFor, timeZone ?? undefined) });
+  const push = (scheduledFor: string, timeZone: string | null) =>
+    cases.push({ scheduledFor, timeZone, lines: routineLocalTime(scheduledFor, timeZone ?? undefined) });
   const ranges: Array<[number, number]> = [
     [Date.UTC(2024, 0, 1), Date.UTC(2031, 0, 1)],
     [Date.UTC(2037, 0, 1), Date.UTC(2040, 0, 1)],
@@ -216,7 +220,10 @@ describe("QA-RT routineLocalTime under V8", () => {
     const dateParses = buildDateParses();
     expect(cases.length).toBeGreaterThan(1000);
     if (process.env.QA_RECORD === "1" || !existsSync(FIXTURE)) {
-      writeFileSync(FIXTURE, `${JSON.stringify({ engine: `node ${process.versions.node} tz ${process.versions.tz}`, cases, dateParses })}\n`);
+      writeFileSync(
+        FIXTURE,
+        `${JSON.stringify({ engine: `node ${process.versions.node} tz ${process.versions.tz}`, cases, dateParses })}\n`,
+      );
       return;
     }
     const recorded = JSON.parse(readFileSync(FIXTURE, "utf8")) as { cases: Case[]; dateParses: unknown };

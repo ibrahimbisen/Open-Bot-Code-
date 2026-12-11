@@ -1,3 +1,4 @@
+// biome-ignore-all lint/suspicious/noExplicitAny: test doubles and recorder scripts take any argument list.
 // @vitest-environment node
 // biome-ignore-all lint/plugin: JSON payloads cross the bridge as generic records.
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: fixture data is plain JSON; the agent service double is partial.
@@ -91,7 +92,10 @@ function icsCases(): Json[] {
       calendarName: "x".repeat(200),
       now: "2026-12-31T23:59:59.000Z",
       descriptions: {},
-      calendar: { routines: [{ id: "only", name: "é".repeat(80) }], runs: [{ id: "z", routineId: "only", at: "2027-01-01T00:00:00.000Z", status: "scheduled" }] },
+      calendar: {
+        routines: [{ id: "only", name: "é".repeat(80) }],
+        runs: [{ id: "z", routineId: "only", at: "2027-01-01T00:00:00.000Z", status: "scheduled" }],
+      },
     },
     { calendarName: "", now: "2026-01-01T00:00:00.000Z", descriptions: {}, calendar: { routines: [], runs: [] } },
   ];
@@ -189,7 +193,8 @@ function agentServiceDouble(): AgentService {
     channels: {
       store: {
         ids: () => [...channels.keys()],
-        archivedIds: () => new Set([...channels.values()].filter((channel) => channel.archived).map((channel) => channel.id)),
+        archivedIds: () =>
+          new Set([...channels.values()].filter((channel) => channel.archived).map((channel) => channel.id)),
         get: (channelId: string) => {
           const channel = channels.get(channelId);
           if (!channel) throw new Error("Channel not found.");
@@ -223,9 +228,15 @@ async function documents(): Promise<Json[]> {
 
 const REQUESTS: { name: string; raw: string }[] = [
   { name: "get", raw: "GET /routines/{token}.ics HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n" },
-  { name: "localhost", raw: "GET /routines/{token}.ics HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n" },
+  {
+    name: "localhost",
+    raw: "GET /routines/{token}.ics HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n",
+  },
   { name: "other host", raw: "GET /routines/{token}.ics HTTP/1.1\r\nHost: 127.0.0.1:1\r\nConnection: close\r\n\r\n" },
-  { name: "upper host", raw: "GET /routines/{token}.ics HTTP/1.1\r\nHost: LOCALHOST:{port}\r\nConnection: close\r\n\r\n" },
+  {
+    name: "upper host",
+    raw: "GET /routines/{token}.ics HTTP/1.1\r\nHost: LOCALHOST:{port}\r\nConnection: close\r\n\r\n",
+  },
   { name: "no host", raw: "GET /routines/{token}.ics HTTP/1.0\r\n\r\n" },
   {
     name: "origin",
@@ -244,8 +255,14 @@ const REQUESTS: { name: string; raw: string }[] = [
     raw: "PUT /routines/{token}.ics HTTP/1.1\r\nHost: 127.0.0.1:2\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
   },
   { name: "head", raw: "HEAD /routines/{token}.ics HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n" },
-  { name: "wrong token", raw: "GET /routines/wrong.ics HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n" },
-  { name: "longer token", raw: "GET /routines/{token}x.ics HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n" },
+  {
+    name: "wrong token",
+    raw: "GET /routines/wrong.ics HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n",
+  },
+  {
+    name: "longer token",
+    raw: "GET /routines/{token}x.ics HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n",
+  },
   { name: "slash", raw: "GET /routines/{token}.ics/ HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n" },
   { name: "root", raw: "GET / HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n" },
   {
@@ -256,7 +273,10 @@ const REQUESTS: { name: string; raw: string }[] = [
     name: "absolute form",
     raw: "GET http://127.0.0.1:{port}/routines/{token}.ics HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n",
   },
-  { name: "agent", raw: "GET /routines/{token}.ics?agent=a1 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n" },
+  {
+    name: "agent",
+    raw: "GET /routines/{token}.ics?agent=a1 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n",
+  },
   {
     name: "agent encoded",
     raw: "GET /routines/{token}.ics?agent=a%31&x=1 HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n",
@@ -269,7 +289,10 @@ const REQUESTS: { name: string; raw: string }[] = [
     name: "agent twice",
     raw: "GET /routines/{token}.ics?agent=a1&agent=boom HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n",
   },
-  { name: "agent empty", raw: "GET /routines/{token}.ics?agent= HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n" },
+  {
+    name: "agent empty",
+    raw: "GET /routines/{token}.ics?agent= HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n",
+  },
   {
     name: "agent missing",
     raw: "GET /routines/{token}.ics?agent=missing HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n",
@@ -432,7 +455,10 @@ class Recorder {
   }
 
   rooted(text: string): string {
-    return text.split(this.root).join("<root>").replace(/\.[0-9a-f-]{36}\.tmp/gu, ".<uuid>.tmp");
+    return text
+      .split(this.root)
+      .join("<root>")
+      .replace(/\.[0-9a-f-]{36}\.tmp/gu, ".<uuid>.tmp");
   }
 
   async call(channel: string): Promise<Json> {
@@ -458,7 +484,11 @@ class Recorder {
 
   async start(): Promise<void> {
     await Effect.runPromise(this.server.start());
-    this.steps.push({ kind: "start", status: this.status(await Effect.runPromise(this.server.status())), file: this.file() });
+    this.steps.push({
+      kind: "start",
+      status: this.status(await Effect.runPromise(this.server.status())),
+      file: this.file(),
+    });
   }
 
   async stop(): Promise<void> {
@@ -490,7 +520,10 @@ class Recorder {
     for (const request of REQUESTS) {
       if (names && !names.includes(request.name)) continue;
       this.asked.length = 0;
-      const response = await exchange(port, request.raw.replaceAll("{port}", String(port)).replaceAll("{token}", token));
+      const response = await exchange(
+        port,
+        request.raw.replaceAll("{port}", String(port)).replaceAll("{token}", token),
+      );
       exchanges.push({ name: request.name, response, asked: [...this.asked] });
     }
     this.steps.push({
@@ -542,7 +575,10 @@ async function recordServer(): Promise<{ requests: Json[]; steps: Json[]; ports:
     await recorder.start();
     recorder.store({ version: 1, token: "", port: free }, "empty token");
     await recorder.start();
-    recorder.store({ version: 1, token: cipher.encrypt(FIXED_TOKEN).toString("base64"), port: 70_000 }, "port too high");
+    recorder.store(
+      { version: 1, token: cipher.encrypt(FIXED_TOKEN).toString("base64"), port: 70_000 },
+      "port too high",
+    );
     await recorder.start();
     recorder.store(
       `\n  {"port": ${free}, "token": "${cipher.encrypt(FIXED_TOKEN).toString("base64url")}", "version": 1.0, "extra": [1]}  \n`,

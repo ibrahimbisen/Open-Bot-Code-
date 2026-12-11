@@ -25,7 +25,7 @@ export interface DownloadReporter {
 }
 
 /** The download limits of the browser (TS `MAX_ACTIVE_DOWNLOADS`, `MAX_DOWNLOAD_BYTES` and their texts). */
-export interface DownloadLimits {
+interface DownloadLimits {
   maxActive: number;
   maxBytes: number;
   /** The note when a file is larger than `maxBytes`. */

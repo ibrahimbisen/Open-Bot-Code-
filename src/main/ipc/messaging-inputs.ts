@@ -23,11 +23,11 @@ import type {
 } from "@codebot/contracts/ipc";
 import {
   CONNECTOR_MESSAGING_PLATFORMS,
-  MESSAGING_DIRECT_LIMITS,
   isAgentModel,
   isAgentProvider,
   isReasoningEffort,
   isWhatsAppSender,
+  MESSAGING_DIRECT_LIMITS,
   parseDiscordAllowedRoles,
   parseWhatsAppPhoneNumber,
   parseWhatsAppRequestCode,

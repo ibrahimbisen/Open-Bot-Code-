@@ -3,7 +3,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 
-export class RustBridgeError extends Error {
+class RustBridgeError extends Error {
   override name = "RustBridgeError";
 }
 /** The sidecar is not running (not started, restarting, stopped, or failed). */

@@ -22,16 +22,6 @@ import { createEffect, createSignal, createStore, createUniqueId, For, Match, Sh
 import { useText } from "../../text";
 import { DiscordTile, SlackTile } from "./brand-marks";
 import {
-  createDirectConnect,
-  DirectConnectActions,
-  type DirectConnectControl,
-  DirectConnectFields,
-  directConnectDescription,
-  directConnectTitle,
-  directNeedsToken,
-  directRowNote,
-} from "./DirectConnectForm";
-import {
   type ChannelAgent,
   type ChannelAvatar,
   ChannelConnectChecklist,
@@ -47,6 +37,16 @@ import {
   channelRowKind,
   pausedChannelState,
 } from "./ChannelParts";
+import {
+  createDirectConnect,
+  DirectConnectActions,
+  type DirectConnectControl,
+  DirectConnectFields,
+  directConnectDescription,
+  directConnectTitle,
+  directNeedsToken,
+  directRowNote,
+} from "./DirectConnectForm";
 import {
   type IntegrationPageSlots,
   LogoTile,

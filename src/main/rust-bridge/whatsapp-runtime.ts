@@ -44,7 +44,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /** The error a TypeScript session gives for the same failure (`not_connected` as `Error("not_connected")`). */
-export function whatsAppSessionCause(error: unknown): unknown {
+function whatsAppSessionCause(error: unknown): unknown {
   if (!(error instanceof RustBridgeRpcError) || error.code !== WHATSAPP_FAILED) return error;
   const code = record(error.data).code;
   return code === "not_connected" ? new Error("not_connected") : new Error(error.message);

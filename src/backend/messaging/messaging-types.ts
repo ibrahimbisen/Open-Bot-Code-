@@ -347,7 +347,7 @@ export interface RelayGitHubDelivery {
 
 export type LinkedRoutePlatform = "slack" | "telegram";
 
-export interface MessagingRelayRoute {
+interface MessagingRelayRoute {
   ticket: string;
   /** The ids the route links; null: every id. */
   ids: readonly string[] | null;

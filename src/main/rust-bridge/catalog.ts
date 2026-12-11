@@ -179,7 +179,7 @@ export async function rustCatalogReady(timeoutMs = 10_000, env: NodeJS.ProcessEn
 }
 
 export const toBase64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString("base64");
-export const fromBase64 = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, "base64"));
+const fromBase64 = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, "base64"));
 
 export interface RustSkillArchive {
   files: Array<[string, string]>;

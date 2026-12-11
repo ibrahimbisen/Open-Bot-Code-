@@ -1,3 +1,4 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: test doubles and parsed fixtures: the stubs hold only the members the test reads.
 // A stand-in for Electron's `app` and `safeStorage` with the keys of `codebot_os::safe_storage::test_keys`, so that
 // the TypeScript secret cipher and the Rust one (services-probe with CODEBOT_SAFE_STORAGE_TEST_PASSWORD) use the same
 // keys. macOS is Electron's own algorithm (services-secrets.test.ts checks it against the bytes that real Electron
@@ -7,7 +8,7 @@ import { createCipheriv, createDecipheriv, pbkdf2Sync, randomBytes } from "node:
 import type { SecretStorageElectron } from "../../secret-storage-cipher";
 
 /** Electron's error texts (`crates/os/src/safe_storage.rs`, `texts`). */
-export const SAFE_STORAGE_TEXTS = {
+const SAFE_STORAGE_TEXTS = {
   notReady: "safeStorage cannot be used before app is ready",
   encryptUnavailable:
     "Error while encrypting the text provided to safeStorage.encryptString. Encryption is not available.",

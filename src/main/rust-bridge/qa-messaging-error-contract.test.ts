@@ -1,3 +1,5 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: test doubles and parsed fixtures: the stubs hold only the members the test reads.
+// biome-ignore-all lint/plugin: test doubles carry generic JSON payloads.
 // QA-MSG: the TypeScript half of the adapter error contract (see qa-messaging-error-contract.json). The Rust half,
 // crates/messaging/tests/qa_error_contract.rs, checks that codebot_messaging::host sends exactly this data.
 import { readFileSync } from "node:fs";
@@ -41,8 +43,8 @@ const CLASSES: Record<string, unknown> = {
 };
 
 function check(actual: unknown, expected: Expected) {
-  const constructor = CLASSES[expected.class] as new (...args: never[]) => unknown;
-  expect(actual).toBeInstanceOf(constructor);
+  const expectedClass = CLASSES[expected.class] as new (...args: never[]) => unknown;
+  expect(actual).toBeInstanceOf(expectedClass);
   if (expected.class === "Error") expect((actual as Error).constructor).toBe(Error);
   const fields = actual as Record<string, unknown>;
   for (const [key, value] of Object.entries(expected.fields)) {
@@ -69,7 +71,9 @@ describe("QA-MSG adapter error contract (Rust host -> adapterCause)", () => {
     const invalid = adapterCause(new RustBridgeRpcError(DIRECT_FAILED, "refused", { code: "invalid_token" }));
     expect(invalid).toBeInstanceOf(MessagingConnectionError);
     expect((invalid as MessagingConnectionError).state).toBe("invalid_token");
-    const other = adapterCause(new RustBridgeRpcError(DIRECT_FAILED, "Slack could not be reached.", { code: "unreachable" }));
+    const other = adapterCause(
+      new RustBridgeRpcError(DIRECT_FAILED, "Slack could not be reached.", { code: "unreachable" }),
+    );
     expect(other).toBeInstanceOf(Error);
     expect((other as Error).message).toBe("Slack could not be reached.");
     const plain = new Error("not from the bridge");

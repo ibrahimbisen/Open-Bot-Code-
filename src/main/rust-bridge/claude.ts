@@ -1,3 +1,4 @@
+// biome-ignore-all lint/plugin: generic JSON carrier of the Rust bridge; callers decode the payload.
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: JSON from the Rust host and SDK option objects have no static type; shapes are checked by the tests.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -29,6 +30,7 @@ export function resolveClaudeProbeBinary(env: NodeJS.ProcessEnv = process.env): 
 }
 
 /** Runs one probe scenario (see crates/claude/src/scenarios.rs) and writes the wire trace to outDir. */
+/** @public Not called yet: the Rust bridge keeps it for the probe and wiring work. */
 export function runClaudeProbe(
   scenario: string,
   outDir: string,
@@ -107,7 +109,7 @@ interface McpTransportLike {
 }
 
 /** Connects an MCP SDK `McpServer` instance (what `createSdkMcpServer` makes) to the control channel. */
-export class InProcessMcpPeer {
+class InProcessMcpPeer {
   readonly transport: McpTransportLike;
   private readonly waiting = new Map<string | number, (reply: unknown) => void>();
 
@@ -280,7 +282,10 @@ export function claudeHostListings(createQuery: object): ClaudeHostListings | un
   return hostListings.get(createQuery);
 }
 
-export function withClaudeHostListings<Factory extends object>(createQuery: Factory, bridge: ClaudeHostBridge): Factory {
+export function withClaudeHostListings<Factory extends object>(
+  createQuery: Factory,
+  bridge: ClaudeHostBridge,
+): Factory {
   hostListings.set(createQuery, {
     async customListing(input) {
       await bridge.start?.();
@@ -368,7 +373,7 @@ function withStderrTail(error: Error, stderr: string): Error {
   return text ? new Error(`${error.message}. stderr: ${text}`, { cause: error }) : error;
 }
 
-export function claudeProcessExitError(code: number | null, signal: string | null, stderr: string): Error | undefined {
+function claudeProcessExitError(code: number | null, signal: string | null, stderr: string): Error | undefined {
   if (code !== 0 && code !== null) {
     const exitCode = Number.isInteger(code) ? code : undefined;
     const error = withFields(new Error(`Claude Code process exited with code ${code}`), {
@@ -410,7 +415,7 @@ function rpcErrorData(error: unknown): { spawnError?: SpawnErrorData; exit?: Ear
     : undefined;
 }
 
-export function claudeStartError(error: unknown): unknown {
+function claudeStartError(error: unknown): unknown {
   const data = rpcErrorData(error);
   const spawn = data?.spawnError;
   if (spawn && typeof spawn.code === "string" && typeof spawn.executable === "string" && error instanceof Error)
@@ -420,7 +425,7 @@ export function claudeStartError(error: unknown): unknown {
   return error;
 }
 
-export function claudeSpawnError(data: SpawnErrorData, message: string): Error {
+function claudeSpawnError(data: SpawnErrorData, message: string): Error {
   const code = /^[A-Z][A-Z0-9_]{0,63}$/.test(data.code) ? data.code : undefined;
   const suffix = code === undefined ? "" : ` (${code})`;
   if (SPAWN_PATH_ERRORS.has(data.code)) {

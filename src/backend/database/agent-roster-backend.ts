@@ -24,7 +24,7 @@ export function setAgentRosterBackendFactory(next: (() => AgentRosterBackend) | 
 }
 
 /** The roster switch is on AND no TS transaction is open on this database (see area-route.ts). */
-export function rosterGoToRust(core: Pick<DatabaseCore, "connection">, enabled: boolean = factory !== null): boolean {
+function rosterGoToRust(core: Pick<DatabaseCore, "connection">, enabled: boolean = factory !== null): boolean {
   return enabled && outsideTsTransaction(core);
 }
 

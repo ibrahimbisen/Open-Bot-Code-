@@ -53,7 +53,7 @@ export interface RustExplorerDependencies {
 }
 
 /** Params the Rust side expects: the renderer shape `{ serverId, payload }` plus `folders` and `searchPath`. */
-export function explorerParams(
+function explorerParams(
   payload: unknown,
   scope: ExplorerScope,
   deps: RustExplorerDependencies,
@@ -212,17 +212,19 @@ export function withRustExplorer(
 }
 
 /** Refreshes `.claude/docs/file-map.md` in Rust (`refreshFileMap`). Resolves with whether the file exists. */
+/** @public Not called yet: the Rust bridge keeps it for the probe and wiring work. */
 export async function refreshFileMapInRust(client: WorkspaceRpc, root: string): Promise<boolean> {
   const result = await client.request<{ exists: boolean }>("workspace:file-map.refresh", { root });
   return result.exists;
 }
 
 /** The text of the file map, without writing it. */
+/** @public Not called yet: the Rust bridge keeps it for the probe and wiring work. */
 export async function buildFileMapInRust(client: WorkspaceRpc, root: string): Promise<string> {
   return (await client.request<{ text: string }>("workspace:file-map.build", { root })).text;
 }
 
-export interface LocalServerReady {
+interface LocalServerReady {
   serverId: string;
   serverName: string;
   apiUrl: string;
@@ -231,7 +233,7 @@ export interface LocalServerReady {
   ownerMemberId: string;
 }
 
-export interface LocalServerStatus {
+interface LocalServerStatus {
   running: boolean;
   pid?: number;
   ready?: LocalServerReady;
@@ -241,6 +243,7 @@ export interface LocalServerStatus {
 }
 
 /** Local server child processes (start, stop, control commands, port helpers). */
+/** @public Not called yet: the Rust bridge keeps it for the probe and wiring work. */
 export function createRustLocalServers(client: WorkspaceRpc) {
   return {
     start: (input: {

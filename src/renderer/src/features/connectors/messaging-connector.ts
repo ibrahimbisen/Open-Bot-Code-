@@ -51,7 +51,7 @@ export interface MessagingApi {
   direct?: MessagingDirectApi | undefined;
 }
 
-export interface MessagingDirectApi {
+interface MessagingDirectApi {
   mode: () => Promise<MessagingDirectMode>;
   probe: (input: MessagingDirectInput) => Promise<MessagingDirectProbeResult>;
   connect: (input: MessagingDirectInput) => Promise<MessagingDirectConnectResult>;

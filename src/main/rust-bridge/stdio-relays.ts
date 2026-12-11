@@ -1,9 +1,8 @@
 import { resolve } from "node:path";
 import { sourceText } from "@codebot/i18n/source";
 import { Deferred, Effect, Exit } from "effect";
-import type { McpToolArguments } from "../../backend/mcp-probe";
 import type { AcpMcpServer } from "../../backend/mcp-provider-shapes";
-import { type RelayedMcpToolOutcome, type StdioMcpRelay, startStdioMcpRelay } from "../../backend/mcp-stdio-relay";
+import { type StdioMcpRelay, startStdioMcpRelay } from "../../backend/mcp-stdio-relay";
 import type { ProviderClientOperationError } from "../../backend/provider-client-effects";
 
 /**
@@ -124,5 +123,3 @@ export class StdioRelayPool {
     });
   }
 }
-
-export type { McpToolArguments, RelayedMcpToolOutcome };

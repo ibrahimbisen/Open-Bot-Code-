@@ -127,7 +127,7 @@ export type WorkflowsRpc = {
 };
 
 /** A step row the plan adds (`runs.addStep` input of `workflows.ts` `advance`). */
-export interface RustPlanStepInput {
+interface RustPlanStepInput {
   workflowId: string;
   runId: string;
   nodeId: string;
@@ -141,7 +141,7 @@ export interface RustPlanStepInput {
 }
 
 /** How a step ended (`runs.settleStep` end). */
-export interface RustPlanStepEnd {
+interface RustPlanStepEnd {
   status: "done" | "failed" | "stopped";
   output?: string | null;
   branch?: WorkflowBranch | null;
@@ -195,7 +195,7 @@ export function sharedWorkflowsRpc(env: NodeJS.ProcessEnv = process.env): Workfl
   return rustWorkflowsEnabled(env) ? (sharedRpc?.() ?? null) : null;
 }
 
-export interface RustInstant {
+interface RustInstant {
   ms: number;
   iso: string;
 }

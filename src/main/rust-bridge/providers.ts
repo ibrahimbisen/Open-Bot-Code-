@@ -1,3 +1,5 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: JSON from the Rust host and the platform has no static type; the endpoint decoders check the shape.
+// biome-ignore-all lint/plugin: generic JSON carrier of the Rust bridge; callers decode the payload.
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
@@ -66,7 +68,7 @@ export function rustProvidersEnabled(env: NodeJS.ProcessEnv = process.env): bool
   return value === "1" || value === "true" || value === "on";
 }
 
-export function resolveProviderProbeBinary(env: NodeJS.ProcessEnv = process.env): string {
+function resolveProviderProbeBinary(env: NodeJS.ProcessEnv = process.env): string {
   if (env.CODEBOT_PROVIDER_PROBE_BIN) return env.CODEBOT_PROVIDER_PROBE_BIN;
   const name = process.platform === "win32" ? "provider-probe.exe" : "provider-probe";
   const candidates = [
@@ -81,7 +83,7 @@ export function resolveProviderProbeBinary(env: NodeJS.ProcessEnv = process.env)
   return candidates.find((candidate) => existsSync(candidate)) ?? candidates[0] ?? name;
 }
 
-export interface ProbeTraceLine {
+interface ProbeTraceLine {
   event?: string;
   method?: string;
   step?: string;
@@ -93,6 +95,7 @@ export interface ProbeTraceLine {
  * line. Used to compare against traces from the TypeScript client. This is a probe, not the
  * production path: the long-running IPC to the Rust client comes with the bridge from WP1.
  */
+/** @public Not called yet: the Rust bridge keeps it for the probe and wiring work. */
 export function runProviderProbe(
   kind: "codex" | "acp",
   executable: string,
@@ -754,7 +757,7 @@ function facadeFlavorKey(flavor: AcpProviderOptions["flavor"]): string {
 }
 
 /** What starts the agent process: the final command (launcher rewrite and confinement applied) and its environment. */
-export interface RustAcpLaunch {
+interface RustAcpLaunch {
   executable: string;
   args: readonly string[];
   env: Record<string, string>;
@@ -764,7 +767,7 @@ export interface RustAcpLaunch {
 }
 
 /** The built-in Kimi provider: Rust reads its usage (`readKimiUsage`) and checks its saved sign-in (`kimiSavedSignInCheck`). */
-export interface RustKimiAccount {
+interface RustKimiAccount {
   python: boolean;
   signInCheck: boolean;
   /** `context.agentEnvironment()`, read again for each request like the TS readers do. */
@@ -780,7 +783,7 @@ export interface RustFacadeExtras {
 
 /** The built-in OpenCode provider's account readers in the host (`OpenCodeAccount`): the app's agent environment and
  * saved key of now (`context.agentEnvironment()`, `context.apiKey("opencode")`). */
-export interface RustOpenCodeAccount {
+interface RustOpenCodeAccount {
   agentEnvironment: () => Readonly<Record<string, string>> | undefined;
   apiKey: () => string | null;
 }
@@ -1370,13 +1373,13 @@ export class RustAcpFacadeClient extends EventEmitter<RustClientEvents> implemen
   }
 
   #withPreparedImages(params: Record<string, unknown>): Record<string, unknown> {
-    const fit = this.#options.fitImage;
-    if (!fit || !Array.isArray(params.input)) return params;
+    const fitToLimit = this.#options.fitImage;
+    if (!fitToLimit || !Array.isArray(params.input)) return params;
     const input = params.input.map((item: unknown) => {
       if (!isRecord(item) || item.type !== "localImage" || typeof item.path !== "string") return item;
       try {
         if (statSync(item.path).size <= IMAGE_FIT_BYTES) return item;
-        const fitted = fit(readFileSync(item.path));
+        const fitted = fitToLimit(readFileSync(item.path));
         const match =
           fitted && typeof fitted === "object" ? /^data:([^;,]+);base64,(.*)$/su.exec(fitted.dataUrl) : null;
         return match?.[1] && match[2]

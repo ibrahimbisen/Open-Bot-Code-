@@ -1,3 +1,4 @@
+// biome-ignore-all lint/plugin: test doubles carry generic JSON payloads.
 // biome-ignore-all lint/nursery/noUnsafeTypeAssertion: JSON from the Rust host and SDK option objects have no static type; shapes are checked by the tests.
 // The Rust-backed query (createRustClaudeQueryFactory) against the real claude-host, with a fake CLI that replays
 // recorded traces of the real CLI (crates/claude/golden/traces). Skips when the binaries are not built:
@@ -7,7 +8,7 @@ import { tmpdir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createSdkMcpServer, query as sdkQuery, tool } from "@anthropic-ai/claude-agent-sdk";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { containerPlan } from "../../backend/lock/container";
 import {
@@ -308,11 +309,13 @@ lines.on("close", () => {
   it("closes like the SDK: stdin ends and the CLI may exit by itself", async () => {
     const marker = join(scratch, "marker");
     rmSync(marker, { force: true });
-    const query = createRustClaudeQueryFactory(bridge)({ prompt: oneTurn("x"), options: fakeOptions(fakeCli, "close") });
+    const query = createRustClaudeQueryFactory(bridge)({
+      prompt: oneTurn("x"),
+      options: fakeOptions(fakeCli, "close"),
+    });
     await query.initializationResult();
     query.close();
-    const deadline = Date.now() + 3_000;
-    while (!existsSync(marker) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(existsSync(marker)).toBe(true), { timeout: 3_000 });
     expect(readFileSync(marker, "utf8")).toBe("input ended\n");
   });
 
@@ -369,7 +372,10 @@ child.on("exit", (code, signal) => (signal ? process.kill(process.pid, signal) :
     const messages = await until(query, isResult);
     expect(messages.at(-1)?.subtype).toBe("success");
     query.close();
-    const calls = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Dict);
+    const calls = readFileSync(log, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as Dict);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ toolArgs: ["--context", "test"], workdir: cwd, name: plan.name, command: probe });
     expect(calls[0]?.env).toEqual(expect.arrayContaining(["PATH", "CLAUDE_PROBE_FAKE", "CLAUDE_PROBE_SEGMENT"]));

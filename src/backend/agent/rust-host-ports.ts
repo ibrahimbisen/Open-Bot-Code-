@@ -26,7 +26,7 @@ export class ClientIds {
   }
 }
 
-export function isAgentClient(value: unknown): value is AgentClient {
+function isAgentClient(value: unknown): value is AgentClient {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -36,7 +36,7 @@ export function isAgentClient(value: unknown): value is AgentClient {
   );
 }
 
-export interface SnapshotRef {
+interface SnapshotRef {
   agentId: string;
   threadId: string | null;
 }
@@ -347,7 +347,7 @@ export class HostPortServer {
   }
 }
 
-export function withDefaults(port: (...a: unknown[]) => unknown, args: unknown[]): unknown[] {
+function withDefaults(port: (...a: unknown[]) => unknown, args: unknown[]): unknown[] {
   const declared = port.length;
   if (declared === 0) return args;
   return args.map((arg, index) => (index >= declared && arg === null ? undefined : arg));

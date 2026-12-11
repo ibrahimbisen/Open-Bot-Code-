@@ -43,7 +43,12 @@ export class OnePasswordConnectorStore {
   load(): Effect.Effect<Error | null> {
     return Effect.gen({ self: this }, function* () {
       this.#record = null;
-      const loaded = yield* loadConnectorInRust<OnePasswordConnectorRecord>(this.#rust, this.#cipher, "onepassword", this.#path);
+      const loaded = yield* loadConnectorInRust<OnePasswordConnectorRecord>(
+        this.#rust,
+        this.#cipher,
+        "onepassword",
+        this.#path,
+      );
       if (loaded) {
         this.#record = loaded.record;
         return loaded.error;

@@ -25,7 +25,7 @@ export function buildContentSecurityPolicy(
   ].join("; ");
 }
 
-export const VELM_PAGE_PREFIX = "/velm/";
+const VELM_PAGE_PREFIX = "/velm/";
 
 export function buildVelmContentSecurityPolicy(): string {
   return [

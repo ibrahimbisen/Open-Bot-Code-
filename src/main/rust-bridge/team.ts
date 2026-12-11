@@ -20,7 +20,7 @@ export interface RustProtocolRange {
   maximum: number;
 }
 
-export interface RustProtocolSupport {
+interface RustProtocolSupport {
   appVersion: string;
   protocol: RustProtocolRange;
   capabilities: string[];
@@ -153,7 +153,7 @@ export interface RustHostConfig {
 
 export type RustTeamRole = "owner" | "admin" | "member";
 
-export interface RustTeamMember {
+interface RustTeamMember {
   id: string;
   username: string;
   email: string | null;
@@ -165,7 +165,7 @@ export interface RustTeamMember {
   disabled: boolean;
 }
 
-export interface RustTeamIdentity {
+interface RustTeamIdentity {
   serverId: string;
   serverName: string;
   fingerprint: string;
@@ -175,7 +175,7 @@ export interface RustTeamIdentity {
   appearance: { shape: string; color: string | null } | null;
 }
 
-export interface RustAuthenticatedMember {
+interface RustAuthenticatedMember {
   member: RustTeamMember;
   sessionToken: string;
   sessionExpiresAt: string;

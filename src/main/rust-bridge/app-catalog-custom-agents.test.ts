@@ -1,3 +1,5 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: test doubles and parsed fixtures: the stubs hold only the members the test reads.
+// biome-ignore-all lint/plugin: test doubles carry generic JSON payloads.
 // @vitest-environment node
 // Recorded fixtures of the custom agent app channels for the Rust port (crates/app-catalog, `custom_agents`).
 //
@@ -222,7 +224,9 @@ async function record(script: (run: Run) => Promise<void>): Promise<Fixture> {
     },
   };
   const { customAgents: group } = customAgentIpcHandlers({ changes, remoteServers });
-  const channels = new Map(Object.entries(IPC_ENDPOINTS.customAgents).map(([key, endpoint]) => [key, endpoint.channel]));
+  const channels = new Map(
+    Object.entries(IPC_ENDPOINTS.customAgents).map(([key, endpoint]) => [key, endpoint.channel]),
+  );
   for (const [key, bind] of Object.entries(group)) bind(channels.get(key) ?? key);
   const steps: Step[] = [];
   const run: Run = async (method, params) => {
@@ -254,7 +258,8 @@ async function record(script: (run: Run) => Promise<void>): Promise<Fixture> {
   return { format: 1, agents: AGENTS, launchPath: LAUNCH_PATH, steps, service, remote, file };
 }
 
-const local = (payload?: Json): Json => (payload === undefined ? { serverId: "local" } : { serverId: "local", payload });
+const local = (payload?: Json): Json =>
+  payload === undefined ? { serverId: "local" } : { serverId: "local", payload };
 
 async function scenario(run: Run): Promise<void> {
   // Scope and input errors.
@@ -272,10 +277,24 @@ async function scenario(run: Run): Promise<void> {
   await run("custom-agents:save", local({ id: "my-agent", name: "Mine", command: "x", args: "a" }));
   await run(
     "custom-agents:save",
-    local({ id: "my-agent", name: "Mine", command: "x", env: [{ name: "A", value: "1" }, { name: "A", value: "2" }] }),
+    local({
+      id: "my-agent",
+      name: "Mine",
+      command: "x",
+      env: [
+        { name: "A", value: "1" },
+        { name: "A", value: "2" },
+      ],
+    }),
   );
-  await run("custom-agents:save", local({ id: "my-agent", name: "Mine", command: "x", env: [{ name: "1A", value: "1" }] }));
-  await run("custom-agents:save", local({ id: "my-agent", name: "Mine", command: "x", env: [{ name: "A", value: 1 }] }));
+  await run(
+    "custom-agents:save",
+    local({ id: "my-agent", name: "Mine", command: "x", env: [{ name: "1A", value: "1" }] }),
+  );
+  await run(
+    "custom-agents:save",
+    local({ id: "my-agent", name: "Mine", command: "x", env: [{ name: "A", value: 1 }] }),
+  );
   await run("custom-agents:save", local({ id: "my-agent", name: "Mine", command: "x", usagePrompt: "a\nb" }));
   await run("custom-agents:save", local({ id: "my-agent", name: "Mine", command: "x", usagePrompt: 3 }));
   // `kimi` is a built-in provider: not a new id, and not saved.
@@ -310,7 +329,10 @@ async function scenario(run: Run): Promise<void> {
       env: [{ name: "AGENT_TOKEN", value: null }],
     }),
   );
-  await run("custom-agents:save", local({ id: "env-agent", name: "Env", command: "agent-ok", env: [{ name: "NEW", value: null }] }));
+  await run(
+    "custom-agents:save",
+    local({ id: "env-agent", name: "Env", command: "agent-ok", env: [{ name: "NEW", value: null }] }),
+  );
   await run("custom-agents:list", local());
 
   // Checks.

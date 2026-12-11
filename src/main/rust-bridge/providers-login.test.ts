@@ -1,3 +1,4 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: test doubles and parsed fixtures: the stubs hold only the members the test reads.
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -90,8 +91,12 @@ describe.skipIf(process.platform === "win32" || !existsSync(binary))("Codex sign
     rmSync(folder, { recursive: true, force: true });
   });
 
-  async function signIn(kind: Kind, scenario: (flow: CodexLoginFlow, opened: string[]) => Promise<unknown>): Promise<Outcome> {
-    const log = join(folder, `wire-${kind}-${(run += 1)}.jsonl`);
+  async function signIn(
+    kind: Kind,
+    scenario: (flow: CodexLoginFlow, opened: string[]) => Promise<unknown>,
+  ): Promise<Outcome> {
+    run += 1;
+    const log = join(folder, `wire-${kind}-${run}.jsonl`);
     writeFileSync(log, "");
     const activated: unknown[] = [];
     const failures: string[] = [];
@@ -106,7 +111,11 @@ describe.skipIf(process.platform === "win32" || !existsSync(binary))("Codex sign
         const env = { FAKE_LOGIN_LOG: log, PATH: process.env.PATH ?? "" };
         const client: AgentClient =
           kind === "rust"
-            ? (new RustCodexClient(host, { executable: cli.executable, env, requestTimeoutMs: 5_000 }) as unknown as AgentClient)
+            ? (new RustCodexClient(host, {
+                executable: cli.executable,
+                env,
+                requestTimeoutMs: 5_000,
+              }) as unknown as AgentClient)
             : new CodexAppServerClient(cli.executable, 5_000, env);
         client.on("notification", (notification) => {
           if (notification.method !== "account/login/completed" || !flow) return;
@@ -160,7 +169,12 @@ describe.skipIf(process.platform === "win32" || !existsSync(binary))("Codex sign
       const started = await Effect.runPromise(flow.startDevice());
       const pending = flow.pending;
       await Effect.runPromise(flow.cancel(null));
-      return { ...started, expiresAt: typeof (started as { expiresAt?: unknown }).expiresAt, pending, after: flow.pending };
+      return {
+        ...started,
+        expiresAt: typeof (started as { expiresAt?: unknown }).expiresAt,
+        pending,
+        after: flow.pending,
+      };
     });
     expect(outcome.result).toEqual({
       kind: "code",

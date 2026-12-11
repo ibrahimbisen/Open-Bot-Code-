@@ -19,7 +19,7 @@ export function rustMessagingEnabled(env: NodeJS.ProcessEnv = process.env): bool
  */
 export type MessagingRpc = Pick<RustBridgeClient, "request">;
 
-export interface MessagingInboundFile {
+interface MessagingInboundFile {
   id: string;
   name: string;
   mimeType: string;

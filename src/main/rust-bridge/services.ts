@@ -56,7 +56,7 @@ export class RustServicesNotRun extends Error {
  * Rust text for a failure of the service (the same English text the TypeScript code throws), else the bridge error
  * (time-out, crash).
  */
-export function servicesFailure(error: unknown): unknown {
+function servicesFailure(error: unknown): unknown {
   if (error instanceof RustBridgeUnavailableError || error instanceof RustBridgeBusyError)
     return new RustServicesNotRun(error.message, true);
   if (error instanceof RustBridgeRpcError)
@@ -114,7 +114,7 @@ export async function rustServicesClient(env: NodeJS.ProcessEnv = process.env): 
   return getRustBridge();
 }
 
-export type ServicesScenario = { results: unknown[]; tree: Record<string, string> };
+type ServicesScenario = { results: unknown[]; tree: Record<string, string> };
 
 /** Typed wrappers for the methods the app is most likely to switch first (all pure, no files). */
 export function servicesApi(client: ServicesRpc) {
@@ -164,7 +164,7 @@ export function skillFolderProvider(provider: AgentProviderId): SkillFolderProvi
 }
 
 /** The skill detail fields an install writes into the lock. */
-export type SkillInstallDetail = Pick<
+type SkillInstallDetail = Pick<
   MarketplaceSkillDetail,
   "id" | "versionId" | "slug" | "name" | "version" | "bundleSha256" | "description"
 >;
@@ -187,7 +187,7 @@ export type SkillServicesApi = ReturnType<typeof skillServicesApi>;
  * write the absolute workspace and library folders given here. Network work (catalog, receipts) stays with the caller.
  * Calls reject with the error of `servicesFailure`.
  */
-export function skillServicesApi(client: ServicesRpc) {
+function skillServicesApi(client: ServicesRpc) {
   const call = <T>(method: string, params: Record<string, unknown>, timeoutMs?: number): Promise<T> =>
     Promise.resolve()
       .then(() => client.request<T>(method, params, timeoutMs === undefined ? {} : { timeoutMs }))
@@ -317,7 +317,7 @@ export type KeyFileReason = "unavailable" | "decrypt";
  * of `createSecretStorage`, and what Electron's `safeStorage.isEncryptionAvailable()` says now. Rust then never makes
  * a Keychain item, `Local State` key or keyring password itself.
  */
-export interface SecretStorageParams {
+interface SecretStorageParams {
   platform: NodeJS.Platform;
   appName: string;
   userData: string;
@@ -343,7 +343,7 @@ export interface MaybeRustCipher {
 }
 
 /** A custom agent entry as `custom-agents.json` keeps it (`CustomAgentStore`). */
-export interface StoredCustomAgent {
+interface StoredCustomAgent {
   id: string;
   name: string;
   command: string;
@@ -354,7 +354,7 @@ export interface StoredCustomAgent {
 }
 
 /** What `CustomAgentStore` keeps in memory: the file entries with their secret values (null when unreadable). */
-export interface CustomAgentState {
+interface CustomAgentState {
   readOnly: boolean;
   entries: readonly { stored: StoredCustomAgent; values: Readonly<Record<string, string>> | null }[];
 }
@@ -385,7 +385,7 @@ function cipherValue<T>(result: CipherResult<T>): T {
  * agents file and the connector files, read and written by Rust with the same bytes as the TypeScript stores. Calls
  * reject with the error of `servicesFailure` (`RustServicesNotRun` when Rust has no key: nothing changed).
  */
-export function secretStoresApi(client: ServicesRpc, storage: RustSecretStorage) {
+function secretStoresApi(client: ServicesRpc, storage: RustSecretStorage) {
   const call = async <T>(method: string, params: Record<string, unknown>, timeoutMs = SECRET_TIMEOUT_MS) => {
     let result: T;
     try {

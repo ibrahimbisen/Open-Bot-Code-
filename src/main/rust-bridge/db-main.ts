@@ -157,4 +157,5 @@ export function createRustMainDb(request: DbRequest) {
   };
 }
 
+/** @public Not called yet: the Rust bridge keeps it for the probe and wiring work. */
 export type RustMainDb = ReturnType<typeof createRustMainDb>;
