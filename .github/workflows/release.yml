@@ -225,6 +225,85 @@ jobs:
           files=(dist/*.dmg dist/*.dmg.blockmap dist/*.zip dist/*.zip.blockmap dist/latest-mac.yml)
           gh release upload "v$VERSION" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
+  # Builds Velm (the web client and velmd) for the Tauri job below, in parallel with it, from the pinned commit. Nothing
+  # in it is cached except the cargo dependency downloads and compiled dependencies (release-only keys; cargo-installed
+  # tools are not cached). It has no signing secrets and a read-only token. The Tauri job takes the result as an artifact
+  # of this run: the file name has the SHA-256 of the archive, and the Tauri job checks it before it uses anything.
+  build-velm-macos:
+    name: Build Velm (macOS)
+    needs: create-release
+    if: ${{ vars.CODEBOT_TAURI_RELEASE == 'true' && (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # The repository's toolchain (rust-toolchain.toml) also builds Velm, which is checked out below it.
+      - name: Install the Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Pick the Velm commit
+        id: velm
+        env:
+          VELM_REF_OVERRIDE: ${{ vars.VELM_REF }}
+        run: |
+          ref="${VELM_REF_OVERRIDE:-9278c9bda56907764bc34f5f6203ae94ee22e52b}"
+          if ! printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::VELM_REF must be a full 40-character commit SHA (lowercase hex). A branch or tag name is not accepted."
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Check out Velm
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ibrahimbisen/Velm
+          ref: ${{ steps.velm.outputs.ref }}
+          path: velm
+          persist-credentials: false
+
+      # Velm is built from source on every run: no executable or bundle comes from a cache. cache-bin is off, so the
+      # cargo-installed wasm-bindgen is not restored from a cache either.
+      - name: Cache the Velm Rust build
+        uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+        with:
+          workspaces: velm
+          prefix-key: release-velm-v2
+          shared-key: release-velm
+          cache-bin: "false"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build Velm
+        working-directory: velm
+        run: |
+          rustup target add wasm32-unknown-unknown
+          version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[",]/,""); print $3; exit}' Cargo.lock)
+          cargo install --locked wasm-bindgen-cli --version "$version"
+          scripts/build-web.sh
+          cargo build --release -p velmd
+
+      - name: Pack the Velm build
+        id: pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/velm-out"
+          tar -C velm -cf "$RUNNER_TEMP/velm-out/velm-build.tar" web/dist target/release/velmd
+          sha="$(shasum -a 256 "$RUNNER_TEMP/velm-out/velm-build.tar" | cut -d' ' -f1)"
+          echo "SHA-256 of the Velm build: $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the Velm build for the Tauri job
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: velm-macos-${{ steps.pack.outputs.sha }}
+          path: ${{ runner.temp }}/velm-out/velm-build.tar
+          if-no-files-found: error
+          retention-days: 1
+
   # Off unless the repository variable CODEBOT_TAURI_RELEASE is 'true'. Then it replaces `build-macos` (Electron): the
   # all-Rust Tauri app, signed with the same Developer ID certificate (same Team ID), so that the installed Electron
   # app can update to it. It publishes latest-mac.yml + a ZIP (for electron-updater) and tauri-latest.json +
@@ -240,6 +319,8 @@ jobs:
     timeout-minutes: 120
     permissions:
       contents: write
+      # Reads the status and the artifacts of this run (the Velm job), see "Get the Velm build".
+      actions: read
     env:
       VERSION: ${{ needs.create-release.outputs.version }}
     steps:
@@ -277,18 +358,15 @@ jobs:
       - name: Install the Rust toolchain
         run: rustup show active-toolchain || rustup toolchain install
 
-      # Built from the pinned crate version and Cargo.lock of tauri-cli on every run: no executable comes from a cache.
-      # Keep this version equal to the tauri version in Cargo.lock.
-      - name: Install the Tauri command line tool
-        run: cargo install tauri-cli --version "=2.13.0" --locked
-
-      # Caches the cargo registry, git checkouts and target, keyed on Cargo.lock and the toolchain. The signing keychain
-      # lives in RUNNER_TEMP and is not under any cached path. Only main saves the cache.
+      # Caches the cargo registry, git checkouts and compiled dependencies, keyed on Cargo.lock and the toolchain.
+      # cache-bin is off: nothing in ~/.cargo/bin comes from a cache. The signing keychain lives in RUNNER_TEMP and is
+      # not under any cached path. Only main saves the cache.
       - name: Cache the Rust build
         uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
         with:
-          prefix-key: release-tauri-v1
+          prefix-key: release-tauri-v2
           shared-key: release-tauri
+          cache-bin: "false"
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Set up Bun and install dependencies
@@ -297,10 +375,45 @@ jobs:
           cache-prefix: release
           install: ignore-scripts
 
+      # The official @tauri-apps/cli 2.13.0 (prebuilt), pinned in tools/tauri-cli/package.json with the SHA-512 of every
+      # package in tools/tauri-cli/bun.lock; the frozen install fails on any other file. It is the same Rust code as
+      # `cargo install tauri-cli`, without 9 minutes of compile time. Keep this version equal to the tauri version in
+      # Cargo.lock.
+      - name: Install the Tauri command line tool
+        run: |
+          bun install --cwd tools/tauri-cli --frozen-lockfile --ignore-scripts
+          test "$(tools/tauri-cli/node_modules/.bin/tauri --version)" = "tauri-cli 2.13.0"
+          echo "$GITHUB_WORKSPACE/tools/tauri-cli/node_modules/.bin" >> "$GITHUB_PATH"
+
       - name: Set the release version
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: test "$(bun scripts/codebot/ci-version.ts "$BUILD_NUMBER" --write)" = "$VERSION"
+
+      - name: Build the page of the shell
+        run: bun x vite build --config crates/tauri-shell/web/vite.config.ts
+
+      - name: Prepare the voice runtime
+        run: |
+          bun scripts/prepare-voice.ts --runtime-only
+          bun crates/tauri-shell/tools/stage-voice-runtime.ts
+          bun crates/tauri-shell/tools/verify-voice-runtime.ts .codebot-build/tauri-resources/voice/runtime
+
+      # Compiles every dependency of the shell while the Velm job runs. The Velm sidecar is not here yet, so the build
+      # script of the shell stops the build when it comes to it: that failure is expected, and `--keep-going` finishes
+      # the other crates first. It runs before the signing certificate is imported, so no dependency build script runs
+      # with the signing keychain. The build below does the real work, and it fails by itself if a dependency is broken.
+      - name: Compile the dependencies of the app
+        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
+        working-directory: crates/tauri-shell
+        run: |
+          TAURI_CONFIG="$(jq -c '{bundle: .bundle}' tauri.velm.conf.json)"
+          export TAURI_CONFIG
+          if cargo build --release --target aarch64-apple-darwin --features updater,tauri/custom-protocol --keep-going; then
+            echo "::warning::The dependency build finished without the Velm sidecar. The shell was compiled twice."
+          else
+            echo "The dependency build stopped at the shell build script, as expected."
+          fi
 
       - name: Import the signing certificate
         env:
@@ -325,58 +438,43 @@ jobs:
           fi
           echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
 
-      - name: Build the page of the shell
-        run: bun x vite build --config crates/tauri-shell/web/vite.config.ts
-
-
-      - name: Prepare the voice runtime
-        run: |
-          bun scripts/prepare-voice.ts --runtime-only
-          bun crates/tauri-shell/tools/stage-voice-runtime.ts
-          bun crates/tauri-shell/tools/verify-voice-runtime.ts .codebot-build/tauri-resources/voice/runtime
-
-      - name: Pick the Velm commit
-        id: velm
+      # The Velm job builds in parallel; this is the first step that needs its output. The job and its artifact come
+      # from this run. The archive must match the SHA-256 in its file name, and it may hold only the two expected paths.
+      - name: Get the Velm build
         if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
         env:
-          VELM_REF_OVERRIDE: ${{ vars.VELM_REF }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          ref="${VELM_REF_OVERRIDE:-9278c9bda56907764bc34f5f6203ae94ee22e52b}"
-          if ! printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "::error::VELM_REF must be a full 40-character commit SHA (lowercase hex). A branch or tag name is not accepted."
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          deadline=$((SECONDS + 3000))
+          while true; do
+            state="$(gh api "$api/jobs?per_page=100" --jq '.jobs[] | select(.name == "Build Velm (macOS)") | "\(.status) \(.conclusion)"')"
+            case "$state" in
+              "completed success") break ;;
+              "completed "*) echo "::error::The Velm job did not succeed ($state)."; exit 1 ;;
+            esac
+            if [ "$SECONDS" -ge "$deadline" ]; then echo "::error::The Velm job did not finish in 50 minutes."; exit 1; fi
+            echo "Waiting for the Velm job (${state:-not listed yet})."
+            sleep 20
+          done
+          name="$(gh api "$api/artifacts?per_page=100" --jq '[.artifacts[] | select((.expired | not) and (.name | test("^velm-macos-[0-9a-f]{64}$")))] | sort_by(.created_at) | last | .name // empty')"
+          if [ -z "$name" ]; then echo "::error::The Velm artifact is missing."; exit 1; fi
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/velm-in"
+          archive="$RUNNER_TEMP/velm-in/velm-build.tar"
+          actual="$(shasum -a 256 "$archive" | cut -d' ' -f1)"
+          if [ "$actual" != "${name#velm-macos-}" ]; then
+            echo "::error::The SHA-256 of the Velm archive ($actual) does not match its name ($name)."
             exit 1
           fi
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-      - name: Check out Velm
-        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: ibrahimbisen/Velm
-          ref: ${{ steps.velm.outputs.ref }}
-          path: velm
-          persist-credentials: false
-
-      # Velm is built from source on every run: no executable or bundle comes from a cache. Only the cargo dependency
-      # cache is reused, under a release-only key.
-      - name: Cache the Velm Rust build
-        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
-        uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
-        with:
-          workspaces: velm
-          prefix-key: release-velm-v1
-          shared-key: release-velm
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Build Velm
-        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
-        working-directory: velm
-        run: |
-          rustup target add wasm32-unknown-unknown
-          version=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[",]/,""); print $3; exit}' Cargo.lock)
-          cargo install --locked wasm-bindgen-cli --version "$version"
-          scripts/build-web.sh
-          cargo build --release -p velmd
+          if tar -tf "$archive" | grep -Evq '^(web/dist(/|$)|target(/release(/velmd)?)?/?$)'; then
+            echo "::error::The Velm archive holds unexpected paths."
+            exit 1
+          fi
+          mkdir velm
+          tar -xf "$archive" -C velm
+          test -x velm/target/release/velmd
+          test -f velm/web/dist/index.html
+          echo "Velm build $name verified."
 
       - name: Stage Velm
         if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
@@ -404,7 +502,7 @@ jobs:
           # The project template (CLAUDE.md and .claude) is bundled when resources/project-template is in the checkout.
           if [ -d ../../resources/project-template ]; then configs+=(--config tauri.template.conf.json); fi
           # --features updater: without it the in-app updater is compiled out and Settings > Updates says "Updates unavailable".
-          cargo tauri build "${configs[@]}" --features updater --target aarch64-apple-darwin --bundles app
+          tauri build "${configs[@]}" --features updater --target aarch64-apple-darwin --bundles app
 
       - name: Check the signature, the notarization and the identity
         env:

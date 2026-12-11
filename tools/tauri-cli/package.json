@@ -1,0 +1,8 @@
+{
+  "name": "codebot-tauri-cli-pin",
+  "private": true,
+  "description": "Pins the Tauri command line tool that the release workflow runs. Not a workspace member. Keep the version equal to the tauri version in Cargo.lock.",
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}
