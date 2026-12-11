@@ -16,6 +16,9 @@ const listed = () => ({
   currentModelId: models[0],
 });
 const tool = process.env.FAKE_TOOL;
+// FAKE_AUTH=<method id>: the agent lists that method and refuses sessions until `authenticate` chose it (Grok).
+const authMethod = process.env.FAKE_AUTH;
+let authenticated = !authMethod;
 let sessions = 0;
 /** The MCP servers of each session (`mcpServers` of `session/new`, `session/load`, `session/resume`). */
 const servers = new Map();
@@ -51,9 +54,14 @@ async function answer(request) {
         protocolVersion: 1,
         agentInfo: { name: "fake-acp", version: "9.9.9" },
         agentCapabilities: { loadSession: true, promptCapabilities: { image: false } },
-        authMethods: [],
+        authMethods: authMethod ? [{ id: authMethod, name: authMethod }] : [],
       };
+    case "authenticate":
+      if (params.methodId !== authMethod) throw new Error("unknown auth method");
+      authenticated = true;
+      return {};
     case "session/new":
+      if (!authenticated) throw new Error("not authenticated");
       sessions += 1;
       servers.set(`fake-session-${sessions}`, params.mcpServers || []);
       return { sessionId: `fake-session-${sessions}`, models: listed() };

@@ -64,6 +64,8 @@ pub struct FacadeSpec {
     pub sign_in_message: String,
     /// The built-in Kimi account readers (`extras.kimi`).
     pub kimi: Option<KimiReaders>,
+    /// `authenticate` with this method id after `initialize` when the agent lists it (Grok).
+    pub authenticate: Option<String>,
     pub profile_generation: bool,
     /// `toolGate()` when the client was made: the channel and catalog tools of the bridge.
     pub tool_gate: Gate,
@@ -121,12 +123,107 @@ pub fn facade_spec(
                 no_models_when_signed_out: false,
                 sign_in_message: text("error.provider.kimiSignIn"),
                 kimi: Some(KimiReaders { python, sign_in_check: python, agent_environment }),
+                authenticate: None,
+                profile_generation: false,
+                tool_gate: context.tool_gate(),
+            })
+        }
+        // The `grok` driver (`GrokAgentClient`): `grok --no-auto-update --permission-mode default agent stdio`.
+        "grok" => {
+            let agent_environment = context.agent_environment();
+            let mut env = cli::cli_path_environment(cli);
+            env.push(("GROK_OAUTH2_REFERRER".into(), "codebot".into()));
+            env.extend(grok_extra_env(&agent_environment));
+            env.extend(agent_environment.iter().cloned());
+            Some(FacadeSpec {
+                provider: "grok".into(),
+                label: "Grok".into(),
+                flavor: "grok".into(),
+                executable: cli.executable.clone(),
+                args: [
+                    "--no-auto-update",
+                    "--permission-mode",
+                    "default",
+                    "agent",
+                    "stdio",
+                ]
+                .map(String::from)
+                .to_vec(),
+                env,
+                discovery_cwd: std::env::current_dir()
+                    .map(|dir| dir.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                request_timeout,
+                turn_stall: None,
+                allow_no_models: false,
+                no_models_when_signed_out: false,
+                sign_in_message: text("error.provider.grokSignIn"),
+                kimi: None,
+                authenticate: Some(grok_auth_method(&agent_environment)),
                 profile_generation: false,
                 tool_gate: context.tool_gate(),
             })
         }
         _ => None,
     }
+}
+
+/// `authenticate` of `grok-client.ts`: the API key when `XAI_API_KEY` is set, else the cached login token.
+fn grok_auth_method(agent_environment: &[(String, String)]) -> String {
+    let key = agent_environment
+        .iter()
+        .rev()
+        .find(|(name, _)| name == "XAI_API_KEY")
+        .map(|(_, value)| value.clone())
+        .or_else(|| std::env::var("XAI_API_KEY").ok());
+    if key.is_some_and(|value| !value.trim().is_empty()) {
+        "xai.api_key"
+    } else {
+        "cached_token"
+    }
+    .into()
+}
+
+/// `grokMcpStartupEnvironment` and `grokFeatureEnvironment` of `grok-client.ts`. The feature switches go to `0` only
+/// when the user has no Grok config file or inline config (the TS code reads the TOML layers; this port does not).
+fn grok_extra_env(agent_environment: &[(String, String)]) -> Vec<(String, String)> {
+    let get = |name: &str| {
+        agent_environment
+            .iter()
+            .rev()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.clone())
+            .or_else(|| std::env::var(name).ok())
+            .filter(|value| !value.trim().is_empty())
+    };
+    let mut out = Vec::new();
+    if get("MCP_TIMEOUT").is_none() && get("GROK_MCP_STARTUP_TIMEOUT_SECS").is_none() {
+        out.push((
+            "GROK_MCP_STARTUP_TIMEOUT_SECS".to_string(),
+            "60".to_string(),
+        ));
+    }
+    let home = get("GROK_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::home_dir().map(|home| home.join(".grok")))
+        .unwrap_or_default();
+    let has_config = home.join("managed_config.toml").exists()
+        || home.join("config.toml").exists()
+        || get("GROK_CONFIG_PATH").is_some()
+        || get("GROK_CONFIG").is_some();
+    if !has_config {
+        for name in [
+            "GROK_FEEDBACK_ENABLED",
+            "GROK_WORKFLOWS",
+            "GROK_TURN_SUMMARY",
+            "GROK_CLAUDE_SKILLS_ENABLED",
+        ] {
+            if get(name).is_none() {
+                out.push((name.to_string(), "0".to_string()));
+            }
+        }
+    }
+    out
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -494,7 +591,7 @@ impl AcpFacadeRuntimeClient {
             no_models_when_signed_out: spec.no_models_when_signed_out,
             sign_in_message: spec.sign_in_message.clone(),
             account: None,
-            authenticate: None,
+            authenticate: spec.authenticate.clone(),
             record_history: false,
             request_timeout: spec.request_timeout,
             kimi: spec.kimi.as_ref().map(|readers| {
@@ -844,8 +941,13 @@ mod tests {
             vec![("PATH".to_string(), "/opt/bin".to_string()), ("KIMI_CLI_NO_AUTO_UPDATE".to_string(), "1".to_string())]
         );
         assert_eq!(spec.kimi, Some(KimiReaders { python: false, sign_in_check: false, agent_environment: Vec::new() }));
-        for other in ["acp", "claude", "opencode", "cursor", "pi", "muse", "grok", "antigravity"] {
+        for other in ["acp", "claude", "opencode", "cursor", "pi", "muse", "antigravity"] {
             assert!(facade_spec(other, &cli, Duration::from_secs(30), &Context).is_none(), "{other}");
         }
+        let grok = facade_spec("grok", &cli, Duration::from_secs(30), &Context).expect("grok has a facade");
+        assert_eq!(grok.args, ["--no-auto-update", "--permission-mode", "default", "agent", "stdio"]);
+        assert_eq!(grok.flavor, "grok");
+        assert!(grok.env.contains(&("GROK_OAUTH2_REFERRER".to_string(), "codebot".to_string())));
+        assert!(grok.authenticate.is_some());
     }
 }
