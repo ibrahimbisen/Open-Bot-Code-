@@ -12,6 +12,7 @@
 #   scripts/release/mac-local.sh --clean [--all]
 #       Delete the worktrees, the cargo target dirs and the temp files in $OBC/build. --all also deletes build/out.
 #
+# The DMG (OpenBot-Code-<version>-arm64.dmg) is made from the signed app with hdiutil and signed with the same identity.
 # Everything lives in $OBC (default ~/OBC-Finish). To remove it all: scripts/release/mac-local.sh --clean --all
 # Signing: Developer ID Application, by SHA-1 identity (two certificates share the name). Signed only, not notarized
 # (same as CI today). The updater key is read from ~/.tauri here and goes only to the environment of `tauri build`.
@@ -247,6 +248,16 @@ else
       --out "$OUT"
   )
 
+  step "DMG (drag to Applications, signed)"
+  DMG="$OUT/OpenBot-Code-$version-arm64.dmg"
+  stage="$WORK/dmg-stage"; rm -rf "$stage"; mkdir -p "$stage"
+  ditto "$APP" "$stage/OpenBot Code.app"
+  ln -s /Applications "$stage/Applications"
+  rm -f "$DMG"
+  hdiutil create -quiet -volname "OpenBot Code" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$DMG"
+  rm -rf "$stage"
+  codesign --force --sign "$SIGNING_IDENTITY" --timestamp "$DMG" || codesign --force --sign "$SIGNING_IDENTITY" --timestamp=none "$DMG"
+
   step "Checks"
   fail=0
   ok() { echo "  OK    $1"; }
@@ -264,6 +275,17 @@ else
   sha1="$(openssl x509 -inform der -in "$certdir/cert0" -noout -fingerprint -sha1 2>/dev/null | sed 's/.*=//; s/://g' || true)"
   [ "$sha1" = "$SIGNING_IDENTITY" ] && ok "signed with identity $SIGNING_IDENTITY" || bad "signing identity is '$sha1'"
   rm -rf "$certdir"
+  check "hdiutil verify (DMG)" hdiutil verify "$DMG"
+  check "DMG codesign --verify --strict" codesign --verify --strict "$DMG"
+  mnt="$WORK/dmg-mnt"; mkdir -p "$mnt"
+  if hdiutil attach -readonly -nobrowse -noautoopen -quiet -mountpoint "$mnt" "$DMG" >/dev/null 2>&1; then
+    check "DMG app passes codesign --verify --deep --strict" codesign --verify --deep --strict "$mnt/OpenBot Code.app"
+    [ -L "$mnt/Applications" ] && ok "DMG has the Applications link" || bad "DMG has no Applications link"
+    hdiutil detach -quiet "$mnt" >/dev/null 2>&1 || hdiutil detach -force -quiet "$mnt" >/dev/null 2>&1 || true
+  else
+    bad "DMG does not mount"
+  fi
+  rmdir "$mnt" 2>/dev/null || true
   [ -x "$APP/Contents/MacOS/velmd" ] && ok "velmd present" || bad "velmd missing in Contents/MacOS"
   [ -f "$APP/Contents/Resources/icon.icns" ] && ok "icon.icns present" || bad "icon.icns missing"
   plist="$APP/Contents/Info.plist"
@@ -294,7 +316,10 @@ fi
 step "Upload the Mac files"
 shopt -s nullglob
 files=("$OUT"/*.zip "$OUT"/latest-mac.yml "$OUT"/tauri-latest.json "$OUT"/*.app.tar.gz "$OUT"/*.app.tar.gz.sig)
-[ "${#files[@]}" -eq 5 ] || die "Expected 5 Mac files in $OUT, found ${#files[@]}."
+[ "${#files[@]}" -eq 5 ] || die "Expected 5 Mac files (without the DMG) in $OUT, found ${#files[@]}."
+dmgs=("$OUT"/*.dmg)
+if [ "${#dmgs[@]}" -eq 1 ] && [ -f "${dmgs[0]}" ]; then files+=("${dmgs[0]}")
+else echo "WARNING: no DMG in $OUT (built before the DMG step existed); uploading without it." >&2; fi
 gh release upload "$tag" "${files[@]}" --repo "$REPOSITORY" --clobber
 
 step "Wait for the Windows and Linux files"
