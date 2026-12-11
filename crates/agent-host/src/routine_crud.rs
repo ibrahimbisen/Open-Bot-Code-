@@ -89,6 +89,137 @@ fn now_ms() -> i64 {
     parse_js_date(&codebot_db::schema::now_iso()).unwrap_or_default()
 }
 
+/// `saveRecord(agentId, routineId, input)` (`RoutineStore.saveRecord`, `RoutineScheduler.saveRecord`): the save of a
+/// routine with a schedule or a webhook trigger, for the host events. A schedule routine records the chat event; a
+/// webhook routine does not. The signing secret of a new webhook route is in `trigger.secretCiphertext`.
+pub fn save_record(host: &Arc<AgentHost>, agent_id: &str, routine_id: Option<&str>, input: &Value) -> AgentResult<Value> {
+    require_known_agent(host, agent_id)?;
+    let (name, instruction, timezone) = (text(input, "name"), text(input, "instruction"), text(input, "timezone"));
+    validate_fields(name, instruction)?;
+    let current = match routine_id {
+        Some(id) => Some(routines(host, |store| store.get_record(agent_id, id))?.ok_or_else(|| crate::error::AgentError::text("error.backend.routineGone"))?),
+        None => None,
+    };
+    if current.is_none() {
+        let count = routines(host, |store| store.list_records(agent_id))?.len();
+        if count >= AGENT_ROUTINE_LIMIT {
+            return Err(failed(crate::texts::text_with("error.backend.agentRoutineLimit", &[("limit", crate::texts::Param::Number(AGENT_ROUTINE_LIMIT as f64))])));
+        }
+    }
+    let now = now_ms();
+    let trigger = &input["trigger"];
+    let is_schedule = trigger.get("kind").and_then(Value::as_str) == Some("schedule");
+    let mut new_schedule = None;
+    if is_schedule {
+        let normalized = schedule::normalize_schedule(&trigger["schedule"], now);
+        let stored = current.as_ref().filter(|c| c.pointer("/trigger/kind").and_then(Value::as_str) == Some("schedule")).and_then(|c| c.pointer("/trigger/schedule"));
+        validate_schedule(&normalized, timezone, stored)?;
+        new_schedule = Some(normalized);
+    } else {
+        let filters = trigger.get("filters").and_then(Value::as_array).map_or(0, Vec::len);
+        codebot_workflows::events::validate_webhook_trigger(trigger.get("eventType").and_then(Value::as_str), filters).map_err(failed)?;
+    }
+    let id = current.as_ref().map_or_else(crate::files::random_uuid, |c| text(c, "id").to_owned());
+    let stored_limit = current.as_ref().and_then(|c| c.get("limitPolicy").and_then(Value::as_str));
+    let requested_limit = input.get("limitPolicy").and_then(Value::as_str).or(stored_limit);
+    let limit_policy = match &new_schedule {
+        Some(schedule) => limit_policy_for(schedule, requested_limit),
+        None => requested_limit.unwrap_or("wait").to_owned(),
+    };
+    let missed_policy = input
+        .get("missedPolicy")
+        .and_then(Value::as_str)
+        .or_else(|| current.as_ref().and_then(|c| c.get("missedPolicy").and_then(Value::as_str)))
+        .map(str::to_owned)
+        .unwrap_or_else(|| match &new_schedule {
+            Some(schedule) => codebot_workflows::routines::default_missed_policy(schedule.get("kind").and_then(Value::as_str).unwrap_or_default()).to_owned(),
+            None => "skip".to_owned(),
+        });
+    let run_in = input
+        .get("runIn")
+        .and_then(Value::as_str)
+        .or_else(|| current.as_ref().and_then(|c| c.get("runIn").and_then(Value::as_str)))
+        .unwrap_or("chat")
+        .to_owned();
+    let active = input.get("active").and_then(Value::as_bool).unwrap_or(false);
+    if let Some(schedule) = &new_schedule {
+        let running = current.as_ref().is_some_and(|c| {
+            c.get("active").and_then(Value::as_bool).unwrap_or(false)
+                && c.pointer("/trigger/kind").and_then(Value::as_str) == Some("schedule")
+                && text(c, "timezone") == timezone
+                && c.pointer("/trigger/schedule").map(Value::to_string) == Some(schedule.to_string())
+        });
+        if active && !running {
+            assert_once_ahead(schedule, timezone, now)?;
+        }
+    }
+    let event_trigger = match &new_schedule {
+        Some(schedule) => json!({ "kind": "schedule", "schedule": schedule }),
+        None => json!({ "kind": "webhook", "eventType": trigger["eventType"], "filters": trigger["filters"] }),
+    };
+    let store_trigger = match &new_schedule {
+        Some(schedule) => json!({ "kind": "schedule", "schedule": schedule }),
+        None => json!({ "kind": "webhook", "eventType": trigger["eventType"], "filters": trigger["filters"], "secretCiphertext": trigger["secretCiphertext"] }),
+    };
+    let record = json!({
+        "ownerId": agent_id,
+        "routineId": id,
+        "now": to_iso(now),
+        "commandSuffix": crate::files::random_uuid(),
+        "triggerId": crate::files::random_uuid(),
+        "routeId": crate::files::random_uuid(),
+        "name": name,
+        "instruction": instruction,
+        "active": active,
+        "timezone": timezone,
+        "limitPolicy": limit_policy,
+        "missedPolicy": missed_policy,
+        "runIn": run_in,
+        "trigger": store_trigger,
+        "payload": {
+            "ownerId": agent_id, "name": name, "instruction": instruction, "active": active, "timezone": timezone,
+            "limitPolicy": limit_policy, "missedPolicy": missed_policy, "runIn": run_in, "trigger": event_trigger,
+        },
+    });
+    let saved = routines(host, |store| store.save(&record))?;
+    if is_schedule {
+        let action = if current.is_some() { "updated" } else { "created" };
+        record_event(host, agent_id, action, &saved, &Options { record_event: true, side_thread: None, turn_id: None })?;
+    }
+    state_changed(host, agent_id);
+    arm(host);
+    Ok(saved)
+}
+
+/// `receiveWebhook(agentId, routineId, event)`: a delivery for a webhook routine. `unavailable` while the agent is
+/// being copied, deleted, or has its routines deleted; a started run goes to the agent's mailbox.
+pub async fn receive_webhook(host: &Arc<AgentHost>, agent_id: &str, routine_id: &str, event: &Value) -> AgentResult<Value> {
+    if !may_drain(host, agent_id) {
+        return Ok(json!({ "kind": "unavailable" }));
+    }
+    let input = json!({
+        "ownerId": agent_id,
+        "routineId": routine_id,
+        "event": event,
+        "receiptId": crate::files::random_uuid(),
+        "runId": crate::files::random_uuid(),
+        "commandSuffix": crate::files::random_uuid(),
+        "now": codebot_db::schema::now_iso(),
+    });
+    let result = routines(host, |store| store.receive_webhook(&input))?;
+    if result.get("kind").and_then(Value::as_str) == Some("started")
+        && let Some(run) = result.get("run")
+        && let Err(error) = crate::routines::enqueue_run(host, run).await
+    {
+        tracing::warn!(%error, "A webhook routine run could not be delivered.");
+    }
+    state_changed(host, agent_id);
+    Ok(match result.get("run") {
+        Some(run) if result.get("kind").and_then(Value::as_str) == Some("started") => json!({ "kind": "started", "run": ts_run(run) }),
+        _ => result,
+    })
+}
+
 /// `list(agentId)`.
 pub fn list(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Vec<Value>> {
     require_known_agent(host, agent_id)?;

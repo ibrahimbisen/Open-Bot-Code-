@@ -495,6 +495,18 @@ impl AgentService for AgentHost {
         Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::list_record_runs(&host, &agent_id, &routine_id, limit) }).await?)
     }
 
+    async fn save_routine_record(&self, owner: Value, routine_id: Option<&str>, input: Value) -> Result<Value, ServiceError> {
+        let Some(agent_id) = agent_owner(&owner) else { return Err(ServiceError::not_ready()) };
+        let routine_id = routine_id.map(str::to_owned);
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::save_record(&host, &agent_id, routine_id.as_deref(), &input) }).await?)
+    }
+
+    async fn receive_routine_webhook(&self, owner: Value, routine_id: &str, event: Value) -> Result<Value, ServiceError> {
+        let Some(agent_id) = agent_owner(&owner) else { return Ok(json!({ "kind": "unavailable" })) };
+        let routine_id = routine_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::receive_webhook(&host, &agent_id, &routine_id, &event).await }).await?)
+    }
+
     async fn routine_records_changed(&self, owner: Value) {
         if let (Some(agent_id), Some(host)) = (agent_owner(&owner), self.arc()) {
             crate::routines::state_changed(&host, &agent_id);
