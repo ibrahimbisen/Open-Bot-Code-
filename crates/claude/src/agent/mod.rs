@@ -345,6 +345,9 @@ pub(crate) struct Inner {
     pub emitter: Emitter,
     pub state: Mutex<State>,
     pub serials: AtomicU64,
+    /// One opening at a time per thread (TS `IdleThreadPool.opening` and `#threadResumes`): a resume or a wake waits
+    /// for the one before it, so one session never gets two queries.
+    pub openings: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 #[derive(Clone)]
@@ -482,7 +485,14 @@ impl ClaudeAgentClient {
             cli_api_key: false,
             signed_in_claude_account: false,
         };
-        let inner = Inner { host, cli, emitter: Emitter(tx), state: Mutex::new(state), serials: AtomicU64::new(1) };
+        let inner = Inner {
+            host,
+            cli,
+            emitter: Emitter(tx),
+            state: Mutex::new(state),
+            serials: AtomicU64::new(1),
+            openings: Mutex::new(HashMap::new()),
+        };
         (Self { inner: Arc::new(inner) }, rx)
     }
 
@@ -552,14 +562,28 @@ impl ClaudeAgentClient {
             "turn/start" => {
                 let thread_id = options::str_param(&params, "threadId").ok_or_else(|| other("threadId is required."))?.to_string();
                 self.inner.lock().starting_turns.insert(thread_id.clone());
-                let result = self.open_turn(&thread_id, &params).await;
+                let result = match self.wake(&thread_id).await {
+                    Ok(()) => self.open_turn(&thread_id, &params).await,
+                    Err(failure) => Err(failure),
+                };
                 self.inner.lock().starting_turns.remove(&thread_id);
                 result
             }
             "turn/steer" => self.steer_turn(&params),
             "turn/interrupt" => self.interrupt_turn(&params).await,
+            "thread/resume" => {
+                let thread_id = options::str_param(&params, "threadId").ok_or_else(|| other("threadId is required."))?.to_string();
+                if !is_uuid(&thread_id) {
+                    return Err(ClaudeFailure::MissingSession(thread_id));
+                }
+                let config = options::read_thread_config(&params, self.inner.host.chrome()).map_err(other)?;
+                self.inner.lock().turn_context.set(&thread_id, &params, true);
+                self.resume_thread(&thread_id, config).await?;
+                Ok(json!({"thread": {"id": thread_id}}))
+            }
             "thread/compact/start" => {
                 let thread_id = options::str_param(&params, "threadId").ok_or_else(|| other("threadId is required."))?.to_string();
+                self.wake(&thread_id).await?;
                 self.open_compaction(&thread_id)?;
                 Ok(json!({}))
             }
@@ -766,6 +790,58 @@ impl ClaudeAgentClient {
             applied_effort,
             ultracode,
             host_plugins: HostPlugins { project: false, user: false },
+        }
+    }
+
+    fn opening(&self, thread_id: &str) -> Arc<tokio::sync::Mutex<()>> {
+        let mut openings = self.inner.openings.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        openings.retain(|_, gate| Arc::strong_count(gate) > 1);
+        openings.entry(thread_id.to_string()).or_default().clone()
+    }
+
+    /// TS `#resumeThread`: loads the saved session (`--resume`) unless a query of the thread already runs with the
+    /// same settings. A query with other settings is closed and opened again on the session; a running turn refuses.
+    async fn resume_thread(&self, thread_id: &str, config: ThreadConfig) -> Result<(), ClaudeFailure> {
+        let gate = self.opening(thread_id);
+        let _opening = gate.lock().await;
+        let closed = {
+            let mut state = self.inner.lock();
+            let Some(current) = state.threads.get(thread_id) else {
+                drop(state);
+                return self.start_thread(thread_id, config, true).await;
+            };
+            if current.config.same(&config, true) {
+                return Ok(());
+            }
+            if current.active_turn.is_some() {
+                return Err(other(source_text("error.provider.claudeTurnActive", &[])));
+            }
+            if current.config.same(&config, false) {
+                return Ok(());
+            }
+            tracing::info!(thread_id, reason = "configuration-change", "Restarting a Claude query.");
+            state.threads.remove(thread_id)
+        };
+        if let Some(runtime) = closed {
+            runtime.query.close();
+        }
+        self.start_thread(thread_id, config, true).await
+    }
+
+    /// TS `IdleThreadPool.wake`: a thread whose query was released (idle or ended) opens its session again.
+    async fn wake(&self, thread_id: &str) -> Result<(), ClaudeFailure> {
+        if !self.inner.lock().released.contains_key(thread_id) {
+            return Ok(());
+        }
+        let gate = self.opening(thread_id);
+        let _opening = gate.lock().await;
+        let released = {
+            let state = self.inner.lock();
+            if state.threads.contains_key(thread_id) { None } else { state.released.get(thread_id).cloned() }
+        };
+        match released {
+            Some(config) => self.start_thread(thread_id, config, true).await,
+            None => Ok(()),
         }
     }
 
