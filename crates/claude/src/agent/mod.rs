@@ -1,5 +1,7 @@
 mod probe;
+mod processes;
 mod stored_sign_in;
+mod subagent_cards;
 pub mod options;
 pub mod query;
 pub mod texts;
@@ -327,6 +329,8 @@ pub(crate) struct State {
     pub released: HashMap<String, ThreadConfig>,
     pub starting_turns: HashSet<String>,
     pub taken_prompts: HashMap<String, SharedPromptIds>,
+    pub subagent_cards: HashMap<String, subagent_cards::SubagentCards>,
+    pub processes: HashMap<String, processes::ProcessState>,
     pub cache_ttls: HashMap<String, u64>,
     pub turn_context: TurnContext,
     pub redactor: Redactor,
@@ -471,6 +475,8 @@ impl ClaudeAgentClient {
             released: HashMap::new(),
             starting_turns: HashSet::new(),
             taken_prompts: HashMap::new(),
+            subagent_cards: HashMap::new(),
+            processes: HashMap::new(),
             cache_ttls: HashMap::new(),
             turn_context: TurnContext::new(),
             redactor,
@@ -503,6 +509,10 @@ impl ClaudeAgentClient {
             let mut state = self.inner.lock();
             state.running = false;
             state.released.clear();
+            let ids: Vec<String> = state.threads.keys().cloned().collect();
+            for id in ids {
+                turn::stop_background_cards(&self.inner.emitter, &mut state, &id);
+            }
             state.threads.drain().map(|(_, runtime)| runtime.query).collect()
         };
         for query in queries {

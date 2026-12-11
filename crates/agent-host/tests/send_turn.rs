@@ -68,7 +68,7 @@ struct FakeCodex {
 impl FakeCodex {
     /// The notifications of a turn, after its `turn/start` answer (a separate thread, as a process writes them later).
     /// A message with "hang" starts a turn that runs until `turn/interrupt`.
-    fn run_turn(&self, thread: Value, turn: String, hang: bool) {
+    fn run_turn(&self, thread: Value, turn: String, hang: bool, subagent: bool) {
         let sender = self.sender.clone();
         let started = self.started.clone();
         std::thread::spawn(move || {
@@ -79,6 +79,14 @@ impl FakeCodex {
             note("turn/started", json!({ "threadId": thread, "turn": { "id": turn } }));
             lock(&started).push(turn.clone());
             if hang {
+                return;
+            }
+            if subagent {
+                let subagents = json!([{
+                    "id": "sub_1", "title": "Read the logs", "agentType": null, "prompt": null, "status": "running",
+                    "startedAt": "2026-12-11T10:00:00.000Z", "endedAt": null, "steps": [], "error": null, "background": true
+                }]);
+                note("turn/subagents/updated", json!({ "threadId": thread, "turnId": turn, "subagents": subagents }));
                 return;
             }
             note(
@@ -124,7 +132,8 @@ impl RuntimeClient for FakeCodex {
             "turn/start" => {
                 let turn = format!("turn_{}", self.turns.fetch_add(1, Ordering::SeqCst) + 1);
                 let hang = params.to_string().contains("hang");
-                self.run_turn(params["threadId"].clone(), turn.clone(), hang);
+                let subagent = params.to_string().contains("fake-subagent-run");
+                self.run_turn(params["threadId"].clone(), turn.clone(), hang, subagent);
                 json!({ "turn": { "id": turn, "status": "inProgress" } })
             }
             "turn/interrupt" => {
@@ -392,6 +401,44 @@ async fn a_bad_send_fails_with_the_text_of_electron() {
     let error = client.call("agent:acknowledge-failed-turn", json!({ "agentId": "agent-1" })).await.unwrap_err();
     assert_eq!(error["message"], "turnId is required.");
     assert_eq!(client.call("agent:acknowledge-failed-turn", json!({ "agentId": "agent-1", "turnId": "t" })).await, Ok(Value::Null));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_running_subagent_is_in_the_runtime_snapshot_that_the_sidebar_reads() {
+    let folder = tempfile::tempdir().expect("a temp folder");
+    let (host, factory) = open(folder.path());
+    let mut registry = Registry::new();
+    codebot_agent_host::register(&mut registry, &host);
+    let mut client = Client::start(registry);
+    client
+        .call("agent:send-message", json!({ "agentId": "agent-1", "text": "fake-subagent-run" }))
+        .await
+        .expect("the message is queued");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        client.call("agent:read-conversation", json!("agent-1")).await.expect("the conversation");
+        let latest = client.events.iter().rev().find(|event| event["type"] == "runtime-snapshot");
+        let running = latest.and_then(|event| {
+            event["snapshot"]["subagentTurns"]
+                .as_array()?
+                .iter()
+                .find(|turn| turn["agentId"] == "agent-1")
+                .map(|turn| turn["running"].clone())
+        });
+        if running == Some(json!(1)) {
+            break;
+        }
+        if Instant::now() >= deadline {
+            panic!(
+                "no runtime snapshot with the running subagent.\nlatest snapshot: {latest:?}\nrequests: {:?}\nevents: {:?}",
+                lock(&factory.requests),
+                client.events.iter().map(event_summary).collect::<Vec<_>>(),
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let pulled = client.call("agent:get-runtime-snapshot", json!(null)).await.expect("the runtime snapshot");
+    assert_eq!(pulled["subagentTurns"][0]["agentId"], "agent-1", "{pulled}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

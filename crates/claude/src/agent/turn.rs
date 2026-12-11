@@ -1,4 +1,6 @@
+use super::processes::{BACKGROUND_PROCESS_UPDATED_METHOD, process_for_notification};
 use super::query::QueryOutput;
+use super::subagent_cards::{RESUME_SUBAGENT_TOOL, SUBAGENTS_UPDATED_METHOD, SubagentChange};
 use super::texts::source_text;
 use super::{
     ActiveTurn, BackgroundTask, Emitter, Inner, Runtime, State, UsageLimit, is_uuid, new_uuid, now_ms, prompt_uuid, take_prompt,
@@ -27,6 +29,32 @@ const CACHE_TTL_SHORT_MS: u64 = 5 * 60_000;
 const CACHE_TTL_LONG_MS: u64 = 60 * 60_000;
 const CONTEXT_USAGE_TIMEOUT: Duration = Duration::from_secs(2);
 const STDERR_TAIL_CHARS: usize = 2_048;
+
+fn now_iso() -> String {
+    codebot_runtime::turn_lifecycle::util::iso(now_ms() as i64)
+}
+
+fn emit_subagents(em: &Emitter, thread_id: &str, changes: impl IntoIterator<Item = SubagentChange>) {
+    for change in changes {
+        em.notify(SUBAGENTS_UPDATED_METHOD, change.params(thread_id));
+    }
+}
+
+fn emit_processes(em: &Emitter, thread_id: &str, processes: Vec<Value>) {
+    for process in processes {
+        em.notify(BACKGROUND_PROCESS_UPDATED_METHOD, json!({"threadId": thread_id, "process": process_for_notification(&process)}));
+    }
+}
+
+pub(crate) fn stop_background_cards(em: &Emitter, state: &mut State, thread_id: &str) {
+    let now = now_iso();
+    if let Some(cards) = state.subagent_cards.get_mut(thread_id) {
+        emit_subagents(em, thread_id, cards.stop(&now));
+    }
+    if let Some(processes) = state.processes.get_mut(thread_id) {
+        emit_processes(em, thread_id, processes.stop(&now));
+    }
+}
 
 fn rx(cell: &'static OnceLock<Regex>, pattern: &str, fold: bool) -> &'static Regex {
     cell.get_or_init(|| Regex::new(&format!("{}{pattern}", if fold { "(?i)" } else { "" })).expect("valid pattern"))
@@ -776,6 +804,11 @@ pub(crate) fn complete_turn(inner: &Inner, state: &mut State, thread_id: &str, s
         }
         em.notify("error", params);
     }
+    let ended_turn = turn.id.clone();
+    let ended = state.subagent_cards.get_mut(thread_id).and_then(|cards| cards.end_turn(&ended_turn, &now_iso()));
+    emit_subagents(em, thread_id, ended);
+    let Some(rt) = state.threads.get_mut(thread_id) else { return };
+    let Some(turn) = rt.active_turn.as_ref() else { return };
     let mut turn_value = json!({"id": turn.id, "status": status});
     if process_ends && !turn.stop_requested {
         let turn_id = turn.id.clone();
@@ -901,6 +934,7 @@ fn end_failed_query(inner: &Inner, state: &mut State, thread_id: &str, error: St
         }
         complete_turn(inner, state, thread_id, "failed", Some(error), true);
     }
+    stop_background_cards(&inner.emitter, state, thread_id);
     if let Some(rt) = state.threads.remove(thread_id) {
         rt.query.close();
         if persist {
@@ -912,7 +946,7 @@ fn end_failed_query(inner: &Inner, state: &mut State, thread_id: &str, error: St
 pub(crate) fn handle_message(inner: &Arc<Inner>, state: &mut State, thread_id: &str, message: &Value) {
     let em = &inner.emitter;
     let weekly_key = state.weekly_limit_key.clone();
-    let State { threads, cache_ttls, turn_context, .. } = state;
+    let State { threads, cache_ttls, turn_context, subagent_cards, processes, .. } = state;
     let Some(rt) = threads.get_mut(thread_id) else { return };
     let kind = s(message, "type").unwrap_or("");
     let subtype = s(message, "subtype");
@@ -1023,7 +1057,15 @@ pub(crate) fn handle_message(inner: &Arc<Inner>, state: &mut State, thread_id: &
         }
         emit_turn_progress(em, rt, source_text("status.provider.retryRecovered", &[("provider", "Claude".into())]));
     }
+    if kind == "system" && (subtype == Some("background_tasks_changed") || subtype.is_some_and(|s| s.starts_with("task_"))) {
+        let folded = processes.entry(thread_id.to_string()).or_default().fold(message, &now_iso());
+        emit_processes(em, thread_id, folded);
+    }
     if kind == "system" && subtype == Some("background_tasks_changed") {
+        if let Some(listed) = message.get("tasks").and_then(Value::as_array) {
+            let ended = subagent_cards.entry(thread_id.to_string()).or_default().end_missing_tasks(listed, &now_iso());
+            emit_subagents(em, thread_id, ended);
+        }
         let before = rt.background_tasks;
         let listed = message.get("tasks").and_then(Value::as_array);
         let tasks: Vec<&Value> =
@@ -1071,6 +1113,12 @@ pub(crate) fn handle_message(inner: &Arc<Inner>, state: &mut State, thread_id: &
                 }
             }
         }
+        let resume_turn = rt.active_turn.as_ref().filter(|turn| {
+            s(message, "tool_use_id").and_then(|id| turn.tool_call(id)).is_some_and(|(_, name, _)| name == RESUME_SUBAGENT_TOOL)
+        });
+        let resume_turn_id = resume_turn.map(|turn| turn.id.clone());
+        let change = subagent_cards.entry(thread_id.to_string()).or_default().fold_task(message, &now_iso(), resume_turn_id.as_deref());
+        emit_subagents(em, thread_id, change);
         return;
     }
     if kind == "system" && subtype == Some("compact_boundary") {
@@ -1142,6 +1190,11 @@ pub(crate) fn handle_message(inner: &Arc<Inner>, state: &mut State, thread_id: &
     if kind == "assistant" && parent.is_some() && s(message, "uuid").is_some_and(|u| !u.is_empty()) {
         if s(message, "error") == Some("rate_limit") {
             hold_subagent_limit(rt, message);
+        }
+        if let (Some(parent), Some(uuid)) = (parent.and_then(Value::as_str), s(message, "uuid")) {
+            let body = message.get("message").unwrap_or(&Value::Null);
+            let change = subagent_cards.get_mut(thread_id).and_then(|cards| cards.fold_message(parent, uuid, body));
+            emit_subagents(em, thread_id, change);
         }
         return;
     }
@@ -1217,9 +1270,14 @@ pub(crate) fn handle_message(inner: &Arc<Inner>, state: &mut State, thread_id: &
             if turn.tool_call(&id).is_some() {
                 continue;
             }
-            let name = claude_bridged_tool_name(&name, &input);
+            let raw_name = name;
+            let name = claude_bridged_tool_name(&raw_name, &input);
             turn.tool_calls.push((id.clone(), name.clone(), completed_tool_input(&input)));
+            let turn_id = turn.id.clone();
+            processes.entry(thread_id.to_string()).or_default().note_command(&id, &raw_name, &input);
             emit_tool_call(em, rt, &id, &name, false, Some(&input), None, None, None);
+            let change = subagent_cards.entry(thread_id.to_string()).or_default().fold_call(&turn_id, &id, &raw_name, &input, &now_iso());
+            emit_subagents(em, thread_id, change);
         }
         return;
     }
@@ -1230,6 +1288,11 @@ pub(crate) fn handle_message(inner: &Arc<Inner>, state: &mut State, thread_id: &
             turn.stop_hook_blocked = true;
         }
         for (id, text, is_error) in message_tool_results(body) {
+            if parent.is_none() {
+                let result = message.get("tool_use_result");
+                let change = subagent_cards.get_mut(thread_id).and_then(|cards| cards.fold_result(&id, result, is_error, &text, &now_iso()));
+                emit_subagents(em, thread_id, change);
+            }
             let Some(turn) = rt.active_turn.as_mut() else { break };
             let Some(index) = turn.tool_calls.iter().position(|(call, _, _)| *call == id) else { continue };
             let (_, name, input) = turn.tool_calls.remove(index);
@@ -1495,6 +1558,7 @@ pub(crate) fn close_if_stop_ignored(inner: Arc<Inner>, thread_id: String, serial
         tracing::warn!(thread_id, "Closed a Claude query that did not end its turn after a stop.");
         let persist = rt.config.persist_session;
         let config = rt.config.clone();
+        stop_background_cards(&inner.emitter, &mut state, &thread_id);
         if let Some(rt) = state.threads.remove(&thread_id) {
             rt.query.close();
             if persist {

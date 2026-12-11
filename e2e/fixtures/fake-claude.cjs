@@ -202,6 +202,69 @@ function toolStep(id) {
   );
 }
 
+function backgroundStep(turnNumber) {
+  const agentCall = `toolu_e2e_agent_${turnNumber}`;
+  const bashCall = `toolu_e2e_bash_${turnNumber}`;
+  const message = apiMessage(
+    [
+      {
+        type: "tool_use",
+        id: agentCall,
+        name: "Agent",
+        input: {
+          description: "Read the logs",
+          prompt: "Read the logs",
+          subagent_type: "general-purpose",
+          run_in_background: true,
+        },
+      },
+      {
+        type: "tool_use",
+        id: bashCall,
+        name: "Bash",
+        input: { command: "tail -f server.log", description: "Watch the log", run_in_background: true },
+      },
+    ],
+    "tool_use",
+  );
+  const assistantUuid = save({ type: "assistant", message });
+  write(frame({ type: "assistant", message, parent_tool_use_id: null, uuid: assistantUuid }));
+  const agentTask = {
+    task_id: `task_agent_${turnNumber}`,
+    tool_use_id: agentCall,
+    task_type: "local_agent",
+    description: "Read the logs",
+  };
+  const bashTask = {
+    task_id: `task_bash_${turnNumber}`,
+    tool_use_id: bashCall,
+    task_type: "local_bash",
+    description: "Watch the log",
+  };
+  for (const task of [agentTask, bashTask])
+    write(frame({ type: "system", subtype: "task_started", ...task, uuid: randomUUID(), session_id: sessionId }));
+  const result = {
+    role: "user",
+    content: [
+      { type: "tool_result", tool_use_id: agentCall, content: "Async agent launched", is_error: false },
+      { type: "tool_result", tool_use_id: bashCall, content: "Command running in background", is_error: false },
+    ],
+  };
+  const resultUuid = save({ type: "user", message: result });
+  write(
+    frame({
+      type: "user",
+      message: result,
+      parent_tool_use_id: null,
+      uuid: resultUuid,
+      tool_use_result: { isAsync: true, status: "async_launched", agentId: agentTask.task_id },
+    }),
+  );
+  write(
+    frame({ type: "system", subtype: "background_tasks_changed", tasks: [agentTask, bashTask], session_id: sessionId }),
+  );
+}
+
 function promptText(message) {
   const content = message.message?.content;
   if (typeof content === "string") return content;
@@ -255,6 +318,8 @@ function turn(message) {
   if (text.startsWith("CodeBot finish check")) return finishCheckTurn(started);
   const withTool = text.includes("[claude tool]");
   if (withTool) toolStep(`toolu_e2e_${turns}`);
+  const inBackground = text.includes("[claude background]");
+  if (inBackground) backgroundStep(turns);
   const words = text
     .replace(/\[[^\]]*\]/gu, "")
     .trim()
