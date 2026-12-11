@@ -26,6 +26,7 @@ import {
 } from "../harness/scenario";
 import { TELEGRAM_CHAT_ID, TELEGRAM_TOKEN } from "../mocks/telegram";
 import { LATER_TITLE, PAGE_MARKER, PAGE_TITLE } from "../mocks/web";
+import { APP_WALK_SCENARIOS } from "./app-walk";
 import { BOOT_SCENARIOS } from "./boot-main";
 import { PORT_SCENARIOS } from "./ports";
 import { PROVIDER_RESTART_SCENARIOS, PROVIDER_SCENARIOS } from "./providers";
@@ -806,4 +807,5 @@ export const SCENARIOS: Scenario[] = [
   ...(process.env.CODEBOT_E2E_QA_B === "1" ? QA_B_SCENARIOS : []),
   // BOOT scenarios, only with CODEBOT_E2E_BOOT=1 (run alone: they change the setup of the profile).
   ...(process.env.CODEBOT_E2E_BOOT === "1" ? BOOT_SCENARIOS : []),
+  ...(process.env.CODEBOT_E2E_APPWALK === "1" ? APP_WALK_SCENARIOS : []),
 ];
