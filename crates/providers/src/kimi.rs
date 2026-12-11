@@ -20,7 +20,7 @@ const MANAGED_MODEL_PREFIX: &str = "kimi-code/";
 const ROLLING_WINDOW_MINS: f64 = 300.0;
 const WEEKLY_WINDOW_MINS: f64 = 10_080.0;
 const MONTHLY_WINDOW_MINS: f64 = 43_200.0;
-const EXPIRED: &str = "The Kimi sign-in token has expired.";
+pub const EXPIRED: &str = "The Kimi sign-in token has expired.";
 /// The text of a failed `fetch` (a `TypeError` in Node).
 pub const FETCH_FAILED: &str = "fetch failed";
 /// The text of a `fetch` stopped by `AbortSignal.timeout`.

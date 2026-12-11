@@ -2,6 +2,7 @@ import { agentProviderName, isUpdateActivePhase } from "@codebot/contracts/ipc";
 import { AGENT_TASKS_CAPABILITY } from "@codebot/contracts/team-protocol/agent-tasks-v1";
 import { CRM_CAPABILITY } from "@codebot/contracts/team-protocol/crm-v1";
 import { LogIn, Plus } from "@codebot/ui";
+import type { AccountUsageProviderRow } from "@codebot/ui/features/account/account-usage-view";
 import { ServerMenu } from "@codebot/ui/features/servers/ServerMenu";
 import { PageRail, type PageRailPage, type RailMenuItem } from "@codebot/ui/features/window/PageRail";
 import { useText } from "@codebot/ui/text";
@@ -79,9 +80,13 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
   const browserTabs = useBrowserTabs();
   const browsersAvailable = () => browserTabs.supportsBrowser(activeServer()) && platform.chatWindow === null;
   const providers = useProviders();
-  const usageMenu = (): RailMenuItem[] => {
+  const usageMenu = (row: AccountUsageProviderRow): RailMenuItem[] => {
     const signIns = (agentStatus().providers ?? [])
-      .filter((provider) => provider.off !== true && provider.state === "sign-in-required")
+      .filter(
+        (provider) =>
+          provider.off !== true &&
+          (provider.state === "sign-in-required" || (row.signInRequired && provider.id === row.provider)),
+      )
       .map(
         (provider): RailMenuItem => ({
           label: text.t("app.rail.signIn", { name: provider.displayName ?? agentProviderName(provider.id) }),
@@ -118,6 +123,7 @@ export function WorkspacePageRail(props: { hidden: boolean; projects?: boolean }
       onPinChange={layout.setRailPinned}
       usageRows={usageRows()}
       usageMenu={usageMenu}
+      onUsageSignIn={(row) => void providers.connectProvider(row.provider)}
       customAgentUsage={localAgentUsage()}
       mediaCredits={mediaCredits()}
       onMediaCredits={(provider) => {

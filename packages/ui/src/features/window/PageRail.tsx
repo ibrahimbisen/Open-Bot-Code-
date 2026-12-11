@@ -158,7 +158,10 @@ function RailButton(props: {
   );
 }
 
-function UsageCard(props: { rows: AccountUsageProviderRow[] }) {
+function UsageCard(props: {
+  rows: AccountUsageProviderRow[];
+  onSignIn?: ((row: AccountUsageProviderRow) => void) | undefined;
+}) {
   const { t } = useText();
   return (
     <AccountUsageDetails
@@ -168,6 +171,7 @@ function UsageCard(props: { rows: AccountUsageProviderRow[] }) {
       refreshActive={false}
       refreshDisabled
       onRefresh={() => undefined}
+      onSignIn={props.onSignIn}
       title={<h2 class="account-usage-popover-title">{t("account.usage.title")}</h2>}
     />
   );
@@ -180,6 +184,7 @@ function UsageRings(props: {
   shared: readonly AccountUsageProviderRow[];
   onOpen: (button: HTMLElement) => void;
   menu?: readonly RailMenuItem[] | undefined;
+  onSignIn?: ((row: AccountUsageProviderRow) => void) | undefined;
 }) {
   const { t, format } = useText();
   const rows = () => [props.row, ...props.shared];
@@ -205,7 +210,7 @@ function UsageRings(props: {
   return (
     <RailButton
       label={label()}
-      card={() => <UsageCard rows={rows()} />}
+      card={() => <UsageCard rows={rows()} onSignIn={props.onSignIn} />}
       class="window-rail-usage"
       menu={props.menu && props.menu.length > 0 ? props.menu : undefined}
       onClick={props.onOpen}
@@ -455,6 +460,7 @@ export interface PageRailProps {
   onPinChange: (page: PageRailPinnablePage, pinned: boolean) => void;
   usageRows: readonly AccountUsageProviderRow[];
   usageMenu?: ((row: AccountUsageProviderRow) => readonly RailMenuItem[]) | undefined;
+  onUsageSignIn?: ((row: AccountUsageProviderRow) => void) | undefined;
   customAgentUsage?: readonly CustomAgentUsageRailRow[] | undefined;
   mediaCredits?: readonly MediaCreditsRailRow[] | undefined;
   onMediaCredits?: ((provider: MediaCreditsRailRow["provider"]) => void) | undefined;
@@ -874,6 +880,7 @@ export function PageRail(props: PageRailProps) {
                   shared={ring().shared}
                   onOpen={props.onUsage}
                   menu={props.usageMenu?.(ring().row)}
+                  onSignIn={props.onUsageSignIn}
                 />
               )}
             </For>
