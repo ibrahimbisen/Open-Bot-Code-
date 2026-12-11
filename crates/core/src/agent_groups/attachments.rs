@@ -104,9 +104,10 @@ struct Import {
     request_id: Option<String>,
 }
 
-/// A `Uint8Array` as the bridge carries it: an array of numbers from 0 to 255.
+/// A `Uint8Array` as the bridge carries it: `{"$bytes": base64}` (the shell's shim), an index-keyed object, or an
+/// array of numbers from 0 to 255 (`codebot_app_catalog::bytes::decode`).
 fn bytes_of(value: Option<&Value>) -> Option<Vec<u8>> {
-    value?.as_array()?.iter().map(|byte| byte.as_u64().filter(|byte| *byte <= 255).map(|byte| byte as u8)).collect()
+    codebot_app_catalog::bytes::decode(value)
 }
 
 fn too_many() -> String {
@@ -271,7 +272,7 @@ fn preview_kind(name: &str, mime_type: &str) -> &'static str {
 
 /// `FilePreview`: `{ name, size, mimeType, previewKind, bytes, pageUrl? }`.
 fn preview(name: &str, size: u64, mime_type: &str, kind: &str, bytes: Option<&[u8]>, page: Option<String>) -> Value {
-    let mut preview = json!({ "name": name, "size": size, "mimeType": mime_type, "previewKind": kind, "bytes": bytes });
+    let mut preview = json!({ "name": name, "size": size, "mimeType": mime_type, "previewKind": kind, "bytes": bytes.map(codebot_app_catalog::bytes::encode) });
     if let Some(page) = page {
         preview["pageUrl"] = json!(page);
     }
@@ -1219,6 +1220,10 @@ mod tests {
         let data = json!([{ "name": "a.txt", "mimeType": "text/plain", "bytes": [104, 105] }]);
         let parsed = parse_data(&data).unwrap();
         assert_eq!(parsed.data[0].bytes, b"hi");
+        // The shell's shim sends a pasted image's bytes as `{"$bytes": base64}`.
+        let wire = json!([{ "name": "pasted.png", "mimeType": "image/png", "bytes": { "$bytes": "aGk=" } }]);
+        assert_eq!(parse_data(&wire).unwrap().data[0].bytes, b"hi");
+        assert_eq!(parse_import(&json!({ "paths": [], "data": wire })).unwrap().data[0].bytes, b"hi");
         assert_eq!(parse_data(&json!([{ "name": "a", "mimeType": "t", "bytes": [256] }])).unwrap_err(), "Invalid attachment data.");
         let many = json!({ "paths": vec!["/a"; 11], "data": [] });
         assert_eq!(parse_import(&many).unwrap_err(), "Choose at most 10 files.");
@@ -1237,7 +1242,7 @@ mod tests {
         let pages = FilePreviewPages::default();
         let page = preview_from_bytes(&pages, "a.html", b"<p>", 0).unwrap();
         assert_eq!(page["previewKind"], "text");
-        assert_eq!(page["bytes"], json!([60, 112, 62]));
+        assert_eq!(page["bytes"], json!({ "$bytes": "PHA+" }));
         assert!(preview_pages::is_preview_page_url(page["pageUrl"].as_str().unwrap()));
         let none = preview_from_bytes(&pages, "a.bin", b"x", 0).unwrap();
         assert_eq!(none, json!({ "name": "a.bin", "size": 1, "mimeType": "application/octet-stream", "previewKind": "none", "bytes": null }));
