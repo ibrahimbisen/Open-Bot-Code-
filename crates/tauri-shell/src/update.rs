@@ -1228,7 +1228,9 @@ impl<B: Backend> Inner<B> {
             status.error_code = None;
         });
         let report = |percent: f64| {
-            if self.download_live(generation) {
+            // The plugin reports every network chunk (thousands in a download); one event for each whole percent
+            // keeps the renderer's progress and the window events at the rate electron-updater gives.
+            if self.download_live(generation) && self.status().progress != clamp_progress(percent) {
                 self.set_status(|status| {
                     status.phase = Phase::Downloading;
                     status.progress = clamp_progress(percent);

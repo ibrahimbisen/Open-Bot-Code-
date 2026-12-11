@@ -419,6 +419,27 @@ async fn the_first_check_runs_after_12_seconds_then_every_hour() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_download_sends_one_event_for_each_whole_percent() {
+    let rig = rig(Preference::default());
+    rig.updates.start(true);
+    let chunks: Vec<f64> = (0..5_000).map(|chunk| f64::from(chunk) * 0.02).collect();
+    rig.fake.found(Some("1.1.0")).download_answer(Answer::Ok(chunks));
+    rig.updates.check().await;
+    wait_until("ready", || rig.updates.status().phase == Phase::Ready).await;
+    let progress: Vec<Option<u32>> = rig
+        .host
+        .statuses
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|status| status.phase == Phase::Downloading)
+        .map(|status| status.progress)
+        .collect();
+    let expected: Vec<Option<u32>> = std::iter::once(None).chain((0..=100).map(Some)).collect();
+    assert_eq!(progress, expected);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_found_update_downloads_in_percent_and_is_ready() {
     let rig = rig(Preference::default());
     rig.updates.start(true);
@@ -436,7 +457,7 @@ async fn a_found_update_downloads_in_percent_and_is_ready() {
         .filter(|status| status.phase == Phase::Downloading)
         .map(|status| status.progress)
         .collect();
-    assert_eq!(progress, [None, Some(12), Some(100), Some(100)]);
+    assert_eq!(progress, [None, Some(12), Some(100)]);
     let status = rig.updates.status();
     assert_eq!(status.progress, Some(100));
     assert_eq!(status.available_version.as_deref(), Some("1.1.0"));
