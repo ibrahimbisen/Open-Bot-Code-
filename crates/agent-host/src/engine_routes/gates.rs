@@ -5,6 +5,11 @@
 //! - `memory.*`: `MemoryHold` with no host memory monitor (`memory-hold.ts` with `memory: null`): every agent may
 //!   drain, a reservation is nothing, the turn limit is the chosen one (option source `turnLimit`) or none.
 //! - `routines.mayDrain` (`RoutineScheduler`, REV-BD): no routine deletion runs.
+//! - `channels.*` and `messaging.*` of a delivery (AGENT-TASKS): the scheduler asks them for every delivery, as
+//!   `drain-scheduler.ts` does of its channel and messaging services, which answer nothing for a delivery that is
+//!   not theirs (`prepare` and `accepted` of a plain agent message). Without an answer a plain message failed to start
+//!   in the packaged app ("The app has no port channels.prepare."). The channel and messaging deliveries themselves
+//!   are not ported: the stand-ins give them no execution (the scheduler interrupts such a delivery).
 //!
 //! A stand-in is set only for a port with no answer yet, at the end of `engine_routes::install`; the owner's answer
 //! replaces it (a later answer replaces an earlier one).
@@ -46,6 +51,23 @@ pub(super) fn register_ports(host: &Arc<AgentHost>) {
     stand_in("memory.reserveTurn", || Value::Null);
     stand_in("memory.releaseTurn", || Value::Null);
     stand_in("routines.mayDrain", || json!(true));
+    for name in [
+        "channels.prepare",
+        "channels.accepted",
+        "channels.deliveryFailed",
+        "channels.deliveryUncertain",
+        "channels.delta",
+        "messaging.prepare",
+        "messaging.accepted",
+        "messaging.deliveryFailed",
+        "messaging.deliverySettled",
+        "messaging.delta",
+    ] {
+        stand_in(name, || Value::Null);
+    }
+    for name in ["channels.resumesAfterSubtasks", "channels.sendsDelta", "messaging.sendsDelta"] {
+        stand_in(name, || json!(false));
+    }
     if missing("memory.turnLimit") {
         ports.answer("drain", "memory.turnLimit", super::port_now(&weak, |host, _| Ok(chosen_turn_limit(host))));
     }

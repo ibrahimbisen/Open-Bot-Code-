@@ -223,20 +223,6 @@ mod tests {
     /// The ports with no answer yet, by owner (the gap table of `agent-host.md`). A port that gets an answer leaves the
     /// list; a new port with no answer fails the test.
     const KNOWN_GAPS: &[&str] = &[
-        // AGENT-TASKS: the channel and messaging deliveries (asked only for those deliveries).
-        "drain channels.accepted",
-        "drain channels.deliveryFailed",
-        "drain channels.deliveryUncertain",
-        "drain channels.delta",
-        "drain channels.prepare",
-        "drain channels.resumesAfterSubtasks",
-        "drain channels.sendsDelta",
-        "drain messaging.accepted",
-        "drain messaging.deliveryFailed",
-        "drain messaging.deliverySettled",
-        "drain messaging.delta",
-        "drain messaging.prepare",
-        "drain messaging.sendsDelta",
         // RT-WIRE3: client members and the handoff steps.
         "boot client.readHistory",
         "threads client.sessionMcpServerName",

@@ -220,7 +220,7 @@ fn open(folder: &Path) -> (Arc<AgentHost>, Arc<FakeFactory>) {
 /// `agent-host.md`). An owner's answer makes its line here unneeded.
 fn stand_in_ports(host: &Arc<AgentHost>) {
     let ports = host.ports();
-    let gates: [(&'static str, &str, Value); 12] = [
+    let gates: [(&'static str, &str, Value); 10] = [
         ("drain", "duplication.mayDrain", json!(true)),
         ("drain", "profileSave.mayDrain", json!(true)),
         ("drain", "routines.mayDrain", json!(true)),
@@ -230,8 +230,6 @@ fn stand_in_ports(host: &Arc<AgentHost>) {
         ("drain", "memory.turnLimit", Value::Null),
         ("drain", "memory.reserveTurn", Value::Null),
         ("drain", "memory.releaseTurn", Value::Null),
-        ("drain", "channels.prepare", Value::Null),
-        ("drain", "channels.accepted", Value::Null),
         ("threads", "mcpShapes.usableMcpServers", json!([])),
     ];
     for (scope, name, answer) in gates {
