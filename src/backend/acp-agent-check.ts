@@ -124,7 +124,10 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
         }).pipe(
           Effect.catch((error) =>
             stdioClosed(stdioClosedPromise, child).pipe(
-              Effect.andThen(Effect.fail(providerFailure(checkError(error.cause, lastStderr, redact)))),
+              // Suspended so the error reads the agent's stderr after the wait, not before it.
+              Effect.andThen(
+                Effect.suspend(() => Effect.fail(providerFailure(checkError(error.cause, lastStderr, redact)))),
+              ),
             ),
           ),
           Effect.ensuring(Effect.suspend(() => (child ? stopGroup(child) : Effect.void)).pipe(Effect.orDie)),
