@@ -88,6 +88,8 @@ impl FakeApp {
         match name {
             "scaffold.workingFolderParams" => return Ok(recorded_isolated_roots(&self.expected[self.at.min(self.expected.len())..])),
             "scaffold.refreshAgentFileMap" => return Ok(Value::Null),
+            // Rust only: the user's `~/.claude` instructions for the providers other than Claude.
+            "options.userInstructions" => return Ok(Value::Null),
             _ => {}
         }
         if !self.scopes.iter().any(|s| s == scope) {

@@ -139,6 +139,8 @@ fn rust_only_port(name: &str) -> Option<Value> {
     match name {
         "scaffold.workingFolderParams" => Some(Value::Object(Default::default())),
         "scaffold.refreshAgentFileMap" => Some(Value::Null),
+        // Rust only: the user's `~/.claude` instructions for the providers other than Claude.
+        "options.userInstructions" => Some(Value::Null),
         _ => None,
     }
 }
