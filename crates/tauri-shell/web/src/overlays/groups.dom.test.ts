@@ -1,3 +1,4 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: test doubles and parsed fixtures: the stubs hold only the members the test reads.
 import type { CodeBotDesktopApi } from "@codebot/contracts/ipc";
 import { describe, expect, it } from "vitest";
 import { type OverlayGroups, useOverlayGroups } from "./groups";

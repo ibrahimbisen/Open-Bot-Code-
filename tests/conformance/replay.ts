@@ -1,3 +1,5 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: recorder script: fixture JSON has no static type; replay compares it against the recording.
+// biome-ignore-all lint/plugin: recorder script: fixture and wire payloads are generic JSON.
 // Replays fixtures through any transport. Compares events in order and the outcome.
 // For errors only the code is compared, so message wording can change.
 import { readdirSync, readFileSync } from "node:fs";
@@ -14,7 +16,7 @@ export function loadFixtures(dir: string): Fixture[] {
     .filter((file) => file.endsWith(".json"))
     .sort()
     .map((file) => {
-      const value: unknown = JSON.parse(readFileSync(join(dir, file), "utf8"));
+      const value = JSON.parse(readFileSync(join(dir, file), "utf8"));
       if (!isFixture(value)) throw new Error(`${file} is not a valid fixture.`);
       return value;
     });

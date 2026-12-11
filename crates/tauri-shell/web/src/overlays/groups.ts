@@ -32,17 +32,14 @@ export function overlayGroups(): Promise<OverlayGroups | null> {
 }
 
 async function load(): Promise<OverlayGroups | null> {
-  const tauri = (window as unknown as { __TAURI__?: { core: { invoke: (cmd: string, args?: unknown) => Promise<unknown> } } })
-    .__TAURI__;
+  const tauri = window.__TAURI__;
   if (!tauri) return null;
-  const state = (await tauri.core
-    .invoke("ipc_invoke", { channel: "shell:overlays-state", args: [] })
-    .catch(() => null)) as { available?: unknown } | null;
+  const state = await tauri.core.invoke("ipc_invoke", { channel: "shell:overlays-state", args: [] }).catch(() => null);
   if (!state) return null;
   await import("../../../../../src/preload/index");
   const real = window.codebot;
   return {
-    available: state.available === true,
+    available: typeof state === "object" && "available" in state && state.available === true,
     dynamicIsland: real.dynamicIsland,
     agentDock: real.agentDock,
     browserDock: real.browserDock,

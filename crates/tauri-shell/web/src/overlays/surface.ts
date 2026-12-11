@@ -11,7 +11,7 @@ const PIP_CONTROLS_HEIGHT = 30;
 export const OVERLAY_SURFACES = ["dynamic-island", "agent-dock", "browser-pip"] as const;
 
 export function isOverlaySurface(surface: string | null): surface is (typeof OVERLAY_SURFACES)[number] {
-  return surface !== null && (OVERLAY_SURFACES as readonly string[]).includes(surface);
+  return OVERLAY_SURFACES.some((name) => name === surface);
 }
 
 export async function startOverlaySurface(surface: string, root: HTMLElement): Promise<void> {
@@ -37,7 +37,9 @@ function installIslandContextMenu(): void {
     const target = event.target;
     if (target instanceof Element && target.closest("input, textarea, [contenteditable='true']")) return;
     event.preventDefault();
-    void window.__TAURI__?.core.invoke("ipc_invoke", { channel: "shell:overlays-context-menu", args: [] }).catch(() => undefined);
+    void window.__TAURI__?.core
+      .invoke("ipc_invoke", { channel: "shell:overlays-context-menu", args: [] })
+      .catch(() => undefined);
   });
 }
 

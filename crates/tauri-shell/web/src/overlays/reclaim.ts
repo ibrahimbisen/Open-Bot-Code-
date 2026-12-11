@@ -50,7 +50,7 @@ export function installReclaim(invoke: Invoke | undefined): void {
     },
     true,
   );
-  const media = navigator.mediaDevices as MediaDevices | undefined;
+  const media: MediaDevices | undefined = navigator.mediaDevices;
   if (media?.getUserMedia) {
     const getUserMedia = media.getUserMedia.bind(media);
     media.getUserMedia = async (constraints) => {

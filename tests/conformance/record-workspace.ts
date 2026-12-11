@@ -1,3 +1,6 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: recorder script: fixture JSON has no static type; replay compares it against the recording.
+// biome-ignore-all lint/suspicious/noExplicitAny: test doubles and recorder scripts take any argument list.
+// biome-ignore-all lint/plugin: recorder script: fixture and wire payloads are generic JSON.
 // Records the workspace (explorer) fixtures from the real TypeScript handlers.
 //   bun tests/conformance/record-workspace.ts
 // Each case builds a small folder tree (the `setup` field), runs the TS explorer code, and stores the

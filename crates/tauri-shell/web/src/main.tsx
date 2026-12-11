@@ -14,6 +14,7 @@ import { handOverFirst } from "./mock-handover";
 // Overlay windows (Dynamic Island, agent dock, Picture in Picture) when the shell has them on.
 import { overlayGroups, useOverlayGroups } from "./overlays/groups";
 import { isOverlaySurface, startOverlaySurface } from "./overlays/surface";
+import { webviewLabel } from "./tauri-global";
 import { useVelmGroup, velmGroup } from "./velm-group";
 import { markWebKitEngine } from "./webkit-engine";
 import { installImeKeyNormalization } from "./webkit-keys";
@@ -30,11 +31,12 @@ installEyeDropper();
 
 const params = new URLSearchParams(location.search);
 const mode = params.get("mode") ?? "mock";
-const tauri = (window as unknown as { __TAURI__?: { core: { invoke: (c: string, a?: unknown) => Promise<unknown> } } })
-  .__TAURI__;
+const tauri = window.__TAURI__;
+const listenTarget = webviewLabel() ?? "main";
 const report = (kind: string, data: unknown) =>
   tauri?.core.invoke("spike_report", { kind, data: JSON.stringify(data) });
-const root = document.getElementById("root") as HTMLElement;
+const root = document.getElementById("root");
+if (!root) throw new Error("the page has no #root element");
 
 async function startMock(realExplorer = false) {
   const [{ WindowBackdropBubbles }, { CodeBotPlayground }, { syncAppearance }, { syncLogoColor }] = await Promise.all([
@@ -107,12 +109,10 @@ async function startBrowserWindow() {
 
 async function startBridge() {
   await import("../../../../src/preload/index");
-  const api = (window as unknown as { codebot: Record<string, unknown> }).codebot;
-  const groups = Object.keys(api);
-  const methodCount = groups.reduce((n, g) => {
-    const v = api[g];
-    return n + (typeof v === "object" && v ? Object.keys(v).length : 1);
-  }, 0);
+  if (!tauri) throw new Error("the bridge probe needs window.__TAURI__");
+  const members = Object.entries(window.codebot);
+  const groups = members.map(([name]) => name);
+  const methodCount = members.reduce((n, [, v]) => n + (typeof v === "object" && v ? Object.keys(v).length : 1), 0);
   const results: Record<string, string> = {};
   const probe = async (label: string, f: () => Promise<unknown>) => {
     try {
@@ -121,13 +121,12 @@ async function startBridge() {
       results[label] = `rejected: ${String(e).slice(0, 160)}`;
     }
   };
-  const raw = tauri!.core.invoke;
+  const raw = tauri.core.invoke;
   await probe("raw ipc_invoke spike:ping", () => raw("ipc_invoke", { channel: "spike:ping", args: [{ n: 1 }] }));
   await probe("raw ipc_invoke unknown channel", () => raw("ipc_invoke", { channel: "nope", args: [] }));
   const events: unknown[] = [];
   await probe("event round trip", async () => {
-    const ev = tauri as unknown as { event: { listen: (n: string, cb: (e: unknown) => void) => Promise<unknown> } };
-    await ev.event.listen("codebot://ipc", (e) => events.push(e));
+    await tauri.event.listen("codebot://ipc", (e) => events.push(e), { target: listenTarget });
     await raw("ipc_invoke", { channel: "spike:emit", args: [] });
     await new Promise((r) => setTimeout(r, 200));
     return events.length;
@@ -174,7 +173,7 @@ const start = isOverlaySurface(surface)
   ? () => startOverlaySurface(surface, root)
   : params.get("window") === "browser"
     ? startBrowserWindow
-    : (starters[mode as keyof typeof starters] ?? startMock);
+    : (Object.entries(starters).find(([name]) => name === mode)?.[1] ?? startMock);
 start().catch((e) => {
   root.innerHTML = `<pre style="color:#f88">${String(e?.stack ?? e)}</pre>`;
   void report("error", { message: String(e?.stack ?? e) });
@@ -193,7 +192,11 @@ function installManualPanel() {
     <div id="imeout" style="white-space:pre-wrap;margin:6px 0"></div>
     <div id="keys" style="white-space:pre-wrap"></div>`;
   document.body.append(panel);
-  const $ = (id: string) => panel.querySelector<HTMLElement>(`#${id}`) as HTMLElement;
+  const $ = (id: string) => {
+    const element = panel.querySelector<HTMLElement>(`#${id}`);
+    if (!element) throw new Error(`the manual panel has no #${id} element`);
+    return element;
+  };
   $("clip").addEventListener("click", async () => {
     const { clipboardChecks } = await import("./compat");
     const out: import("./compat").Probe[] = [];
@@ -211,19 +214,20 @@ function installManualPanel() {
     $("dropout").textContent = JSON.stringify(log);
     void report("dnd", log);
   });
-  tauri?.core &&
-    (
-      tauri as unknown as { event: { listen: (n: string, cb: (e: { payload: unknown }) => void) => void } }
-    ).event.listen("tauri://drag-drop", (e) => {
+  void tauri?.event.listen(
+    "tauri://drag-drop",
+    (e) => {
       log.push({ tauri: e.payload });
       $("dropout").textContent = JSON.stringify(log);
       void report("dnd", log);
-    });
+    },
+    { target: { kind: "WebviewWindow", label: listenTarget } },
+  );
   const imeLog: string[] = [];
-  const ime = $("ime") as HTMLInputElement;
+  const ime = $("ime");
   for (const t of ["compositionstart", "compositionupdate", "compositionend"])
     ime.addEventListener(t, (e) => {
-      imeLog.push(`${t}:${(e as CompositionEvent).data}`);
+      imeLog.push(`${t}:${e instanceof CompositionEvent ? e.data : ""}`);
       $("imeout").textContent = imeLog.join(" ");
       void report("ime", imeLog);
     });

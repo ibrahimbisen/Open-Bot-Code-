@@ -1,3 +1,4 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: recorder script: fixture JSON has no static type; replay compares it against the recording.
 // RAM measurement of the Electron app (flags off / Rust parts on) and the Tauri shell. See
 // docs/rust-migration/status/perf-ram.md. Run through ~/Developer/heavy-lock.sh, after e2e/perf/build.sh:
 //   node node_modules/tsx/dist/cli.mjs e2e/perf/measure.ts --plan A,B,C --runs 3 --out .codebot-build/perf/runs/<id>
@@ -33,7 +34,9 @@ const { values } = parseArgs({
     sequential: { type: "boolean", default: false },
   },
 });
-const OUT = resolve(values.out ?? join(REPO, ".codebot-build", "perf", "runs", new Date().toISOString().replace(/[:.]/gu, "-")));
+const OUT = resolve(
+  values.out ?? join(REPO, ".codebot-build", "perf", "runs", new Date().toISOString().replace(/[:.]/gu, "-")),
+);
 const RUNS = Number(values.runs);
 const IDLE_MS = Number(values["idle-min"]) * 60_000;
 const HIDDEN_RUNS = Number(values["hidden-runs"]);
@@ -389,7 +392,9 @@ async function electronSession(variant: string, rep: number, windowMode: WindowM
                 element.src.includes("/velm/boards.html"),
               );
               const doc = frame?.contentDocument;
-              const inner = doc ? [...doc.querySelectorAll("iframe")].map((f) => f.contentDocument).filter(Boolean) : [];
+              const inner = doc
+                ? [...doc.querySelectorAll("iframe")].map((f) => f.contentDocument).filter(Boolean)
+                : [];
               return {
                 frame: Boolean(frame),
                 boardFrames: inner.length,

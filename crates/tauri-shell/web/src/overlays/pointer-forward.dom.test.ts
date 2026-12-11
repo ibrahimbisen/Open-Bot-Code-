@@ -15,7 +15,8 @@ function record(elements: HTMLElement[], types: string[]): string[] {
   for (const element of elements) {
     for (const type of types) {
       element.addEventListener(type, (event) => {
-        if (event.currentTarget === event.target || !event.bubbles) seen.push(`${element.tagName.toLowerCase()}:${type}`);
+        if (event.currentTarget === event.target || !event.bubbles)
+          seen.push(`${element.tagName.toLowerCase()}:${type}`);
       });
     }
   }
@@ -34,7 +35,10 @@ describe("pointer forwarding of the Windows overlay windows", () => {
     const at = vi.fn<(x: number, y: number) => Element | null>(() => inner);
     document.elementFromPoint = at;
     installPointerForward();
-    const seen = record([outer, inner, other], ["pointerenter", "mouseenter", "mouseover", "mousemove", "mouseleave", "pointerleave"]);
+    const seen = record(
+      [outer, inner, other],
+      ["pointerenter", "mouseenter", "mouseover", "mousemove", "mouseleave", "pointerleave"],
+    );
 
     window.__codebotOverlayPointer?.(10, 12, true);
     expect(at).toHaveBeenCalledWith(10, 12);

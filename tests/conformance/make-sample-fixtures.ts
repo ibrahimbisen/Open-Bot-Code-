@@ -27,8 +27,18 @@ const samples: Sample[] = [
   { name: "echo-object", method: "echo", params: { a: 1, b: ["x", null] }, outcome: ok({ a: 1, b: ["x", null] }) },
   { name: "echo-string", method: "echo", params: "hello", outcome: ok("hello") },
   { name: "echo-null", method: "echo", params: null, outcome: ok(null) },
-  { name: "unknown-method", method: "no.such.endpoint", params: {}, outcome: fail(-32601, "No endpoint named no.such.endpoint.") },
-  { name: "sleep-bad-params", method: "debug.sleep", params: { ms: "soon" }, outcome: fail(-32602, "ms must be a number") },
+  {
+    name: "unknown-method",
+    method: "no.such.endpoint",
+    params: {},
+    outcome: fail(-32601, "No endpoint named no.such.endpoint."),
+  },
+  {
+    name: "sleep-bad-params",
+    method: "debug.sleep",
+    params: { ms: "soon" },
+    outcome: fail(-32602, "ms must be a number"),
+  },
   {
     name: "emit-two-events",
     method: "debug.emit",
@@ -68,7 +78,13 @@ const samples: Sample[] = [
     name: "explorer-list",
     method: "explorer:list",
     params: wrap({ scope, path: "/work" }),
-    outcome: ok({ path: "/work", entries: [entry("src", "directory"), entry("a.txt", "file")], offset: 0, total: 2, more: false }),
+    outcome: ok({
+      path: "/work",
+      entries: [entry("src", "directory"), entry("a.txt", "file")],
+      offset: 0,
+      total: 2,
+      more: false,
+    }),
   },
   {
     name: "explorer-list-paged",
@@ -76,9 +92,24 @@ const samples: Sample[] = [
     params: wrap({ scope, path: "/work", offset: 100 }),
     outcome: ok({ path: "/work", entries: [], offset: 100, total: 100, more: false }),
   },
-  { name: "explorer-stat-file", method: "explorer:stat", params: wrap({ scope, path: "/work/a.txt" }), outcome: ok(entry("a.txt", "file")) },
-  { name: "explorer-stat-missing", method: "explorer:stat", params: wrap({ scope, path: "/work/none" }), outcome: ok(null) },
-  { name: "explorer-rename", method: "explorer:rename", params: wrap({ scope, path: "/work/a.txt", name: "b.txt" }), outcome: ok(entry("b.txt", "file")) },
+  {
+    name: "explorer-stat-file",
+    method: "explorer:stat",
+    params: wrap({ scope, path: "/work/a.txt" }),
+    outcome: ok(entry("a.txt", "file")),
+  },
+  {
+    name: "explorer-stat-missing",
+    method: "explorer:stat",
+    params: wrap({ scope, path: "/work/none" }),
+    outcome: ok(null),
+  },
+  {
+    name: "explorer-rename",
+    method: "explorer:rename",
+    params: wrap({ scope, path: "/work/a.txt", name: "b.txt" }),
+    outcome: ok(entry("b.txt", "file")),
+  },
   { name: "explorer-trash", method: "explorer:trash", params: wrap({ scope, path: "/work/b.txt" }), outcome: ok(null) },
   { name: "explorer-reveal", method: "explorer:reveal", params: wrap({ scope, path: "/work/src" }), outcome: ok(null) },
   {
@@ -88,13 +119,26 @@ const samples: Sample[] = [
     events: [
       {
         event: "explorer:changed",
-        payload: { serverId: "local", scope, directories: ["/work"], files: [], roots: false, git: true, overflow: false },
+        payload: {
+          serverId: "local",
+          scope,
+          directories: ["/work"],
+          files: [],
+          roots: false,
+          git: true,
+          overflow: false,
+        },
       },
     ],
     outcome: ok(null),
   },
   { name: "explorer-unwatch", method: "explorer:unwatch", params: wrap(scope), outcome: ok(null) },
-  { name: "explorer-create-denied", method: "explorer:create", params: { bad: true }, outcome: fail(-32602, "invalid payload") },
+  {
+    name: "explorer-create-denied",
+    method: "explorer:create",
+    params: { bad: true },
+    outcome: fail(-32602, "invalid payload"),
+  },
 ];
 
 samples.forEach((s, i) => {

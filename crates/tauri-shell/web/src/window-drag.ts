@@ -3,9 +3,7 @@
 // `--codebot-app-region` inherits like the CSS cascade does, so a `no-drag` button inside a `drag` bar stops the drag.
 // An element can also opt in with the standard Tauri attribute `data-tauri-drag-region`.
 
-interface TauriGlobal {
-  core: { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
-}
+import type {} from "./tauri-global";
 
 function interactive(element: Element): boolean {
   return element.closest("button, a, input, textarea, select, [contenteditable='true'], [role='button']") !== null;
@@ -17,7 +15,7 @@ function isDragTarget(element: Element): boolean {
 }
 
 export function installWindowDrag(): void {
-  const tauri = (window as unknown as { __TAURI__?: TauriGlobal }).__TAURI__;
+  const tauri = window.__TAURI__;
   if (!tauri) return;
   const call = (cmd: string) => void tauri.core.invoke(cmd, { label: null }).catch(() => undefined);
   window.addEventListener(

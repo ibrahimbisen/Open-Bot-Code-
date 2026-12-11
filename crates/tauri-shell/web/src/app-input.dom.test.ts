@@ -1,3 +1,5 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: test doubles and parsed fixtures: the stubs hold only the members the test reads.
+// biome-ignore-all lint/plugin: test doubles carry generic JSON payloads.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -42,10 +44,9 @@ function page(mac: boolean, body = ""): Page {
       },
     },
   });
-  const script = SOURCE.replace("__CODEBOT_MAC__", String(mac)).replace(
-    TRUST,
-    "const trusted = (event) => event.__trusted === true;",
-  ).replace(TOP, "");
+  const script = SOURCE.replace("__CODEBOT_MAC__", String(mac))
+    .replace(TRUST, "const trusted = (event) => event.__trusted === true;")
+    .replace(TOP, "");
   window.eval(script);
   const trust = <T extends Event>(event: T): T => {
     Object.defineProperty(event, "__trusted", { value: true });
@@ -61,7 +62,9 @@ function page(mac: boolean, body = ""): Page {
       return event;
     },
     rightClick(target, init = {}) {
-      const event = trust(new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, ...init }));
+      const event = trust(
+        new window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, ...init }),
+      );
       target.dispatchEvent(event);
       return event;
     },
@@ -113,7 +116,10 @@ describe("the app input script", () => {
   });
 
   it("selects only the focused field or editable element", () => {
-    const app = page(true, '<textarea id="field">hello world</textarea><div id="note" contenteditable="true">note <b>text</b></div><p>page</p>');
+    const app = page(
+      true,
+      '<textarea id="field">hello world</textarea><div id="note" contenteditable="true">note <b>text</b></div><p>page</p>',
+    );
     const field = app.document.getElementById("field") as HTMLTextAreaElement;
     field.focus();
     field.setSelectionRange(0, 0);
@@ -136,7 +142,11 @@ describe("the app input script", () => {
     const canvas = app.document.getElementById("terminal") as HTMLCanvasElement;
     const seen: Array<{ key: string; ctrl: boolean; trusted: boolean }> = [];
     canvas.addEventListener("keydown", (event) =>
-      seen.push({ key: event.key, ctrl: event.ctrlKey, trusted: (event as unknown as { __trusted?: boolean }).__trusted === true }),
+      seen.push({
+        key: event.key,
+        ctrl: event.ctrlKey,
+        trusted: (event as unknown as { __trusted?: boolean }).__trusted === true,
+      }),
     );
     canvas.focus();
     app.key("keydown", { key: "a", ctrlKey: true }, canvas);
@@ -151,7 +161,12 @@ describe("the app input script", () => {
     expect(app.sent).toHaveLength(1);
     const params = (app.sent[0] as { kind: string; params: Record<string, unknown> }).params;
     expect(app.sent[0].kind).toBe("context-menu");
-    expect(params).toMatchObject({ linkURL: "tauri://localhost/docs", isEditable: false, mediaType: "none", selectionText: "" });
+    expect(params).toMatchObject({
+      linkURL: "tauri://localhost/docs",
+      isEditable: false,
+      mediaType: "none",
+      selectionText: "",
+    });
     app.sent.length = 0;
     app.rightClick(app.document.getElementById("image") as Element);
     await app.settle();
@@ -166,11 +181,17 @@ describe("the app input script", () => {
     app.window.getSelection()?.addRange(range);
     app.rightClick(app.document.getElementById("text") as Element);
     await app.settle();
-    expect((app.sent[0] as { params: Record<string, unknown> }).params).toMatchObject({ selectionText: "some text", linkURL: "" });
+    expect((app.sent[0] as { params: Record<string, unknown> }).params).toMatchObject({
+      selectionText: "some text",
+      linkURL: "",
+    });
   });
 
   it("gives the edit state of a field", async () => {
-    const app = page(true, '<input id="field" value="misspeled word"><input id="locked" readonly value="x"><textarea id="quiet" spellcheck="false">a</textarea>');
+    const app = page(
+      true,
+      '<input id="field" value="misspeled word"><input id="locked" readonly value="x"><textarea id="quiet" spellcheck="false">a</textarea>',
+    );
     const field = app.document.getElementById("field") as HTMLInputElement;
     field.focus();
     field.setSelectionRange(0, 9);
@@ -187,7 +208,10 @@ describe("the app input script", () => {
     app.rightClick(app.document.getElementById("quiet") as Element);
     await app.settle();
     expect((app.sent[0] as { params: Record<string, unknown> }).params).toMatchObject({ isEditable: false });
-    expect((app.sent[1] as { params: Record<string, unknown> }).params).toMatchObject({ isEditable: true, spellcheck: false });
+    expect((app.sent[1] as { params: Record<string, unknown> }).params).toMatchObject({
+      isEditable: true,
+      spellcheck: false,
+    });
   });
 
   it("leaves the context menu to the page that cancels it", async () => {
@@ -225,15 +249,22 @@ describe("the app input script", () => {
 
   it("ignores events that the page makes", async () => {
     const app = page(false, "<p id='text'>x</p>");
-    app.document.dispatchEvent(new app.window.KeyboardEvent("keydown", { key: "F12", bubbles: true, cancelable: true }));
-    app.document.getElementById("text")?.dispatchEvent(new app.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    app.document.dispatchEvent(
+      new app.window.KeyboardEvent("keydown", { key: "F12", bubbles: true, cancelable: true }),
+    );
+    app.document
+      .getElementById("text")
+      ?.dispatchEvent(new app.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     await app.settle();
     expect(app.sent).toEqual([]);
   });
 
   it("copies the image of the menu and replaces a misspelled word", async () => {
     const app = page(true, '<img id="image" alt=""><input id="field" value="teh cat">');
-    const scope = app.window as unknown as { __codebotCopyContextImage: () => void; __codebotReplaceMisspelling: (word: string) => void };
+    const scope = app.window as unknown as {
+      __codebotCopyContextImage: () => void;
+      __codebotReplaceMisspelling: (word: string) => void;
+    };
     scope.__codebotCopyContextImage();
     expect(app.sent).toEqual([]);
     const image = app.document.getElementById("image") as HTMLImageElement;

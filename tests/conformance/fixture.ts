@@ -1,3 +1,5 @@
+// biome-ignore-all lint/nursery/noUnsafeTypeAssertion: recorder script: fixture JSON has no static type; replay compares it against the recording.
+// biome-ignore-all lint/plugin: recorder script: fixture and wire payloads are generic JSON.
 // Fixture format shared by the TS and Rust replay runners. Rust side: crates/bridge/src/conformance.rs.
 export interface FixtureEvent {
   event: string;

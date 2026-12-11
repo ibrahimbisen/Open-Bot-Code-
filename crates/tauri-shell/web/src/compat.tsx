@@ -15,11 +15,13 @@ export interface Probe {
 
 type Check = () => Promise<string | { warn: string } | undefined> | string | { warn: string } | undefined;
 
-const css = (rule: string): Check => () => {
-  const [prop, value] = [rule.slice(0, rule.indexOf(":")), rule.slice(rule.indexOf(":") + 1)];
-  if (!CSS.supports(prop.trim(), value.trim())) throw new Error("CSS.supports false");
-  return "supported";
-};
+const css =
+  (rule: string): Check =>
+  () => {
+    const [prop, value] = [rule.slice(0, rule.indexOf(":")), rule.slice(rule.indexOf(":") + 1)];
+    if (!CSS.supports(prop.trim(), value.trim())) throw new Error("CSS.supports false");
+    return "supported";
+  };
 const api = (name: string, test: () => boolean): [string, Check] => [
   name,
   () => {
@@ -44,7 +46,7 @@ const STATIC_CHECKS: [string, string, Check][] = [
       ["container-type", "container-type: inline-size"],
       ["anchor-name (anchor positioning)", "anchor-name: --a"],
       ["interpolate-size", "interpolate-size: allow-keywords"],
-    ] as [string, string][]
+    ] satisfies [string, string][]
   ).map(([n, r]): [string, string, Check] => ["CSS", n, n === ":has()" ? () => selectorCheck(":has(a)") : css(r)]),
   ...(
     [
@@ -69,7 +71,7 @@ const STATIC_CHECKS: [string, string, Check][] = [
       api("IndexedDB", () => typeof indexedDB === "object"),
       api("BroadcastChannel", () => typeof BroadcastChannel === "function"),
       api("WebGL2", () => !!document.createElement("canvas").getContext("webgl2")),
-    ] as [string, Check][]
+    ] satisfies [string, Check][]
   ).map(([n, c]): [string, string, Check] => ["JS API", n, c]),
   // Chromium-only APIs the renderer must not rely on.
   ...(
@@ -81,7 +83,7 @@ const STATIC_CHECKS: [string, string, Check][] = [
       api("window.chrome (Chromium-only)", () => "chrome" in window),
       api("FileSystemObserver (Chromium-only)", () => "FileSystemObserver" in window),
       api("WebCodecs VideoEncoder", () => "VideoEncoder" in window),
-    ] as [string, Check][]
+    ] satisfies [string, Check][]
   ).map(([n, c]): [string, string, Check] => [
     "Chromium-only",
     n,
@@ -144,8 +146,10 @@ async function monacoCheck(): Promise<string> {
   const tokens = host.querySelectorAll(".view-line span span").length;
   // Worker round trip: ask the TS worker for a model service.
   const worker = await monaco.typescript.getTypeScriptWorker();
-  const svc = await worker(editor.getModel()!.uri);
-  const syntactic = await svc.getSyntacticDiagnostics(editor.getModel()!.uri.toString());
+  const modelUri = editor.getModel()?.uri;
+  if (!modelUri) throw new Error("the Monaco editor has no model");
+  const svc = await worker(modelUri);
+  const syntactic = await svc.getSyntacticDiagnostics(modelUri.toString());
   editor.dispose();
   host.remove();
   return `loaded+rendered in ${Math.round(performance.now() - t0)} ms, lines=${lineCount}, token spans=${tokens}, ts worker ok (${syntactic.length} diagnostics)`;
@@ -182,7 +186,11 @@ async function kobalteCheck(): Promise<string> {
         <Dialog.Portal>
           <Dialog.Content data-probe="dialog">
             <Dialog.Title>Spike</Dialog.Title>
-            <Select.Root options={["a", "b"]} defaultValue="a" itemComponent={(p) => <Select.Item item={p.item}>{p.item.rawValue}</Select.Item>}>
+            <Select.Root
+              options={["a", "b"]}
+              defaultValue="a"
+              itemComponent={(p) => <Select.Item item={p.item}>{p.item.rawValue}</Select.Item>}
+            >
               <Select.Trigger data-probe="select">
                 <Select.Value>{(s) => s.selectedOption()}</Select.Value>
               </Select.Trigger>
