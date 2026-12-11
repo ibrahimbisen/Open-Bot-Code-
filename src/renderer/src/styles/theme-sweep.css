@@ -16,6 +16,15 @@
   pointer-events: none;
 }
 
+.theme-sweep-beam-ring {
+  position: fixed;
+  inset: 0;
+  z-index: var(--codebot-layer-tooltip);
+  pointer-events: none;
+  backdrop-filter: blur(var(--theme-sweep-ring-blur, 0px));
+  -webkit-backdrop-filter: blur(var(--theme-sweep-ring-blur, 0px));
+}
+
 .theme-sweep-ripple {
   position: absolute;
   inline-size: 0;

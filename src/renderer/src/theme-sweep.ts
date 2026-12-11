@@ -522,7 +522,7 @@ function ringImages(direction: RingDirection): RingImages {
 const ringImageCache = new Map<RingDirection, RingImages>();
 
 interface RingRipple {
-  element: SVGSVGElement;
+  element: Element;
   draw(radius: number, progress: number): void;
 }
 
@@ -707,6 +707,38 @@ function createRingRipple(direction: RingDirection, x: number, y: number): RingR
   };
 }
 
+const WEBKIT_RING_HALF_WIDTH = 0.25;
+const WEBKIT_RING_STOPS = Array.from({ length: 9 }, (_, index) => {
+  const offset = index / 4 - 1;
+  return { offset, alpha: Math.exp(-((offset * 1.6) ** 2)) };
+});
+
+function isWebKitEngine(): boolean {
+  return document.documentElement.dataset.codebotEngine === "webkit";
+}
+
+function createWebKitRingRipple(direction: RingDirection, x: number, y: number): RingRipple {
+  const element = document.createElement("div");
+  element.className = "theme-sweep-beam-ring";
+  element.setAttribute("aria-hidden", "true");
+  const height = window.innerHeight;
+  return {
+    element,
+    draw(radius, progress) {
+      const crest = radius * height * (direction === "out" ? 1.04 : 0.96);
+      const half = Math.max(1, radius * height * WEBKIT_RING_HALF_WIDTH);
+      const strength = Math.sin(Math.PI * Math.min(1, progress));
+      const stops = WEBKIT_RING_STOPS.map(
+        ({ offset, alpha }) => `rgba(0,0,0,${alpha.toFixed(3)}) ${Math.max(0, crest + offset * half).toFixed(1)}px`,
+      );
+      element.style.setProperty("--theme-sweep-ring-blur", `${(BLUR * strength).toFixed(2)}px`);
+      const mask = `radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px, rgba(0,0,0,0) 0px, ${stops.join(", ")}, rgba(0,0,0,0) 100000px)`;
+      element.style.setProperty("mask-image", mask);
+      element.style.setProperty("-webkit-mask-image", mask);
+    },
+  };
+}
+
 const BEAM_MS = 1400;
 const BEAM_DEADLINE_MS = BEAM_MS * 2;
 const BEAM_SPREAD = 0.55;
@@ -732,7 +764,8 @@ export function beam(element: Element, direction: RingDirection): Promise<void> 
   );
   const endRadius = (corner / height + 2 * BEHIND * BEAM_SPREAD) / 0.86;
   band.setCircle(x, y, BEAM_SPREAD);
-  const ripple = createRingRipple(direction, x, y);
+  const webkit = isWebKitEngine();
+  const ripple = webkit ? createWebKitRingRipple(direction, x, y) : createRingRipple(direction, x, y);
 
   let frame = 0;
   let end = () => {};
@@ -769,7 +802,7 @@ export function beam(element: Element, direction: RingDirection): Promise<void> 
   band.draw(0.001, 0, 0, 0);
   ripple.draw(direction === "out" ? 0.001 : endRadius, 0);
   document.documentElement.append(ripple.element, band.canvas);
-  body.setProperty("filter", `url("#${RING_RIPPLE_ID}")`);
+  if (!webkit) body.setProperty("filter", `url("#${RING_RIPPLE_ID}")`);
   frame = requestAnimationFrame(tick);
   deadline = window.setTimeout(stop, BEAM_DEADLINE_MS);
   return ended;
