@@ -208,11 +208,10 @@ impl Run {
     }
 
     fn log(&self) -> Vec<Value> {
-        std::fs::read_to_string(self.probe.join("log.jsonl"))
-            .unwrap_or_default()
-            .lines()
-            .map(|line| serde_json::from_str(line).unwrap())
-            .collect()
+        // The child may be in the middle of a write: only lines that end with `\n` are whole.
+        let text = std::fs::read_to_string(self.probe.join("log.jsonl")).unwrap_or_default();
+        let whole = text.rfind('\n').map_or("", |end| &text[..end]);
+        whole.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
     }
 
     /// Waits until the log has an entry like `probe` (every key of `probe` equal).

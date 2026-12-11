@@ -170,7 +170,10 @@ function setUp(command: { executable: string; args: readonly string[] }, config:
   let triggers = 0;
   const log = (): Record<string, unknown>[] => {
     try {
-      return readFileSync(join(probe, "log.jsonl"), "utf8")
+      // Only lines that end with a newline are whole; the child may be in the middle of a write.
+      const text = readFileSync(join(probe, "log.jsonl"), "utf8");
+      return text
+        .slice(0, text.lastIndexOf("\n") + 1)
         .split("\n")
         .filter(Boolean)
         .map((line) => JSON.parse(line));

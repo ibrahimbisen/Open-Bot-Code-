@@ -33,7 +33,8 @@ impl Log {
     fn write(&self, entry: Value) {
         let path = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&*path) {
-            let _ = writeln!(file, "{entry}");
+            // One write of the whole line: `writeln!` on a file can split it, and a reader could see half a line.
+            let _ = file.write_all(format!("{entry}\n").as_bytes());
         }
     }
 }
