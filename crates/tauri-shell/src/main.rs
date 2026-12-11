@@ -235,11 +235,12 @@ fn spike_report_file(dir: &std::path::Path, kind: &str) -> Result<PathBuf, Strin
 }
 
 /// Renderer reports probe results / first paint. Writes JSON next to `SPIKE_REPORT_DIR` when set. Debug builds and the
-/// test mode only ([`spike_report_allowed`]).
+/// test mode only ([`spike_report_allowed`]); elsewhere it does nothing and answers null, because the page awaits its
+/// first-paint report and an error there would replace the whole page.
 #[tauri::command]
 fn spike_report(kind: String, data: String) -> Result<Value, String> {
     if !spike_report_allowed(cfg!(debug_assertions), shell::test_mode()) {
-        return Err("spike_report is only available in debug builds and the test mode.".to_owned());
+        return Ok(Value::Null);
     }
     let since_start_ms = STARTED.get().map_or(0, |t| t.elapsed().as_millis());
     eprintln!("[spike] {kind} at +{since_start_ms} ms: {} bytes", data.len());

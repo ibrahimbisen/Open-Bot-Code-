@@ -54,6 +54,18 @@ pub fn apply() {
         // SAFETY: `main` calls this while the process has one thread.
         unsafe { std::env::set_var(name, "1") };
     }
+    if let Some(mode) = page_mode(packaged, test_mode, std::env::var_os(PAGE_MODE_ENV).is_some()) {
+        // SAFETY: as above.
+        unsafe { std::env::set_var(PAGE_MODE_ENV, mode) };
+    }
+}
+
+/// The page entry mode (`shell::render_mode`). Its development default is the mock playground; a release opens the
+/// real app.
+const PAGE_MODE_ENV: &str = "SPIKE_MODE";
+
+fn page_mode(packaged: bool, test_mode: bool, set: bool) -> Option<&'static str> {
+    (packaged && !test_mode && !set).then_some("app")
 }
 
 #[cfg(test)]
@@ -68,6 +80,14 @@ mod tests {
     fn a_release_turns_the_switches_on() {
         let names = defaults(true, false, false, &unset);
         assert_eq!(names, RELEASE_ON);
+    }
+
+    #[test]
+    fn a_release_opens_the_real_app_page() {
+        assert_eq!(page_mode(true, false, false), Some("app"));
+        assert_eq!(page_mode(true, false, true), None, "a set SPIKE_MODE wins");
+        assert_eq!(page_mode(false, false, false), None, "development keeps the mock playground");
+        assert_eq!(page_mode(true, true, false), None, "test mode keeps its own mode");
     }
 
     #[test]
