@@ -293,10 +293,11 @@ async fn the_app_starts_its_services_once_and_the_quit_runs_their_stops_in_order
     crate::channels::use_test_keys(None);
     let data = tempfile::tempdir().unwrap();
     let config = crate::ServicesConfig::with_shared_folders(vec![]).with_user_data(data.path().to_path_buf());
+    // The app starts its services while it registers: the fake must be in place before, not installed after.
+    let log: Log = Arc::default();
+    super::local_servers::preset::set(Arc::new(FakeServers(Arc::clone(&log))));
     let services = crate::Services::register_with(config);
     let context = services.context.clone().expect("an app core has a context");
-    let log: Log = Arc::default();
-    install_local_servers(&context, Arc::new(FakeServers(Arc::clone(&log))));
     for (order, name) in [(14.0, "before 14.5"), (15.0, "after 14.5"), (21.5, "after 21"), (56.0, "before 57"), (58.0, "after 57")]
     {
         let log = Arc::clone(&log);

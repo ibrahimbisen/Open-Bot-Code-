@@ -45,6 +45,8 @@ fn slot(context: &Context) -> Arc<Slot> {
 
 /// Installs the servers on this computer (WS, from its group's `register`).
 pub fn install_local_servers(context: &Context, servers: Arc<dyn LocalServerLife>) {
+    #[cfg(test)]
+    let servers = preset::take().unwrap_or(servers);
     *slot(context).0.write().unwrap_or_else(PoisonError::into_inner) = servers;
 }
 
@@ -77,5 +79,27 @@ impl LocalServerLife for Installed {
     fn stop(&self) -> LifeFuture<'_> {
         let servers = self.current();
         Box::pin(async move { servers.stop().await })
+    }
+}
+
+/// Tests: [`crate::Services::register_with`] starts the app's services as soon as the groups are registered, on other
+/// threads, so a fake installed afterwards can come too late. A fake preset on the calling thread is installed in place
+/// of the group's own service while it registers.
+#[cfg(test)]
+pub mod preset {
+    use super::LocalServerLife;
+    use std::cell::RefCell;
+    use std::sync::Arc;
+
+    thread_local! {
+        static PRESET: RefCell<Option<Arc<dyn LocalServerLife>>> = const { RefCell::new(None) };
+    }
+
+    pub fn set(servers: Arc<dyn LocalServerLife>) {
+        PRESET.with(|slot| *slot.borrow_mut() = Some(servers));
+    }
+
+    pub(super) fn take() -> Option<Arc<dyn LocalServerLife>> {
+        PRESET.with(|slot| slot.borrow_mut().take())
     }
 }
