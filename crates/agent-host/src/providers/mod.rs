@@ -16,6 +16,7 @@
 //!
 //! Owner: AGENT-PROV.
 pub mod acp_client;
+pub mod antigravity;
 pub mod catalog;
 pub mod claude_client;
 pub mod cli;

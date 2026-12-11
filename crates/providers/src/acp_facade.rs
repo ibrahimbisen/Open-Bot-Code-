@@ -1323,6 +1323,9 @@ impl AcpFacade {
         let mut servers = open.mcp_servers.clone().unwrap_or_else(|| self.inner.options.mcp_servers.clone());
         servers.extend(open.bridge_servers.iter().cloned());
         params.insert("mcpServers".into(), Value::Array(servers));
+        if let Some(meta) = &self.inner.options.session_meta {
+            params.insert("_meta".into(), meta.clone());
+        }
         Value::Object(params)
     }
 
