@@ -316,14 +316,13 @@ async fn the_app_starts_its_services_once_and_the_quit_runs_their_stops_in_order
         [
             ("the machine alert check", Outcome::Skipped),
             ("the servers on this computer", Outcome::Started),
-            ("the routine scheduler", Outcome::Skipped),
+            ("the routine scheduler", Outcome::Started),
             ("the launch publish retry", Outcome::Started),
         ]
     );
     assert_eq!(*log.lock().unwrap(), ["servers: load", "servers: initialize", "servers: accountChanged"]);
     let retry = lifecycle.host_retry.clone().expect("the app has the launch publish retry");
     assert!(retry.is_running());
-    assert!(!services.background.routines.is_running(), "the routine scheduler has no consumer yet");
 
     log.lock().unwrap().clear();
     tokio::time::timeout(Duration::from_secs(60), services.background.clone().shutdown()).await.expect("the quit ends");

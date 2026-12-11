@@ -18,7 +18,7 @@
 //! | Machine alert check | not started: Electron stopped starting it (commit 436338c2a), [`MACHINE_RESOURCES_SHOWN`] | 21 (here) |
 //! | Servers on this computer | [`local_servers`]: `load`, then `initialize` + `accountChanged` (not in a local server child) | 57 (here) |
 //! | Team host | `HostApp::bind` (SRV2): `publishOnLaunch` and the account changes; the launch publish retry ([`host_retry`]) here | 14.5 (here), 90 (SRV2) |
-//! | Routine scheduler | not started: nobody answers its `enqueue` event in this app yet ([`ROUTINE_SCHEDULER_CONSUMER`]) | `Background::shutdown` |
+//! | Routine scheduler | [`crate::routine_consumer::start`], after the agent service started (it settles the overdue routines first) ([`ROUTINE_SCHEDULER_CONSUMER`]) | `Background::shutdown` |
 //! | Velm | `velm:*` (off unless `CODEBOT_VELM=1`) | the shell's quit steps (7) |
 use crate::channels::Context;
 use std::future::Future;
@@ -33,9 +33,10 @@ pub mod local_servers;
 pub const MACHINE_RESOURCES_SHOWN: bool = false;
 
 /// Whether something in this app answers the routine scheduler's `workflows:scheduler.enqueue` event (puts the run in
-/// the agent's mailbox). No: the agent host's routine hooks are not installed yet (REV-BD), and an unanswered enqueue
-/// counts as a failed delivery. Until then the scheduler stays idle, as with every `CODEBOT_RUST_*` flag off.
-pub const ROUTINE_SCHEDULER_CONSUMER: bool = false;
+/// the agent's mailbox). Yes: [`crate::routine_consumer`] with `codebot_agent_host::routines::enqueue_run`. Without a
+/// consumer the scheduler would make each due run, move its trigger on and then fail the delivery, so the occurrence
+/// would be lost.
+pub const ROUTINE_SCHEDULER_CONSUMER: bool = true;
 
 /// `TEARDOWN_ORDER` of `src/main/application-services.ts`, for the stops of this module.
 pub mod teardown_order {
@@ -199,10 +200,15 @@ fn start_steps(context: &Context, lifecycle: &Arc<Lifecycle>) -> Vec<Step> {
             servers.initialize().await?;
             servers.account_changed().await
         }),
-        // The routine timer (`workflows:scheduler.start`): off until something answers its enqueue event; its
-        // consumer (WF-B, REV-BD) starts `context.core.routines` here with the sink of its events.
-        Step::new("the routine scheduler", ROUTINE_SCHEDULER_CONSUMER, || async {
-            Err("nothing answers the enqueue event of the routine scheduler yet".to_owned())
+        // The routine timer (`workflows:scheduler.start`). In Electron `routineTimer.arm()` is the last step of the
+        // agent service's `initialize` (after `skipMissed` and `resumePendingRuns`), so the timer waits for that start,
+        // in the background (the steps after this one do not wait for the providers). A failed start is tried again.
+        Step::new("the routine scheduler", ROUTINE_SCHEDULER_CONSUMER, {
+            let context = context.clone();
+            move || async move {
+                tokio::spawn(start_routine_scheduler(context));
+                Ok(())
+            }
         }),
         // `launchPublishRetry.start()` (not in a local server child or the server mode).
         Step::new("the launch publish retry", retry.is_some(), move || async move {
@@ -212,6 +218,25 @@ fn start_steps(context: &Context, lifecycle: &Arc<Lifecycle>) -> Vec<Step> {
             Ok(())
         }),
     ]
+}
+
+/// How often the routine scheduler waits for the agent service to start, and how long between two tries.
+const ROUTINE_START_TRIES: u32 = 20;
+const ROUTINE_START_RETRY: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Starts the routine timer once the agent service has started (it settled the overdue routines then).
+async fn start_routine_scheduler(context: Context) {
+    for attempt in 1..=ROUTINE_START_TRIES {
+        let started = match context.services.agents().initialize_agent().await {
+            Ok(()) => crate::routine_consumer::start(&context).map(|_| ()),
+            Err(failure) => Err(failure.message),
+        };
+        match started {
+            Ok(()) => return,
+            Err(error) => tracing::warn!(attempt, %error, "The routine scheduler did not start."),
+        }
+        tokio::time::sleep(ROUTINE_START_RETRY).await;
+    }
 }
 
 /// The machine readings of the alert check, until the shell gives the core its sampler (`MachineMetricsSampler`). Only

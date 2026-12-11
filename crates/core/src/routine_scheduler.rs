@@ -383,7 +383,12 @@ impl SchedulerHooks for HostHooks {
 struct SchedulerSource {
     backend: Arc<DbRoutineBackend>,
     hooks: Arc<HostHooks>,
+    refresh: Option<StateSource>,
 }
+
+/// Reads the agent side state (`workflows:scheduler.state` params) before each pass: in the app the agent host is in
+/// this process, so nobody has to push it. `None`: the host has no answer, the last state stays.
+pub type StateSource = Arc<dyn Fn() -> BoxFuture<'static, Option<Value>> + Send + Sync>;
 
 impl DueSource for SchedulerSource {
     fn next_due_at(&self) -> Option<String> {
@@ -398,6 +403,11 @@ impl DueSource for SchedulerSource {
         active: &'a (dyn Fn() -> bool + Sync),
     ) -> BoxFuture<'a, Result<(), Cause>> {
         Box::pin(async move {
+            if let Some(refresh) = &self.refresh
+                && let Some(state) = refresh().await
+            {
+                self.hooks.set_state(&state);
+            }
             scheduler::process_due(&*self.backend, &*self.hooks, now_ms, active).await;
             Ok(())
         })
@@ -429,6 +439,11 @@ impl RoutineScheduler {
 
     /// Starts the timer on the current tokio runtime. False when it already runs. Needs an open database.
     pub fn start(&self, events: EventSink) -> Result<bool, Cause> {
+        self.start_with_state(events, None)
+    }
+
+    /// Like [`Self::start`], with a source of the agent side state that the timer reads before each pass.
+    pub fn start_with_state(&self, events: EventSink, refresh: Option<StateSource>) -> Result<bool, Cause> {
         let mut running = lock(&self.running);
         if running.is_some() {
             return Ok(false);
@@ -440,6 +455,7 @@ impl RoutineScheduler {
         let source: Arc<dyn DueSource> = Arc::new(SchedulerSource {
             backend: Arc::new(DbRoutineBackend::new(Arc::clone(&self.db), "agent")),
             hooks: Arc::clone(&hooks),
+            refresh,
         });
         let report = Arc::clone(&hooks);
         let timer = RoutineTimer::start(
@@ -464,6 +480,21 @@ impl RoutineScheduler {
     /// failed delivery. False when the scheduler is not running or no enqueue of `run_id` waits.
     pub fn answer_enqueue(&self, run_id: &str, error: Option<String>) -> bool {
         self.with_running(|running| running.hooks.answer_enqueue(run_id, error)).unwrap_or(false)
+    }
+
+    /// Computes the timer's delay again (a routine changed). False when the scheduler does not run.
+    pub fn arm(&self) -> bool {
+        self.with_running(|running| running.timer.arm()).is_some()
+    }
+
+    /// `workflows:scheduler.suspend`: the timer stops (the computer goes to sleep).
+    pub fn suspend(&self) -> bool {
+        self.with_running(|running| running.timer.suspend()).is_some()
+    }
+
+    /// `workflows:scheduler.resume`: the timer goes on (the computer woke) and catches up what is overdue.
+    pub fn resume(&self) -> bool {
+        self.with_running(|running| running.timer.resume()).is_some()
     }
 
     fn with_running<T>(&self, work: impl FnOnce(&Running) -> T) -> Option<T> {

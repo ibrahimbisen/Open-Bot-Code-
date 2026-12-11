@@ -30,7 +30,12 @@ const EVENTS: usize = 64;
 pub fn start(context: &Context) -> Result<bool, String> {
     let (sink, mut events) = EventSink::channel(EVENTS);
     let routines = Arc::clone(&context.core.routines);
-    let started = routines.start(sink)?;
+    let state_services = context.services.clone();
+    let state: crate::routine_scheduler::StateSource = Arc::new(move || {
+        let services = state_services.clone();
+        Box::pin(async move { services.agents().routine_scheduler_state().await.ok() })
+    });
+    let started = routines.start_with_state(sink, Some(state))?;
     if !started {
         return Ok(false);
     }

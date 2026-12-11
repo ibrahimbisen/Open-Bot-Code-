@@ -41,6 +41,7 @@ pub mod domain_endpoints;
 pub mod egress_endpoints;
 pub mod messaging_endpoints;
 pub mod prefs;
+pub mod routine_consumer;
 pub mod routine_scheduler;
 use serde_json::Value;
 use std::path::PathBuf;
