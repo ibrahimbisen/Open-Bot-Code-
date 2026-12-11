@@ -5,10 +5,10 @@
 //! - [`DbRoutineBackend`] implements `RoutineBackend` over `codebot_db::routines::RoutineStore` through the shared
 //!   `MainDb` (the connection that `db:*` uses). Store calls are synchronous SQLite calls, as in the TS code.
 //! - [`HostHooks`] implements `SchedulerHooks`. The agent side of the scheduler (which agents are paused, the usage
-//!   limit, live runs, the mailbox) still lives in the TypeScript main process, so the host PUSHES that state in and the
-//!   hooks send the effects back as bridge events. Nothing here talks to a model or to the mailbox.
-//! - [`RoutineScheduler`] owns the timer task. It is idle until the host calls `workflows:scheduler.start`, so with no
-//!   caller (every `CODEBOT_RUST_*` flag off) nothing runs.
+//!   limit, live runs, the mailbox) lives on the agent side. A caller can PUSH that state in; in the app the scheduler
+//!   also reads it before each pass (`StateSource`). The hooks send the effects out as bridge events. Nothing here talks to a model or to the mailbox.
+//! - [`RoutineScheduler`] owns the timer task. It is idle until `workflows:scheduler.start` (the app's lifecycle step
+//!   "the routine scheduler" calls it through `routine_consumer`).
 //!
 //! Wire (all names are main-only, `workflows:` prefix, hidden from the renderer):
 //!

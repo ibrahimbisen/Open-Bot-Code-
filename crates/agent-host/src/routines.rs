@@ -305,7 +305,7 @@ pub fn recover(host: &Arc<AgentHost>) -> AgentResult<()> {
         tracing::info!(count = paused.len(), "Routines of agents hidden by an earlier version were turned off.");
     }
     let held = take_hold(host);
-    let run_ids: Vec<String> = (0..64).map(|_| crate::files::random_uuid()).collect();
+    let run_ids: Vec<String> = (0..4096).map(|_| crate::files::random_uuid()).collect();
     routines(host, |store| store.skip_missed(&now, held.as_ref().map(|(since, until)| (since.as_str(), until.as_str())), &run_ids))
 }
 

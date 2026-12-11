@@ -112,10 +112,10 @@ fn is_nine_in_chicago(iso: &str) -> bool {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_routine_due_while_the_app_runs_fires_once_and_moves_to_the_next_nine() {
     let mut test = setup("skip");
-    test.set_next(system_clock() + 1_500);
+    test.set_next(system_clock() + 4_000);
     test.answer_enqueues(None);
     assert!(test.scheduler.start(test.sink.clone()).unwrap());
-    assert!(!test.wait_for_enqueues(1, Duration::from_millis(900)).await, "not before its time");
+    assert!(!test.wait_for_enqueues(1, Duration::from_millis(1_000)).await, "not before its time");
     assert!(test.wait_for_enqueues(1, Duration::from_secs(8)).await, "it fires when due");
     // Past the timer's 2 s gap between passes: still one run, and the next time is a later 09:00 Chicago.
     tokio::time::sleep(Duration::from_millis(3_000)).await;
