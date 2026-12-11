@@ -7,7 +7,7 @@
     "targets": ["app", "dmg", "nsis", "appimage", "deb"],
     "category": "DeveloperTool",
     "shortDescription": "A local-first multi-agent desktop workspace.",
-    "icon": ["icons/icon.png"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "resources": {
       "../../.codebot-build/tauri-resources/voice/": "voice/",
       "../../vendor/live-editor/live-editor.html": "live-editor/live-editor.html",
