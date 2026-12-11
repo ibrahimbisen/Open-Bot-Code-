@@ -35,3 +35,7 @@ path = "src/bin/workflows-probe.rs"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "sync", "time", "macros", "test-util"] }
+
+# Linux: the bundled IANA data as well (src/zone.rs `bundled_first`); jiff-tzdb is already in the lock file (Windows).
+[target.'cfg(target_os = "linux")'.dependencies]
+jiff = { version = "1.1", features = ["tzdb-bundle-always"] }

@@ -103,12 +103,30 @@ pub fn resolved_name(name: &str) -> Option<String> {
 
 fn database_zone(name: &str) -> Option<TimeZone> {
     // jiff names `Etc/Unknown` its unknown zone; ICU refuses that name, so it never reaches here from the list.
+    if let Some(tz) = bundled_first(name) {
+        return Some(tz);
+    }
     if let Some(db) = macos_latest_database() {
         if let Ok(tz) = db.get(name) {
             return Some(tz);
         }
     }
     TimeZone::get(name).ok().or_else(|| jiff::tz::TimeZoneDatabase::bundled().get(name).ok())
+}
+
+/// Linux: the bundled copy of the IANA data first. Distribution packages build the system database with the
+/// `backzone` data and with the old `EST5EDT`-style names as links: `Europe/Amsterdam` then has its own local mean time
+/// (+00:19:32) before 1937 where ICU, like the IANA main data, has Brussels' (+00:17:30, WET from 1892), and `EST5EDT`
+/// has New York's mean time (-04:56:02) before 1883 where ICU has -05:00. The bundled data matches ICU in both
+/// (checked against the recorded V8 cases); the system database is still the fallback for names it lacks.
+#[cfg(target_os = "linux")]
+fn bundled_first(name: &str) -> Option<TimeZone> {
+    jiff::tz::TimeZoneDatabase::bundled().get(name).ok()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn bundled_first(_name: &str) -> Option<TimeZone> {
+    None
 }
 
 /// macOS keeps the newest downloaded time zone data in `/var/db/timezone/tz_latest/zoneinfo`; the `zoneinfo` link that
