@@ -227,8 +227,10 @@ jobs:
 
   # Builds Velm (the web client and velmd) for the Tauri job below, in parallel with it, from the pinned commit. Nothing
   # in it is cached except the cargo dependency downloads and compiled dependencies (release-only keys; cargo-installed
-  # tools are not cached). It has no signing secrets and a read-only token. The Tauri job takes the result as an artifact
-  # of this run: the file name has the SHA-256 of the archive, and the Tauri job checks it before it uses anything.
+  # tools are not cached). It has no signing secrets and a read-only token. The Tauri job `needs` it, takes the archive as
+  # the artifact `velm-macos` of this run, and compares its SHA-256 with this job's output before it uses anything. The
+  # name is fixed: upload-artifact refuses a second artifact of that name, so another job that takes the name makes this
+  # job fail and the Tauri job does not run.
   build-velm-macos:
     name: Build Velm (macOS)
     needs: create-release
@@ -237,6 +239,8 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    outputs:
+      sha256: ${{ steps.pack.outputs.sha }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -299,7 +303,7 @@ jobs:
       - name: Keep the Velm build for the Tauri job
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: velm-macos-${{ steps.pack.outputs.sha }}
+          name: velm-macos
           path: ${{ runner.temp }}/velm-out/velm-build.tar
           if-no-files-found: error
           retention-days: 1
@@ -313,14 +317,13 @@ jobs:
   # variable CODEBOT_UPDATER_PUBKEY (a public key, not a secret).
   build-macos-tauri:
     name: Build macOS (Tauri)
-    needs: create-release
-    if: ${{ vars.CODEBOT_TAURI_RELEASE == 'true' }}
+    needs: [create-release, build-velm-macos]
+    # The Velm job is skipped when Velm is off (CODEBOT_VELM_RELEASE is 0); a failed or cancelled Velm job stops this one.
+    if: ${{ !cancelled() && vars.CODEBOT_TAURI_RELEASE == 'true' && needs.create-release.result == 'success' && (needs.build-velm-macos.result == 'success' || needs.build-velm-macos.result == 'skipped') }}
     runs-on: macos-latest
     timeout-minutes: 120
     permissions:
       contents: write
-      # Reads the status and the artifacts of this run (the Velm job), see "Get the Velm build".
-      actions: read
     env:
       VERSION: ${{ needs.create-release.outputs.version }}
     steps:
@@ -399,22 +402,6 @@ jobs:
           bun crates/tauri-shell/tools/stage-voice-runtime.ts
           bun crates/tauri-shell/tools/verify-voice-runtime.ts .codebot-build/tauri-resources/voice/runtime
 
-      # Compiles every dependency of the shell while the Velm job runs. The Velm sidecar is not here yet, so the build
-      # script of the shell stops the build when it comes to it: that failure is expected, and `--keep-going` finishes
-      # the other crates first. It runs before the signing certificate is imported, so no dependency build script runs
-      # with the signing keychain. The build below does the real work, and it fails by itself if a dependency is broken.
-      - name: Compile the dependencies of the app
-        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
-        working-directory: crates/tauri-shell
-        run: |
-          TAURI_CONFIG="$(jq -c '{bundle: .bundle}' tauri.velm.conf.json)"
-          export TAURI_CONFIG
-          if cargo build --release --target aarch64-apple-darwin --features updater,tauri/custom-protocol --keep-going; then
-            echo "::warning::The dependency build finished without the Velm sidecar. The shell was compiled twice."
-          else
-            echo "The dependency build stopped at the shell build script, as expected."
-          fi
-
       - name: Import the signing certificate
         env:
           CSC_LINK_BASE64: ${{ secrets.CSC_LINK_BASE64 }}
@@ -438,32 +425,28 @@ jobs:
           fi
           echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
 
-      # The Velm job builds in parallel; this is the first step that needs its output. The job and its artifact come
-      # from this run. The archive must match the SHA-256 in its file name, and it may hold only the two expected paths.
-      - name: Get the Velm build
+      # The Velm job is finished (`needs`). The archive must match the SHA-256 that the Velm job gave as its output, and it
+      # may hold only the two expected paths.
+      - name: Download the Velm build
+        if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: velm-macos
+          path: ${{ runner.temp }}/velm-in
+
+      - name: Check and unpack the Velm build
         if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA256: ${{ needs.build-velm-macos.outputs.sha256 }}
         run: |
-          api="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          deadline=$((SECONDS + 3000))
-          while true; do
-            state="$(gh api "$api/jobs?per_page=100" --jq '.jobs[] | select(.name == "Build Velm (macOS)") | "\(.status) \(.conclusion)"')"
-            case "$state" in
-              "completed success") break ;;
-              "completed "*) echo "::error::The Velm job did not succeed ($state)."; exit 1 ;;
-            esac
-            if [ "$SECONDS" -ge "$deadline" ]; then echo "::error::The Velm job did not finish in 50 minutes."; exit 1; fi
-            echo "Waiting for the Velm job (${state:-not listed yet})."
-            sleep 20
-          done
-          name="$(gh api "$api/artifacts?per_page=100" --jq '[.artifacts[] | select((.expired | not) and (.name | test("^velm-macos-[0-9a-f]{64}$")))] | sort_by(.created_at) | last | .name // empty')"
-          if [ -z "$name" ]; then echo "::error::The Velm artifact is missing."; exit 1; fi
-          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/velm-in"
           archive="$RUNNER_TEMP/velm-in/velm-build.tar"
+          if ! printf '%s' "$EXPECTED_SHA256" | grep -Eq '^[0-9a-f]{64}$'; then
+            echo "::error::The Velm job gave no valid SHA-256."
+            exit 1
+          fi
           actual="$(shasum -a 256 "$archive" | cut -d' ' -f1)"
-          if [ "$actual" != "${name#velm-macos-}" ]; then
-            echo "::error::The SHA-256 of the Velm archive ($actual) does not match its name ($name)."
+          if [ "$actual" != "$EXPECTED_SHA256" ]; then
+            echo "::error::The SHA-256 of the Velm archive ($actual) is not the one the Velm job built ($EXPECTED_SHA256)."
             exit 1
           fi
           if tar -tf "$archive" | grep -Evq '^(web/dist(/|$)|target(/release(/velmd)?)?/?$)'; then
@@ -474,7 +457,7 @@ jobs:
           tar -xf "$archive" -C velm
           test -x velm/target/release/velmd
           test -f velm/web/dist/index.html
-          echo "Velm build $name verified."
+          echo "Velm build $actual verified."
 
       - name: Stage Velm
         if: ${{ (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
