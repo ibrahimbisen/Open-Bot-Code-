@@ -26,6 +26,7 @@ const logger = createCodeBotLogger("acp-agent-check");
 const AGENT_CHECK_TIMEOUT_MS = 20_000;
 const MODEL_LIST_TIMEOUT_MS = 10_000;
 const STOP_GRACE_MS = 2_000;
+const STDERR_DRAIN_MS = 300;
 const DETAIL_LIMIT = 300;
 const CODEBOT_ACP_PROTOCOL_VERSION = 1;
 
@@ -115,7 +116,11 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
             : [];
           return checkResult(initialization, target.executable, models);
         }).pipe(
-          Effect.mapError((error) => providerFailure(checkError(error.cause, lastStderr, redact))),
+          Effect.catch((error) =>
+            stderrDrained(child).pipe(
+              Effect.andThen(Effect.fail(providerFailure(checkError(error.cause, lastStderr, redact)))),
+            ),
+          ),
           Effect.ensuring(Effect.suspend(() => (child ? stopGroup(child) : Effect.void)).pipe(Effect.orDie)),
         );
       }),
@@ -127,6 +132,21 @@ export const checkAcpAgent = Effect.fn("AcpAgent.check")((target: AgentCheckTarg
       ),
   ),
 );
+
+function stderrDrained(child: ChildProcessWithoutNullStreams | null): Effect.Effect<void> {
+  const stream = child?.stderr;
+  if (!stream || stream.readableEnded || stream.destroyed) return Effect.void;
+  return Effect.promise(
+    () =>
+      new Promise<void>((resolve) => {
+        stream.once("close", resolve);
+        stream.once("end", resolve);
+      }),
+  ).pipe(
+    Effect.timeout(STDERR_DRAIN_MS),
+    Effect.orElseSucceed(() => undefined),
+  );
+}
 
 class CheckEnd extends Error {}
 
