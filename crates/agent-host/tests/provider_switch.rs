@@ -739,6 +739,7 @@ async fn a_facade_agent_calls_the_apps_tools_through_the_mcp_bridge() {
         sign_in_message: String::new(),
         // No Kimi account readers: nothing reads the real home folder.
         kimi: None,
+        authenticate: None,
         profile_generation: false,
         tool_gate: codebot_agent_host::tools::default_gate(),
     });
@@ -780,5 +781,86 @@ async fn a_facade_agent_calls_the_apps_tools_through_the_mcp_bridge() {
         _ => None,
     })
     .await;
+    within("stop", client.stop()).await;
+}
+
+/// A Grok agent starts on the facade: `authenticate` with the cached token (the agent lists it), then model discovery,
+/// a thread and a turn that answers (`GrokAgentClient`).
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_grok_agent_authenticates_starts_a_thread_and_answers_a_turn() {
+    use codebot_agent_host::providers::acp_client::{AcpFacadeRuntimeClient, FacadeSpec};
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let Some(agent) = fake_kimi(folder.path()) else {
+        return;
+    };
+    let log = folder.path().join("grok.log");
+    let cwd = folder.path().to_string_lossy().into_owned();
+    let client = AcpFacadeRuntimeClient::new(FacadeSpec {
+        provider: "grok".into(),
+        label: "Grok".into(),
+        flavor: "grok".into(),
+        executable: agent.to_string_lossy().into_owned(),
+        args: vec![],
+        env: vec![
+            ("FAKE_AUTH".into(), "cached_token".into()),
+            ("FAKE_MODELS".into(), "grok-4,grok-4-fast".into()),
+            ("FAKE_LOG".into(), log.to_string_lossy().into_owned()),
+        ],
+        discovery_cwd: cwd.clone(),
+        request_timeout: Duration::from_secs(10),
+        turn_stall: None,
+        allow_no_models: false,
+        no_models_when_signed_out: false,
+        sign_in_message: String::new(),
+        kimi: None,
+        authenticate: Some("cached_token".into()),
+        profile_generation: false,
+        tool_gate: codebot_agent_host::tools::default_gate(),
+    });
+    client.start().expect("the fake agent starts");
+    let mut events = client.take_events().expect("the event stream");
+    let info =
+        json!({ "clientInfo": { "name": "codebot", "title": "CodeBot", "version": "0.1.0" } });
+    within("initialize", client.request("initialize", info, None))
+        .await
+        .expect("initialize");
+    let models = within("model/list", client.request("model/list", json!({}), None))
+        .await
+        .expect("models");
+    assert!(models.to_string().contains("grok-4-fast"), "{models}");
+    let started = within(
+        "thread/start",
+        client.request("thread/start", json!({ "cwd": cwd }), None),
+    )
+    .await
+    .expect("the thread starts");
+    let thread = started["thread"]["id"]
+        .as_str()
+        .expect("a thread id")
+        .to_string();
+    let input = json!([{ "type": "text", "text": "Hello", "text_elements": [] }]);
+    within(
+        "turn/start",
+        client.request(
+            "turn/start",
+            json!({ "threadId": thread, "input": input }),
+            None,
+        ),
+    )
+    .await
+    .expect("the turn starts");
+    next_event(&mut events, "the answer", |event| match event {
+        RuntimeEvent::Notification { params, .. } if params.to_string().contains("Done.") => {
+            Some(())
+        }
+        _ => None,
+    })
+    .await;
+    assert!(
+        logged(&log).iter().any(|method| method == "authenticate"),
+        "{:?}",
+        logged(&log)
+    );
     within("stop", client.stop()).await;
 }
