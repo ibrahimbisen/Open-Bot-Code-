@@ -147,6 +147,15 @@ pub trait ProviderContext: Send + Sync {
     fn provider_environment(&self, _provider: &str) -> Vec<(String, String)> {
         Vec::new()
     }
+    /// `context.claudeUserSetup`: the "Use my Claude Code setup" switch. The client calls it at each turn, so a change
+    /// applies to the next turn. Off until the app answers (the default of the setting).
+    fn claude_user_setup(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
+        Arc::new(|| false)
+    }
+    /// `context.claudeChrome`: the "Claude in Chrome" switch, called at each thread start.
+    fn claude_chrome(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
+        Arc::new(|| false)
+    }
     /// `customProvidersOn(customProviders, harness)().length`.
     fn custom_providers_on(&self, _harness: &str) -> usize {
         0

@@ -5,8 +5,9 @@
 //!
 //! Gate: [`selected`] (`CODEBOT_RUST_CLAUDE=0` brings back `nativeNotStarted`; the client is on by default).
 //!
-//! Not here: the in-process MCP servers of the user (`sdkMcpServers`), the Chrome and user-setup switches and the
-//! provider state directory (their `ProviderContext` members do not exist yet); the client's own defaults apply.
+//! Not here: the in-process MCP servers of the user (`sdkMcpServers`) and the provider state directory (their
+//! `ProviderContext` members do not exist yet); the client's own defaults apply. The Chrome and user-setup switches
+//! come from `ProviderContext::claude_chrome` and `claude_user_setup`.
 use super::client::{ClientFailure, RuntimeClient, RuntimeEvent};
 use super::{ProviderContext, cli, drivers};
 use async_trait::async_trait;
@@ -28,10 +29,19 @@ struct Host {
     request_timeout: Duration,
     environment: Vec<(String, String)>,
     api_key: Option<String>,
+    /// `context.claudeUserSetup`: read at each turn.
+    user_setup: Arc<dyn Fn() -> bool + Send + Sync>,
+    chrome: Arc<dyn Fn() -> bool + Send + Sync>,
 }
 
 #[async_trait]
 impl ClaudeHost for Host {
+    fn user_setup(&self) -> bool {
+        (self.user_setup)()
+    }
+    fn chrome(&self) -> bool {
+        (self.chrome)()
+    }
     fn request_timeout(&self) -> Duration {
         self.request_timeout
     }
@@ -74,7 +84,18 @@ impl ClaudeRuntimeClient {
         environment: Vec<(String, String)>,
         api_key: Option<String>,
     ) -> Self {
-        let host = Arc::new(Host { request_timeout, environment, api_key });
+        Self::with_switches(cli, request_timeout, environment, api_key, Arc::new(|| false), Arc::new(|| false))
+    }
+
+    pub fn with_switches(
+        cli: &cli::CliInfo,
+        request_timeout: Duration,
+        environment: Vec<(String, String)>,
+        api_key: Option<String>,
+        user_setup: Arc<dyn Fn() -> bool + Send + Sync>,
+        chrome: Arc<dyn Fn() -> bool + Send + Sync>,
+    ) -> Self {
+        let host = Arc::new(Host { request_timeout, environment, api_key, user_setup, chrome });
         let source = match cli.source {
             cli::CliSource::System => CliSource::System,
             cli::CliSource::Managed => CliSource::Managed,
@@ -92,7 +113,14 @@ impl ClaudeRuntimeClient {
 
     /// The client of the `claude` driver (`createClient(cli, requestTimeoutMs, context)`).
     pub fn create(cli: &cli::CliInfo, request_timeout: Duration, context: &dyn ProviderContext) -> Self {
-        Self::new(cli, request_timeout, environment(context), fallback_api_key(context))
+        Self::with_switches(
+            cli,
+            request_timeout,
+            environment(context),
+            fallback_api_key(context),
+            context.claude_user_setup(),
+            context.claude_chrome(),
+        )
     }
 }
 
@@ -251,6 +279,31 @@ mod tests {
         assert_eq!(answer, serde_json::json!({}));
         client.stop().await;
         assert!(!client.running());
+    }
+
+    #[test]
+    fn the_client_reads_the_user_setup_and_chrome_switches_of_the_context_at_each_call() {
+        use std::sync::atomic::AtomicBool;
+        struct Context(Arc<AtomicBool>);
+        impl ProviderContext for Context {
+            fn claude_user_setup(&self) -> Arc<dyn Fn() -> bool + Send + Sync> {
+                let flag = Arc::clone(&self.0);
+                Arc::new(move || flag.load(Ordering::SeqCst))
+            }
+        }
+        let flag = Arc::new(AtomicBool::new(false));
+        let context = Context(Arc::clone(&flag));
+        let host = Host {
+            request_timeout: Duration::from_secs(1),
+            environment: Vec::new(),
+            api_key: None,
+            user_setup: context.claude_user_setup(),
+            chrome: context.claude_chrome(),
+        };
+        assert!(!host.user_setup());
+        flag.store(true, Ordering::SeqCst);
+        assert!(host.user_setup());
+        assert!(!host.chrome());
     }
 
     #[test]
