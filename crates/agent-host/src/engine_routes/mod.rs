@@ -124,7 +124,7 @@ pub fn install(host: &Arc<AgentHost>) {
 }
 
 /// `process.platform`.
-fn platform() -> &'static str {
+pub(crate) fn platform() -> &'static str {
     match std::env::consts::OS {
         "macos" => "darwin",
         "windows" => "win32",

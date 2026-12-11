@@ -20,16 +20,16 @@ use std::sync::{Arc, Weak};
 
 const ROUTINE_GONE: &str = "This routine no longer exists.";
 
-fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+pub(crate) fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
-fn failed(error: impl ToString) -> AgentError {
+pub(crate) fn failed(error: impl ToString) -> AgentError {
     AgentError::new(error.to_string())
 }
 
 /// Runs `work` on the agent routine tables.
-fn routines<T>(host: &AgentHost, work: impl FnOnce(&RoutineStore<'_>) -> codebot_db::schema::Result<T>) -> AgentResult<T> {
+pub(crate) fn routines<T>(host: &AgentHost, work: impl FnOnce(&RoutineStore<'_>) -> codebot_db::schema::Result<T>) -> AgentResult<T> {
     host.with_db(|db| RoutineStore::new(db, "agent").and_then(|store| work(&store)))?.map_err(failed)
 }
 
@@ -51,16 +51,16 @@ fn usage_limited(host: &Arc<AgentHost>, agent_id: &str) -> bool {
     !host.usage_limits().may_drain(agent_id) && crate::providers::failover::waits_for_limit(host, agent_id)
 }
 
-fn delivery_status(host: &Arc<AgentHost>, delivery_id: &str) -> Option<String> {
+pub(crate) fn delivery_status(host: &Arc<AgentHost>, delivery_id: &str) -> Option<String> {
     let context = host.mailbox().with(|mailbox| mailbox.get_delivery(delivery_id)).ok().flatten()?;
     context.get("delivery")?.get("status")?.as_str().map(str::to_owned)
 }
 
-fn ensure_snapshot(host: &Arc<AgentHost>, agent_id: &str, thread_id: Option<&str>) -> AgentResult<Value> {
+pub(crate) fn ensure_snapshot(host: &Arc<AgentHost>, agent_id: &str, thread_id: Option<&str>) -> AgentResult<Value> {
     host.conversation().with(host, |runtime| runtime.ensure_snapshot(agent_id, thread_id)).and_then(|snapshot| snapshot).map_err(failed)
 }
 
-fn put_back(host: &Arc<AgentHost>, agent_id: &str, snapshot: &Value) -> AgentResult<()> {
+pub(crate) fn put_back(host: &Arc<AgentHost>, agent_id: &str, snapshot: &Value) -> AgentResult<()> {
     let copy = snapshot.clone();
     host.conversation()
         .with(host, |runtime| runtime.edit_snapshot(&Target::Agent(agent_id.to_string()), |live| *live = copy))
@@ -68,31 +68,19 @@ fn put_back(host: &Arc<AgentHost>, agent_id: &str, snapshot: &Value) -> AgentRes
         .map_err(failed)
 }
 
-/// `#transitionRunWithConversation(run, status, error)`: the run row changes and the chat gets the event item.
-pub fn transition_run(host: &Arc<AgentHost>, run: &Value, status: &str, error: Option<&str>) -> AgentResult<Value> {
-    let same_error = run.get("error").and_then(Value::as_str) == error;
-    if text(run, "status") == status && same_error {
-        return Ok(run.clone());
-    }
-    let agent_id = text(run, "ownerId").to_owned();
-    let (run_id, routine_id) = (text(run, "id").to_owned(), text(run, "routineId").to_owned());
-    let item_type = codebot_runtime::routine_scheduler::run_event_item_type(status, &routine_id, &run_id).map_err(failed)?;
-    let (now, suffix) = (codebot_db::schema::now_iso(), crate::files::random_uuid());
-    let updated = routines(host, |store| store.update_run_status(&run_id, status, error, &suffix, &now))?;
-    let message = json!({
-        "id": crate::files::random_uuid(),
-        "author": "system",
-        "source": "system",
-        "text": text(run, "routineName"),
-        "createdAt": updated.get("updatedAt").cloned().unwrap_or(Value::Null),
-        "status": "completed",
-        "itemType": item_type,
-    });
-    let event_type = format!("routine.run-{status}");
-    let detail = json!({ "routineId": routine_id, "runId": run_id, "status": status });
+/// `#conversation.withConversationTransaction` + `appendConversationMessage`: a system message in the agent's chat (or in a
+/// side thread) with its event.
+pub(crate) fn append_event(
+    host: &Arc<AgentHost>,
+    agent_id: &str,
+    side_thread: Option<&str>,
+    message: Value,
+    event_type: &str,
+    detail: Value,
+) -> AgentResult<()> {
     host.conversation()
         .with(host, |runtime| -> Result<(), String> {
-            let mut transaction = runtime.begin_transaction(&agent_id, None)?;
+            let mut transaction = runtime.begin_transaction(agent_id, side_thread)?;
             let mut messages = transaction.snapshot.get("messages").and_then(Value::as_array).cloned().unwrap_or_default();
             messages.push(message.clone());
             transaction.snapshot["messages"] = Value::Array(codebot_runtime::conversation_order::sort_conversation_messages(&messages));
@@ -123,13 +111,43 @@ pub fn transition_run(host: &Arc<AgentHost>, run: &Value, status: &str, error: O
             }
         })
         .and_then(|appended| appended)
-        .map_err(failed)?;
+        .map_err(failed)
+}
+
+/// `#transitionRunWithConversation(run, status, error)`: the run row changes and the chat gets the event item.
+pub fn transition_run(host: &Arc<AgentHost>, run: &Value, status: &str, error: Option<&str>) -> AgentResult<Value> {
+    let same_error = run.get("error").and_then(Value::as_str) == error;
+    if text(run, "status") == status && same_error {
+        return Ok(run.clone());
+    }
+    let agent_id = text(run, "ownerId").to_owned();
+    let (run_id, routine_id) = (text(run, "id").to_owned(), text(run, "routineId").to_owned());
+    let item_type = codebot_runtime::routine_scheduler::run_event_item_type(status, &routine_id, &run_id).map_err(failed)?;
+    let (now, suffix) = (codebot_db::schema::now_iso(), crate::files::random_uuid());
+    let updated = routines(host, |store| store.update_run_status(&run_id, status, error, &suffix, &now))?;
+    let message = json!({
+        "id": crate::files::random_uuid(),
+        "author": "system",
+        "source": "system",
+        "text": text(run, "routineName"),
+        "createdAt": updated.get("updatedAt").cloned().unwrap_or(Value::Null),
+        "status": "completed",
+        "itemType": item_type,
+    });
+    let event_type = format!("routine.run-{status}");
+    let detail = json!({ "routineId": routine_id, "runId": run_id, "status": status });
+    append_event(host, &agent_id, None, message, &event_type, detail)?;
     Ok(updated)
 }
 
 /// `enqueueRun(run)`: puts the due run in the agent's mailbox. `event` is what the core scheduler sends (`id`, `agentId`,
 /// `routineId`); the run itself is read again. An error marks the run failed (the TypeScript `tapError`).
 pub async fn enqueue_run(host: &Arc<AgentHost>, event: &Value) -> AgentResult<()> {
+    enqueue_run_waiting(host, event, None).await
+}
+
+/// `enqueueRun(run, waitId)`: `wait_id` is the open wait that a manual run (a script) answers.
+pub async fn enqueue_run_waiting(host: &Arc<AgentHost>, event: &Value, wait_id: Option<&str>) -> AgentResult<()> {
     let run_id = text(event, "id").to_owned();
     let Some(run) = routines(host, |store| store.run_by_id(&run_id))? else { return Err(failed("The routine run no longer exists.")) };
     let (agent_id, routine_id) = (text(&run, "ownerId").to_owned(), text(&run, "routineId").to_owned());
@@ -139,7 +157,7 @@ pub async fn enqueue_run(host: &Arc<AgentHost>, event: &Value) -> AgentResult<()
         state_changed(host, &agent_id);
         return Ok(());
     }
-    match deliver(host, &run, record.as_ref()).await {
+    match deliver(host, &run, record.as_ref(), wait_id).await {
         Ok(()) => Ok(()),
         Err(error) => {
             if routines(host, |store| store.get_record(&agent_id, &routine_id)).ok().flatten().is_some() {
@@ -151,12 +169,21 @@ pub async fn enqueue_run(host: &Arc<AgentHost>, event: &Value) -> AgentResult<()
     }
 }
 
-async fn deliver(host: &Arc<AgentHost>, run: &Value, record: Option<&Value>) -> AgentResult<()> {
+async fn deliver(host: &Arc<AgentHost>, run: &Value, record: Option<&Value>, wait_id: Option<&str>) -> AgentResult<()> {
     let agent_id = text(run, "ownerId").to_owned();
     let routine_id = text(run, "routineId").to_owned();
     let agent = host.store()?.existing(&agent_id)?;
     let thread_id = agent.get("threadId").and_then(Value::as_str).filter(|thread| !thread.is_empty()).map(str::to_owned);
-    let task_id = if record.is_some_and(|record| text(record, "runIn") == "thread") {
+    let wait_thread = match wait_id {
+        Some(wait) => match crate::waits::side_thread_of_wait(host, &agent_id, wait)? {
+            Some(task) => crate::threads::tasks::wait_thread(host, &agent_id, &task)?,
+            None => None,
+        },
+        None => None,
+    };
+    let task_id = if let Some(thread) = wait_thread {
+        Some(thread.task_id)
+    } else if record.is_some_and(|record| text(record, "runIn") == "thread") {
         crate::threads::tasks::routine_thread(host, &agent_id, &routine_id, text(run, "routineName"))?.map(|task| task.task_id)
     } else {
         None
@@ -193,6 +220,7 @@ async fn deliver(host: &Arc<AgentHost>, run: &Value, record: Option<&Value>) -> 
     };
     if !still_active {
         cancel_queued(host);
+        crate::mailbox::sync::emit_queue(host, &agent_id);
         return Ok(());
     }
     let (now, suffix) = (codebot_db::schema::now_iso(), crate::files::random_uuid());
@@ -202,6 +230,11 @@ async fn deliver(host: &Arc<AgentHost>, run: &Value, record: Option<&Value>) -> 
             return Err(failed(ROUTINE_GONE));
         }
         return Err(error);
+    }
+    // Open waits that this run answers (`wakeForRun`): each continues in the chat of its request.
+    let in_request_chats = crate::waits::wake_for_run(host, &agent_id, &routine_id, &delivery_id, wait_id, task_id.as_deref())?;
+    for (request_task, wait_ids) in &in_request_chats {
+        wake_in_request_chat(host, run, &agent_id, thread_id.as_deref(), request_task.as_deref(), wait_ids, &delivery_id).await;
     }
     if task_id.is_none() {
         let mut snapshot = ensure_snapshot(host, &agent_id, thread_id.as_deref())?;
@@ -216,6 +249,67 @@ async fn deliver(host: &Arc<AgentHost>, run: &Value, record: Option<&Value>) -> 
     crate::mailbox::sync::emit_queue(host, &agent_id);
     host.schedule_drain(&agent_id);
     Ok(())
+}
+
+/// `#wakeInRequestChat`: never fails; a wake that fails keeps the waits in the run's own delivery.
+async fn wake_in_request_chat(
+    host: &Arc<AgentHost>,
+    run: &Value,
+    agent_id: &str,
+    thread_id: Option<&str>,
+    task_id: Option<&str>,
+    wait_ids: &[String],
+    run_delivery_id: &str,
+) {
+    let woken_in = async {
+        if let Some(task) = task_id
+            && crate::threads::tasks::wait_thread(host, agent_id, task)?.is_none()
+        {
+            return Ok::<String, AgentError>(run_delivery_id.to_owned());
+        }
+        let mut payload = json!({
+            "sender": {
+                "kind": "routine",
+                "routineId": text(run, "routineId"),
+                "runId": text(run, "id"),
+                "routineName": text(run, "routineName"),
+                "scheduledFor": text(run, "scheduledFor"),
+            },
+            "recipientAgentIds": [agent_id],
+            "text": text(run, "instruction"),
+            "draftIds": [],
+            "replyToMessageId": null,
+            "idempotencyKey": codebot_runtime::routine_scheduler::wait_wake_key(run_delivery_id, task_id),
+        });
+        if let Some(task) = task_id {
+            payload["taskId"] = json!(task);
+        }
+        let receipt = host.mailbox().enqueue(EnqueueInput::from_value(&payload), Io::Spawn).await?;
+        Ok(receipt.pointer("/deliveries/0/id").and_then(Value::as_str).map_or_else(|| run_delivery_id.to_owned(), str::to_owned))
+    }
+    .await
+    .unwrap_or_else(|error| {
+        tracing::warn!(agent_id, error = %error.message, "Could not continue open waits in the chat of their request.");
+        run_delivery_id.to_owned()
+    });
+    let finish = || -> AgentResult<()> {
+        crate::waits::mark_woken(host, agent_id, wait_ids, &woken_in)?;
+        if woken_in == run_delivery_id {
+            return Ok(());
+        }
+        if task_id.is_none() {
+            let mut snapshot = ensure_snapshot(host, agent_id, thread_id)?;
+            crate::mailbox::sync::sync_mailbox_messages(host, &mut snapshot);
+            put_back(host, agent_id, &snapshot)?;
+            host.conversation().with(host, |runtime| runtime.emit_conversation(&Target::Agent(agent_id.to_owned()), None, None)).and_then(|emitted| emitted).map_err(failed)?;
+        }
+        crate::mailbox::sync::emit_queue(host, agent_id);
+        host.schedule_drain(agent_id);
+        Ok(())
+    };
+    if let Err(error) = finish() {
+        tracing::warn!(agent_id, error = %error.message, "Could not continue open waits in the chat of their request.");
+    }
 }
 
 /// `routineStatusForDelivery(delivery)` and `reconcileDelivery(delivery)`: true when the run row changed.
@@ -338,7 +432,13 @@ pub fn scheduler_state(host: &Arc<AgentHost>) -> AgentResult<Value> {
     }
     let agents: HashSet<String> = host.store()?.list().iter().map(|agent| crate::store::agent::id(agent).to_owned()).collect();
     let limited: Vec<&String> = agents.iter().filter(|agent| usage_limited(host, agent)).collect();
-    Ok(json!({ "excludedAgents": [], "usageLimitedAgents": limited, "liveRuns": live }))
+    // `excludedAgents`: the copies that a duplication still makes and the agents that a removal deletes.
+    let lifecycle = host.lifecycle();
+    let mut excluded: Vec<String> = lifecycle.pending_agents();
+    excluded.extend(lifecycle.deleting());
+    excluded.sort();
+    excluded.dedup();
+    Ok(json!({ "excludedAgents": excluded, "usageLimitedAgents": limited, "liveRuns": live }))
 }
 
 fn text_opt(value: &Value, key: &str) -> Option<String> {
@@ -352,7 +452,7 @@ const SKIPPED_WHILE_CLOSED: &str = "Skipped: CodeBot was closed at the scheduled
 const LONG_PROMPT_CACHE_MS: i64 = 60 * 60_000;
 
 /// The run as the TypeScript `RoutineRun` has it (`agentId`, `deliveryId`), from the stored one (`ownerId`, `handleId`).
-fn ts_run(run: &Value) -> Value {
+pub(crate) fn ts_run(run: &Value) -> Value {
     let mut out = run.clone();
     if let Some(map) = out.as_object_mut() {
         if let Some(owner) = map.remove("ownerId") {

@@ -36,7 +36,7 @@ pub mod shell;
 pub mod skills;
 
 pub use account::{AuthRequest, CentralAuth, FormField, FormValue, HostSiteCredential, SignedOutAccount};
-pub use agents::{AgentService, AvatarImage, Cancelled, NotReadyAgents, OpenExternal, Persist, ProviderCliInstall};
+pub use agents::{AgentService, RoutineTimerControl, AvatarImage, Cancelled, NotReadyAgents, OpenExternal, Persist, ProviderCliInstall};
 pub use error::ServiceError;
 pub use events::{Events, Subscription};
 pub use host::{HostService, NotReadyHost};

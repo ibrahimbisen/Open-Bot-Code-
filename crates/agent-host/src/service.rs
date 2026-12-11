@@ -452,6 +452,59 @@ impl AgentService for AgentHost {
         Ok(on_agent_thread(self, move |host| async move { crate::routines::enqueue_run(&host, &run).await }).await?)
     }
 
+    // ----- agent routines (the routine screen of an agent) -----
+
+    async fn list_routines(&self, agent_id: &str) -> Result<Vec<Value>, ServiceError> {
+        let agent_id = agent_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::list(&host, &agent_id) }).await?)
+    }
+
+    async fn create_routine(&self, input: Value, options: Value) -> Result<Value, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::create(&host, &input, &options) }).await?)
+    }
+
+    async fn update_routine(&self, input: Value, options: Value) -> Result<Value, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::update(&host, &input, &options) }).await?)
+    }
+
+    async fn delete_routine(&self, input: Value, options: Value) -> Result<(), ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::delete(&host, &input, &options, false).await }).await?)
+    }
+
+    async fn test_routine(&self, input: Value) -> Result<Value, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::run_now(&host, &input, "", "test", None, false).await }).await?)
+    }
+
+    async fn list_routine_runs(&self, input: Value, with_skipped: bool) -> Result<Vec<Value>, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::list_runs(&host, &input, with_skipped) }).await?)
+    }
+
+    async fn automation_run_command(&self, input: Value) -> Result<String, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::automation_run_command(&host, &input) }).await?)
+    }
+
+    fn set_routine_timer(&self, timer: std::sync::Arc<dyn codebot_app_services::RoutineTimerControl>) {
+        AgentHost::set_routine_timer(self, timer);
+    }
+
+    fn arm_routines(&self) {
+        if let Some(timer) = self.routine_timer() {
+            timer.arm();
+        }
+    }
+
+    fn hold_routines(&self) {
+        if let Some(timer) = self.routine_timer() {
+            timer.hold();
+        }
+    }
+
+    fn release_routines(&self) {
+        if let Some(timer) = self.routine_timer() {
+            timer.release();
+        }
+    }
+
     /// What the routine timer reads from the agent side: `excludedAgents`, `usageLimitedAgents`, `liveRuns`.
     async fn routine_scheduler_state(&self) -> Result<Value, ServiceError> {
         Ok(on_agent_thread(self, move |host| async move { crate::routines::scheduler_state(&host) }).await?)

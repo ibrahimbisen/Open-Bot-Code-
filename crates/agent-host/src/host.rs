@@ -179,6 +179,8 @@ pub struct AgentHost {
     images: crate::images::Images,
     /// `#drain.scheduleDrain(agentId)`, set by the drain route (AGENT-ENGINES).
     schedule_drain: OnceLock<ScheduleDrain>,
+    /// The core's routine timer (`armRoutines`, `holdRoutines`, `releaseRoutines`), given when the core starts it.
+    routine_timer: std::sync::RwLock<Option<Arc<dyn codebot_app_services::RoutineTimerControl>>>,
     /// The host itself, for code that has only `&self` (the `AgentService` methods).
     me: Weak<AgentHost>,
     /// The server requests of the providers and the agent tools (AGENT-TOOLS, [`crate::tools`]).
@@ -263,6 +265,7 @@ impl AgentHost {
             memories: crate::memories::Memories::default(),
             images: crate::images::Images::default(),
             schedule_drain: OnceLock::new(),
+            routine_timer: std::sync::RwLock::new(None),
             tools: crate::tools::Tools::default(),
             mailbox,
             initialization: tokio::sync::Mutex::new(false),
@@ -533,6 +536,16 @@ impl AgentHost {
     /// The tool router's state ([`crate::tools`]).
     pub fn tools(&self) -> &crate::tools::Tools {
         &self.tools
+    }
+
+    /// The routine timer of the core, when it runs.
+    pub fn routine_timer(&self) -> Option<Arc<dyn codebot_app_services::RoutineTimerControl>> {
+        self.routine_timer.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
+
+    /// Keeps the routine timer of the core ([`codebot_app_services::AgentService::set_routine_timer`]).
+    pub fn set_routine_timer(&self, timer: Arc<dyn codebot_app_services::RoutineTimerControl>) {
+        *self.routine_timer.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(timer);
     }
 
     /// The host as an `Arc` (`None` while it is dropped), for code that has only `&self`.

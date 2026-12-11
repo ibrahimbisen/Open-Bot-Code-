@@ -308,3 +308,77 @@ async fn a_due_routine_run_reaches_the_agent_and_ends_succeeded() {
     let turns = lock(&factory.requests).iter().filter(|method| *method == "turn/start").count();
     assert_eq!(turns, 1, "one turn for one run");
 }
+
+/// The routine screen of an agent: add, list, pause, run now, history, delete (what the app's calls reach).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_routine_screen_can_add_list_pause_run_and_delete_a_routine() {
+    let folder = tempfile::tempdir().expect("a temp folder");
+    let (host, factory) = open(folder.path());
+    let services = host.services().clone();
+    services.install_agents(host.clone());
+    let agents = services.agents();
+    let agent = agents
+        .create_project_agent(json!({ "projectId": "project-1", "name": "Ada", "role": "Reviewer", "avatarSeed": "seed-1" }))
+        .await
+        .expect("an agent");
+    let agent_id = agent["id"].as_str().unwrap().to_owned();
+    host.run(|host| async move { codebot_agent_host::startup::start(&host).await }).await.unwrap().expect("the service starts");
+
+    let input = json!({
+        "agentId": agent_id, "name": "Cloud Sync: daily new-version check", "instruction": "Check for a new version",
+        "active": true, "timezone": "America/Chicago", "schedule": { "kind": "daily", "time": "09:00" }
+    });
+    let created = agents.create_routine(input.clone(), Value::Null).await.expect("the routine is added");
+    let routine_id = created["id"].as_str().expect("an id").to_owned();
+    assert_eq!(created["agentId"], json!(agent_id));
+    assert_eq!(created["missedPolicy"], "skip", "a daily routine skips what it missed, as in Electron");
+    assert!(created["trigger"]["nextRunAt"].is_string());
+    // Same checks as Electron: a blank name, a bad time zone, a past one-time date.
+    let mut blank = input.clone();
+    blank["name"] = json!("  ");
+    assert_eq!(agents.create_routine(blank, Value::Null).await.unwrap_err().message, "A routine name is required.");
+    let mut zone = input.clone();
+    zone["timezone"] = json!("Mars/Base");
+    assert!(agents.create_routine(zone, Value::Null).await.is_err());
+    let mut past = input.clone();
+    past["schedule"] = json!({ "kind": "once", "date": "2020-01-01", "time": "09:00" });
+    assert!(agents.create_routine(past, Value::Null).await.unwrap_err().message.contains("in the past"));
+
+    let listed = agents.list_routines(&agent_id).await.expect("the list");
+    assert_eq!(listed.len(), 1);
+    // The chat has the event item of the new routine.
+    let conversation = agents.read_conversation(&agent_id).await.expect("the conversation");
+    assert!(
+        conversation["messages"].as_array().unwrap().iter().any(|message| message["itemType"].as_str().is_some_and(|item| item.contains("created"))),
+        "the chat shows the new routine"
+    );
+
+    let paused = agents.update_routine(json!({ "agentId": agent_id, "routineId": routine_id, "active": false }), Value::Null).await.expect("paused");
+    assert_eq!(paused["active"], false);
+    let resumed = agents
+        .update_routine(json!({ "agentId": agent_id, "routineId": routine_id, "active": true, "name": "Daily check" }), Value::Null)
+        .await
+        .expect("resumed");
+    assert_eq!((resumed["active"].clone(), resumed["name"].clone()), (json!(true), json!("Daily check")));
+
+    // "Run now": the run goes to the agent and ends.
+    let run = agents.test_routine(json!({ "agentId": agent_id, "routineId": routine_id })).await.expect("run now");
+    let run_id = run["id"].as_str().expect("a run id").to_owned();
+    assert_eq!(run["agentId"], json!(agent_id));
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let row = run_row(&host, &run_id);
+        if row["status"] == "succeeded" {
+            break;
+        }
+        assert!(Instant::now() < deadline, "the run did not end: {row}\nrequests: {:?}", lock(&factory.requests));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let history = agents.list_routine_runs(json!({ "agentId": agent_id, "routineId": routine_id, "limit": 20 }), true).await.expect("the history");
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0]["status"], "succeeded");
+
+    agents.delete_routine(json!({ "agentId": agent_id, "routineId": routine_id }), Value::Null).await.expect("deleted");
+    assert!(agents.list_routines(&agent_id).await.unwrap().is_empty());
+    assert!(agents.delete_routine(json!({ "agentId": agent_id, "routineId": routine_id }), Value::Null).await.is_err());
+}

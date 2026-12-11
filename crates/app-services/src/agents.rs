@@ -14,6 +14,7 @@ use serde_json::{Map, Value};
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
+use std::sync::Arc;
 
 /// The write that a custom agent or custom provider change runs inside the agent service (TS `persist: () =>
 /// Effect<T>`): the service runs it while no agent of the changed definition starts, then restarts what uses it.
@@ -36,6 +37,16 @@ pub type Cancelled = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 fn not_ready<T>() -> Result<T, ServiceError> {
     Err(ServiceError::not_ready())
+}
+
+/// What the agent service asks of the routine timer (`RoutineTimer.arm`, `hold`, `release`).
+pub trait RoutineTimerControl: Send + Sync {
+    /// The timer looks again for the next due time.
+    fn arm(&self);
+    /// New runs wait (an update restarts the app).
+    fn hold(&self);
+    /// The end of `hold`.
+    fn release(&self);
 }
 
 #[async_trait]
@@ -931,6 +942,10 @@ pub trait AgentService: Send + Sync {
 
     /// `releaseRoutines(): void`: the end of `holdRoutines`. Not ready: nothing to release.
     fn release_routines(&self) {}
+
+    /// The routine timer of the core, for `armRoutines`, `holdRoutines` and `releaseRoutines` (the core gives it when it
+    /// starts the timer). Not ready: it is dropped.
+    fn set_routine_timer(&self, timer: Arc<dyn RoutineTimerControl>) {}
 
     /// Whether the agent start of the app has succeeded (application-services.ts `agentInitialization.succeeded`;
     /// until then the restart readiness has the reason `initialization`). Not ready: true, no agent service starts.

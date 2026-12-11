@@ -497,6 +497,16 @@ impl RoutineScheduler {
         self.with_running(|running| running.timer.resume()).is_some()
     }
 
+    /// `holdRoutines`: new runs wait (an update restarts the app).
+    pub fn hold(&self) -> bool {
+        self.with_running(|running| running.timer.hold()).is_some()
+    }
+
+    /// `releaseRoutines`.
+    pub fn release(&self) -> bool {
+        self.with_running(|running| running.timer.release()).is_some()
+    }
+
     fn with_running<T>(&self, work: impl FnOnce(&Running) -> T) -> Option<T> {
         lock(&self.running).as_ref().map(work)
     }

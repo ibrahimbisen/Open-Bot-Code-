@@ -39,6 +39,7 @@ pub fn start(context: &Context) -> Result<bool, String> {
     if !started {
         return Ok(false);
     }
+    context.services.agents().set_routine_timer(Arc::new(TimerControl(Arc::clone(&routines))));
     let services = context.services.clone();
     tokio::spawn(async move {
         while let Some(message) = events.recv().await {
@@ -47,6 +48,21 @@ pub fn start(context: &Context) -> Result<bool, String> {
         }
     });
     Ok(true)
+}
+
+/// What the agent service asks of the timer (`armRoutines`, `holdRoutines`, `releaseRoutines`).
+struct TimerControl(Arc<crate::routine_scheduler::RoutineScheduler>);
+
+impl codebot_app_services::RoutineTimerControl for TimerControl {
+    fn arm(&self) {
+        self.0.arm();
+    }
+    fn hold(&self) {
+        self.0.hold();
+    }
+    fn release(&self) {
+        self.0.release();
+    }
 }
 
 /// Answers one scheduler event.
