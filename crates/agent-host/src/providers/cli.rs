@@ -135,6 +135,7 @@ pub fn parse_version(provider: &str, output: &str) -> Result<String, CliError> {
             ("opencode", regex(r"(?i)^(?:opencode\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+][\w.-]+)?$")),
             ("cline", regex(r"(?i)^(?:cline\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+][\w.-]+)?$")),
             ("kimi", regex(r"(?i)^(?:kimi,?\s+version\s+)?v?(\d+)\.(\d+)\.(\d+)(?:[-+.][\w.-]+)?$")),
+            ("cursor", regex(r"^\d{4}\.\d{2}\.\d{2}(?:-\d{2}-\d{2}-\d{2})?-[0-9a-f]{7,40}$")),
             ("pi", regex(r"(?:^|\s)v?(\d+\.\d+\.\d+)(?:[-+][\w.-]+)?(?:\s|$)")),
             ("muse-r", regex(r"\b\d+\.\d+\.\d+-R\d+(?:\.\d+)?\b")),
             ("plain", regex(r"\b\d+\.\d+\.\d+\b")),
@@ -160,6 +161,10 @@ pub fn parse_version(provider: &str, output: &str) -> Result<String, CliError> {
         "opencode" => semver("opencode", output.trim(), "error.provider.opencodeVersionUnreadable"),
         "cline" => semver("cline", output.trim(), "error.provider.clineVersionUnreadable"),
         "kimi" => semver("kimi", output.trim(), "error.provider.kimiVersionUnreadable"),
+        "cursor" => {
+            let version = output.trim();
+            if patterns["cursor"].is_match(version) { Ok(version.to_string()) } else { Err(unreadable("error.provider.cursorVersionUnreadable")) }
+        }
         "pi" => patterns["pi"]
             .captures(output.trim())
             .and_then(|found| found.get(1).map(|version| version.as_str().to_string()))
@@ -528,6 +533,8 @@ enum Rules {
     Claude,
     Grok,
     Opencode,
+    /// `resolveCursorCli`: any failed candidate gives `cursorNotStarted`, none found gives `cursorMissing`.
+    Cursor,
     /// The outdated check of `cline` and `kimi` is in `version_check`.
     ClineKimi { not_started: &'static str, missing: &'static str },
     Native,
@@ -539,6 +546,7 @@ fn rules(provider: &str) -> Option<Rules> {
         "claude" => Rules::Claude,
         "grok" => Rules::Grok,
         "opencode" => Rules::Opencode,
+        "cursor" => Rules::Cursor,
         "cline" => Rules::ClineKimi {
             not_started: "error.provider.clineNotStarted",
             missing: "error.provider.clineMissing",
@@ -600,7 +608,7 @@ pub async fn resolve_cli(
         Rules::Claude => "error.provider.claudeNotStarted",
         Rules::Grok => "error.provider.grokNotStarted",
         Rules::ClineKimi { not_started, .. } => not_started,
-        Rules::Opencode | Rules::Native => "",
+        Rules::Opencode | Rules::Cursor | Rules::Native => "",
     };
     for candidate in &candidates {
         if !is_executable(&candidate.executable) {
@@ -636,7 +644,7 @@ pub async fn resolve_cli(
                 return Ok(cli);
             }
             Err(error) => {
-                if matches!(rules, Rules::Opencode) {
+                if matches!(rules, Rules::Opencode | Rules::Cursor) {
                     continue;
                 }
                 if matches!(rules, Rules::Native) && error.code == "outdated" {
@@ -680,6 +688,11 @@ pub async fn resolve_cli(
             CliError::new(text("error.provider.opencodeNotStarted"), "invalid")
         } else {
             CliError::new(text("error.provider.opencodeMissing"), "missing")
+        }),
+        Rules::Cursor => Err(if found {
+            CliError::new(text("error.provider.cursorNotStarted"), "invalid")
+        } else {
+            CliError::new(text("error.provider.cursorMissing"), "missing")
         }),
         Rules::ClineKimi { missing, .. } => {
             Err(outdated.or_else(|| failures.first().cloned()).unwrap_or_else(|| CliError::new(text(missing), "missing")))
@@ -756,6 +769,9 @@ mod tests {
         assert_eq!(parse_version("claude", "2.1.240 (Claude Code)").unwrap(), "2.1.240");
         assert_eq!(parse_version("kimi", "kimi, version 1.52.3").unwrap(), "1.52.3");
         assert_eq!(parse_version("muse", "muse 1.2.3-R4.1").unwrap(), "1.2.3-R4.1");
+        assert_eq!(parse_version("cursor", "2026.01.02-abcdef1\n").unwrap(), "2026.01.02-abcdef1");
+        assert_eq!(parse_version("cursor", "2026.01.02-03-04-05-abcdef12").unwrap(), "2026.01.02-03-04-05-abcdef12");
+        assert_eq!(parse_version("cursor", "cursor 1.0.0").unwrap_err().code, "invalid");
         assert_eq!(parse_version("devin", "Devin v2.0.1").unwrap(), "2.0.1");
         assert_eq!(parse_version("codex", "no version").unwrap_err().code, "invalid");
     }

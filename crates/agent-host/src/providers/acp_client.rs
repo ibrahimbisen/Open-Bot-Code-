@@ -164,6 +164,31 @@ pub fn facade_spec(
                 tool_gate: context.tool_gate(),
             })
         }
+        // The `cursor` driver: `acpClient(cli, timeout, { provider: "cursor", flavor: CURSOR_ACP_FLAVOR, argv: ["acp"],
+        // env: {}, extraEnv: agentEnvironment, signInMessage, ... })`. Not ported yet: the usage reader
+        // (`readCursorUsage`) and the confined spawn.
+        "cursor" => {
+            let mut env = cli::cli_path_environment(cli);
+            env.extend(context.agent_environment());
+            Some(FacadeSpec {
+                provider: "cursor".into(),
+                label: "cursor".into(),
+                flavor: "cursor".into(),
+                executable: cli.executable.clone(),
+                args: vec!["acp".into()],
+                env,
+                discovery_cwd: std::env::current_dir().map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default(),
+                request_timeout,
+                turn_stall: None,
+                allow_no_models: false,
+                no_models_when_signed_out: false,
+                sign_in_message: text("error.provider.cursorSignIn"),
+                authenticate: None,
+                kimi: None,
+                profile_generation: false,
+                tool_gate: context.tool_gate(),
+            })
+        }
         _ => None,
     }
 }
@@ -924,6 +949,33 @@ mod tests {
     }
 
     #[test]
+    fn cursor_runs_as_cursor_agent_acp_behind_the_facade() {
+        struct Context;
+        impl ProviderContext for Context {
+            fn agent_environment(&self) -> Vec<(String, String)> {
+                vec![("DISPLAY".into(), ":1".into())]
+            }
+        }
+        let cli = cli::CliInfo {
+            executable: "/bin/cursor-agent".into(),
+            version: "2026.01.02-abcdef1".into(),
+            source: cli::CliSource::System,
+            launch_path: Some("/opt/bin".into()),
+            incomplete: false,
+        };
+        let spec = facade_spec("cursor", &cli, Duration::from_secs(30), &Context).expect("cursor has a facade");
+        assert_eq!(spec.args, vec!["acp".to_string()]);
+        assert_eq!(spec.flavor, "cursor");
+        assert_eq!(spec.executable, "/bin/cursor-agent");
+        assert_eq!(
+            spec.env,
+            vec![("PATH".to_string(), "/opt/bin".to_string()), ("DISPLAY".to_string(), ":1".to_string())]
+        );
+        assert_eq!(spec.sign_in_message, "Sign in with Cursor or set CURSOR_API_KEY to use Cursor.");
+        assert!(spec.kimi.is_none());
+    }
+
+    #[test]
     fn only_kimi_goes_to_the_facade() {
         struct Context;
         impl ProviderContext for Context {}
@@ -941,7 +993,7 @@ mod tests {
             vec![("PATH".to_string(), "/opt/bin".to_string()), ("KIMI_CLI_NO_AUTO_UPDATE".to_string(), "1".to_string())]
         );
         assert_eq!(spec.kimi, Some(KimiReaders { python: false, sign_in_check: false, agent_environment: Vec::new() }));
-        for other in ["acp", "claude", "opencode", "cursor", "pi", "muse", "antigravity"] {
+        for other in ["acp", "claude", "opencode", "pi", "muse", "antigravity"] {
             assert!(facade_spec(other, &cli, Duration::from_secs(30), &Context).is_none(), "{other}");
         }
         let grok = facade_spec("grok", &cli, Duration::from_secs(30), &Context).expect("grok has a facade");
