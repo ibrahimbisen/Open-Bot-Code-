@@ -75,7 +75,7 @@ jobs:
     name: Build macOS
     needs: create-release
     # The Tauri job below replaces this one when the repository variable CODEBOT_TAURI_RELEASE is 'true'.
-    if: ${{ vars.CODEBOT_TAURI_RELEASE != 'true' }}
+    if: ${{ vars.CODEBOT_TAURI_RELEASE != 'true' && vars.CODEBOT_MAC_BUILD != 'local' }}
     runs-on: macos-latest
     timeout-minutes: 120
     permissions:
@@ -234,7 +234,7 @@ jobs:
   build-velm-macos:
     name: Build Velm (macOS)
     needs: create-release
-    if: ${{ vars.CODEBOT_TAURI_RELEASE == 'true' && (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
+    if: ${{ vars.CODEBOT_MAC_BUILD != 'local' && vars.CODEBOT_TAURI_RELEASE == 'true' && (vars.CODEBOT_VELM_RELEASE || '1') != '0' }}
     runs-on: macos-latest
     timeout-minutes: 60
     permissions:
@@ -319,7 +319,7 @@ jobs:
     name: Build macOS (Tauri)
     needs: [create-release, build-velm-macos]
     # The Velm job is skipped when Velm is off (CODEBOT_VELM_RELEASE is 0); a failed or cancelled Velm job stops this one.
-    if: ${{ !cancelled() && vars.CODEBOT_TAURI_RELEASE == 'true' && needs.create-release.result == 'success' && (needs.build-velm-macos.result == 'success' || needs.build-velm-macos.result == 'skipped') }}
+    if: ${{ !cancelled() && vars.CODEBOT_MAC_BUILD != 'local' && vars.CODEBOT_TAURI_RELEASE == 'true' && needs.create-release.result == 'success' && (needs.build-velm-macos.result == 'success' || needs.build-velm-macos.result == 'skipped') }}
     runs-on: macos-latest
     timeout-minutes: 120
     permissions:
@@ -742,9 +742,12 @@ jobs:
   publish-release:
     name: Publish release
     needs: [create-release, build-macos, build-macos-tauri, build-windows, build-linux]
+    # When the repository variable CODEBOT_MAC_BUILD is 'local', both macOS jobs are skipped and this job does not run:
+    # scripts/release/mac-local.sh builds the Mac files on the developer's Mac, uploads them to the draft, waits for the
+    # Windows and Linux files, and publishes the draft itself.
     # One of the two macOS jobs is skipped (CODEBOT_TAURI_RELEASE), so a skipped job must not stop the release; a
     # failed or cancelled job and a release without a macOS build still do.
-    if: ${{ !inputs.dry_run && !cancelled() && !contains(needs.*.result, 'failure') && (needs.build-macos.result == 'success' || needs.build-macos-tauri.result == 'success') && needs.build-windows.result == 'success' && needs.build-linux.result == 'success' }}
+    if: ${{ !inputs.dry_run && vars.CODEBOT_MAC_BUILD != 'local' && !cancelled() && !contains(needs.*.result, 'failure') && (needs.build-macos.result == 'success' || needs.build-macos-tauri.result == 'success') && needs.build-windows.result == 'success' && needs.build-linux.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
