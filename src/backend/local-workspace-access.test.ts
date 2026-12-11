@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentSummary } from "@codebot/contracts/ipc";
 import { Effect } from "effect";
@@ -8,9 +9,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { localWorkspaceAccess } from "./agent-service";
 import { listWorkspaceDirectory, resolveWorkspaceFile } from "./workspace-paths";
 
-const base = join("/Users/ibrahimbisen/OBC-Finish/data/w17b");
-mkdirSync(base, { recursive: true });
-const root = mkdtempSync(join(base, "access-"));
+const root = mkdtempSync(join(tmpdir(), "w17b-access-"));
 const workspace = join(root, "workspace");
 const added = join(root, "added");
 const outside = join(root, "outside");

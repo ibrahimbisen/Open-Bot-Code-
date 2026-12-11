@@ -1,6 +1,7 @@
 // @vitest-environment node
 
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -252,9 +253,7 @@ describe("W-17 item 4: browser:drop-live-view-files", () => {
 });
 
 describe("W-17 item 5: external link app", () => {
-  const dataRoot = join("/Users/ibrahimbisen/OBC-Finish/data/w17b");
-  mkdirSync(dataRoot, { recursive: true });
-  const folder = mkdtempSync(join(dataRoot, "links-"));
+  const folder = mkdtempSync(join(tmpdir(), "w17b-links-"));
   afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
   async function opener(platform: NodeJS.Platform, saved: { kind: "default" } | { kind: "app"; path: string }) {
