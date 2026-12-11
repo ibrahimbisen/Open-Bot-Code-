@@ -1108,6 +1108,12 @@ pub trait AgentService: Send + Sync {
         not_ready()
     }
 
+    /// What the routine timer reads from the agent side before each pass (`workflows:scheduler.state`):
+    /// `{ excludedAgents, usageLimitedAgents, liveRuns }`. Not ready: nothing (the timer keeps its last state).
+    async fn routine_scheduler_state(&self) -> Result<Value, ServiceError> {
+        not_ready()
+    }
+
     // instanceTransfer (AUTH-B): `InstanceTransferAgents` and `InstanceTransferSettings` of
     // `src/main/instance-transfer-service.ts`. The settings and channel members are not AgentService methods in TS
     // (application-services.ts gives them from other services); they are here so the transfer has one service.

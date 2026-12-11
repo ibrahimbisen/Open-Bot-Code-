@@ -59,6 +59,7 @@ pub mod ports;
 pub mod profile;
 pub mod providers;
 pub mod reads;
+pub mod routines;
 pub mod request;
 pub mod service;
 pub mod service_hooks;

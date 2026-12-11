@@ -70,6 +70,8 @@ pub async fn ready(host: &Arc<AgentHost>) {
 pub async fn initialize(host: &Arc<AgentHost>) -> AgentResult<()> {
     host.set_stopping(false);
     let store = host.store().map_err(failed("initialize agent store"))?;
+    // `routines.reconcileDelivery` and `routines.stateChanged` for the mailbox sync.
+    crate::routines::install(host);
     host.mailbox().initialize(Io::Spawn).await.map_err(failed("initialize mailbox"))?;
     // `restore channel links`: `mailbox.useMessagingLane`, `mcp.migrateCatalogRows`, `channelRequestReturns.restore`,
     // `channels.restoreDeliveryLinks`, `channels.removeDeletedMembers` (AGENT-TASKS, AGENT-ATTN: their install sets
@@ -84,6 +86,10 @@ pub async fn initialize(host: &Arc<AgentHost>) -> AgentResult<()> {
     // `recover agent state`: `#boot.recoverPersistedTurns()`; the routines' `pauseForAgentsHiddenBeforeWork` and
     // `skipMissed` are REV-BD's.
     crate::engine_routes::boot::recover_persisted_turns(host).await.map_err(failed("recover agent state"))?;
+    // `pauseForAgentsHiddenBeforeWork()` and `skipMissed(now, held)`: a failure is logged, the start goes on.
+    if let Err(error) = crate::routines::recover(host) {
+        tracing::error!(error = %error.message, "The overdue routines could not be settled at the start.");
+    }
     host.providers().start().await.map_err(|error| failed("start providers")(AgentError::from(error)))?;
     // `publish queues`.
     for agent in store.list() {
@@ -94,6 +100,10 @@ pub async fn initialize(host: &Arc<AgentHost>) -> AgentResult<()> {
         for task_id in crate::threads::tasks::open_task_ids(host, crate::store::agent::id(&agent))? {
             crate::threads::tasks::release_after_lost_work(host, &task_id).await?;
         }
+    }
+    // `routines.resumePendingRuns()`: runs that had no delivery when the app stopped.
+    if let Err(error) = crate::routines::resume_pending_runs(host).await {
+        tracing::warn!(error = %error.message, "The pending routine runs could not be resumed.");
     }
     Ok(())
 }

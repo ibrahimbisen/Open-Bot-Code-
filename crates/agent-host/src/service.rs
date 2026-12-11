@@ -447,6 +447,16 @@ impl AgentService for AgentHost {
         Ok(on_agent_thread(self, move |host| async move { stop_handoff(&host, &agent_id, &delivery_id).await }).await?)
     }
 
+    /// `RoutineScheduler.enqueueRun(run)`: the due run goes into the agent's mailbox ([`crate::routines`]).
+    async fn enqueue_routine_run(&self, run: Value) -> Result<(), ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::routines::enqueue_run(&host, &run).await }).await?)
+    }
+
+    /// What the routine timer reads from the agent side: `excludedAgents`, `usageLimitedAgents`, `liveRuns`.
+    async fn routine_scheduler_state(&self) -> Result<Value, ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move { crate::routines::scheduler_state(&host) }).await?)
+    }
+
     /// `refreshAgentRuntime(agentId)` (`#threads.refreshAgentRuntime`).
     async fn refresh_agent_runtime(&self, agent_id: &str) -> Result<(), ServiceError> {
         let agent_id = agent_id.to_owned();

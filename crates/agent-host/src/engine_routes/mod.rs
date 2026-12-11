@@ -119,6 +119,8 @@ pub fn install(host: &Arc<AgentHost>) {
     limits::install(host);
     drain::install(host);
     gates::register_ports(host);
+    // REV-BD: the routine runs' answers (they replace the stand-ins above).
+    crate::routines::register_ports(host);
 }
 
 /// `process.platform`.
@@ -235,16 +237,6 @@ mod tests {
         "drain messaging.delta",
         "drain messaging.prepare",
         "drain messaging.sendsDelta",
-        // REV-BD: the routine runs (asked only for routine deliveries).
-        "drain routines.continuesWait",
-        "drain routines.linkedRunForDelivery",
-        "drain routines.runForDelivery",
-        "drain routines.runsTooFarApartForLongCache",
-        "drain routines.skippedBefore",
-        "drain routines.timezoneForDelivery",
-        "drain routines.wokenWaits",
-        "drain routines.workflowRunSource",
-        "boot hooks.retriesAfterRestart",
         // RT-WIRE3: client members and the handoff steps.
         "boot client.readHistory",
         "threads client.sessionMcpServerName",
