@@ -8,7 +8,7 @@ use crate::error::AgentError;
 use crate::host::AgentHost;
 use async_trait::async_trait;
 use codebot_app_services::{AgentService, ServiceError};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 impl From<AgentError> for ServiceError {
     /// The text and the reference of the Electron error. The tagged name is not part of a service error: the dependent
@@ -351,18 +351,6 @@ impl AgentService for AgentHost {
         Ok(crate::mailbox::service::routine_run_turns(self, delivery_id).await?)
     }
 
-    /// `routineRecords.get(owner, routineId)`: `agentRoutines.getRecord` refuses an agent that the store does not have
-    /// (`Unknown agent: <id>`). The routine records themselves are not ported yet, so a known owner has none.
-    async fn get_routine_record(&self, owner: Value, _routine_id: &str) -> Result<Option<Value>, ServiceError> {
-        if owner.get("kind").and_then(Value::as_str) == Some("agent")
-            && let Some(id) = owner.get("id").and_then(Value::as_str)
-            && !self.store()?.has(id)
-        {
-            return Err(ServiceError::new(crate::texts::text_with("error.agent.unknown", &[("id", crate::texts::Param::Text(id))])));
-        }
-        Ok(None)
-    }
-
     // ---------- providers (AGENT-PROV, `crate::providers::service`) ----------
 
     async fn list_models(&self) -> Result<Vec<Value>, ServiceError> {
@@ -483,6 +471,49 @@ impl AgentService for AgentHost {
         Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::automation_run_command(&host, &input) }).await?)
     }
 
+    // ----- the routine records of the host events (agent owners) -----
+
+    async fn routine_owner_exists(&self, owner: Value) -> Result<bool, ServiceError> {
+        let Some(agent_id) = agent_owner(&owner) else { return Ok(false) };
+        Ok(on_agent_thread(self, move |host| async move { Ok(crate::routine_crud::owner_exists(&host, &agent_id)) }).await?)
+    }
+
+    async fn list_routine_records(&self, owner: Value) -> Result<Vec<Value>, ServiceError> {
+        let Some(agent_id) = agent_owner(&owner) else { return Ok(Vec::new()) };
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::list_records(&host, &agent_id) }).await?)
+    }
+
+    async fn get_routine_record(&self, owner: Value, routine_id: &str) -> Result<Option<Value>, ServiceError> {
+        let Some(agent_id) = agent_owner(&owner) else { return Ok(None) };
+        let routine_id = routine_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::get_record(&host, &agent_id, &routine_id) }).await?)
+    }
+
+    async fn list_routine_record_runs(&self, owner: Value, routine_id: &str, limit: u32) -> Result<Vec<Value>, ServiceError> {
+        let Some(agent_id) = agent_owner(&owner) else { return Ok(Vec::new()) };
+        let routine_id = routine_id.to_owned();
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::list_record_runs(&host, &agent_id, &routine_id, limit) }).await?)
+    }
+
+    async fn routine_records_changed(&self, owner: Value) {
+        if let (Some(agent_id), Some(host)) = (agent_owner(&owner), self.arc()) {
+            crate::routines::state_changed(&host, &agent_id);
+        }
+    }
+
+    async fn delete_routine_record(&self, owner: Value, routine_id: &str) -> Result<(), ServiceError> {
+        let Some(agent_id) = agent_owner(&owner) else { return Err(ServiceError::not_ready()) };
+        let input = json!({ "agentId": agent_id, "routineId": routine_id });
+        Ok(on_agent_thread(self, move |host| async move { crate::routine_crud::delete(&host, &input, &Value::Null, true).await }).await?)
+    }
+
+    async fn test_routine_record(&self, owner: Value, routine_id: &str) -> Result<(), ServiceError> {
+        let Some(agent_id) = agent_owner(&owner) else { return Err(ServiceError::not_ready()) };
+        let input = json!({ "agentId": agent_id, "routineId": routine_id });
+        on_agent_thread(self, move |host| async move { crate::routine_crud::run_now(&host, &input, "", "test", None, true).await }).await?;
+        Ok(())
+    }
+
     fn set_routine_timer(&self, timer: std::sync::Arc<dyn codebot_app_services::RoutineTimerControl>) {
         AgentHost::set_routine_timer(self, timer);
     }
@@ -529,6 +560,11 @@ where
 {
     let host = host.arc().ok_or_else(|| AgentError::text("error.app.notReady"))?;
     host.run(work).await?
+}
+
+/// The agent id of an `EventRoutineOwner` (`{ kind: "agent", id }`); `None` for a channel.
+fn agent_owner(owner: &Value) -> Option<String> {
+    (owner.get("kind").and_then(Value::as_str) == Some("agent")).then(|| owner.get("id").and_then(Value::as_str).unwrap_or_default().to_owned())
 }
 
 /// `latestTurnAnswer(store.database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null`.

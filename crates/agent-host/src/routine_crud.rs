@@ -440,13 +440,41 @@ async fn interrupt_runs(host: &Arc<AgentHost>, agent_id: &str, runs: &[Value]) -
     Ok(cancellable)
 }
 
-/// The routine records of the host events (`routineRecords`): the same routines with webhook triggers too.
+/// The routine records of the host events (`routineRecords`, agent owners): routines with webhook triggers too, as the
+/// store has them (`ownerId`).
 pub fn list_records(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<Vec<Value>> {
     require_known_agent(host, agent_id)?;
-    Ok(routines(host, |store| store.list_records(agent_id))?.iter().map(ts_routine).collect())
+    routines(host, |store| store.list_records(agent_id))
 }
 
 pub fn get_record(host: &Arc<AgentHost>, agent_id: &str, routine_id: &str) -> AgentResult<Option<Value>> {
     require_known_agent(host, agent_id)?;
-    Ok(routines(host, |store| store.get_record(agent_id, routine_id))?.map(|record| ts_routine(&record)))
+    routines(host, |store| store.get_record(agent_id, routine_id))
 }
+
+pub fn owner_exists(host: &Arc<AgentHost>, agent_id: &str) -> bool {
+    host.store().is_ok_and(|store| store.get(agent_id).is_some())
+}
+
+/// `routineRecords.listRuns` for an agent: the run fields of an event routine run and the delivery id.
+pub fn list_record_runs(host: &Arc<AgentHost>, agent_id: &str, routine_id: &str, limit: u32) -> AgentResult<Vec<Value>> {
+    let input = json!({ "agentId": agent_id, "routineId": routine_id, "limit": limit });
+    let runs = list_runs(host, &input, true)?;
+    Ok(runs
+        .into_iter()
+        .map(|run| {
+            let mut out = serde_json::Map::new();
+            for key in ["id", "routineId", "triggerId", "kind", "source", "scheduledFor", "routineName", "instruction", "status", "missed", "createdAt", "updatedAt", "deliveryId"] {
+                if let Some(value) = run.get(key).filter(|value| !value.is_null() || key == "triggerId" || key == "deliveryId") {
+                    out.insert(key.to_owned(), value.clone());
+                }
+            }
+            let error = run.get("error").and_then(Value::as_str).map(|error| error.chars().take(ROUTINE_RECOVERY_RUN_ERROR_LIMIT).collect::<String>());
+            out.insert("error".into(), error.map_or(Value::Null, Value::String));
+            Value::Object(out)
+        })
+        .collect())
+}
+
+/// `ROUTINE_RECOVERY_RUN_ERROR_LIMIT`.
+const ROUTINE_RECOVERY_RUN_ERROR_LIMIT: usize = 100_000;
