@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// `INPUT_LIMITS.routineName`, `routineInstruction`, `agentRoutines`, `routineRunsPage`.
 const NAME_LIMIT: usize = 80;
 const INSTRUCTION_LIMIT: usize = 100_000;
-const AGENT_ROUTINE_LIMIT: usize = 64;
+pub(crate) const AGENT_ROUTINE_LIMIT: usize = 64;
 const RUNS_PAGE: i64 = 100;
 
 /// `RoutineScheduler.#deletionAgents`.
@@ -51,7 +51,7 @@ fn may_drain(host: &Arc<AgentHost>, agent_id: &str) -> bool {
         && !host.lifecycle().is_deleting(agent_id)
 }
 
-fn validate_fields(name: &str, instruction: &str) -> AgentResult<()> {
+pub(crate) fn validate_fields(name: &str, instruction: &str) -> AgentResult<()> {
     if name.trim().is_empty() {
         return Err(crate::error::AgentError::text("error.backend.routineNameRequired"));
     }
@@ -68,24 +68,24 @@ fn validate_fields(name: &str, instruction: &str) -> AgentResult<()> {
 }
 
 /// `#validateSchedule(schedule, timezone, stored)`: a schedule that is stored as it is only has to stay valid.
-fn validate_schedule(new: &Value, timezone: &str, stored: Option<&Value>) -> AgentResult<()> {
+pub(crate) fn validate_schedule(new: &Value, timezone: &str, stored: Option<&Value>) -> AgentResult<()> {
     let result = if stored == Some(new) { schedule::validate_stored_schedule(new, timezone) } else { schedule::validate_schedule(new, timezone) };
     result.map_err(failed)
 }
 
 /// `assertOnceAhead`: a one-time routine needs a time that is still ahead.
-fn assert_once_ahead(new: &Value, timezone: &str, now_ms: i64) -> AgentResult<()> {
+pub(crate) fn assert_once_ahead(new: &Value, timezone: &str, now_ms: i64) -> AgentResult<()> {
     if new.get("kind").and_then(Value::as_str) == Some("once") {
         schedule::next_occurrence(new, timezone, now_ms).map_err(failed)?;
     }
     Ok(())
 }
 
-fn limit_policy_for(new: &Value, requested: Option<&str>) -> String {
+pub(crate) fn limit_policy_for(new: &Value, requested: Option<&str>) -> String {
     codebot_workflows::routines::limit_policy_for(new.get("kind").and_then(Value::as_str).unwrap_or_default(), requested)
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     parse_js_date(&codebot_db::schema::now_iso()).unwrap_or_default()
 }
 
@@ -182,7 +182,7 @@ pub fn create(host: &Arc<AgentHost>, input: &Value, options: &Value) -> AgentRes
 }
 
 /// `{ ...input, ownerId }` of the event payload.
-fn with_owner(input: &Value, agent_id: &str) -> Value {
+pub(crate) fn with_owner(input: &Value, agent_id: &str) -> Value {
     let mut payload = input.clone();
     payload["ownerId"] = json!(agent_id);
     payload

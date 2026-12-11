@@ -46,6 +46,7 @@ pub mod renderer;
 pub mod routing;
 pub mod service;
 pub mod store;
+pub mod withdraw;
 pub mod writes;
 
 pub use store::{ACTIVE_ASSIGNMENT_STATES, ChannelStore, active_assignment};

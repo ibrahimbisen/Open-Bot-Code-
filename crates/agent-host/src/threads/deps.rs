@@ -414,8 +414,14 @@ pub fn has_open_wait(host: &Arc<AgentHost>, agent_id: &str, delivery_ids: &[Stri
 
 /// The parts of the `changed` hook of `ChannelService` before its event: `#channelRoutines.reconcile(channelId)` and
 /// `#routineTimer.arm()` (REV-BD's channel routines) and `#returnChannelResults(channelId)` (`ChannelRequestReturns`,
-/// AGENT-TASKS, not ported yet). None of them is in Rust yet: nothing runs.
-pub fn channel_changed(_host: &Arc<AgentHost>, _channel_id: &str) {}
+/// AGENT-TASKS, not ported yet). The channel routines settle their runs and the timer reads its due time again;
+/// `#returnChannelResults` is not ported.
+pub fn channel_changed(host: &Arc<AgentHost>, channel_id: &str) {
+    crate::channel_routines::reconcile(host, channel_id);
+    if let Some(timer) = host.routine_timer() {
+        timer.arm();
+    }
+}
 
 /// `this.#routines.getRecord(agentId, routineId) !== null`.
 pub fn owns_routine(_host: &Arc<AgentHost>, _agent_id: &str, _routine_id: &str) -> bool {

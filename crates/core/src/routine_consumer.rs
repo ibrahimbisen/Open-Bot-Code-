@@ -75,16 +75,23 @@ fn answer(
     match event {
         "workflows:scheduler.enqueue" => {
             let run = payload["run"].clone();
+            let channel = payload["ownerKind"] == "channel";
             let run_id = run["id"].as_str().unwrap_or_default().to_owned();
             let services = services.clone();
             let routines = Arc::clone(routines);
             // Each enqueue on its own task: the scheduler waits for the answer (30 s) while the next events come.
             tokio::spawn(async move {
-                let error = services.agents().enqueue_routine_run(run).await.err().map(|failure| failure.message);
+                let agents = services.agents();
+                let delivered = if channel { agents.enqueue_channel_routine_run(run).await } else { agents.enqueue_routine_run(run).await };
+                let error = delivered.err().map(|failure| failure.message);
                 if !routines.answer_enqueue(&run_id, error) {
                     tracing::warn!(run_id, "A routine run was enqueued after the scheduler stopped waiting.");
                 }
             });
+        }
+        "workflows:scheduler.changed" if payload["ownerKind"] == "channel" => {
+            let channel_id = payload["channelId"].clone();
+            services.agents().emit_event(json!({ "type": "channel-routines-changed", "channelId": channel_id }), None);
         }
         "workflows:scheduler.changed" => {
             let agent_id = payload["agentId"].clone();
@@ -93,7 +100,7 @@ fn answer(
         "workflows:scheduler.error" => {
             let code = payload["code"].as_str().unwrap_or_default();
             let error = payload["error"].as_str().unwrap_or_default();
-            tracing::warn!(code, error, agent_id = ?payload["agentId"].as_str(), "The routine scheduler failed.");
+            tracing::warn!(code, error, owner_id = ?payload["agentId"].as_str().or(payload["channelId"].as_str()), "The routine scheduler failed.");
         }
         _ => {}
     }

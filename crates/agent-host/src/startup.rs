@@ -105,6 +105,14 @@ pub async fn initialize(host: &Arc<AgentHost>) -> AgentResult<()> {
     if let Err(error) = crate::routines::resume_pending_runs(host).await {
         tracing::warn!(error = %error.message, "The pending routine runs could not be resumed.");
     }
+    // `channelRoutines.resumePendingRuns()` and the `arm routines` step: `reconcileAll()`, then the timer.
+    if let Err(error) = crate::channel_routines::resume_pending_runs(host).await {
+        tracing::warn!(error = %error.message, "The pending channel routine runs could not be resumed.");
+    }
+    crate::channel_routines::reconcile_all(host);
+    if let Some(timer) = host.routine_timer() {
+        timer.arm();
+    }
     Ok(())
 }
 

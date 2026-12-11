@@ -59,6 +59,7 @@ pub mod ports;
 pub mod profile;
 pub mod providers;
 pub mod reads;
+pub mod channel_routines;
 pub mod routine_crud;
 pub mod routines;
 pub mod request;

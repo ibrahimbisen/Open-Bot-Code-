@@ -400,6 +400,10 @@ pub fn recover(host: &Arc<AgentHost>) -> AgentResult<()> {
     }
     let held = take_hold(host);
     let run_ids: Vec<String> = (0..4096).map(|_| crate::files::random_uuid()).collect();
+    // The hold file is read once: the channel routines settle with the same window.
+    if let Err(error) = crate::channel_routines::recover(host, held.as_ref()) {
+        tracing::error!(error = %error.message, "The overdue channel routines could not be settled at the start.");
+    }
     routines(host, |store| store.skip_missed(&now, held.as_ref().map(|(since, until)| (since.as_str(), until.as_str())), &run_ids))
 }
 
@@ -438,7 +442,12 @@ pub fn scheduler_state(host: &Arc<AgentHost>) -> AgentResult<Value> {
     excluded.extend(lifecycle.deleting());
     excluded.sort();
     excluded.dedup();
-    Ok(json!({ "excludedAgents": excluded, "usageLimitedAgents": limited, "liveRuns": live }))
+    let mut state = json!({ "excludedAgents": excluded, "usageLimitedAgents": limited, "liveRuns": live });
+    // The channel routines read their own keys of the same push.
+    if let (Some(state), Ok(Value::Object(channels))) = (state.as_object_mut(), crate::channel_routines::scheduler_state(host)) {
+        state.extend(channels);
+    }
+    Ok(state)
 }
 
 fn text_opt(value: &Value, key: &str) -> Option<String> {
