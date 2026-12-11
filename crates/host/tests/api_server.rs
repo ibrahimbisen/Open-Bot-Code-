@@ -393,7 +393,10 @@ async fn the_answers_match_the_typescript_recording() {
         serde_json::from_str(include_str!("fixtures/team-api.json")).expect("the recording of tools/record-team-api.ts");
     let folder = tempfile::tempdir().expect("a folder");
     let file = folder.path().join("codebot-team-server-v2.json");
-    std::fs::write(&file, fixture["teamFile"].as_str().expect("the team file")).expect("write the team file");
+    // The recorded invitations expire 24 hours after the recording; the wall clock must not decide this test, so their
+    // expiry moves far ahead (an input of the run: the answers are compared as recorded).
+    let team_file = fixture["teamFile"].as_str().expect("the team file").replace("\"expiresAt\":\"2026-", "\"expiresAt\":\"2099-");
+    std::fs::write(&file, team_file).expect("write the team file");
     let mut store = TeamStore::open(&file);
     store.initialize().expect("the recorded team file loads");
     let api = LoopbackTeamApi::new(
