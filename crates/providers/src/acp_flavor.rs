@@ -2,7 +2,8 @@
 //! predicates. The TS flavor is an object of closures; here a [`Flavor`] value answers the same
 //! questions. Conformance: `tests/acp_helpers.rs` against `tests/fixtures/acp-helpers.cases.json`.
 //!
-//! Not ported yet (kept in TS): the OpenCode `turnFailure` text table, the Antigravity flavor,
+//! Not ported yet (kept in TS): the OpenCode `turnFailure` text table, the Antigravity `sdkHarness` (answer-text
+//! failures, log reading; only the request-error path of `turnFailure` is here),
 //! `classifyFailure` based fallbacks (Grok turn failure, Hermes cause from provider text), and the
 //! `sdkHarness` hooks.
 
@@ -69,6 +70,7 @@ pub enum Flavor {
     Grok,
     Hermes,
     Cursor,
+    Antigravity,
     Kimi,
     Devin,
     Mistral,
@@ -108,6 +110,7 @@ pub fn flavor_from_key(key: &str) -> Flavor {
         "grok" => Flavor::Grok,
         "hermes" => Flavor::Hermes,
         "cursor" => Flavor::Cursor,
+        "antigravity" => Flavor::Antigravity,
         "kimi" => Flavor::Kimi,
         "devin" => Flavor::Devin,
         "mistral" => Flavor::Mistral,
@@ -148,6 +151,20 @@ regex_fn!(nvidia_not_served, r"(?-u:\b)Function '[^']*': Not found for account(?
 regex_fn!(nvidia_degraded, r"(?i)(?-u:\b)DEGRADED function cannot be invoked(?-u:\b)");
 regex_fn!(nvidia_safety, r"(?i)(?-u:\b)input rejected by content safety screening(?-u:\b)");
 regex_fn!(missing_finish_reason, r"(?-u:\b)missing_finish_reason(?-u:\b)");
+regex_fn!(antigravity_invalid_credentials, r"(?i)(?-u:\b)Request had invalid authentication credentials(?-u:\b)");
+regex_fn!(antigravity_invalid_argument, r"(?i)(?-u:\b)Request contains an invalid argument(?-u:\b)");
+regex_fn!(antigravity_network, r"(?-u:\b)connection reset by peer(?-u:\b)|(?-u:\b)unexpected EOF(?-u:\b)|(?-u:\b)forcibly closed by the remote host(?-u:\b)");
+regex_fn!(antigravity_verification, r"Verification Required|Verification required\. Please complete verification in your browser|Please verify your account in your browser to continue|Verify your account to continue\.|(?-u:\b)VALIDATION_REQUIRED(?-u:\b)");
+regex_fn!(antigravity_unreadable_history, r"(?-u:\b)contains invalid UTF-8(?-u:\b)|(?-u:\b)does not match to a display_name(?-u:\b)");
+regex_fn!(antigravity_location, r"(?i)(?-u:\b)User location is not supported(?-u:\b)");
+regex_fn!(antigravity_capacity, r"(?-u:\b)MODEL_CAPACITY_EX(?:HAUSTED|CEEDED)(?-u:\b)|(?-u:\b)[Nn]o capacity available for model(?-u:\b)");
+regex_fn!(antigravity_quota_reached, r"(?i)(?-u:\b)quota(?-u:\b).{0,40}(?-u:\b)reached(?-u:\b)");
+regex_fn!(antigravity_resource_exhausted, r"(?-u:\b)RESOURCE_EXHAUSTED(?-u:\b)");
+regex_fn!(antigravity_rate_limited, r"(?i)(?-u:\b)(?:status|code|HTTP(?:/[\d.]+)?)\W{0,4}429(?-u:\b)|(?-u:\b)resource has been exhausted(?-u:\b)|(?-u:\b)rate[ _-]?limit|(?-u:\b)too many requests(?-u:\b)|(?-u:\b)quota(?-u:\b).{0,40}(?-u:\b)(?:exceeded|exhausted)(?-u:\b)");
+regex_fn!(antigravity_model_unavailable, r"(?i)(?-u:\b)model(?-u:\b).{0,60}(?-u:\b)(?:not found|not supported|does not exist|is unavailable|retired|is no longer (?:available|supported))(?-u:\b)|(?-u:\b)unknown model(?-u:\b)|(?-u:\b)models/\S+ is not found(?-u:\b)|(?-u:\b)(?:status|code|HTTP(?:/[\d.]+)?)\W{0,4}410(?-u:\b)");
+regex_fn!(antigravity_unavailable, r"(?-u:\b)(?:UNAVAILABLE|DEADLINE_EXCEEDED)(?-u:\b)");
+regex_fn!(antigravity_service_failure, r"(?i)(?-u:\b)(?:status|code|HTTP(?:/[\d.]+)?)\W{0,4}50[0-4](?-u:\b)|(?-u:\b)service unavailable(?-u:\b)|(?-u:\b)overloaded(?-u:\b)|(?-u:\b)deadline exceeded(?-u:\b)|(?-u:\b)internal server error(?-u:\b)");
+regex_fn!(antigravity_internal_prefix, r"^(?:RequestError:\s*)?Internal error:\s*");
 regex_fn!(kimi_tool_call_turn, r"^[0-9]+:");
 
 /// The flavor regexes the client matches against answer chunks and texts, by TS property name.
@@ -182,13 +199,15 @@ fn is_custom(f: Flavor) -> bool {
 pub fn flavor_flag(flavor: Flavor, name: &str) -> Value {
     use Flavor::*;
     let on = match name {
-        "authRequiredSignsOut" => flavor == Kimi,
-        "keepModelsOnRefreshFailure" => flavor == OpenCode,
+        "authRequiredSignsOut" => matches!(flavor, Kimi | Antigravity),
+        "keepModelsOnRefreshFailure" => matches!(flavor, OpenCode | Antigravity),
+        "bridgeToolsWithoutCard" | "mcpCallInputNamesServer" | "restartNoticeOnReload" => flavor == Antigravity,
         "processWideModel" => flavor == Cursor,
         "setsConfigOnlyOnChange" => is_hermes(flavor),
         "sessionProcesses" => flavor == Mistral,
-        "streamAnswerBeforePromptReturns" | "thoughtsInsideAnswer" | "childSessionUpdates" | "mcpServersPerDirectory" => flavor == OpenCode,
-        "reopenKeepsPrompts" => is_hermes(flavor) || matches!(flavor, OpenCode | Grok | CustomOmp),
+        "streamAnswerBeforePromptReturns" => matches!(flavor, OpenCode | Antigravity),
+        "thoughtsInsideAnswer" | "childSessionUpdates" | "mcpServersPerDirectory" => flavor == OpenCode,
+        "reopenKeepsPrompts" => is_hermes(flavor) || matches!(flavor, OpenCode | Grok | CustomOmp | Antigravity),
         "unsentBackgroundTurns" | "messagePerId" => is_kimi(flavor) || flavor == OpenCode,
         "resendsAnswer" | "catalogAsMcpTools" => is_hermes(flavor),
         "mcpServersLoadWithSession" => flavor == Cursor,
@@ -197,7 +216,7 @@ pub fn flavor_flag(flavor: Flavor, name: &str) -> Value {
         "workspaceAsAdditionalDirectory" => flavor == Mistral,
         "relayStdioMcpServers" => {
             return match flavor {
-                Grok => json!("unconfined"),
+                Grok | Antigravity => json!("unconfined"),
                 Copilot | OpenCode => json!(true),
                 _ => Value::Null,
             }
@@ -216,7 +235,9 @@ pub fn flavor_value(flavor: Flavor, name: &str) -> Value {
         (Kimi, "subagentTools") => json!(["Agent"]),
         (Copilot, "clientMeta") => json!({"github.com/copilot": {"events": ["session.error", "session.info"]}}),
         (Grok | Kimi, "turnStallMs") => json!(12 * 60_000),
-        (Grok | OpenCode, "openToolStallMs") => json!(30 * 60_000),
+        (Grok | OpenCode | Antigravity, "openToolStallMs") => json!(30 * 60_000),
+        (Antigravity, "mcpToolCallLimitMs") => json!(180_000),
+        (Antigravity, "contextCompaction") => json!("handoff"),
         (Hermes | CustomHermes, "sessionProcessesBefore") => json!("0.22.3"),
         (Hermes | CustomHermes, "mcpServerLimit") => json!(16),
         (Devin, "steerByPromptCapability") => json!("cognition.ai/midTurnPrompts"),
@@ -278,8 +299,26 @@ pub fn session_not_found(flavor: Flavor, error: &RequestError, session: &str) ->
         Custom | CustomKimi | CustomKiro => {
             gemini_session_not_found(error, session).or_else(|| omp_session_not_found(error, session))
         }
+        Antigravity => Some(antigravity_session_not_found(error, session)),
         Default | Copilot | Grok => None,
     }
+}
+
+/// Antigravity `sessionNotFound`.
+fn antigravity_session_not_found(error: &RequestError, session: &str) -> bool {
+    if error.code == -32603 && error.message.starts_with(&format!("Failed to read session {session};")) {
+        return true;
+    }
+    if error.code == -32602 && error.message == format!("Session not found: {session}") {
+        return true;
+    }
+    let Some(data) = error.data.as_ref().filter(|d| d.is_object()) else { return false };
+    if error.code == -32603 {
+        return error.data_str("details") == Some(&format!("Session not found: {session}"));
+    }
+    error.code == -32002
+        && (data.get("sessionId").and_then(Value::as_str) == Some(session)
+            || data.get("uri").and_then(Value::as_str) == Some(&format!("session {session}")))
 }
 
 fn request_with(error: &FlavorError, code: i64, key: &str, value: &str) -> bool {
@@ -349,6 +388,17 @@ pub fn config_set_unsaved(flavor: Flavor, error: &RequestError) -> bool {
 
 /// Messages (English source text of the TS `sourceText` keys).
 pub mod text {
+    pub const ANTIGRAVITY_VERIFICATION: &str = "Google must verify your account before Gemini can answer. Verify your Google account in a browser, then send your message again.";
+    pub const ANTIGRAVITY_LOCATION: &str = "Google does not let Gemini work from the network location of the computer that runs this agent. Use Gemini on another computer, or choose another provider for this agent.\n{detail}";
+    pub const ANTIGRAVITY_CAPACITY: &str = "Google has no free capacity for this Gemini model now. Your plan's quota is not the cause. Try again in a few minutes, or choose another model.\n{detail}";
+    pub const ANTIGRAVITY_QUOTA: &str = "Google says a Gemini usage limit is reached. The limit can be for one model, so the usage page of your plan can show more left. Choose another Gemini model, or wait for the reset.\n{detail}";
+    pub const ANTIGRAVITY_RATE_LIMITED: &str = "Gemini refused the request because a rate limit or the plan's quota is reached. Wait a few minutes or choose another model, then try again.\n{detail}";
+    pub const ANTIGRAVITY_MODEL_UNAVAILABLE: &str = "Gemini cannot use this model now. Choose another model, then try again.\n{detail}";
+    pub const ANTIGRAVITY_SERVICE_FAILURE: &str = "Google's Gemini service did not complete the request. Try again in a few minutes.\n{detail}";
+    pub const ANTIGRAVITY_SIGN_IN_REFUSED: &str = "Google did not accept the Gemini sign-in for this request. Send your message again. If the error continues, reconnect Gemini in Settings.\n{detail}";
+    pub const ANTIGRAVITY_REQUEST_REJECTED: &str = "Gemini refused this request. Choose another model, then send your message again. If it fails again, start a new chat.\n{detail}";
+    pub const ANTIGRAVITY_NETWORK: &str = "Gemini lost its connection to Google. Send your message again. ({cause})";
+
     pub const ACP_PLAN_USED_UP: &str = "{provider} says that your plan is used up. Choose another model, or upgrade your {provider} plan.";
     pub const COPILOT_ANSWER_INCOMPLETE: &str = "The model stopped before its answer was complete. Send your message again, or select a different model for this agent.";
     pub const COPILOT_THINKING_REJECTED: &str = "GitHub Copilot could not use this model: the model did not accept its thinking setting. Select a different model for this agent, then send your message again.";
@@ -421,6 +471,42 @@ fn hermes_turn_failure(error: &FlavorError, detail: &str) -> String {
     if is_hermes_refusal(error) { text::HERMES_REFUSED.into() } else { detail.into() }
 }
 
+/// The request-error part of Antigravity `turnFailure` (`geminiRequestFailure`): a known Google failure gets its own
+/// text and the detail; any other failure keeps the detail. (The reset-time fields of the full text are not added.)
+fn antigravity_request_failure(error: &FlavorError, detail: &str) -> String {
+    if error.request().is_none() {
+        return detail.into();
+    }
+    let reason = antigravity_internal_prefix().replace(detail, "");
+    if antigravity_verification().is_match(&reason) {
+        return text::ANTIGRAVITY_VERIFICATION.into();
+    }
+    if antigravity_unreadable_history().is_match(&reason) {
+        return detail.into();
+    }
+    let table: [(&Regex, &str); 11] = [
+        (antigravity_location(), text::ANTIGRAVITY_LOCATION),
+        (antigravity_capacity(), text::ANTIGRAVITY_CAPACITY),
+        (antigravity_quota_reached(), text::ANTIGRAVITY_QUOTA),
+        (antigravity_resource_exhausted(), text::ANTIGRAVITY_RATE_LIMITED),
+        (antigravity_rate_limited(), text::ANTIGRAVITY_RATE_LIMITED),
+        (antigravity_model_unavailable(), text::ANTIGRAVITY_MODEL_UNAVAILABLE),
+        (antigravity_unavailable(), text::ANTIGRAVITY_SERVICE_FAILURE),
+        (antigravity_service_failure(), text::ANTIGRAVITY_SERVICE_FAILURE),
+        (antigravity_invalid_credentials(), text::ANTIGRAVITY_SIGN_IN_REFUSED),
+        (antigravity_invalid_argument(), text::ANTIGRAVITY_REQUEST_REJECTED),
+        (antigravity_network(), text::ANTIGRAVITY_NETWORK),
+    ];
+    let Some((pattern, template)) = table.iter().find(|(pattern, _)| pattern.is_match(&reason)) else {
+        return detail.into();
+    };
+    if std::ptr::eq(*pattern, antigravity_network()) {
+        let cause = pattern.find(&reason).map_or("", |found| found.as_str());
+        return template.replace("{cause}", cause);
+    }
+    template.replace("{detail}", &reason)
+}
+
 /// `turnFailure` for the flavors whose text does not need `classifyFailure` or OpenCode's table.
 /// `label` is the provider label the user sees. None means "this flavor has no turnFailure here".
 pub fn turn_failure(flavor: Flavor, error: &FlavorError, detail: &str, label: &str) -> Option<String> {
@@ -457,6 +543,7 @@ pub fn turn_failure(flavor: Flavor, error: &FlavorError, detail: &str, label: &s
                 _ => detail.into(),
             }
         }),
+        Antigravity => Some(antigravity_request_failure(error, detail)),
         CustomOmp | Custom | CustomKimi | CustomKiro => Some(refusal(detail.into())),
         CustomHermes => Some(refusal(hermes_turn_failure(error, detail))),
         _ => None,
@@ -538,6 +625,7 @@ pub fn failure_cause(flavor: Flavor, error: &FlavorError, answer: &str) -> Optio
     match flavor {
         Copilot => copilot_plan_used_up_text().is_match(&error.text()).then_some("usage_limit"),
         Cursor => cursor_stream_failure().is_match(&error.text()).then_some("network"),
+        Antigravity => (*error == FlavorError::Refusal).then_some("usage_limit"),
         Hermes => hermes_failure_cause(error, answer),
         CustomHermes => custom_refusal().or_else(|| hermes_failure_cause(error, answer)),
         CustomOmp | Custom | CustomKimi | CustomKiro => custom_refusal(),

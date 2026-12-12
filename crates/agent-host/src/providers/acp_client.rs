@@ -20,7 +20,7 @@
 //! Owner: AGENT-PROV.
 use super::client::{ClientFailure, RequestOptions, RuntimeClient, RuntimeEvent};
 use super::mcp_bridge::{ActiveTurn, BridgeCall, BridgeSession, CallSignal, McpBridge, ToolCaller, ToolNamespace};
-use super::{ProviderContext, cli};
+use super::{ProviderContext, antigravity, cli};
 use crate::texts::{Param, text, text_with};
 use async_trait::async_trait;
 use codebot_providers::acp::{AcpClient, AcpConfig};
@@ -67,6 +67,8 @@ pub struct FacadeSpec {
     /// `authenticate` with this method id after `initialize` when the agent lists it (Grok).
     pub authenticate: Option<String>,
     pub profile_generation: bool,
+    /// The Antigravity account (`readAccount`, the saved key method, the session `_meta`).
+    pub antigravity: Option<AntigravityOptions>,
     /// `toolGate()` when the client was made: the channel and catalog tools of the bridge.
     pub tool_gate: Gate,
 }
@@ -77,6 +79,15 @@ pub struct KimiReaders {
     pub python: bool,
     pub sign_in_check: bool,
     pub agent_environment: Vec<(String, String)>,
+}
+
+/// What the Antigravity facade needs besides the common spec.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AntigravityOptions {
+    /// `readAccount`: the email of the token file, `None` when a saved key is used.
+    pub email: Option<String>,
+    /// A saved Gemini API key is in the CLI's environment: `authenticate` with `gemini-api-key`.
+    pub uses_key: bool,
 }
 
 /// The facade spec of `provider`, or `None` when TS would not send the provider to the facade (the `acpClient`
@@ -125,6 +136,7 @@ pub fn facade_spec(
                 kimi: Some(KimiReaders { python, sign_in_check: python, agent_environment }),
                 authenticate: None,
                 profile_generation: false,
+                antigravity: None,
                 tool_gate: context.tool_gate(),
             })
         }
@@ -161,6 +173,47 @@ pub fn facade_spec(
                 kimi: None,
                 authenticate: Some(grok_auth_method(&agent_environment)),
                 profile_generation: false,
+                antigravity: None,
+                tool_gate: context.tool_gate(),
+            })
+        }
+        // The `antigravity` driver: `acpClient(cli, timeout, { provider: "antigravity", flavor:
+        // ANTIGRAVITY_ACP_FLAVOR, argv: antigravityArgv(env), env: ANTIGRAVITY_ENV, ...antigravityKeyOptions(...) })`.
+        "antigravity" => {
+            let home = std::env::home_dir().unwrap_or_default();
+            let gemini_home = antigravity::gemini_home(std::env::var("GEMINI_HOME").ok().as_deref(), &home);
+            let app_data = gemini_home.join(antigravity::APP_DATA_DIR);
+            let variables = context.provider_environment("antigravity");
+            let key = antigravity::saved_key(context.api_key("antigravity"), &variables);
+            // `extraEnv`: the old token is imported, then the agent environment, the saved key, the user's variables.
+            antigravity::import_token(&app_data);
+            let mut env = cli::cli_path_environment(cli);
+            env.extend(antigravity::PROCESS_ENV.iter().map(|(name, value)| (name.to_string(), value.to_string())));
+            env.extend(context.agent_environment());
+            if let Some(key) = &key {
+                env.push(("GEMINI_API_KEY".into(), key.clone()));
+            }
+            env.extend(variables);
+            let email = if key.is_some() { None } else { antigravity::read_email(&app_data.join(antigravity::TOKEN_FILE)) };
+            let discovery = std::env::temp_dir().join("codebot-custom-agents").join("antigravity");
+            let _ = std::fs::create_dir_all(&discovery);
+            Some(FacadeSpec {
+                provider: "antigravity".into(),
+                label: "antigravity".into(),
+                flavor: "antigravity".into(),
+                executable: cli.executable.clone(),
+                args: antigravity::argv(&gemini_home),
+                env,
+                discovery_cwd: discovery.to_string_lossy().into_owned(),
+                request_timeout,
+                turn_stall: None,
+                allow_no_models: false,
+                no_models_when_signed_out: false,
+                sign_in_message: text("error.provider.antigravitySignIn"),
+                kimi: None,
+                authenticate: None,
+                profile_generation: false,
+                antigravity: Some(AntigravityOptions { email, uses_key: key.is_some() }),
                 tool_gate: context.tool_gate(),
             })
         }
@@ -590,8 +643,11 @@ impl AcpFacadeRuntimeClient {
             allow_no_models: spec.allow_no_models,
             no_models_when_signed_out: spec.no_models_when_signed_out,
             sign_in_message: spec.sign_in_message.clone(),
-            account: None,
-            authenticate: spec.authenticate.clone(),
+            account: spec.antigravity.as_ref().map(|options| json!({ "email": options.email })),
+            authenticate: spec.authenticate.clone().or_else(|| {
+                spec.antigravity.as_ref().filter(|options| options.uses_key).map(|_| antigravity::GEMINI_API_KEY_METHOD.to_string())
+            }),
+            session_meta: spec.antigravity.as_ref().map(|_| json!({"antigravity": {"disabledTools": ["schedule", "run_workflow"]}})),
             record_history: false,
             request_timeout: spec.request_timeout,
             kimi: spec.kimi.as_ref().map(|readers| {
@@ -941,7 +997,7 @@ mod tests {
             vec![("PATH".to_string(), "/opt/bin".to_string()), ("KIMI_CLI_NO_AUTO_UPDATE".to_string(), "1".to_string())]
         );
         assert_eq!(spec.kimi, Some(KimiReaders { python: false, sign_in_check: false, agent_environment: Vec::new() }));
-        for other in ["acp", "claude", "opencode", "cursor", "pi", "muse", "antigravity"] {
+        for other in ["acp", "claude", "opencode", "cursor", "pi", "muse"] {
             assert!(facade_spec(other, &cli, Duration::from_secs(30), &Context).is_none(), "{other}");
         }
         let grok = facade_spec("grok", &cli, Duration::from_secs(30), &Context).expect("grok has a facade");
@@ -949,5 +1005,28 @@ mod tests {
         assert_eq!(grok.flavor, "grok");
         assert!(grok.env.contains(&("GROK_OAUTH2_REFERRER".to_string(), "codebot".to_string())));
         assert!(grok.authenticate.is_some());
+    }
+
+    #[test]
+    fn antigravity_goes_to_the_facade() {
+        struct Context;
+        impl ProviderContext for Context {}
+        let cli = cli::CliInfo {
+            executable: "/bin/agy".into(),
+            version: "1.5.11".into(),
+            source: cli::CliSource::System,
+            launch_path: None,
+            incomplete: false,
+        };
+        let spec = facade_spec("antigravity", &cli, Duration::from_secs(30), &Context).expect("antigravity has a facade");
+        assert_eq!(spec.flavor, "antigravity");
+        assert_eq!(spec.args[0], "acp");
+        assert!(spec.args[1].starts_with("--gemini-dir="));
+        assert_eq!(spec.args[2], "--app-data-dir=antigravity-acp");
+        assert!(spec.env.contains(&("AGY_CLI_DISABLE_AUTO_UPDATE".to_string(), "true".to_string())));
+        assert_eq!(spec.sign_in_message, "Sign in with Google to use Gemini.");
+        let options = AcpFacadeRuntimeClient::new(spec).options();
+        assert_eq!(options.authenticate, None);
+        assert_eq!(options.session_meta, Some(json!({"antigravity": {"disabledTools": ["schedule", "run_workflow"]}})));
     }
 }

@@ -741,6 +741,7 @@ async fn a_facade_agent_calls_the_apps_tools_through_the_mcp_bridge() {
         kimi: None,
         authenticate: None,
         profile_generation: false,
+        antigravity: None,
         tool_gate: codebot_agent_host::tools::default_gate(),
     });
     client.start().expect("the fake agent starts");
@@ -816,6 +817,7 @@ async fn a_grok_agent_authenticates_starts_a_thread_and_answers_a_turn() {
         kimi: None,
         authenticate: Some("cached_token".into()),
         profile_generation: false,
+        antigravity: None,
         tool_gate: codebot_agent_host::tools::default_gate(),
     });
     client.start().expect("the fake agent starts");
