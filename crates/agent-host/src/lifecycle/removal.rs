@@ -132,6 +132,7 @@ pub fn ensure_deletable(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<()
 pub async fn delete_agent(host: &Arc<AgentHost>, agent_id: &str) -> AgentResult<()> {
     cancel_plan_continuation(host, agent_id).await;
     delete(host, agent_id).await?;
+    crate::engine_routes::workspace::forget_working_folder(host, agent_id);
     seam("stepDetails.deleteAgent");
     Ok(())
 }

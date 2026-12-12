@@ -188,6 +188,15 @@ impl AgentService for AgentHost {
         .await?)
     }
 
+    /// `agentProjectChanged(agentIds)` ([`crate::engine_routes::workspace::agent_project_changed`]): the threads unload,
+    /// and an agent whose working folder changed starts its next turn in a new session there.
+    async fn agent_project_changed(&self, agent_ids: Vec<String>) -> Result<(), ServiceError> {
+        Ok(on_agent_thread(self, move |host| async move {
+            crate::engine_routes::workspace::agent_project_changed(&host, &agent_ids)
+        })
+        .await?)
+    }
+
     async fn set_marketplace_source(&self, agent_id: &str, source: Value) -> Result<Value, ServiceError> {
         Ok(crate::lifecycle::service::set_marketplace_source(self, agent_id, source).await?)
     }
@@ -686,6 +695,89 @@ mod tests {
         let listed = agents.list_agents().await.expect("list");
         assert_eq!(listed.len(), 1);
         assert_eq!(listed[0]["id"], agent["id"]);
+    }
+
+    /// A project source for the tests: agent id to the project's workspace.
+    struct TestProjects(Mutex<std::collections::HashMap<String, String>>);
+
+    impl crate::engine_routes::workspace::ProjectContextSource for TestProjects {
+        fn context_of(&self, agent_id: &str) -> Option<Value> {
+            let workspace = self.0.lock().unwrap().get(agent_id).cloned()?;
+            Some(json!({ "projectId": "p1", "workspace": workspace, "mainFolder": workspace, "folders": [workspace], "accessLevel": "open" }))
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_in_a_project_works_in_the_project_folder_and_a_move_starts_a_new_session() {
+        use crate::engine_routes::workspace::{agent_working_directory, set_project_context_source, session_working_folder};
+        let services = AppServices::not_ready();
+        let host = host(services.clone());
+        services.install_agents(host.clone());
+        let agents = services.agents();
+        let agent = agents.create_project_agent(json!({ "projectId": "p1", "name": "Ada", "role": "", "avatarSeed": "s" })).await.expect("agent");
+        let id = agent["id"].as_str().unwrap().to_string();
+        let store = host.store().unwrap();
+        let workspace = agent["workspacePath"].as_str().unwrap().to_string();
+        store.ensure_thread_id(&id).unwrap();
+        store.bind_provider_session(&id, agent["provider"].as_str().unwrap(), "ext-1").unwrap();
+        let current = || Value::Object(store.get(&id).unwrap());
+
+        // No source: the agent's own folder, and nothing changes.
+        assert_eq!(agent_working_directory(&host, &current()), json!(workspace));
+        let projects = Arc::new(TestProjects(Mutex::default()));
+        set_project_context_source(&host, Some(projects.clone()));
+        agents.agent_project_changed(vec![id.clone()]).await.unwrap();
+        assert!(store.active_provider_session(&id).unwrap().is_some(), "same folder: the session stays");
+
+        // The agent joins a project: the project folder, and the session in the old folder ends.
+        projects.0.lock().unwrap().insert(id.clone(), "/work/project".into());
+        assert_eq!(agent_working_directory(&host, &current()), json!("/work/project"));
+        agents.agent_project_changed(vec![id.clone()]).await.unwrap();
+        assert!(store.active_provider_session(&id).unwrap().is_none(), "new folder: the old session ends");
+        assert_eq!(session_working_folder(&host, &current()).as_deref(), Some("/work/project"));
+        let saved = std::fs::read_to_string(host.user_data().join("agent-working-folders.json")).unwrap();
+        assert!(saved.contains("/work/project"));
+
+        // A new session in the project folder stays while the folder does not change.
+        store.bind_provider_session(&id, agent["provider"].as_str().unwrap(), "ext-2").unwrap();
+        agents.agent_project_changed(vec![id.clone()]).await.unwrap();
+        assert!(store.active_provider_session(&id).unwrap().is_some());
+
+        // The agent leaves the project: its own folder again, a new session, and the saved folder is gone.
+        projects.0.lock().unwrap().clear();
+        assert_eq!(agent_working_directory(&host, &current()), json!(workspace));
+        agents.agent_project_changed(vec![id.clone()]).await.unwrap();
+        assert!(store.active_provider_session(&id).unwrap().is_none());
+        assert_eq!(session_working_folder(&host, &current()).as_deref(), Some(workspace.as_str()));
+        assert!(!host.user_data().join("agent-working-folders.json").exists());
+    }
+
+    #[tokio::test]
+    async fn sessions_stay_while_the_projects_are_not_read() {
+        use crate::engine_routes::workspace::{ProjectContextSource, set_project_context_source};
+        struct NotRead;
+        impl ProjectContextSource for NotRead {
+            fn context_of(&self, _: &str) -> Option<Value> {
+                None
+            }
+            fn ready(&self) -> bool {
+                false
+            }
+        }
+        let services = AppServices::not_ready();
+        let host = host(services.clone());
+        services.install_agents(host.clone());
+        let agent = services.agents().create_project_agent(json!({ "projectId": "p1", "name": "Ada", "role": "", "avatarSeed": "s" })).await.expect("agent");
+        let id = agent["id"].as_str().unwrap().to_string();
+        let store = host.store().unwrap();
+        store.ensure_thread_id(&id).unwrap();
+        store.bind_provider_session(&id, agent["provider"].as_str().unwrap(), "ext-1").unwrap();
+        // A saved project folder from an earlier run, and projects that are not read yet: nothing ends.
+        std::fs::create_dir_all(host.user_data()).unwrap();
+        std::fs::write(host.user_data().join("agent-working-folders.json"), format!(r#"{{"{id}":"/work/project"}}"#)).unwrap();
+        set_project_context_source(&host, Some(Arc::new(NotRead)));
+        services.agents().agent_project_changed(vec![id.clone()]).await.unwrap();
+        assert!(store.active_provider_session(&id).unwrap().is_some());
     }
 
     #[tokio::test]

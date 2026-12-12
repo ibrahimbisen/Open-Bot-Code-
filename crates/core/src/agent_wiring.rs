@@ -11,9 +11,11 @@ use std::sync::Arc;
 
 use codebot_agent_host::AgentHost;
 use codebot_agent_host::engine_routes::thread_ports::set_option_source;
+use codebot_agent_host::engine_routes::workspace::{ProjectContextSource, set_project_context_source};
 use codebot_agent_host::providers::ProviderContext;
 use codebot_agent_host::service_parts::mcp::set_agent_access;
 use codebot_connectors::github::tools::GitConfigForm;
+use codebot_workspace_app::ports::ProjectContexts;
 use serde_json::Value;
 
 use crate::channels::Context;
@@ -45,6 +47,23 @@ pub fn connect(host: &AgentHost, context: &Context) {
     // `mcpAgentAccess: (mcpServerId, agentId) => mcpAccessStore.allowsAgent(mcpServerId, agentId)`.
     let access = crate::channels::mcp_servers::mcp_access_store(context);
     set_agent_access(host, Arc::new(move |server, agent| access.allows_agent(server, Some(agent))));
+    // `setAgentProjectContextSource` (the projects set it on the shared `ProjectContexts`): the agent's project gives
+    // its working directory (`agentWorkingDirectory`), folders, folder lock, reply rule and instructions.
+    let projects = context.shared(|_| ProjectContexts::default());
+    set_project_context_source(host, Some(Arc::new(AppProjectContexts(projects))));
+}
+
+/// The projects' contexts as the agent host reads them.
+struct AppProjectContexts(Arc<ProjectContexts>);
+
+impl ProjectContextSource for AppProjectContexts {
+    fn context_of(&self, agent_id: &str) -> Option<Value> {
+        self.0.context_of(agent_id)
+    }
+
+    fn ready(&self) -> bool {
+        self.0.is_ready()
+    }
 }
 
 /// The app's side of the provider runtime (`ProviderContext`): what Electron's agent service gets from

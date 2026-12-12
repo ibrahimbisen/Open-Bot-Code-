@@ -4,10 +4,15 @@
 //!
 //! - `foundFolders` is module state in TypeScript (one per process); here it is one per host ([`Folders`]):
 //!   `checkAgentFolders` fills it, `existingAgentFolders` reads it.
-//! - `agentProjectContext(agentId)` (`projects/project-context.ts`): the host has no source of project contexts yet
-//!   (W-12; RT-WIRE3's projectContext part), so no agent is in a project, as in a TypeScript app whose projects did not
-//!   set their source. Known difference until then: an agent whose project sets a folder lock is treated as the agent's
-//!   own access says (`workspace` locks, else full access).
+//! - `agentProjectContext(agentId)` (`projects/project-context.ts`): the app sets the source with
+//!   [`set_project_context_source`] (the core: the projects' shared `ProjectContexts`, W-12). Without a source no agent
+//!   is in a project, as in a TypeScript app whose projects did not set their source.
+//! - The working folder of an agent's provider sessions ([`settle_working_folder`], Rust only): a session runs in the
+//!   folder it started in (Claude keeps its transcripts per folder), so when the agent's working directory changes (it
+//!   joins, leaves or moves between projects, or its project folder changes) its active provider sessions end and the
+//!   next turn starts a new session in the new folder, with the chat's history handoff. The sessions' transcripts are
+//!   kept. The folder is saved per agent in `agent-working-folders.json` of the app data folder (only the agents whose
+//!   folder is not their own workspace).
 //! - `channelFoldersOf(agentId)` (`setChannelFolderSource`, the channel store's `memberFolders`): read from the app
 //!   database at each call (`codebot_workspace::channel_folders`, the same query; TypeScript caches it per connection
 //!   until a channel changes).
@@ -18,12 +23,33 @@ use crate::host::AgentHost;
 use crate::ports::Answer;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
-/// `foundFolders`: the folders that the last `checkAgentFolders` found (true) or missed (false).
+/// The source of the agents' project contexts (`setAgentProjectContextSource`).
+pub trait ProjectContextSource: Send + Sync {
+    /// `agentProjectContext(agentId)`: `{ projectId, projectName, mainFolder, workspace, folders, accessLevel,
+    /// replyRule, instructions }` of the agent's project, or `None`.
+    fn context_of(&self, agent_id: &str) -> Option<Value>;
+
+    /// The projects are read: an agent with no context is in no project (not only "not known yet"). The working
+    /// folders of the sessions change only then ([`settle_working_folder`]).
+    fn ready(&self) -> bool {
+        true
+    }
+}
+
+/// The file (in the app data folder) of the folders that the agents' provider sessions run in.
+pub const WORKING_FOLDERS_FILE: &str = "agent-working-folders.json";
+
+/// `foundFolders`: the folders that the last `checkAgentFolders` found (true) or missed (false); the source of the
+/// project contexts; the working folders of the agents' provider sessions.
 #[derive(Default)]
 pub struct Folders {
     found: Mutex<HashMap<String, bool>>,
+    projects: RwLock<Option<Arc<dyn ProjectContextSource>>>,
+    /// The saved working folders (read at the first use): agent id to folder, only when it is not the agent's
+    /// `workspacePath`.
+    sessions: Mutex<Option<HashMap<String, String>>>,
 }
 
 /// `PROJECT_ACCESS_LEVELS` of `ipc-projects.ts`.
@@ -63,9 +89,22 @@ fn unique(values: impl IntoIterator<Item = Value>) -> Vec<Value> {
     seen
 }
 
-/// `agentProjectContext(agentId)`: none (see the module text).
-pub fn project_context(_host: &AgentHost, _agent_id: &str) -> Option<Value> {
-    None
+/// `setAgentProjectContextSource(source)`: `None` is `() => null` (the projects stopped).
+pub fn set_project_context_source(host: &AgentHost, source: Option<Arc<dyn ProjectContextSource>>) {
+    *host.engine_routes().folders().projects.write().unwrap_or_else(PoisonError::into_inner) = source;
+}
+
+/// `agentProjectContext(agentId)`: the context of the agent's project, `None` when it is in no project or no source is
+/// set.
+pub fn project_context(host: &AgentHost, agent_id: &str) -> Option<Value> {
+    if agent_id.is_empty() {
+        return None;
+    }
+    project_source(host)?.context_of(agent_id).filter(Value::is_object)
+}
+
+fn project_source(host: &AgentHost) -> Option<Arc<dyn ProjectContextSource>> {
+    host.engine_routes().folders().projects.read().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
 fn agent_id(agent: &Value) -> &str {
@@ -106,8 +145,126 @@ pub fn codex_approval_policy(host: &AgentHost, agent: &Value, asks_first: &Value
 /// `agentWorkingDirectory(agent)`: the project's workspace, else the agent's.
 pub fn agent_working_directory(host: &AgentHost, agent: &Value) -> Value {
     project_context(host, agent_id(agent))
-        .and_then(|project| project.get("workspace").filter(|workspace| !workspace.is_null()).cloned())
+        .and_then(|project| project.get("workspace").filter(|workspace| workspace.as_str().is_some_and(|w| !w.is_empty())).cloned())
         .unwrap_or_else(|| agent.get("workspacePath").cloned().unwrap_or(Value::Null))
+}
+
+fn working_folders_path(host: &AgentHost) -> std::path::PathBuf {
+    host.user_data().join(WORKING_FOLDERS_FILE)
+}
+
+fn read_working_folders(path: &std::path::Path) -> HashMap<String, String> {
+    let Ok(text) = std::fs::read_to_string(path) else { return HashMap::new() };
+    match serde_json::from_str::<HashMap<String, String>>(&text) {
+        Ok(folders) => folders,
+        Err(error) => {
+            tracing::warn!(%error, "The working folders of the agents could not be read; they start again.");
+            HashMap::new()
+        }
+    }
+}
+
+fn write_working_folders(path: &std::path::Path, folders: &HashMap<String, String>) -> std::io::Result<()> {
+    if folders.is_empty() {
+        return match std::fs::remove_file(path) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        };
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let sorted: std::collections::BTreeMap<&String, &String> = folders.iter().collect();
+    let text = serde_json::to_string_pretty(&sorted).map_err(std::io::Error::other)?;
+    let temporary = path.with_extension(format!("json.{}.tmp", std::process::id()));
+    std::fs::write(&temporary, text)?;
+    std::fs::rename(&temporary, path)
+}
+
+/// The folder that the agent's provider sessions run in: the saved one, else the agent's `workspacePath` (each
+/// session that started before the agents had a project folder ran there).
+pub fn session_working_folder(host: &AgentHost, agent: &Value) -> Option<String> {
+    let mut sessions = host.engine_routes().folders().sessions.lock().unwrap_or_else(PoisonError::into_inner);
+    let saved = sessions.get_or_insert_with(|| read_working_folders(&working_folders_path(host)));
+    saved.get(agent_id(agent)).cloned().or_else(|| text(agent, "workspacePath").map(str::to_string))
+}
+
+/// Makes the agent's provider sessions run in its working directory ([`agent_working_directory`]): when the
+/// directory is not the folder its sessions run in, the active provider sessions of the agent's threads (its chat and
+/// its tasks) end and its loaded threads unload, so that the next turn starts a new session there (with the chat's
+/// history handoff, as after a provider switch). The provider transcripts are kept. True when the folder changed.
+/// A turn that runs now ends in the folder it started in.
+pub fn settle_working_folder(host: &Arc<AgentHost>, agent: &Value) -> bool {
+    if !project_source(host).is_some_and(|source| source.ready()) {
+        return false;
+    }
+    let id = agent_id(agent).to_string();
+    let Some(current) = agent_working_directory(host, agent).as_str().filter(|c| !c.is_empty()).map(str::to_string) else {
+        return false;
+    };
+    let workspace = text(agent, "workspacePath").unwrap_or_default().to_string();
+    if id.is_empty() || session_working_folder(host, agent).as_deref() == Some(current.as_str()) {
+        return false;
+    }
+    let mut threads: Vec<String> = text(agent, "threadId").filter(|t| !t.is_empty()).map(str::to_string).into_iter().collect();
+    match crate::threads::tasks::thread_ids_for_agent(host, &id) {
+        Ok(tasks) => threads.extend(tasks),
+        Err(error) => tracing::warn!(agent_id = %id, error = %error.message, "The task threads of an agent could not be read."),
+    }
+    for thread in &threads {
+        let ended = host.with_db(|db| crate::ports::database::deactivate_provider_sessions(db, thread));
+        match ended {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                tracing::warn!(agent_id = %id, %error, "The provider sessions of a moved agent did not end; the folder is not saved.");
+                return false;
+            }
+            Err(error) => {
+                tracing::warn!(agent_id = %id, error = %error.message, "The provider sessions of a moved agent did not end; the folder is not saved.");
+                return false;
+            }
+        }
+    }
+    crate::memories::unload_agent_threads(host, &id);
+    let path = working_folders_path(host);
+    let mut sessions = host.engine_routes().folders().sessions.lock().unwrap_or_else(PoisonError::into_inner);
+    let saved = sessions.get_or_insert_with(|| read_working_folders(&path));
+    if current == workspace {
+        saved.remove(&id);
+    } else {
+        saved.insert(id.clone(), current.clone());
+    }
+    if let Err(error) = write_working_folders(&path, saved) {
+        tracing::warn!(%error, "The working folders of the agents could not be saved.");
+    }
+    tracing::info!(agent_id = %id, "The agent's working folder changed; its next turn starts a new provider session there.");
+    true
+}
+
+/// `agentProjectChanged(agentIds)` of agent-service.ts: the agents' threads unload (and, Rust only, the sessions of an
+/// agent whose working folder changed end, [`settle_working_folder`]); the renderer gets the agents again.
+pub fn agent_project_changed(host: &Arc<AgentHost>, agent_ids: &[String]) -> crate::error::AgentResult<()> {
+    let store = host.store()?;
+    for agent_id in agent_ids {
+        let Some(agent) = store.get(agent_id) else { continue };
+        let agent = Value::Object(agent);
+        if !settle_working_folder(host, &agent) {
+            crate::memories::unload_agent_threads(host, agent_id);
+        }
+    }
+    crate::lifecycle::emit_agents_changed(host)
+}
+
+/// Forgets the saved working folder of a deleted agent.
+pub fn forget_working_folder(host: &AgentHost, agent_id: &str) {
+    let path = working_folders_path(host);
+    let mut sessions = host.engine_routes().folders().sessions.lock().unwrap_or_else(PoisonError::into_inner);
+    let saved = sessions.get_or_insert_with(|| read_working_folders(&path));
+    if saved.remove(agent_id).is_some()
+        && let Err(error) = write_working_folders(&path, saved)
+    {
+        tracing::warn!(%error, "The working folders of the agents could not be saved.");
+    }
 }
 
 /// `#workingFolderParams(agent, client)` of `thread-lifecycle.ts`: the project template, the file map and its note
@@ -332,6 +489,12 @@ pub(super) fn register_ports(host: &Arc<AgentHost>) {
                 return Answer::Now(Err(crate::error::AgentError::text("error.app.notReady").message));
             };
             let agent = request.arg(0).clone();
+            // The drain asks before it finds the turn's session (`ensureThread`): a session that runs in another
+            // folder than the agent's working directory ends here (after an app update, or a project change that the
+            // projects did not report).
+            if scope == "drain" {
+                settle_working_folder(&host, &agent);
+            }
             Answer::Later(Box::pin(async move {
                 check_agent_folders(&host, &agent).await;
                 Ok(Value::Null)
