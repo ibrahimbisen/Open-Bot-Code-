@@ -4,7 +4,6 @@ import {
   attachmentReferenceIds,
   expandAttachmentReferences,
   rewriteAttachmentReferences,
-  serializeAttachmentReference,
 } from "@codebot/contracts/attachment-references";
 import { fileQuoteTarget } from "@codebot/contracts/chat-tag-references";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@codebot/contracts/input-limits";
@@ -34,6 +33,7 @@ import {
   EMPTY_DRAFT,
   insertAtSelection,
   insertPastedText,
+  pastedFileReferences,
   QUEUE_EDIT_STORAGE_KEY,
   queueEditChanged,
   type StoredQueueEdit,
@@ -334,11 +334,12 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       const replacements = new Map((copy?.sourceIds ?? []).map((id, index) => [id, accepted[index]]));
       const inserted =
         copy === undefined
-          ? accepted.map((attachment) => serializeAttachmentReference(attachment.name, attachment.id)).join(" ")
+          ? pastedFileReferences(accepted)
           : rewriteAttachmentReferences(copy.text, (reference) => {
               const attachment = replacements.get(reference.attachmentId);
               return attachment ? { attachmentId: attachment.id, name: attachment.name } : null;
             });
+      if (!inserted) return;
       const result = insert(inserted);
       if (result) return result;
       if (text === undefined) throw new Error(t("error.agent.messageTooLong"));

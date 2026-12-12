@@ -131,7 +131,9 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
+  /* clip, not hidden: WebKit scrolled a hidden box to show the caret or a focused element, and the chat, the
+     message box and the side panel list moved up out of the window. A clipped box cannot scroll. */
+  overflow: clip;
 }
 
 .server-connection-workspace > .app-loading {

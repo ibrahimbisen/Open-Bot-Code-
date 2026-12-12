@@ -1,4 +1,4 @@
-import { attachmentReferenceIds } from "@codebot/contracts/attachment-references";
+import { attachmentReferenceIds, serializeAttachmentReference } from "@codebot/contracts/attachment-references";
 import { serializeChatTagReference } from "@codebot/contracts/chat-tag-references";
 import { INPUT_LIMITS } from "@codebot/contracts/input-limits";
 import {
@@ -193,6 +193,15 @@ export function clearStoredThreadQueueEdit(): void {
 export function rowAttachments(text: string, attachments: readonly DraftAttachment[]): DraftAttachment[] {
   const referencedIds = attachmentReferenceIds(text);
   return attachments.filter((attachment) => attachment.kind === "image" || !referencedIds.has(attachment.id));
+}
+
+// A pasted or dropped picture shows in the attachment row and is sent from there. Only other files get a chip in
+// the text, so a picture does not split the typed words and does not show twice.
+export function pastedFileReferences(attachments: readonly DraftAttachment[]): string {
+  return attachments
+    .filter((attachment) => attachment.kind !== "image")
+    .map((attachment) => serializeAttachmentReference(attachment.name, attachment.id))
+    .join(" ");
 }
 
 export function insertAtSelection(

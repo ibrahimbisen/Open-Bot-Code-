@@ -1278,7 +1278,7 @@ export function SidePanelLauncher(props: {
   let launcher: HTMLElement | undefined;
   onSettled(() => {
     if (document.activeElement === null || document.activeElement === document.body)
-      launcher?.querySelector<HTMLElement>("button")?.focus();
+      launcher?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
   });
   return (
     <nav ref={launcher} class="side-panel-launcher" aria-label={t("conversation.sidePanel.launcher")}>

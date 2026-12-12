@@ -47,7 +47,12 @@ import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { readPanelWidth, savePanelWidth } from "../../components/panel-width-storage";
 import { usePlatform } from "../../platform";
 import { readAgentSelection, writeAgentSelection } from "../agents/agent-selection";
-import { insertAtSelection, insertPastedText, rowAttachments } from "../conversation/composer-draft";
+import {
+  insertAtSelection,
+  insertPastedText,
+  pastedFileReferences,
+  rowAttachments,
+} from "../conversation/composer-draft";
 import { latestVisibleAgentMessageId } from "../conversation/conversation-read-state";
 import { naturalThreadRows } from "../conversation/narration-rows";
 import { importPastedFiles, type PastePreview, pastePreviewTracker } from "../conversation/stores/composer-actions";
@@ -227,7 +232,8 @@ export function TasksView(props: TasksViewProps) {
       setState((draft) => {
         draft.files[key] = [...(draft.files[key] ?? []), ...accepted];
       });
-      const references = accepted.map((file) => serializeAttachmentReference(file.name, file.id)).join(" ");
+      const references = pastedFileReferences(accepted);
+      if (!references) return;
       const result = insertAtSelection(textOf(key), references, { before, selection });
       if (result.value.length > INPUT_LIMITS.messageText) return;
       setText(key, result.value);

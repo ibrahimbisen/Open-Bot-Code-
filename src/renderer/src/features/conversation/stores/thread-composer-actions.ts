@@ -10,7 +10,7 @@ import { DRAFT_THREAD_ID } from "@codebot/ui/features/conversation/threads/threa
 import { currentText } from "@codebot/ui/text";
 import { actionToast } from "../../../action-toast";
 import { chatModelConfirm } from "../chat-model-confirm";
-import { EMPTY_DRAFT, insertAtSelection, insertPastedText } from "../composer-draft";
+import { EMPTY_DRAFT, insertAtSelection, insertPastedText, pastedFileReferences } from "../composer-draft";
 import { threadDraftKey } from "../conversation-keys";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ComposerDraft, ConversationProps, ConversationThreads } from "../conversation-types";
@@ -159,9 +159,11 @@ export function createThreadComposerActions(deps: ThreadComposerActionsDeps) {
     if (imported.length > accepted.length)
       actionToast.error(t("composer.error.attachmentLimit", { limit: INPUT_LIMITS.attachments }));
     if (!accepted.length) return;
-    const references = accepted
-      .map((attachment) => serializeAttachmentReference(attachment.name, attachment.id))
-      .join(" ");
+    const references = pastedFileReferences(accepted);
+    if (!references) {
+      updateDraft(key, (current) => ({ ...current, attachments: [...current.attachments, ...accepted] }));
+      return;
+    }
     const result = insertAtSelection(draft(key).text, references, at);
     if (result.value.length > INPUT_LIMITS.messageText) {
       discard(accepted, serverId);
