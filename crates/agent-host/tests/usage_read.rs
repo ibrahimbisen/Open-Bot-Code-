@@ -317,3 +317,32 @@ async fn a_push_before_any_read_gives_the_provider_a_kept_reading() {
     assert_eq!(answer["limits"][0]["primary"], Value::Null);
     assert!(answer["limits"][0].get("readFailed").is_none());
 }
+
+/// A Kimi read that fails because the saved sign-in is expired.
+struct ExpiredKimi;
+
+impl OwnUsageReads for ExpiredKimi {
+    fn read(&self, request: OwnUsageRequest) -> Option<BoxFuture<Result<Value, String>>> {
+        (request.provider == "kimi")
+            .then(|| -> BoxFuture<Result<Value, String>> {
+                Box::pin(async { Err(codebot_providers::kimi::EXPIRED.to_string()) })
+            })
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_expired_kimi_sign_in_marks_the_read_as_needing_a_sign_in() {
+    let world = open();
+    world.host.providers().set_own_usage_reads(Arc::new(ExpiredKimi));
+    start(&world.host, "kimi").await;
+    let all = usage(&world.host, None, None).await;
+    assert_eq!(all["limits"][0]["id"], "kimi");
+    assert_eq!(all["limits"][0]["readFailed"], true);
+    assert_eq!(all["limits"][0]["signInRequired"], true);
+    // A plain failed read does not ask for a sign-in.
+    let plain = open();
+    start(&plain.host, "kimi").await;
+    let failed = usage(&plain.host, None, None).await;
+    assert_eq!(failed["limits"][0]["readFailed"], true);
+    assert!(failed["limits"][0].get("signInRequired").is_none());
+}

@@ -359,6 +359,8 @@ pub struct UsageState {
     last: HashMap<String, Value>,
     unreported: HashSet<String>,
     read_failed: HashSet<String>,
+    /// The providers whose last read failed because the saved sign-in is expired or gone.
+    sign_in_needed: HashSet<String>,
     forgets: HashMap<String, u64>,
     gates: HashMap<String, Arc<UsageReadGate>>,
     /// `#usageLimitRefreshes`: the clients with a read after a usage limit under way.
@@ -394,8 +396,17 @@ fn covers_model(provider: &str, model: &str) -> bool {
 }
 
 /// `readFailedLimit(provider)`.
-fn read_failed_limit(provider: &str) -> Value {
-    json!({ "id": provider, "primary": null, "secondary": null, "readFailed": true })
+fn read_failed_limit(provider: &str, sign_in_needed: bool) -> Value {
+    let mut limit = json!({ "id": provider, "primary": null, "secondary": null, "readFailed": true });
+    if sign_in_needed {
+        limit["signInRequired"] = json!(true);
+    }
+    limit
+}
+
+/// A read that failed because the saved sign-in is expired: the user must sign in again.
+fn usage_sign_in_expired(error: &ProviderError) -> bool {
+    error.message() == codebot_providers::kimi::EXPIRED
 }
 
 /// `usageReadRefused(error)`.
@@ -431,6 +442,7 @@ impl ProviderRuntime {
         let mut state = lock(&self.usage);
         state.unreported.remove(provider);
         state.read_failed.remove(provider);
+        state.sign_in_needed.remove(provider);
         let mut kept = limit.clone();
         kept["id"] = json!(provider);
         state.last.insert(provider.to_string(), kept);
@@ -442,6 +454,7 @@ impl ProviderRuntime {
         let mut state = lock(&self.usage);
         state.last.remove(provider);
         state.read_failed.remove(provider);
+        state.sign_in_needed.remove(provider);
         *state.forgets.entry(provider.to_string()).or_default() += 1;
     }
 
@@ -451,6 +464,14 @@ impl ProviderRuntime {
         if state.forgets.get(provider).copied().unwrap_or(0) != forgets {
             return;
         }
+        if usage_sign_in_expired(error) {
+            state.read_failed.insert(provider.to_string());
+            state.sign_in_needed.insert(provider.to_string());
+            drop(state);
+            self.usage_gate(provider).reset();
+            return;
+        }
+        state.sign_in_needed.remove(provider);
         if usage_read_refused(error) {
             state.read_failed.remove(provider);
         } else {
@@ -464,7 +485,7 @@ impl ProviderRuntime {
         if state.unreported.contains(provider) {
             return None;
         }
-        state.last.get(provider).cloned().or_else(|| state.read_failed.contains(provider).then(|| read_failed_limit(provider)))
+        state.last.get(provider).cloned().or_else(|| state.read_failed.contains(provider).then(|| read_failed_limit(provider, state.sign_in_needed.contains(provider))))
     }
 
     /// `#logUsageFailure(provider)`.
@@ -580,6 +601,7 @@ impl ProviderRuntime {
             let mut state = lock(&self.usage);
             state.unreported.insert(provider.to_string());
             state.read_failed.remove(provider);
+            state.sign_in_needed.remove(provider);
             return Ok(None);
         };
         self.keep_usage(provider, &usage);
@@ -705,6 +727,7 @@ impl ProviderRuntime {
             }
             usage.unreported.remove(&provider);
             usage.read_failed.remove(&provider);
+            usage.sign_in_needed.remove(&provider);
             usage.last.insert(provider.clone(), Value::Object(limit));
             let state = self.state();
             let shown = |item: &str| !usage.unreported.contains(item) && (state.has_client(item) || state.released.contains(item));
@@ -713,7 +736,7 @@ impl ProviderRuntime {
             kept.sort_by_key(|(item, _)| order(item));
             let mut failed: Vec<&String> = usage.read_failed.iter().filter(|item| !usage.last.contains_key(*item) && shown(item)).collect();
             failed.sort_by_key(|item| order(item));
-            kept.into_iter().map(|(_, limit)| limit.clone()).chain(failed.into_iter().map(|item| read_failed_limit(item))).collect::<Vec<_>>()
+            kept.into_iter().map(|(_, limit)| limit.clone()).chain(failed.into_iter().map(|item| read_failed_limit(item, usage.sign_in_needed.contains(item)))).collect::<Vec<_>>()
         };
         self.sink.emit(json!({ "type": "usage-changed", "usage": { "limits": limits } }));
     }

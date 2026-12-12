@@ -238,6 +238,7 @@ export interface AccountUsageLimit {
   sharedQuotaWith?: AgentProviderId;
   creditsAvailable?: boolean;
   readFailed?: true;
+  signInRequired?: true;
 }
 
 export interface AccountUsage {
@@ -262,7 +263,8 @@ export function isAccountUsage(value: unknown): value is AccountUsage {
             limit.groups.every(isAccountUsageGroup))) &&
         (limit.sharedQuotaWith === undefined || isAgentProvider(limit.sharedQuotaWith)) &&
         (limit.creditsAvailable === undefined || typeof limit.creditsAvailable === "boolean") &&
-        (limit.readFailed === undefined || limit.readFailed === true),
+        (limit.readFailed === undefined || limit.readFailed === true) &&
+        (limit.signInRequired === undefined || limit.signInRequired === true),
     )
   );
 }
