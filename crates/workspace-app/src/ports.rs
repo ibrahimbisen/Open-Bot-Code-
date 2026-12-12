@@ -84,9 +84,9 @@ fn truthy(value: &Value) -> bool {
 /// instructions }` of the agent's project, or `None`.
 pub type ProjectContextSource = Arc<dyn Fn(&str) -> Option<Value> + Send + Sync>;
 
-/// The source of the agents' project contexts (`setAgentProjectContextSource`).
+/// The source of the agents' project contexts (`setAgentProjectContextSource`), and whether the projects are read.
 #[derive(Default)]
-pub struct ProjectContexts(RwLock<Option<ProjectContextSource>>);
+pub struct ProjectContexts(RwLock<Option<ProjectContextSource>>, AtomicBool);
 
 impl ProjectContexts {
     /// `setAgentProjectContextSource(source)` (the projects, when they start).
@@ -96,7 +96,18 @@ impl ProjectContexts {
 
     /// `setAgentProjectContextSource(() => null)` (the projects, when they stop).
     pub fn clear(&self) {
+        self.1.store(false, Ordering::SeqCst);
         *self.0.write().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
+    /// The projects started (they read their records): an agent without a context is in no project.
+    pub fn mark_ready(&self) {
+        self.1.store(true, Ordering::SeqCst);
+    }
+
+    /// The source is set and the projects started ([`ProjectContexts::mark_ready`]), and they have not stopped.
+    pub fn is_ready(&self) -> bool {
+        self.1.load(Ordering::SeqCst) && self.0.read().unwrap_or_else(PoisonError::into_inner).is_some()
     }
 
     /// `agentProjectContext(agentId)`.
@@ -201,10 +212,15 @@ mod tests {
     fn no_project_until_the_projects_set_their_source() {
         let projects = ProjectContexts::default();
         assert_eq!(projects.context_of("a"), None);
+        assert!(!projects.is_ready());
         projects.set(Arc::new(|agent| (agent == "a").then(|| json!({ "projectId": "p" }))));
         assert_eq!(projects.context_of("a"), Some(json!({ "projectId": "p" })));
         assert_eq!(projects.context_of("b"), None);
+        assert!(!projects.is_ready(), "not ready until the projects started");
+        projects.mark_ready();
+        assert!(projects.is_ready());
         projects.clear();
         assert_eq!(projects.context_of("a"), None);
+        assert!(!projects.is_ready());
     }
 }

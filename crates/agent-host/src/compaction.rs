@@ -224,10 +224,11 @@ impl CompactionHost for Hooks {
         host.compaction().sessions.get().is_some_and(|sessions| (sessions.rotates)(&host, agent_id, thread_id))
     }
 
-    /// `agentWorkingDirectory(agent)`: the workspace of the agent (the project context is not in the host yet).
+    /// `agentWorkingDirectory(agent)`: the workspace of the agent's project, else the agent's.
     fn working_directory(&self, agent_id: &str) -> Option<String> {
-        let agent = self.host()?.store().ok()?.get(agent_id)?;
-        agent.get("workspacePath").and_then(Value::as_str).map(str::to_string)
+        let host = self.host()?;
+        let agent = Value::Object(host.store().ok()?.get(agent_id)?);
+        crate::engine_routes::workspace::agent_working_directory(&host, &agent).as_str().map(str::to_string)
     }
 
     fn new_compaction_id(&self) -> String {

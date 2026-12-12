@@ -99,7 +99,9 @@ fn register(registry: &mut Registry, context: &Context) {
         Box::pin(async move { picker.pick(shell, options).await })
     }));
     // `setAgentProjectContextSource((agentId) => this.#contextOf(agentId))` (the project service's constructor), read
-    // by the agent folders; `setAgentProjectContextSource(() => null)` when the projects stop.
+    // by the agent folders and the agent host (the agents' working directory, `crate::agent_wiring`);
+    // `setAgentProjectContextSource(() => null)` when the projects stop. Marked ready once the projects are read, so
+    // that a reader can tell "in no project" from "the projects are not read yet" (`ProjectContexts::is_ready`).
     let contexts = context.shared(|_| ProjectContexts::default());
     let source = app.project_contexts();
     contexts.set(Arc::new(move |agent_id: &str| source.agent_project_context(agent_id)));
@@ -107,9 +109,11 @@ fn register(registry: &mut Registry, context: &Context) {
     // Electron starts the project service with the app (`projects.start()`), before the window asks for the list.
     let starting = Arc::clone(&app);
     let emitter = context.clone();
+    let started_contexts = Arc::clone(&contexts);
     tokio::spawn(async move {
         match starting.start().await {
             Ok(events) => {
+                started_contexts.mark_ready();
                 for (event, payload) in events {
                     emitter.emit(event, payload);
                 }
