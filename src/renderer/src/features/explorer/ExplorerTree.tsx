@@ -550,7 +550,7 @@ function ExplorerTreeView(props: ExplorerTreeProps): JSX.Element {
           <p>{t("explorer.tree.noFolders")}</p>
         </div>
       </Show>
-      <ContextMenu.Root>
+      <ContextMenu.Root modal={false}>
         <ContextMenu.Trigger
           as="div"
           ref={(element: HTMLElement) => {
