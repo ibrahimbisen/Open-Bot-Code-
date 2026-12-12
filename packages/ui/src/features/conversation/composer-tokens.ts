@@ -6,6 +6,7 @@ import { createStaticAvatarSvg } from "../../bloub-avatar";
 import type { ComposerAgent, ComposerBrowserTab, ComposerMcpServer, ComposerSkill, ComposerThread } from "../../data";
 import { currentText } from "../../text";
 import { appendAttachmentReferenceVisual } from "./AttachmentReference";
+import { loadAttachmentImage } from "./attachment-image-load";
 import { tabTitle } from "./composer-picker";
 
 export const MENTION_PATTERN = /@\[([^\]]+)]\(([^)]+)\)/g;
@@ -49,10 +50,15 @@ export function createAttachmentToken(attachment: DraftAttachment, actions: Atta
   if (attachment.kind === "image" && attachment.previewUrl) {
     const preview = document.createElement("img");
     preview.className = "composer-file-reference-image";
-    preview.src = attachment.previewUrl;
     preview.alt = "";
     preview.draggable = false;
     token.append(preview);
+    // Hidden until loaded and tried again on a failed load; a picture that never loads shows the file sign instead.
+    loadAttachmentImage(preview, attachment.previewUrl, () => {
+      appendAttachmentReferenceVisual(token, attachment.name);
+      const visual = token.lastElementChild;
+      if (visual) preview.replaceWith(visual);
+    });
   } else appendAttachmentReferenceVisual(token, attachment.name);
   const name = document.createElement("span");
   name.className = "inline-file-reference-name";

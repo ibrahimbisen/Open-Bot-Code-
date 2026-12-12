@@ -1,9 +1,10 @@
 import type { DraftAttachment } from "@codebot/contracts/ipc";
 import { Button, CircleAlert, ImageRemoveButton, RadialProgress, RotateCcw, Spinner } from "@codebot/ui";
-import { createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
 import { fileBadge } from "./AttachmentCards";
 import { attachmentReferenceTone } from "./AttachmentReference";
+import { loadAttachmentImage } from "./attachment-image-load";
 import { ImageLightbox, type ImageLightboxOpening, isLightboxImage } from "./ImageLightbox";
 
 export interface ComposerPendingImage {
@@ -45,18 +46,24 @@ export function ComposerAttachmentRow(props: {
       <div ref={row} class="composer-attachments">
         <For each={props.attachments}>
           {(attachment) => {
-            const chip = () => (attachment.kind === "image" && attachment.previewUrl ? "image" : "file");
+            // A picture that never loads (after its tries) shows as a file, never as a broken image.
+            const [unavailable, setUnavailable] = createSignal(false);
+            const chip = () =>
+              attachment.kind === "image" && attachment.previewUrl && !unavailable() ? "image" : "file";
+            const preview = () => (
+              <AttachmentPreviewImage url={attachment.previewUrl ?? ""} onFailed={() => setUnavailable(true)} />
+            );
             return (
               <div class="composer-attachment ui-removable-image" data-kind={chip()}>
                 <Show
-                  when={opensInViewer(attachment)}
+                  when={opensInViewer(attachment) && !unavailable()}
                   fallback={
                     <span
                       class="composer-attachment-preview"
                       data-file-tone={chip() === "file" ? attachmentReferenceTone(attachment.name) : undefined}
                     >
                       <Show when={chip() === "image"} fallback={fileBadge(attachment)}>
-                        <img src={attachment.previewUrl ?? ""} alt="" />
+                        {preview()}
                       </Show>
                     </span>
                   }
@@ -70,7 +77,7 @@ export function ComposerAttachmentRow(props: {
                     data-cuelume-tap="open"
                     onClick={(event) => openImage(attachment, event.currentTarget)}
                   >
-                    <img src={attachment.previewUrl ?? ""} alt="" />
+                    {preview()}
                   </Button>
                 </Show>
                 <Show when={chip() === "file"}>
@@ -116,6 +123,16 @@ export function ComposerAttachmentRow(props: {
       </div>
     </Show>
   );
+}
+
+/** The picture of a draft attachment: hidden until it has loaded, tried again when a load fails. */
+function AttachmentPreviewImage(props: { url: string; onFailed: () => void }) {
+  let image: HTMLImageElement | undefined;
+  createEffect(
+    () => props.url,
+    (url) => (image ? loadAttachmentImage(image, url, () => props.onFailed()) : undefined),
+  );
+  return <img ref={image} alt="" />;
 }
 
 function opensInViewer(attachment: DraftAttachment): boolean {
