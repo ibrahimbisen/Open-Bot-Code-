@@ -2,7 +2,7 @@
 // composition input (the text still being composed, then the finished text).
 import type { BrowserLiveViewEvent, BrowserLiveViewInput } from "@codebot/contracts/ipc";
 import BrowserLiveView, { type BrowserViewRuntime } from "@codebot/ui/features/browser/BrowserLiveView";
-import { fireEvent, render } from "@solidjs/testing-library";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { describe, expect, it, vi } from "vitest";
 
 function mount() {
@@ -70,5 +70,60 @@ describe("live view input methods", () => {
   it("plays no typing sound: the keys go to the page", () => {
     const { editor } = mount();
     expect(editor.hasAttribute("data-cuelume-type")).toBe(false);
+  });
+});
+
+// A page dialog comes and goes by itself (an agent drives the page): it must not take the keys of the message box.
+describe("live view page dialogs and the focus", () => {
+  function mountWithEvents() {
+    let emit: (event: BrowserLiveViewEvent) => void = () => undefined;
+    const runtime: BrowserViewRuntime = {
+      startLiveView: vi.fn(async () => undefined),
+      stopLiveView: vi.fn(async () => undefined),
+      dropLiveViewFiles: async () => undefined,
+      sendLiveViewInput: async () => undefined,
+      onLiveViewEvent: (listener: (event: BrowserLiveViewEvent) => void) => {
+        emit = listener;
+        return () => undefined;
+      },
+    };
+    const view = render(() => <BrowserLiveView runtime={runtime} tabId="tab-1" active clipboard />);
+    const editor = view.container.querySelector("textarea.browser-live-view-ime");
+    if (!(editor instanceof HTMLTextAreaElement)) throw new Error("The live view did not render.");
+    const dialog = (open: boolean) =>
+      emit({
+        type: "dialog",
+        tabId: "tab-1",
+        dialog: open ? { id: "d1", type: "alert", message: "Saved" } : null,
+      });
+    return { editor, dialog };
+  }
+  const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  it("leaves the focus in the message box when the page opens and closes a dialog", async () => {
+    const { dialog } = mountWithEvents();
+    const messageBox = document.createElement("textarea");
+    document.body.append(messageBox);
+    messageBox.focus();
+
+    dialog(true);
+    const ok = await screen.findByRole("button", { name: "OK" });
+    // The dialog's own focus move runs on the next frame.
+    await nextFrame();
+    expect(ok).not.toHaveFocus();
+    expect(messageBox).toHaveFocus();
+
+    dialog(false);
+    await waitFor(() => expect(ok).not.toBeInTheDocument());
+    expect(messageBox).toHaveFocus();
+    messageBox.remove();
+  });
+
+  it("still focuses the dialog when the person is in the live view", async () => {
+    const { editor, dialog } = mountWithEvents();
+    editor.focus();
+    dialog(true);
+    const ok = await screen.findByRole("button", { name: "OK" });
+    await waitFor(() => expect(ok).toHaveFocus());
   });
 });

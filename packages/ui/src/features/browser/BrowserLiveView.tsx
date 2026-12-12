@@ -56,6 +56,13 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
   const [editor, setEditor] = createSignal<HTMLTextAreaElement>();
   const [frame, setFrame] = createSignal<{ sequence: number; width: number; height: number }>();
   const [dialog, setDialog] = createSignal<BrowserLiveViewDialog | null>(null);
+  let root: HTMLDivElement | undefined;
+  // The page opens and closes its dialogs by itself (often an agent drives it), maybe while the person types in the
+  // message box. The dialog takes the focus only from this live view, or when no element has the focus.
+  const focusIsHere = () => {
+    const active = root?.ownerDocument.activeElement;
+    return !active || active === active.ownerDocument.body || root?.contains(active) === true;
+  };
   let pendingFrame: Promise<void> | undefined;
   let queuedFrame: LiveViewFrame | undefined;
   let stream = 0;
@@ -325,7 +332,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
   );
 
   return (
-    <div class="browser-live-view">
+    <div ref={(element) => (root = element)} class="browser-live-view">
       <canvas
         ref={setCanvas}
         tabindex="0"
@@ -414,7 +421,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
                 onOpenAutoFocus={(event) => event.preventDefault()}
                 onCloseAutoFocus={(event) => {
                   event.preventDefault();
-                  focusInput();
+                  if (focusIsHere()) focusInput();
                 }}
                 onInteractOutside={(event) => event.preventDefault()}
                 onEscapeKeyDown={(event) => {
@@ -441,7 +448,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
                     size="sm"
                     ref={(element: HTMLButtonElement) => {
                       requestAnimationFrame(() => {
-                        if (element.isConnected) element.focus({ preventScroll: true });
+                        if (element.isConnected && focusIsHere()) element.focus({ preventScroll: true });
                       });
                     }}
                     onClick={() => answerDialog(true)}

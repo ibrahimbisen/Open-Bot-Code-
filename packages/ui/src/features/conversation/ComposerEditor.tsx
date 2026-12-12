@@ -38,6 +38,7 @@ import {
   automaticMentionSpaceAtCaretBoundary,
   type ComposerPasteResult,
   type ComposerSelection,
+  type EditorSelection,
   editorText,
   editorTextOffset,
   insertLineBreak,
@@ -606,6 +607,39 @@ export function ComposerEditor(props: ComposerEditorProps) {
     },
   );
 
+  // The app can make the editor read-only for a moment while the person types (`disabled`: a queued message being
+  // saved, an agent status that is not ready, a voice transcription). A focused element that stops being editable
+  // keeps no caret (or loses the focus), so the next keys went nowhere until a click. When the lock ends, the editor
+  // gets the focus and the caret back, unless the focus went to another element in the meantime.
+  let lockedCaret: EditorSelection | null = null;
+  const caretBeforeLock = (): EditorSelection | null => {
+    if (!editor) return null;
+    const caret = Math.min(savedCaret ?? Number.POSITIVE_INFINITY, editorText(editor).length);
+    return readEditorSelection(editor) ?? { anchor: caret, focus: caret };
+  };
+  const noteLockBlur = () => {
+    if (props.disabled && lockedCaret === null) lockedCaret = caretBeforeLock();
+  };
+  createEffect(
+    () => props.disabled,
+    (disabled) => {
+      if (!editor) return;
+      const document = editor.ownerDocument;
+      if (disabled) {
+        if (lockedCaret === null && document.activeElement === editor) lockedCaret = caretBeforeLock();
+        return;
+      }
+      const caret = lockedCaret;
+      lockedCaret = null;
+      if (!caret || !editor.isConnected) return;
+      const active = document.activeElement;
+      if (active && active !== editor && active !== document.body && active !== document.documentElement) return;
+      editor.focus({ preventScroll: true });
+      restoreEditorSelection(editor, caret);
+      scheduleCaretScroll();
+    },
+  );
+
   const dictationWords = createMemo(() => props.dictation?.text.trim().split(/\s+/u).filter(Boolean) ?? []);
   const dictating = () => dictationWords().length > 0;
   let dictationView: HTMLDivElement | undefined;
@@ -1169,6 +1203,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
         onCopy={(event) => handleCopy(event)}
         onCut={(event) => handleCopy(event, true)}
         onBlur={() => {
+          noteLockBlur();
           isComposing = false;
           window.setTimeout(() => {
             const ownerDocument = editor?.ownerDocument;
