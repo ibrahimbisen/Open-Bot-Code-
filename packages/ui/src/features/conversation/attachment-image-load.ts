@@ -5,10 +5,10 @@
 // loaded, a failed load is tried again a few times, and only then the chip shows its file sign.
 
 /** The waits before each new try of a failed load. */
-export const ATTACHMENT_IMAGE_RETRY_DELAYS_MS: readonly number[] = [200, 400, 800, 1600];
+const ATTACHMENT_IMAGE_RETRY_DELAYS_MS: readonly number[] = [200, 400, 800, 1600];
 
 /** Set on the image while it is not loaded yet: the stylesheet hides it, so no broken-image sign shows. */
-export const ATTACHMENT_IMAGE_LOADING = "attachmentLoading";
+const ATTACHMENT_IMAGE_LOADING = "attachmentLoading";
 
 const RETRY_PROTOCOLS = new Set(["codebot-attachment:", "codebot-remote-attachment:"]);
 
@@ -17,7 +17,7 @@ const RETRY_PROTOCOLS = new Set(["codebot-attachment:", "codebot-remote-attachme
  * view asks again instead of reusing the failed answer. Other addresses (`data:`, `blob:`, `https:`) are not tried
  * again: `null`.
  */
-export function attachmentImageRetryUrl(url: string, attempt: number): string | null {
+function attachmentImageRetryUrl(url: string, attempt: number): string | null {
   if (attempt === 0) return url;
   let parsed: URL;
   try {
