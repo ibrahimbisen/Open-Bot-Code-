@@ -158,7 +158,10 @@ impl TauriHost<'_> {
         self.data.borrow_mut().gate_polling = false;
         let cursor = self.cursor();
         let seen = |label: &str| self.seen(label);
-        let (forwards, next) = self.data.borrow_mut().gate.poll(cursor, &seen);
+        // The gate leaves the cell while it polls: `seen` reads the cell too (a held `borrow_mut` panicked at start).
+        let mut gate = std::mem::take(&mut self.data.borrow_mut().gate);
+        let (forwards, next) = gate.poll(cursor, &seen);
+        self.data.borrow_mut().gate = gate;
         self.apply_forwards(forwards);
         if let Some(delay) = next {
             self.schedule_gate(delay);
