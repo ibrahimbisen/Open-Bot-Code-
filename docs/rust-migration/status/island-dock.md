@@ -81,7 +81,7 @@ Status: **done** = ported and tested (unit test with `FakeHost`, or the screensh
 | `hidePanelFromWindowSwitchers` (subrole AXFloatingWindow), `excludedFromShownWindowsMenu` | same calls | done |
 | `transparent`, `backgroundColor #00000000`, `hasShadow: false`, `frame: false` | `transparent(true)`, clear background, `setHasShadow(NO)`, no decorations; page CSS `:root[data-surface]` transparent | done (snapshots: only the pill is opaque) |
 | `focusable: false`; key window only while the page wants the keyboard (`setFocusable(wantsKeyboard)`) | `canBecomeKeyWindow` answers from `set_key_allowed`; `canBecomeMainWindow` NO | done |
-| Click-through with forwarding (`setIgnoreMouseEvents(true, {forward: true})`) | `ignoresMouseEvents` + NSEvent global/local monitors that send `mouseMoved` to the WKWebView while the pointer is over the window (and one move on leave) | done (unit), screenshot run hovers with JS |
+| Click-through with forwarding (`setIgnoreMouseEvents(true, {forward: true})`) | `ignoresMouseEvents` + the pointer gate of `pointer.rs` (cursor poll 50-250 ms, 16 ms inside) that sends synthetic pointer and mouse events to the page (`pointer-forward.ts`), also while the window takes the pointer, until the panel is key. The first port sent native `mouseMoved` to the WKWebView: WebKit drops the mouse moves of a page whose window is not key (`WebPage::mouseEvent` updates only the scroll bars), so the island did not expand and the dock never took the pointer (user report 2026-12-11) | done (unit); not run on screen |
 | `showInactive` on ready, `moveTop` | `orderFrontRegardless` without activation | done |
 | `skipTaskbar`, `minimizable/maximizable/fullscreenable: false`, `resizable/movable: false` | same builder options; no drag region in the island CSS | done |
 | `setZoomMode("isolated")`, deny new windows, trusted navigation only | per-window zoom, `on_new_window` Deny, `on_navigation(trusted_url)` | done (unit) |
@@ -271,6 +271,17 @@ the wait is over (120 s in the app).
 - A reclaimed window costs one page load the next time it shows (a few hundred ms in a debug build).
 - Screen captures need an unlocked screen; the run uses WebKit snapshots of each page instead (window frames come from
   the native report).
+
+## Fix 2026-12-11: island does not expand, dock takes no input
+
+User report: the dock cannot be moved or clicked, the island does not expand. Cause: the panels are never the key
+window, and WebKit sends no mouse moves to the page of a window that is not key, so the pages never got `mouseover`
+and never called `set-interactive`: the windows kept letting the pointer through. Fix: on macOS the pointer gate
+(`pointer.rs`, before Windows only) forwards the cursor to every island and dock window while it is not key, in page
+coordinates (window point / page zoom, also for Windows: the dock page is zoomed). Clicks and drags reach WebKit
+natively once the window takes the pointer. The native `mouseMoved` monitors of `macos.rs` are removed. CSS `:hover`
+does not follow synthetic events (the island and dock use JS pointer events for hover). To check on a Mac with the
+app: hover the island (it grows), click the pill (it opens), hover the dock (it takes the pointer), drag it.
 
 ## Handoff (2026-12-10 05:40, ISLAND-DOCK second session)
 

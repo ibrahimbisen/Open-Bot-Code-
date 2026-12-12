@@ -38,6 +38,8 @@ pub struct HostData {
     last_haptic: Option<Instant>,
     gate: PointerGate,
     gate_polling: bool,
+    /// The windows that let the pointer through (`setIgnoreMouseEvents(true)`).
+    through: HashSet<String>,
     topmost_checking: bool,
 }
 
@@ -55,6 +57,7 @@ impl HostData {
         self.zoom.remove(label);
         self.surfaces.remove(label);
         self.followed.remove(label);
+        self.through.remove(label);
         self.gate.forget(label);
     }
 }
@@ -119,15 +122,20 @@ impl TauriHost<'_> {
 
     fn seen(&self, label: &str) -> Option<Seen> {
         let window = self.window(label)?;
-        Some(Seen { bounds: self.bounds(label)?, visible: window.is_visible().unwrap_or(false) })
+        // macOS: the key window that takes the pointer gets WebKit's own mouse events.
+        let native_input = self.platform() == Platform::Mac
+            && !self.data.borrow().through.contains(label)
+            && window.is_focused().unwrap_or(false);
+        Some(Seen { bounds: self.bounds(label)?, visible: window.is_visible().unwrap_or(false), native_input })
     }
 
-    /// The forwarded pointer of the Windows gate: the page gets synthetic pointer events
-    /// (`web/src/overlays/pointer-forward.ts`).
+    /// The forwarded pointer of the gate: the page gets synthetic pointer events (`web/src/overlays/pointer-forward.ts`),
+    /// in page coordinates (the window point over the page zoom; the dock page is zoomed).
     fn apply_forwards(&self, forwards: Vec<Forward>) {
         for forward in forwards {
             match forward {
                 Forward::Move { label, x, y } => {
+                    let (x, y) = page_point(x, y, self.zoom(&label));
                     self.eval(&label, &format!("window.__codebotOverlayPointer?.({x}, {y}, true)"));
                 }
                 Forward::Leave { label } => self.eval(&label, "window.__codebotOverlayPointer?.(-1, -1, false)"),
@@ -275,6 +283,21 @@ pub fn island_context_menu(app: &AppHandle, label: &str) -> Result<(), String> {
         .map_err(|error| error.to_string())?;
     let menu = Menu::with_items(app, &[&item]).map_err(|error| error.to_string())?;
     window.popup_menu(&menu).map_err(|error| error.to_string())
+}
+
+/// A window point in page coordinates: divided by the page zoom (`setZoomFactor`).
+pub fn page_point(x: f64, y: f64, zoom: f64) -> (f64, f64) {
+    if zoom.is_finite() && zoom > 0.0 { (x / zoom, y / zoom) } else { (x, y) }
+}
+
+/// Whether the gate forwards the pointer to a window (`pointer.rs`): on Windows while it lets the pointer through, on
+/// macOS always (WebKit sends no mouse moves to the page of a panel that is not key), on Linux never (X11 input shapes).
+pub fn forwarded(platform: Platform, through: bool) -> bool {
+    match platform {
+        Platform::Windows => through,
+        Platform::Mac => true,
+        Platform::Linux => false,
+    }
 }
 
 /// The window handle in the `windows` version of `windows_os.rs` (Tauri's may be another version).
@@ -556,16 +579,22 @@ impl Host for TauriHost<'_> {
     fn set_pointer_through(&self, label: &str, through: bool) {
         let Some(window) = self.window(label) else { return };
         let _ = window.set_ignore_cursor_events(through);
-        #[cfg(target_os = "macos")]
-        if let Ok(ns_window) = window.ns_window() {
-            super::macos::forward_pointer(ns_window, through);
+        {
+            let mut data = self.data.borrow_mut();
+            if through {
+                data.through.insert(label.to_owned());
+            } else {
+                data.through.remove(label);
+            }
         }
-        if self.platform() == Platform::Windows {
+        let platform = self.platform();
+        if platform != Platform::Linux {
+            let forward = forwarded(platform, through);
             let cursor = self.cursor();
             let seen = self.seen(label);
-            let forwards = self.data.borrow_mut().gate.set_ignoring(label, through, cursor, seen);
+            let forwards = self.data.borrow_mut().gate.set_ignoring(label, forward, cursor, seen);
             self.apply_forwards(forwards);
-            if through {
+            if forward {
                 self.schedule_gate(super::pointer::CURSOR_POLL_MS);
             }
         }
@@ -736,5 +765,26 @@ impl Host for TauriHost<'_> {
             tokio::time::sleep(Duration::from_millis(delay_ms)).await;
             run_event(&app, Event::Timer(timer));
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn macos_forwards_the_pointer_also_to_a_window_that_takes_it() {
+        assert!(forwarded(Platform::Mac, true));
+        assert!(forwarded(Platform::Mac, false), "a panel that is not key gets no mouse moves from WebKit");
+        assert!(forwarded(Platform::Windows, true));
+        assert!(!forwarded(Platform::Windows, false));
+        assert!(!forwarded(Platform::Linux, true));
+    }
+
+    #[test]
+    fn the_forwarded_point_is_in_page_coordinates() {
+        assert_eq!(page_point(140.0, 70.0, 1.4), (100.0, 50.0));
+        assert_eq!(page_point(140.0, 70.0, 1.0), (140.0, 70.0));
+        assert_eq!(page_point(140.0, 70.0, 0.0), (140.0, 70.0));
     }
 }

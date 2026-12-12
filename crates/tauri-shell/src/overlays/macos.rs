@@ -1,5 +1,5 @@
 //! macOS glue of the island, dock and Picture in Picture windows, ported from the Electron window options and
-//! `src/main/mac-panel-activation.ts`, `mac-haptic-feedback.ts` and Chromium's mouse forwarding.
+//! `src/main/mac-panel-activation.ts`, `mac-haptic-feedback.ts` and the panel rules.
 //!
 //! Electron makes the island and dock windows `type: "panel"`: an NSPanel that does not activate the app
 //! (NSWindowStyleMaskNonactivatingPanel, `_setPreventsActivation:`), floats in every Space and over full-screen apps
@@ -16,18 +16,15 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
-use std::ptr::NonNull;
 
-use block2::RcBlock;
-use objc2::rc::Retained;
-use objc2::runtime::{AnyClass, AnyObject, NSObjectProtocol};
+use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSFloatingWindowLevel, NSHapticFeedbackManager,
-    NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime, NSHapticFeedbackPerformer, NSPanel, NSResponder, NSScreen,
-    NSStatusWindowLevel, NSView, NSWindow, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSEvent, NSFloatingWindowLevel, NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime,
+    NSHapticFeedbackPerformer, NSPanel, NSResponder, NSScreen, NSStatusWindowLevel, NSWindow, NSWindowCollectionBehavior,
+    NSWindowStyleMask,
 };
-use objc2_foundation::{NSNumber, NSObject, NSPoint, NSProcessInfo, NSRect, NSSize, NSString};
+use objc2_foundation::{NSNumber, NSObject, NSPoint, NSRect, NSSize, NSString};
 use serde_json::{Value, json};
 
 use super::geometry::{Display, Point, Rect, js_round};
@@ -61,15 +58,8 @@ define_class!(
 
 thread_local! {
     static KEY_ALLOWED: RefCell<HashSet<usize>> = RefCell::new(HashSet::new());
-    static FORWARDED: RefCell<Vec<Forwarded>> = const { RefCell::new(Vec::new()) };
-    static MONITORS: RefCell<Vec<Retained<AnyObject>>> = const { RefCell::new(Vec::new()) };
     /// The class each window had before [`make_panel`] changed it, by window address.
     static OWN_CLASS: RefCell<HashMap<usize, &'static AnyClass>> = RefCell::new(HashMap::new());
-}
-
-struct Forwarded {
-    window: Retained<NSWindow>,
-    inside: bool,
 }
 
 fn key_allowed(window: usize) -> bool {
@@ -205,24 +195,17 @@ pub fn set_key_allowed(ns_window: *mut c_void, allowed: bool) {
     });
 }
 
-/// The window is about to be destroyed: give it back the class it had before [`make_panel`] (see the module doc),
-/// forget its flags and stop forwarding to it.
+/// The window is about to be destroyed: give it back the class it had before [`make_panel`] (see the module doc) and
+/// forget its flags.
 pub fn forget(ns_window: *mut c_void) {
     restore_class(ns_window);
     set_key_allowed(ns_window, false);
-    FORWARDED.with(|targets| targets.borrow_mut().retain(|target| Retained::as_ptr(&target.window).cast::<c_void>() != ns_window.cast_const()));
 }
 
-/// The quit: no window is forwarded to any more (the entries keep their windows alive, and with them the web views
-/// and their data store), and the event monitors go.
+/// The quit: the flags of every window go. (The pointer reaches the pages through the gate of `pointer.rs`: WebKit
+/// sends no mouse moves to the page of a window that is not key, so native moves sent to the web view did nothing.)
 pub fn release_all() {
-    FORWARDED.with(|targets| targets.borrow_mut().clear());
     KEY_ALLOWED.with(|keys| keys.borrow_mut().clear());
-    for monitor in MONITORS.with(|monitors| std::mem::take(&mut *monitors.borrow_mut())) {
-        // SAFETY: a monitor that `addGlobalMonitorForEventsMatchingMask:` or `addLocalMonitorForEventsMatchingMask:`
-        // gave, removed once.
-        unsafe { NSEvent::removeMonitor(&monitor) };
-    }
 }
 
 fn restore_class(ns_window: *mut c_void) {
@@ -367,107 +350,6 @@ pub fn haptic_tap() {
     }
     NSHapticFeedbackManager::defaultPerformer()
         .performFeedbackPattern_performanceTime(NSHapticFeedbackPattern::Alignment, NSHapticFeedbackPerformanceTime::Now);
-}
-
-/// `setIgnoreMouseEvents(through, { forward: true })`: while the window lets the pointer through, its page still
-/// gets the mouse moves over it (and one move when the pointer leaves), so it can take the pointer back.
-pub fn forward_pointer(ns_window: *mut c_void, forward: bool) {
-    if main_thread().is_err() {
-        return;
-    }
-    let pointer = ns_window.cast_const();
-    FORWARDED.with(|targets| {
-        let mut targets = targets.borrow_mut();
-        let known = targets.iter().any(|target| Retained::as_ptr(&target.window).cast::<c_void>() == pointer);
-        if forward && !known {
-            // SAFETY: a live NSWindow from Tauri, retained so it outlives the entry.
-            if let Some(window) = unsafe { Retained::retain(ns_window.cast::<NSWindow>()) } {
-                targets.push(Forwarded { window, inside: false });
-            }
-        } else if !forward {
-            targets.retain(|target| Retained::as_ptr(&target.window).cast::<c_void>() != pointer);
-        }
-    });
-    install_monitors();
-}
-
-fn install_monitors() {
-    if MONITORS.with(|monitors| !monitors.borrow().is_empty()) {
-        return;
-    }
-    let global = RcBlock::new(|_event: NonNull<NSEvent>| forward_moves());
-    let local = RcBlock::new(|event: NonNull<NSEvent>| -> *mut NSEvent {
-        forward_moves();
-        event.as_ptr()
-    });
-    let mask = NSEventMask::MouseMoved | NSEventMask::LeftMouseDragged | NSEventMask::RightMouseDragged;
-    let mut installed = Vec::new();
-    if let Some(monitor) = NSEvent::addGlobalMonitorForEventsMatchingMask_handler(mask, &global) {
-        installed.push(monitor);
-    }
-    // SAFETY: the handler returns the event it was given.
-    if let Some(monitor) = unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &local) } {
-        installed.push(monitor);
-    }
-    MONITORS.with(|monitors| *monitors.borrow_mut() = installed);
-}
-
-fn forward_moves() {
-    let location = NSEvent::mouseLocation();
-    FORWARDED.with(|targets| {
-        for target in targets.borrow_mut().iter_mut() {
-            let window = &*target.window;
-            if !window.isVisible() || !window.ignoresMouseEvents() {
-                target.inside = false;
-                continue;
-            }
-            let frame = window.frame();
-            let inside = location.x >= frame.origin.x
-                && location.y >= frame.origin.y
-                && location.x < frame.origin.x + frame.size.width
-                && location.y < frame.origin.y + frame.size.height;
-            if inside || target.inside {
-                send_move(window, location);
-            }
-            target.inside = inside;
-        }
-    });
-}
-
-fn web_view(window: &NSWindow) -> Option<Retained<NSView>> {
-    let class = AnyClass::get(c"WKWebView")?;
-    let mut pending: Vec<Retained<NSView>> = window.contentView().into_iter().collect();
-    while let Some(view) = pending.pop() {
-        if view.isKindOfClass(class) {
-            return Some(view);
-        }
-        pending.extend(view.subviews().iter());
-    }
-    None
-}
-
-fn send_move(window: &NSWindow, screen_point: NSPoint) {
-    let Some(view) = web_view(window) else { return };
-    let frame = window.frame();
-    let local = NSPoint::new(screen_point.x - frame.origin.x, screen_point.y - frame.origin.y);
-    let time = NSProcessInfo::processInfo().systemUptime();
-    let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
-        NSEventType::MouseMoved,
-        local,
-        NSEventModifierFlags::empty(),
-        time,
-        window.windowNumber(),
-        None,
-        0,
-        0,
-        0.0,
-    );
-    if let Some(event) = event {
-        // SAFETY: WKWebView is an NSResponder; mouseMoved: takes an NSEvent.
-        unsafe {
-            let _: () = msg_send![&*view, mouseMoved: &*event];
-        }
-    }
 }
 
 /// The native state of a window, for the test report: class, level, style, Spaces behaviour, transparency, pointer
