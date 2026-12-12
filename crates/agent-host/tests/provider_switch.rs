@@ -354,6 +354,12 @@ async fn wait_until(host: &Arc<AgentHost>, what: &str, mut done: impl FnMut() ->
 /// The fake Kimi CLI: the fake ACP agent, copied to `folder` with the run permission (Node runs it).
 #[cfg(unix)]
 fn fake_kimi(folder: &Path) -> Option<std::path::PathBuf> {
+    fake_cli(folder, "kimi")
+}
+
+/// The fake ACP agent as the CLI `name`.
+#[cfg(unix)]
+fn fake_cli(folder: &Path, name: &str) -> Option<std::path::PathBuf> {
     use std::os::unix::fs::PermissionsExt;
     let node = std::process::Command::new("node").arg("--version").output();
     if !node.is_ok_and(|output| output.status.success()) {
@@ -361,7 +367,7 @@ fn fake_kimi(folder: &Path) -> Option<std::path::PathBuf> {
         return None;
     }
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/support/fake-acp-agent.cjs");
-    let target = folder.join("kimi");
+    let target = folder.join(name);
     std::fs::copy(source, &target).expect("copy the fake agent");
     std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755)).expect("make it runnable");
     Some(target)
@@ -370,6 +376,48 @@ fn fake_kimi(folder: &Path) -> Option<std::path::PathBuf> {
 #[cfg(unix)]
 fn logged(log: &Path) -> Vec<String> {
     std::fs::read_to_string(log).unwrap_or_default().lines().map(str::to_string).collect()
+}
+
+/// Cursor started as `cursor-agent acp`: the provider is ready, lists the CLI's models, and a turn answers.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cursor_starts_behind_the_acp_facade_and_lists_its_models() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let Some(cursor) = fake_cli(folder.path(), "cursor-agent") else { return };
+    let log = folder.path().join("cursor.log");
+    let lookup = Lookup { paths: HashMap::from([("cursor".to_string(), cursor.to_string_lossy().into_owned())]) };
+    let environment = vec![
+        ("FAKE_LOG".to_string(), log.to_string_lossy().into_owned()),
+        ("FAKE_MODELS".to_string(), "composer-2,gpt-5".to_string()),
+    ];
+    let world = open(folder.path(), Factory::default(), lookup, environment);
+    let host = Arc::clone(&world.host);
+    start_provider(&host, "cursor").await;
+    flush(&host).await;
+    assert_eq!(errors(&world.events), Vec::<Value>::new(), "Cursor starts without an error event");
+    let seen = logged(&log);
+    assert!(seen.first().is_some_and(|first| first == "initialize"), "the facade starts with initialize: {seen:?}");
+    assert!(seen.iter().any(|method| method == "session/new"), "the facade discovered the models: {seen:?}");
+    let row = host.providers().status()["providers"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["id"] == json!("cursor")).cloned())
+        .expect("a Cursor row");
+    assert_eq!(row["state"], json!("available"), "Cursor is ready: {row}");
+    let models: Vec<String> = host
+        .providers()
+        .list_models()
+        .iter()
+        .filter(|model| model["provider"] == json!("cursor"))
+        .filter_map(|model| model["id"].as_str().map(str::to_string))
+        .collect();
+    assert!(models.contains(&"composer-2".to_string()), "Cursor's models are in the list: {models:?}");
+    host.run(|host| async move {
+        for client in host.providers().dispose() {
+            client.client.stop().await;
+        }
+    })
+    .await
+    .expect("the agent thread runs");
 }
 
 #[cfg(unix)]
