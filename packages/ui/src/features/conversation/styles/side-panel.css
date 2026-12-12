@@ -577,9 +577,9 @@
 }
 
 @property --side-panel-reveal {
-  syntax: "<length>";
+  syntax: "<number>";
   inherits: false;
-  initial-value: 0px;
+  initial-value: 0;
 }
 
 @property --side-panel-room {
@@ -603,12 +603,12 @@
 }
 
 .conversation-panel.browser-panel-active {
-  --side-panel-reveal: var(--browser-panel-width, 380px);
+  --side-panel-reveal: 1;
 }
 
 .conversation-panel.browser-panel-active > .side-panel-header {
   --side-panel-reveal: inherit;
-  --side-panel-slide: calc(var(--browser-panel-width, 380px) - var(--side-panel-reveal));
+  --side-panel-slide: calc(var(--browser-panel-width, 380px) * (1 - var(--side-panel-reveal)));
   translate: var(--side-panel-slide) 0;
   clip-path: inset(-100vh calc(var(--side-panel-slide) + var(--side-panel-toggle-space, 0px)) -100vh -100vw);
 }
@@ -620,7 +620,7 @@
 
 .conversation-panel.browser-panel-active > :is(.browser-panel, .settings-panel, .side-splits) {
   --side-panel-reveal: inherit;
-  --side-panel-slide: calc(var(--browser-panel-width, 380px) - var(--side-panel-reveal));
+  --side-panel-slide: calc(var(--browser-panel-width, 380px) * (1 - var(--side-panel-reveal)));
   translate: var(--side-panel-slide) 0;
   clip-path: inset(-100vh var(--side-panel-slide) -100vh -100vw);
 }
