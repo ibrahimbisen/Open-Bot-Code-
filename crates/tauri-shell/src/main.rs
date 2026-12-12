@@ -14,6 +14,8 @@ use tauri::{AppHandle, Manager, State};
 
 // `app:get-info`: the app's name, version, platform and variant, and the facts of this computer.
 mod app_info;
+// Big pasted files: their bytes as a raw body, staged as files for the core's import (not one 16 MiB frame).
+mod attachment_import;
 // The `browser` and `browserInput` channels: the agents' browser, its live view and the detached browser window.
 mod browser;
 // The colour sampler for the page's eyedropper (macOS).
@@ -219,6 +221,30 @@ async fn velm_save_file(
     };
     let saved = velm_save::save(&file, downloads, choose, velm_save::write_from_command).await?;
     Ok(json!({ "saved": saved }))
+}
+
+/// `agent:import-attachment-data` of big files (`attachment_import.rs`): the bytes are the raw body of the request, the
+/// list of the files and the server a header (the shim sends imports over `attachment_import::THRESHOLD_BYTES` so).
+/// The shell stages the files in a private folder of its own and asks the core to import them by path; the answer is
+/// the core's, the same `DraftAttachment[]` as the app call. The checks of the app call (server scope) apply.
+#[tauri::command]
+async fn attachment_import_data(
+    app: AppHandle,
+    core: State<'_, Arc<Core>>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<Value, String> {
+    let import = attachment_import::parse(request.headers(), request.body())?;
+    let scope = json!({ "serverId": import.server_id });
+    if !codebot_core::channels::routes_remote(attachment_import::CHANNEL) {
+        contract::require_local_server(attachment_import::CHANNEL, &scope)?;
+    }
+    let root = user_data_dir(&app).join("attachment-imports");
+    // The bytes are the request's own (no copy); writing them is short next to the import that copies them again.
+    let staged = attachment_import::stage(&root, &import.files).map_err(|error| error.to_string())?;
+    let params = attachment_import::import_params(&import.server_id, &staged);
+    let answer = core.request(attachment_import::IMPORT_METHOD, params).await.map_err(contract::rejection);
+    drop(staged);
+    answer
 }
 
 /// The probe reports of the pages (`spike_report`) are a tool of development and test runs: a debug build, or the
@@ -523,6 +549,7 @@ fn main() {
             team_webrtc::team_webrtc_port,
             team_webrtc::team_webrtc_post,
             velm_save_file,
+            attachment_import_data,
             spike_report,
             test_render::shell_test_snapshot,
             test_input::shell_test_input,

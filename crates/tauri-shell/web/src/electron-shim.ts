@@ -1,6 +1,7 @@
 // Replaces the `electron` module for src/preload/index.ts when it is bundled for Tauri.
 // ipcRenderer.invoke -> Tauri command `ipc_invoke` (rejections shaped like Electron's), except `velm:save-file`, whose
-// bytes go to the command `velm_save_file` as a raw body; ipcRenderer.on -> Tauri event `codebot://ipc`, for this
+// bytes go to the command `velm_save_file` as a raw body, and big `agent:import-attachment-data` imports, whose bytes go
+// to the command `attachment_import_data` as a raw body; ipcRenderer.on -> Tauri event `codebot://ipc`, for this
 // window only (tauri-global.ts), except `browser:live-view-event`, which comes on the page's own channel
 // (browser-live-view.ts).
 // Bytes: a `Uint8Array` in the arguments goes as `{"$bytes": base64}`, and that form in an answer or an event comes back
@@ -84,6 +85,68 @@ async function invokeVelmSaveFile(input: unknown): Promise<VelmFileSaved> {
   return answer;
 }
 
+/** The app call of pasted and dropped file bytes (`IPC_ENDPOINTS.agentAttachments.importAttachmentData`). */
+const IMPORT_ATTACHMENT_DATA = "agent:import-attachment-data";
+/**
+ * Imports whose files hold more bytes than this go to the shell command `attachment_import_data`
+ * (src/attachment_import.rs, `THRESHOLD_BYTES`): every app call reaches the core as one JSON frame of at most 16 MiB,
+ * and bytes travel in it as base64, so a pasted picture of about 12 MiB or more failed ("The frame is ... bytes, over
+ * the 16777216 byte limit."). Smaller imports stay one app call as before.
+ */
+export const BIG_IMPORT_BYTES = 8 * 1024 * 1024;
+
+interface ImportFile {
+  name: string;
+  mimeType: string;
+  bytes: Uint8Array;
+}
+
+/** `{serverId, payload: [{name, mimeType, bytes}]}` with more than [`BIG_IMPORT_BYTES`] of bytes; else `null`. */
+function bigImport(input: unknown): { serverId: string; files: ImportFile[] } | null {
+  if (!isDynamicRecord(input) || typeof input.serverId !== "string" || !Array.isArray(input.payload)) return null;
+  const payload: readonly unknown[] = input.payload;
+  const files: ImportFile[] = [];
+  for (const item of payload) {
+    if (
+      !isDynamicRecord(item) ||
+      typeof item.name !== "string" ||
+      typeof item.mimeType !== "string" ||
+      !(item.bytes instanceof Uint8Array)
+    )
+      return null;
+    files.push({ name: item.name, mimeType: item.mimeType, bytes: item.bytes });
+  }
+  const total = files.reduce((sum, file) => sum + file.bytes.length, 0);
+  return total > BIG_IMPORT_BYTES ? { serverId: input.serverId, files } : null;
+}
+
+/**
+ * A big import as the raw body of `attachment_import_data`: the files' bytes one after the other, and the list of the
+ * files (name, MIME type, size) with the server as percent-encoded JSON in the header `x-codebot-import`. The shell
+ * checks everything again and answers the core's `DraftAttachment[]`.
+ */
+async function invokeBigImport(input: { serverId: string; files: ImportFile[] }): Promise<IpcValue> {
+  const total = input.files.reduce((sum, file) => sum + file.bytes.length, 0);
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const file of input.files) {
+    body.set(file.bytes, offset);
+    offset += file.bytes.length;
+  }
+  const list = {
+    serverId: input.serverId,
+    files: input.files.map((file) => ({ name: file.name, mimeType: file.mimeType, size: file.bytes.length })),
+  };
+  let header: string;
+  try {
+    header = encodeURIComponent(JSON.stringify(list));
+  } catch {
+    throw new Error("Invalid attachment data.");
+  }
+  const answer = await tauri().core.invoke("attachment_import_data", body, { headers: { "x-codebot-import": header } });
+  return decodeBytes(answer);
+}
+
 /**
  * The name at the start of the shell's text: an error with a reference (`contract::rejection` in the shell), or one of
  * Electron's runtime errors (`RUNTIME_ERRORS` of `src/main/trusted-ipc.ts`, which keep their name: `TypeError` of
@@ -115,12 +178,15 @@ export const ipcRenderer = {
       tauri()
         .core.invoke("ipc_invoke", { channel, args: encodeBytes(args) })
         .then(decodeBytes);
+    const big = channel === IMPORT_ATTACHMENT_DATA ? bigImport(args[0]) : null;
     const call =
       channel === VELM_SAVE_FILE
         ? invokeVelmSaveFile(args[0])
-        : channel === START_LIVE_VIEW
-          ? liveView().then(send)
-          : send();
+        : big
+          ? invokeBigImport(big)
+          : channel === START_LIVE_VIEW
+            ? liveView().then(send)
+            : send();
     return call.catch((error: unknown) => {
       throw remoteMethodError(channel, error);
     });
