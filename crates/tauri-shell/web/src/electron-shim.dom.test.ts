@@ -3,7 +3,7 @@ import { isDynamicRecord } from "../../../../packages/contracts/src/runtime-valu
 import { errorReference, normalizeMessage } from "../../../../packages/user-errors/src/reference";
 import { decodeBrowserLiveViewEvent } from "../../../../src/preload/browser-decoding";
 import { LIVE_VIEW_EVENT, type TauriChannel } from "./browser-live-view";
-import { ipcRenderer, remoteMethodError } from "./electron-shim";
+import { BIG_IMPORT_BYTES, ipcRenderer, remoteMethodError } from "./electron-shim";
 import { decodeBytes, encodeBytes } from "./ipc-bytes";
 
 type EventCallback = (event: { payload: unknown }) => void;
@@ -249,6 +249,52 @@ describe("the Electron shim of the Tauri shell", () => {
     const shim = await freshShim();
     expect(() => shim.ipcRenderer.on("velm:changed", () => {})).toThrow("Tauri webview label is missing");
     expect(listen).not.toHaveBeenCalled();
+  });
+
+  it("sends a big pasted file to attachment_import_data as a raw body, not as one base64 frame", async () => {
+    const answer = [{ id: "a1", name: "image.png", size: BIG_IMPORT_BYTES + 1 }];
+    const invoke = vi.fn<Invoke>(() => Promise.resolve(answer));
+    installTauri(invoke);
+    const big = new Uint8Array(BIG_IMPORT_BYTES + 1).fill(7);
+    const small = new Uint8Array([1, 2, 3]);
+    const input = {
+      serverId: "local",
+      payload: [
+        { name: "image.png", mimeType: "image/png", bytes: big },
+        { name: "b.png", mimeType: "image/png", bytes: small },
+      ],
+    };
+    await expect(ipcRenderer.invoke("agent:import-attachment-data", input)).resolves.toEqual(answer);
+    expect(invoke).toHaveBeenCalledTimes(1);
+    const [command, body, options] = invoke.mock.calls[0] ?? [];
+    expect(command).toBe("attachment_import_data");
+    if (!(body instanceof Uint8Array)) throw new Error("the body must be the raw bytes");
+    expect(body.length).toBe(big.length + small.length);
+    expect(body.subarray(big.length)).toEqual(small);
+    expect(options).toEqual({ headers: { "x-codebot-import": expect.any(String) } });
+    const header =
+      isDynamicRecord(options) && isDynamicRecord(options.headers) ? options.headers["x-codebot-import"] : "";
+    expect(JSON.parse(decodeURIComponent(String(header)))).toEqual({
+      serverId: "local",
+      files: [
+        { name: "image.png", mimeType: "image/png", size: big.length },
+        { name: "b.png", mimeType: "image/png", size: 3 },
+      ],
+    });
+  });
+
+  it("keeps a small pasted file in the one app call", async () => {
+    const invoke = vi.fn<Invoke>(() => Promise.resolve([]));
+    installTauri(invoke);
+    const input = {
+      serverId: "local",
+      payload: [{ name: "a.png", mimeType: "image/png", bytes: new Uint8Array([1]) }],
+    };
+    await ipcRenderer.invoke("agent:import-attachment-data", input);
+    expect(invoke).toHaveBeenCalledWith("ipc_invoke", {
+      channel: "agent:import-attachment-data",
+      args: encodeBytes([input]),
+    });
   });
 
   it("sends velm:save-file to velm_save_file: the bytes as the raw body, the name and MIME type in headers", async () => {

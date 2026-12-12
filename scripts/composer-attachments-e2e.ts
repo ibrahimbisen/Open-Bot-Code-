@@ -149,6 +149,39 @@ async function images(editor: Locator): Promise<{ id: string; bytes: number[]; l
   );
 }
 
+declare global {
+  interface Window {
+    /** The broken-image watch of this script: the addresses of pictures that showed while they could not load. */
+    __brokenImages?: { seen: string[]; stop: () => void };
+  }
+}
+
+async function watchBrokenImages(): Promise<void> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    const check = () => {
+      for (const image of document.querySelectorAll<HTMLImageElement>(
+        ".composer-attachments img, .composer-editor-surface img",
+      )) {
+        // A picture the web view could not load and still shows: its broken-image sign.
+        const shown = getComputedStyle(image).visibility !== "hidden";
+        if (shown && image.complete && image.naturalWidth === 0 && image.getAttribute("src"))
+          seen.push(image.getAttribute("src") ?? "");
+      }
+    };
+    const timer = setInterval(check, 16);
+    window.__brokenImages = { seen, stop: () => clearInterval(timer) };
+  });
+}
+
+async function brokenImages(): Promise<string[]> {
+  return page.evaluate(() => {
+    const watch = window.__brokenImages;
+    watch?.stop();
+    return watch?.seen ?? [];
+  });
+}
+
 try {
   const source = await openAgent("Chief");
   await clearTestDraft(source);
@@ -168,10 +201,19 @@ try {
     document.getSelection()?.removeAllRanges();
     document.getSelection()?.addRange(range);
   });
+  await watchBrokenImages();
   await pasteImages(source, [png]);
   await page.waitForFunction(
     () => document.querySelectorAll(".composer-editor-surface [data-attachment-reference-id]").length === 1,
   );
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll<HTMLImageElement>(".composer-attachments img")).some(
+      (image) => image.complete && image.naturalWidth > 0 && getComputedStyle(image).visibility !== "hidden",
+    ),
+  );
+  await page.waitForTimeout(500);
+  assert.deepEqual(await brokenImages(), []);
+  results.push("A pasted picture never shows a broken image while it loads; it shows once loaded.");
   await source.press("x");
   assert.equal(await layout(source), "Before [image.png]x after");
   const first = await copy(source);

@@ -1166,6 +1166,13 @@
   object-fit: cover;
 }
 
+/* A draft attachment's picture that has not loaded (attachment-image-load.ts): the chip's background shows, never the
+   web view's broken-image sign. */
+.composer-attachment-preview img[data-attachment-loading],
+.composer-file-reference-image[data-attachment-loading] {
+  visibility: hidden;
+}
+
 .composer-attachment-preview.ui-button {
   border: 0;
   padding: 0;
