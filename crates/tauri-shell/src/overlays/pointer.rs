@@ -1,9 +1,14 @@
-//! Pointer forwarding of the windows that let the pointer through. Electron forwards the mouse moves to a window that
-//! ignores the mouse (`setIgnoreMouseEvents(true, { forward: true })`), so its page still sees the pointer arrive and
-//! can take the pointer back. macOS gets the moves from NSEvent monitors (`macos.rs`), as Chromium does. Windows uses
-//! this gate, ported from `PointerForwardingGate` (src/main/pointer-forwarding-gate.ts): the cursor is polled every
-//! 50 ms near a window and up to every 250 ms far from it; while the cursor is inside a window that lets the pointer
-//! through, the page gets the cursor every [`FORWARD_POLL_MS`] (the web view of a Tauri window has no input hook).
+//! Pointer forwarding of the overlay windows. Electron forwards the mouse moves to a window that ignores the mouse
+//! (`setIgnoreMouseEvents(true, { forward: true })`), so its page still sees the pointer arrive and can take the
+//! pointer back. Ported from `PointerForwardingGate` (src/main/pointer-forwarding-gate.ts): the cursor is polled every
+//! 50 ms near a window and up to every 250 ms far from it; while the cursor is inside a forwarded window, the page gets
+//! the cursor every [`FORWARD_POLL_MS`] (the web view of a Tauri window has no input hook).
+//!
+//! Windows: the windows that let the pointer through are forwarded. macOS: every island and dock window is forwarded,
+//! also while it takes the pointer, because WebKit sends no mouse moves to a page whose window is not the key window
+//! (`WebPage::mouseEvent` only updates the scroll bars of an inactive page). The panels are not key (they do not
+//! activate the app), so without the gate their pages never see `mouseover`/`mouseleave`: the island did not expand
+//! and the dock never took the pointer. A key window gets the real events ([`Seen::native_input`]).
 use std::collections::BTreeMap;
 
 use super::geometry::{Point, Rect};
@@ -35,6 +40,9 @@ pub enum Forward {
 pub struct Seen {
     pub bounds: Rect,
     pub visible: bool,
+    /// The web view gets the real pointer events (macOS: the key window that takes the pointer). The gate sends it
+    /// nothing, and does not end its forwarding either: the page keeps the state it has.
+    pub native_input: bool,
 }
 
 #[derive(Debug, Default)]
@@ -51,6 +59,9 @@ impl PointerGate {
         let was_forwarding = entry.forwarding;
         entry.ignoring = ignoring;
         entry.outside = 0;
+        if seen.is_some_and(|seen| seen.native_input) {
+            return Vec::new();
+        }
         entry.forwarding = ignoring && seen.is_some_and(|seen| seen.visible && seen.bounds.contains(cursor));
         match (was_forwarding, entry.forwarding, seen) {
             (false, true, Some(seen)) => vec![moved(label, seen.bounds, cursor)],
@@ -81,6 +92,11 @@ impl PointerGate {
                 continue;
             };
             if !entry.ignoring {
+                continue;
+            }
+            if window.visible && window.native_input {
+                entry.outside = 0;
+                nearest = nearest.min(window.bounds.distance_to(cursor));
                 continue;
             }
             if window.visible && window.bounds.contains(cursor) {
@@ -132,7 +148,7 @@ mod tests {
     use super::*;
 
     fn island() -> Seen {
-        Seen { bounds: Rect::new(449, 0, 614, 50), visible: true }
+        Seen { bounds: Rect::new(449, 0, 614, 50), visible: true, native_input: false }
     }
 
     #[test]
@@ -178,5 +194,22 @@ mod tests {
         assert_eq!(gate.poll(Point::default(), &hidden), (vec![], None), "hidden windows stop the poll");
         assert_eq!(gate.poll(Point::default(), &|_| None), (vec![], None));
         assert!(!gate.active(&seen), "closed windows are forgotten");
+    }
+
+    #[test]
+    fn a_key_window_gets_no_forwarded_events_and_keeps_its_state() {
+        let mut gate = PointerGate::default();
+        let inside = Point { x: 500.0, y: 10.0 };
+        gate.set_ignoring("island", true, Point::default(), Some(island()));
+        assert_eq!(gate.poll(inside, &|_| Some(island())).0.len(), 1, "the pointer arrives");
+        let key = Seen { native_input: true, ..island() };
+        assert!(gate.set_ignoring("island", true, inside, Some(key)).is_empty(), "no leave while it is key");
+        let (forwards, next) = gate.poll(Point { x: 500.0, y: 400.0 }, &|_| Some(key));
+        assert!(forwards.is_empty(), "the web view has the real events");
+        assert!(next.is_some(), "the poll goes on, to take over when the window stops being key");
+        let (forwards, _) = gate.poll(Point { x: 500.0, y: 400.0 }, &|_| Some(island()));
+        assert!(forwards.is_empty(), "one poll outside keeps the forwarding");
+        let (forwards, _) = gate.poll(Point { x: 500.0, y: 401.0 }, &|_| Some(island()));
+        assert_eq!(forwards, vec![Forward::Leave { label: "island".into() }]);
     }
 }

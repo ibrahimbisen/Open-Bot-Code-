@@ -1,8 +1,9 @@
-// Pointer forwarding for the Windows overlay windows. Electron forwards the mouse moves to a window that lets the
-// pointer through (`setIgnoreMouseEvents(true, { forward: true })`); a Tauri web view gets no input then, so the shell
-// polls the cursor (crates/tauri-shell/src/overlays/pointer.rs) and calls window.__codebotOverlayPointer with the cursor
-// in page coordinates. This file turns that into the pointer and mouse events the island and dock pages listen to.
-// macOS needs none of this: the shell sends real mouse moves to the web view.
+// Pointer forwarding for the overlay windows. Electron forwards the mouse moves to a window that lets the pointer
+// through (`setIgnoreMouseEvents(true, { forward: true })`); a Tauri web view gets no input then, so the shell polls the
+// cursor (crates/tauri-shell/src/overlays/pointer.rs) and calls window.__codebotOverlayPointer with the cursor in page
+// coordinates. This file turns that into the pointer and mouse events the island and dock pages listen to.
+// Windows: while the window lets the pointer through. macOS: always while the panel is not the key window, because
+// WebKit sends no mouse moves to the page of a window that is not key (clicks and drags still arrive natively).
 
 declare global {
   interface Window {
