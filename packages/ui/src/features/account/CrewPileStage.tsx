@@ -184,6 +184,13 @@ export function CrewPileStage(props: CrewPileStageProps) {
     if (!current) return pit.unit;
     return Math.max(pit.unit, current.width / pit.width, current.height / pit.height);
   };
+  // The scale that the plush pictures are drawn at: the room is not measured yet when the first crew renders, so
+  // it reads the window size until then.
+  const artScale = () => {
+    if (room() || typeof window === "undefined") return pitScale();
+    const pit = pitSize();
+    return Math.max(pit.unit, window.innerWidth / pit.width, window.innerHeight / pit.height);
+  };
   let frame: HTMLDivElement | undefined;
 
   onSettled(() => {
@@ -242,7 +249,7 @@ export function CrewPileStage(props: CrewPileStageProps) {
     >
       <div
         class="app-loading-pit"
-        style={{ width: `${pitSize().width}px`, height: `${pitSize().height}px`, scale: `${pitScale()}` }}
+        style={{ width: `${pitSize().width}px`, height: `${pitSize().height}px`, zoom: `${pitScale()}` }}
       >
         <For each={crew()}>
           {(member, position) => {
@@ -250,6 +257,9 @@ export function CrewPileStage(props: CrewPileStageProps) {
             const [face, setFace] = createSignal(pile.startFaces[index]);
             faces[index] = (next) => setFace(next);
             const crewState = () => face()?.state ?? "idle";
+            // The pit is zoomed, not scaled, so its layers are drawn at screen size. The plush is drawn at its shown
+            // size and zoomed back to the pit's units, so its picture has enough pixels and is not stretched.
+            const artSize = Math.max(member.size, Math.round(member.size * untrack(artScale)));
             const expression = () => {
               const current = face();
               return current ? crewExpression(member, current) : (restFace(member) ?? "neutre");
@@ -273,16 +283,18 @@ export function CrewPileStage(props: CrewPileStageProps) {
                   class="app-loading-squash"
                   style={{ "transform-origin": `50% ${(member.cy + member.h / 2) * 100}%` }}
                 >
-                  <PlushBot
-                    character={member.character}
-                    state={crewState()}
-                    expression={expression()}
-                    size={member.size}
-                    initialPhase={index * 0.7}
-                    autoPause={false}
-                    paused={true}
-                    ariaLabel=""
-                  />
+                  <div class="app-loading-plush-art" style={{ zoom: `${member.size / artSize}` }}>
+                    <PlushBot
+                      character={member.character}
+                      state={crewState()}
+                      expression={expression()}
+                      size={artSize}
+                      initialPhase={index * 0.7}
+                      autoPause={false}
+                      paused={true}
+                      ariaLabel=""
+                    />
+                  </div>
                 </div>
               </div>
             );

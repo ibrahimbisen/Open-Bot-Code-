@@ -176,7 +176,7 @@ function RefBadge(props: { label: GitRefLabel; headText: string }): JSX.Element 
       <Show when={props.label.kind === "tag"} fallback={<GitBranch aria-hidden="true" />}>
         <Tag aria-hidden="true" />
       </Show>
-      {props.label.kind === "head" ? props.headText : props.label.name}
+      <span>{props.label.kind === "head" ? props.headText : props.label.name}</span>
     </Badge>
   );
 }
