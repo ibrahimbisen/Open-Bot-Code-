@@ -49,6 +49,10 @@ pub struct Island {
     input_regions: HashMap<u64, Vec<Rect>>,
     applied_shapes: HashMap<String, String>,
     keyboard_return: HashMap<u64, Option<String>>,
+    /// The displays whose island already took the key window for the keyboard. The page asks again (with
+    /// `keyboard: true`) on each pointer or focus change; only the first ask takes the key window. A later ask, after
+    /// the person clicked back into another window, must not take the keys of that window (the message box).
+    keyboard_taken: HashSet<u64>,
     shown: HashSet<String>,
     next_window: u64,
     destroyed: bool,
@@ -80,6 +84,7 @@ impl Island {
             input_regions: HashMap::new(),
             applied_shapes: HashMap::new(),
             keyboard_return: HashMap::new(),
+            keyboard_taken: HashSet::new(),
             shown: HashSet::new(),
             next_window: 1,
             destroyed: false,
@@ -319,7 +324,11 @@ impl Island {
             self.keyboard_return.remove(&display_id);
         }
         host.set_focusable(label, wants_keyboard);
-        if wants_keyboard && !host.is_focused(label) {
+        let first_ask = wants_keyboard && self.keyboard_taken.insert(display_id);
+        if !wants_keyboard {
+            self.keyboard_taken.remove(&display_id);
+        }
+        if first_ask && !host.is_focused(label) {
             host.focus(label, self.kind);
         }
         if !interactive && !reveal && bounds.is_some() {
@@ -561,6 +570,7 @@ impl Island {
         self.notch_sizes.remove(&display_id);
         self.input_regions.remove(&display_id);
         self.keyboard_return.remove(&display_id);
+        self.keyboard_taken.remove(&display_id);
         self.collapses.remove(&display_id);
         self.applied_shapes.remove(label);
         self.shown.remove(label);
@@ -891,6 +901,28 @@ mod tests {
         island.set_interactive(&host, "island-2-2", State::default());
         assert!(host.is_focused("main"), "the second island remembers the main window, not the first island");
         assert!(!host.window("island-2-2").focusable);
+    }
+
+    #[test]
+    fn a_later_keyboard_ask_does_not_take_the_keys_back_from_the_main_window() {
+        let host = mac(vec![notched()]);
+        let mut island = island(Some(WindowKind::Panel));
+        island.reconcile(&host);
+        host.focus_only(Some("main"));
+        let typing = State { interactive: true, keyboard: true, reveal: false };
+        island.set_interactive(&host, "island-1-1", typing);
+        assert!(host.is_focused("island-1-1"), "the click on the island's text field takes the keyboard");
+        // The person clicks back into the main window and types there; the island page has not let go yet and asks
+        // again on a pointer or focus change.
+        host.focus_only(Some("main"));
+        island.set_interactive(&host, "island-1-1", typing);
+        island.set_interactive(&host, "island-1-1", typing);
+        assert!(host.is_focused("main"), "the main window keeps the keys");
+        assert!(host.window("island-1-1").focusable, "a click on the island still makes it the key window");
+        // After the island let go, a new click on its text field takes the keyboard again.
+        island.set_interactive(&host, "island-1-1", State::default());
+        island.set_interactive(&host, "island-1-1", typing);
+        assert!(host.is_focused("island-1-1"));
     }
 
     #[test]

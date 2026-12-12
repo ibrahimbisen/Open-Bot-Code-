@@ -561,7 +561,15 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     },
   );
   createEffect(browserSidebarOpen, (open, previous) => {
-    if (open && previous === false) onSettled(() => browserPreviewTrigger?.focus());
+    if (open && previous === false)
+      onSettled(() => {
+        // Back from the full browser view, whose element had the focus. The pane also shows again by itself (the
+        // browser capability arrives, a server switch or a page cover ends) while the person types in the message
+        // box: an element that has the focus keeps it.
+        const active = document.activeElement;
+        if (active && active !== document.body && active !== document.documentElement) return;
+        browserPreviewTrigger?.focus();
+      });
   });
   const selectedPane = () => (activeRightPanel() === "side-panel" ? null : sidePanel().selected);
   const [pageCovers, setPageCovers] = createSignal<readonly { menu: BrowserPageMenu | undefined }[]>([]);
