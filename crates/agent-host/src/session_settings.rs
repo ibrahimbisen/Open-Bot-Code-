@@ -351,10 +351,15 @@ impl HostPorts {
 }
 
 /// The client has `readSessionSettings` and `setSessionSetting`: in TS every client that `acpClient()` builds
-/// (`AcpAgentClient`, `RustAcpFacadeClient`). Of the Rust clients that is the ACP facade client; the Codex client is
-/// the other one. AGENT-PROV: replace with a `RuntimeClient` member when it has one.
+/// (`AcpAgentClient`, `RustAcpFacadeClient`). Of the Rust clients that is the ACP facade client; the Codex and Claude
+/// clients are the others (TS `ClaudeAgentClient` has neither member, so its agents show no session settings).
+/// AGENT-PROV: replace with a `RuntimeClient` member when it has one.
 fn has_session_settings(client: &HostClient) -> bool {
-    client.runtime.as_ref().is_some_and(|runtime| runtime.provider() != "codex")
+    client.runtime.as_ref().is_some_and(|runtime| provider_has_session_settings(runtime.provider()))
+}
+
+fn provider_has_session_settings(provider: &str) -> bool {
+    !matches!(provider, "codex" | "claude")
 }
 
 #[async_trait]
@@ -505,5 +510,13 @@ mod tests {
         let reset = |value: Value| parse_reset(&value).map_err(|error| error.message);
         assert_eq!(reset(json!({ "agentId": "a", "settingId": "" })).unwrap_err(), "Invalid session setting reset.");
         assert_eq!(reset(json!({ "agentId": "a", "settingId": "s" })).unwrap().setting_id, "s");
+    }
+
+    #[test]
+    fn only_acp_clients_read_session_settings() {
+        assert!(!super::provider_has_session_settings("claude"));
+        assert!(!super::provider_has_session_settings("codex"));
+        assert!(super::provider_has_session_settings("gemini"));
+        assert!(super::provider_has_session_settings("kimi"));
     }
 }

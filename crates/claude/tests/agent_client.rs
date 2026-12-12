@@ -97,7 +97,7 @@ impl<'a> Normalizer<'a> {
 }
 
 struct TestHost {
-    process_env: Vec<(String, String)>,
+    process_env: std::sync::Mutex<Vec<(String, String)>>,
     config: String,
     manifests: Vec<(String, Value)>,
 }
@@ -108,7 +108,7 @@ impl ClaudeHost for TestHost {
         Some(vec![("CLAUDE_CONFIG_DIR".into(), self.config.clone())])
     }
     fn process_environment(&self) -> Vec<(String, String)> {
-        self.process_env.clone()
+        self.process_env.lock().unwrap().clone()
     }
     fn os_home(&self) -> PathBuf {
         PathBuf::from(OS_HOME)
@@ -248,15 +248,20 @@ async fn run_scenario(scenario: &Value) -> Vec<String> {
         .as_object()
         .map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
         .unwrap_or_default();
-    let host = Arc::new(TestHost { process_env, config: config.to_string_lossy().into_owned(), manifests });
+    let host = Arc::new(TestHost { process_env: std::sync::Mutex::new(process_env), config: config.to_string_lossy().into_owned(), manifests });
     let cli = ClaudeCli { executable: paths.probe.clone(), version: "2.1.336".into(), source: CliSource::System, ..ClaudeCli::default() };
-    let (client, mut rx) = ClaudeAgentClient::new(host, cli);
+    let (mut client, mut rx) = ClaudeAgentClient::new(host.clone(), cli.clone());
     client.start();
     let mut events: Vec<Value> = Vec::new();
     let mut results: Vec<Value> = Vec::new();
     let mut thread: Option<String> = None;
     let mut requests: Vec<(String, String, bool)> = Vec::new();
     for step in scenario["steps"].as_array().unwrap() {
+        if let Some(segment) = step["segment"].as_u64() {
+            let mut env = host.process_env.lock().unwrap();
+            env.retain(|(name, _)| name != "CLAUDE_PROBE_SEGMENT");
+            env.push(("CLAUDE_PROBE_SEGMENT".into(), segment.to_string()));
+        }
         if let Some(method) = step["request"].as_str() {
             drain(&mut rx, &mut events);
             events.push(json!({"step": method}));
@@ -320,6 +325,19 @@ async fn run_scenario(scenario: &Value) -> Vec<String> {
             }
             tokio::time::sleep(Duration::from_millis(200)).await;
             drain(&mut rx, &mut events);
+        }
+        if step["relaunch"] == json!(true) {
+            drain(&mut rx, &mut events);
+            events.push(json!({"step": "relaunch"}));
+            client.stop().await;
+            let until = Instant::now() + Duration::from_secs(5);
+            while Instant::now() < until && !std::fs::read_to_string(&wire_file).unwrap_or_default().contains("\"end\"") {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            drain(&mut rx, &mut events);
+            (client, rx) = ClaudeAgentClient::new(host.clone(), cli.clone());
+            client.start();
         }
     }
     let mut normalize = Normalizer::new(&paths);

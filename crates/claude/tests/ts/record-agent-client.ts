@@ -132,6 +132,8 @@ interface Step {
   settle?: number;
   segment?: number;
   stop?: true;
+  /** Stops the client and opens a new one, like a quit and relaunch of the app. */
+  relaunch?: true;
 }
 
 interface Scenario {
@@ -230,6 +232,43 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    name: "resume",
+    trace: "tests/traces/resume.jsonl",
+    steps: [
+      {
+        request: "thread/start",
+        params: { cwd: "$WORK/resume", model: "haiku", developerInstructions: "Be brief." },
+      },
+      {
+        request: "turn/start",
+        params: {
+          threadId: "$thread",
+          clientTurnId: TURN_1,
+          input: [{ type: "text", text: "Remember the secret word: kiwi. Reply with: ok" }],
+        },
+      },
+      { wait: "turn/completed" },
+      { settle: 300 },
+      { relaunch: true },
+      { segment: 1 },
+      {
+        request: "thread/resume",
+        params: { threadId: "$thread", cwd: "$WORK/resume", model: "haiku", developerInstructions: "Be brief." },
+      },
+      {
+        request: "turn/start",
+        params: {
+          threadId: "$thread",
+          clientTurnId: TURN_2,
+          input: [{ type: "text", text: "What was the secret word? Reply with the word only." }],
+        },
+      },
+      { wait: "turn/completed" },
+      { settle: 300 },
+      { stop: true },
+    ],
+  },
+  {
     name: "interrupt",
     trace: "golden/traces/interrupt.jsonl",
     steps: [
@@ -318,36 +357,40 @@ async function runScenario(scenario: Scenario): Promise<Dict> {
     return query(params as never);
   };
   const cli = { executable: probe!, version: "2.1.336", source: "system" as const };
-  const client = new ClaudeAgentClient(
-    cli,
-    createQuery as never,
-    undefined,
-    30_000,
-    () => [],
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    () => ({ CLAUDE_CONFIG_DIR: config }),
-    undefined,
-    undefined,
-    () => false,
-    undefined,
-    () => false,
-  );
   const events: Dict[] = [];
   const requests: Dict[] = [];
-  client.on("notification", (notification: Dict) =>
-    events.push({ notification: notification.method, params: notification.params }),
-  );
-  client.on("request", (request: Dict) => {
-    requests.push(request);
-    events.push({ request: request.method, id: request.id, params: request.params });
-    request.signal?.addEventListener?.("abort", () => events.push({ cancelled: request.id }), { once: true });
-  });
-  client.on("exit", (error: Error) => events.push({ exit: error.message }));
-  client.on("diagnostic", (message: string) => events.push({ diagnostic: message }));
-  client.start();
+  const open = () => {
+    const client = new ClaudeAgentClient(
+      cli,
+      createQuery as never,
+      undefined,
+      30_000,
+      () => [],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => ({ CLAUDE_CONFIG_DIR: config }),
+      undefined,
+      undefined,
+      () => false,
+      undefined,
+      () => false,
+    );
+    client.on("notification", (notification: Dict) =>
+      events.push({ notification: notification.method, params: notification.params }),
+    );
+    client.on("request", (request: Dict) => {
+      requests.push(request);
+      events.push({ request: request.method, id: request.id, params: request.params });
+      request.signal?.addEventListener?.("abort", () => events.push({ cancelled: request.id }), { once: true });
+    });
+    client.on("exit", (error: Error) => events.push({ exit: error.message }));
+    client.on("diagnostic", (message: string) => events.push({ diagnostic: message }));
+    client.start();
+    return client;
+  };
+  let client = open();
   let thread: string | null = null;
   const results: Dict[] = [];
   for (const step of scenario.steps) {
@@ -387,6 +430,19 @@ async function runScenario(scenario: Scenario): Promise<Dict> {
       events.push({ step: "stop" });
       await Effect.runPromise(client.stop());
       await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    if (step.relaunch) {
+      events.push({ step: "relaunch" });
+      await Effect.runPromise(client.stop());
+      await waitFor(() => {
+        try {
+          return readFileSync(wireFile, "utf8").includes('"end"');
+        } catch {
+          return false;
+        }
+      }, "the end of the first process");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      client = open();
     }
   }
   const normalize = normalizer();
