@@ -63,9 +63,17 @@
   cursor: pointer;
 }
 
-.settings-modal-nav-item:focus-visible {
+/* The doubled selector beats the global `button:not(.ui-button):focus-visible` outline (2px, offset 2px). With it,
+   the item got that outline and this ring together: a double border that the nav scroll box clipped at the top and
+   that overlapped the next item. WebKit also marks the programmatic focus of the selected item as focus-visible.
+   The ring is inset so it stays inside the row, and the selected row shows only its background. */
+.settings-modal-nav-item.settings-modal-nav-item:focus-visible {
   outline: 0;
-  box-shadow: var(--codebot-focus-ring);
+  box-shadow: inset 0 0 0 1px var(--codebot-border-focus);
+}
+
+.settings-modal-nav-item.settings-modal-nav-item:is([aria-current], [data-selected]):focus-visible {
+  box-shadow: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
