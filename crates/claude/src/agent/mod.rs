@@ -1,3 +1,4 @@
+mod codebot_tools;
 mod probe;
 mod processes;
 mod stored_sign_in;
@@ -352,6 +353,8 @@ pub(crate) struct Inner {
     /// One opening at a time per thread (TS `IdleThreadPool.opening` and `#threadResumes`): a resume or a wake waits
     /// for the one before it, so one session never gets two queries.
     pub openings: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// The app's answers that the CLI's tool calls wait for (`item/tool/call` server requests), by request id.
+    pub(crate) server_requests: codebot_tools::Pending,
 }
 
 #[derive(Clone)]
@@ -498,6 +501,7 @@ impl ClaudeAgentClient {
             state: Mutex::new(state),
             serials: AtomicU64::new(1),
             openings: Mutex::new(HashMap::new()),
+            server_requests: codebot_tools::Pending::default(),
         };
         (Self { inner: Arc::new(inner) }, rx)
     }
@@ -785,7 +789,10 @@ impl ClaudeAgentClient {
         }
         entries.push(("env", J::Obj(env.iter().map(|(k, v)| (k.clone(), J::Str(v.clone()))).collect())));
         if handoff {
-            let servers = host.sdk_mcp_servers(thread_id, config.channel_tools);
+            let mut servers = host.sdk_mcp_servers(thread_id, config.channel_tools);
+            if servers.is_empty() {
+                servers = codebot_tools::manifests(config);
+            }
             if !servers.is_empty() {
                 entries.push(("sdkMcpServers", J::Arr(servers.iter().map(|(name, _)| J::Str(name.clone())).collect())));
                 entries.push(("sdkMcpServerManifests", J::Obj(servers.iter().map(|(name, m)| (name.clone(), j(m.clone()))).collect())));

@@ -90,6 +90,9 @@ pub struct ThreadConfig {
     pub folder_lock: Option<Value>,
     pub agent_id: Option<String>,
     pub chrome: bool,
+    /// `dynamicTools` of thread/start or thread/resume: the app's tool namespaces (`codebot`, `codebot_browser`),
+    /// served to the CLI as in-process MCP servers.
+    pub dynamic_tools: Vec<Value>,
 }
 
 impl ThreadConfig {
@@ -155,6 +158,11 @@ pub fn read_thread_config(params: &Value, chrome: bool) -> Result<ThreadConfig, 
         short_prompt_cache: params.get("shortPromptCache") == Some(&Value::Bool(true)),
         agent_id: str_param(params, "codebotAgentId").map(str::to_string),
         chrome,
+        dynamic_tools: if profile_generation {
+            Vec::new()
+        } else {
+            params.get("dynamicTools").and_then(Value::as_array).cloned().unwrap_or_default()
+        },
     })
 }
 

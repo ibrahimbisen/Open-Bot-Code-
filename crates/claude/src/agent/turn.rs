@@ -1534,17 +1534,31 @@ fn handle_control(inner: &Arc<Inner>, thread_id: &str, serial: u64, call: Contro
         }
         "hook_callback" => Err(format!("No hook callback found for ID: {}", s(request, "callback_id").unwrap_or("undefined"))),
         "elicitation" => Ok(json!({"action": "decline"})),
+        "mcp_message" => {
+            let config = inner.lock().threads.get(thread_id).map(|rt| rt.config.clone());
+            let Some(config) = config else { return };
+            let server = s(request, "server_name").unwrap_or("").to_string();
+            let message = request.get("message").cloned().unwrap_or(Value::Null);
+            let inner = inner.clone();
+            let thread_id = thread_id.to_string();
+            let request_id = call.request_id.clone();
+            tokio::spawn(async move {
+                let answer = super::codebot_tools::handle(&inner, &thread_id, &config, &request_id, &server, &message).await;
+                query.respond(&request_id, answer.map(|reply| json!({"mcp_response": reply})));
+            });
+            return;
+        }
         other => Err(format!("Unsupported control request subtype: {other}")),
     };
     query.respond(&call.request_id, answer);
 }
 
 fn cancel_control(inner: &Inner, id: &str) {
-    let _ = (inner, id);
+    super::codebot_tools::cancel(inner, id);
 }
 
 pub(crate) fn resolve_server_request(inner: &Inner, id: &str, result: Result<Value, (i64, String)>) {
-    let _ = (inner, id, result);
+    super::codebot_tools::resolve(inner, id, result);
 }
 
 pub(crate) fn close_if_stop_ignored(inner: Arc<Inner>, thread_id: String, serial: u64, turn_id: String) {

@@ -507,6 +507,21 @@ impl ToolEnv for HostEnv {
         self.conversation(|runtime| runtime.snapshot_with_turn(agent_id, turn_id))
     }
 
+    fn codebot_tool<'a>(
+        &'a self,
+        _client: &'a dyn ToolClient,
+        request: &'a ToolRequest,
+        params: &'a Value,
+        sender: &'a str,
+    ) -> Fut<'a, Value> {
+        Box::pin(async move {
+            match params.get("tool").and_then(Value::as_str) {
+                Some("create_agent") => self.create_agent_tool(request, params, sender).await,
+                _ => super::env::gap("codebotTool"),
+            }
+        })
+    }
+
     fn rust_tool_owns<'a>(&'a self, tool: &'a str) -> Fut<'a, bool> {
         Box::pin(async move {
             let owned = self
@@ -572,5 +587,105 @@ impl ToolEnv for HostEnv {
                 }
             }
         })
+    }
+}
+
+impl HostEnv {
+    /// `codebot.create_agent`: an agent makes a new agent after the user accepts the card
+    /// (`#createAgent` of the TS, with an owner approval before it).
+    async fn create_agent_tool(&self, request: &ToolRequest, params: &Value, sender: &str) -> Res<Value> {
+        use codebot_runtime::tools::{tool_failure, tool_result};
+        let args = params.get("arguments").and_then(Value::as_object).cloned().unwrap_or_default();
+        let text = |key: &str| args.get(key).and_then(Value::as_str).map(str::trim).filter(|value| !value.is_empty());
+        let Some(name) = text("name") else {
+            return Ok(tool_failure("Give the new agent a name (name) and its first task (initialMessage)."));
+        };
+        let Some(initial_message) = text("initialMessage") else {
+            return Ok(tool_failure("Give the new agent its first task in initialMessage."));
+        };
+        let description = text("description").unwrap_or_default();
+        let caller = self.list_agents()?.into_iter().find(|agent| agent.get("id").and_then(Value::as_str) == Some(sender));
+        let mut input = serde_json::Map::new();
+        input.insert("name".into(), json!(name));
+        input.insert("description".into(), json!(description));
+        input.insert("initialMessage".into(), json!(initial_message));
+        input.insert(
+            "avatarSeed".into(),
+            args.get("avatarSeed").filter(|seed| seed.is_string()).cloned().unwrap_or_else(|| json!(self.random_uuid())),
+        );
+        input.insert("avatarHue".into(), args.get("avatarHue").filter(|hue| hue.is_number()).cloned().unwrap_or(Value::Null));
+        if text("provider").is_some() || text("model").is_some() {
+            for key in ["provider", "model", "reasoningEffort"] {
+                if let Some(value) = text(key) {
+                    input.insert(key.into(), json!(value));
+                }
+            }
+        } else if let Some(caller) = &caller {
+            for key in ["provider", "model", "reasoningEffort"] {
+                if let Some(value) = caller.get(key).and_then(Value::as_str).filter(|value| !value.is_empty()) {
+                    input.insert(key.into(), json!(value));
+                }
+            }
+            if let Some(effort) = text("reasoningEffort") {
+                input.insert("reasoningEffort".into(), json!(effort));
+            }
+        }
+        let input = match crate::lifecycle::inputs::parse_create_agent(&Value::Object(input)) {
+            Ok(input) => input,
+            Err(error) => return Ok(tool_failure(&error.message)),
+        };
+
+        // The user accepts or denies the new agent on a card before anything is made.
+        let thread_id = params.get("threadId").and_then(Value::as_str).unwrap_or_default();
+        let caller_name = caller.as_ref().and_then(|agent| agent.get("name")).and_then(Value::as_str).unwrap_or("An agent");
+        let mut reason = format!("{caller_name} wants to create a new agent \"{name}\".");
+        if !description.is_empty() {
+            reason.push_str(&format!(" Description: {description}"));
+        }
+        reason.push_str(&format!(" First task: {initial_message}"));
+        let approval = json!({
+            "requestId": request.id_json(),
+            "agentId": sender,
+            "threadId": self.public_thread_id(sender, thread_id)?,
+            "turnId": params.get("turnId").cloned().unwrap_or(Value::Null),
+            "kind": "permissions",
+            "command": null,
+            "cwd": null,
+            "reason": reason,
+            "grantRoot": null,
+            "permissions": null,
+        });
+        let decision = crate::attention::await_tool_approval(
+            &self.host,
+            self.shared_client()?,
+            &request.to_json(),
+            request.signal.is_cancelled(),
+            &approval,
+            true,
+            true,
+        )
+        .await
+        .map_err(failed)?;
+        if decision != "accept" && decision != "acceptForSession" {
+            return Ok(tool_result(&if decision == "cancel" {
+                json!({ "status": "cancelled", "next": "Nobody answered the card, so no agent was made." })
+            } else {
+                json!({ "status": "declined", "next": "The user selected Deny, so no agent was made. Do not try again for this request." })
+            }));
+        }
+
+        let created = crate::lifecycle::create::create_agent(&self.host, &input, None, None, None, false).await.map_err(failed)?;
+        let agent_id = crate::store::agent::id(&created).to_string();
+        let mut agent = Value::Object(created);
+        if let Some(title) = text("title") {
+            let mut update = serde_json::Map::new();
+            update.insert("agentId".into(), json!(agent_id));
+            update.insert("title".into(), json!(title));
+            if let Ok(updated) = self.host.store().and_then(|store| store.update_agent(&update, Some(sender))) {
+                agent = Value::Object(updated);
+            }
+            let _ = crate::lifecycle::emit_agents_changed(&self.host);
+        }
+        Ok(tool_result(&agent))
     }
 }
