@@ -816,21 +816,23 @@ impl ClaudeAgentClient {
         let _opening = gate.lock().await;
         let closed = {
             let mut state = self.inner.lock();
-            let Some(current) = state.threads.get(thread_id) else {
-                drop(state);
-                return self.start_thread(thread_id, config, true).await;
-            };
-            if current.config.same(&config, true) {
-                return Ok(());
+            // No query of the thread runs: the session opens below, so the state guard is not held across an await.
+            match state.threads.get(thread_id) {
+                None => None,
+                Some(current) => {
+                    if current.config.same(&config, true) {
+                        return Ok(());
+                    }
+                    if current.active_turn.is_some() {
+                        return Err(other(source_text("error.provider.claudeTurnActive", &[])));
+                    }
+                    if current.config.same(&config, false) {
+                        return Ok(());
+                    }
+                    tracing::info!(thread_id, reason = "configuration-change", "Restarting a Claude query.");
+                    state.threads.remove(thread_id)
+                }
             }
-            if current.active_turn.is_some() {
-                return Err(other(source_text("error.provider.claudeTurnActive", &[])));
-            }
-            if current.config.same(&config, false) {
-                return Ok(());
-            }
-            tracing::info!(thread_id, reason = "configuration-change", "Restarting a Claude query.");
-            state.threads.remove(thread_id)
         };
         if let Some(runtime) = closed {
             runtime.query.close();
